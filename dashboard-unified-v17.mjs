@@ -116,6 +116,13 @@ export function mountUnified(doc,win){
   const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
   fundingLine.textContent='월 신규 투자예산 '+(fundingLimit===null?'설정 동기화 확인 대기':won(fundingLimit))+' · 실제 입금액 미확인 · 잔여 예산 산정 보류 · 분배금 및 계좌 이동 별도';
   root.append(fundingLine);
+  const historyPanel=doc.createElement('section');
+  historyPanel.setAttribute('aria-label','국내 일봉 수집 상태');
+  const historyTitle=doc.createElement('h3');historyTitle.textContent='국내 일봉 수집 상태';historyPanel.append(historyTitle);
+  for(const part of krHistoryStatus(history).split(' · ').flatMap(p=>p.split(' / '))){
+   const line=doc.createElement('p');line.className='sub';line.textContent=part;historyPanel.append(line);
+  }
+  root.append(historyPanel);
   const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
@@ -158,7 +165,7 @@ export function mountUnified(doc,win){
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
    history=results[6]?.status==='fulfilled'?results[6].value:null;
-   status.textContent+=' · '+krHistoryStatus(history);
+   status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
   }catch(_){registryConfirmed=false;positionConfirmed=false;status.textContent='동기화 또는 v17 조회 연결 확인 필요 · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
  }
