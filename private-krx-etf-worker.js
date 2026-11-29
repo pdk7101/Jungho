@@ -40,7 +40,7 @@ function match(day,body){
    .map(x=>String(x).trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,''))
    .find(x=>CODE.has(x));
   if(!code)continue;
-  if(r.BAS_DD&&String(r.BAS_DD).replace(/-/g,'')!==day)continue;
+  if(String(r.BAS_DD??'').replace(/-/g,'')!==day)continue;
   const open=pos(r.TDD_OPNPRC),high=pos(r.TDD_HGPRC),low=pos(r.TDD_LWPRC),
    close=pos(r.TDD_CLSPRC),volume=nonNeg(r.ACC_TRDVOL);
   if(!open||!high||!low||!close||high<Math.max(open,close)||low>Math.min(open,close)||low>high)continue;
@@ -91,7 +91,7 @@ async function stockClose(id,code,service,days,key){
    if(!Array.isArray(data?.OutBlock_1))return {id,error:'주식 API 응답 형식 또는 승인 확인'};
    const row=data.OutBlock_1.find(x=>
     [x.ISU_SRT_CD,x.ISU_CD,x.ISU_SHORT_CD,x.SRT_CD].some(v=>String(v??'').trim().replace(/^A(?=\\d{6}$)/,'')===code)&&
-    (!x.BAS_DD||String(x.BAS_DD).replace(/-/g,'')===day));
+    (String(x.BAS_DD??'').replace(/-/g,'')===day));
    const close=pos(row?.TDD_CLSPRC);
    if(close)return {id,code,date:day,close};
   }catch(_){return {id,error:'주식 API 연결 또는 응답 확인 실패'};}
