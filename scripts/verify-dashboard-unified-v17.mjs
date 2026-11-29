@@ -46,3 +46,11 @@ assert.equal(confirmedKRSettings(s).settings.robotCap,9500);
 m.set('isa-rules',JSON.stringify({...rules,robotCap:9600}));assert.equal(confirmedKRSettings(s),null);
 for(const [a,p] of [[{...rules,capMode:'bad'},order],[{...rules,dailyBudget:-1},order],[{...rules,trBase:null},order],[rules,{...order,trQty:0}],[rules,{...order,reitDaily:3}],[rules,{...order,solMode:'exclusive'}]]){const f=fixture(a,p);assert.equal(confirmedKRSettings({getItem:k=>f.get(k)??null}),null);}
 console.log('PASS synchronized ISA settings mismatch and unsupported quantity gates');
+
+import {krHistoryStatus} from '../dashboard-unified-v17.mjs';
+assert.match(krHistoryStatus(null),/조회 실패/);
+const cache={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{'329200':[{code:'329200',date:'20261127',close:4000},{code:'329200',date:'20261127',close:4000},{code:'wrong',date:'20261126',close:4000},{code:'329200',date:'20261125',close:-1}]}};
+assert.match(krHistoryStatus(cache),/리츠 1\/40 이상 필요 · 최근 20261127/);
+assert.match(krHistoryStatus(cache),/SOL 0\/40 이상 필요 · 최근 없음/);
+assert.match(krHistoryStatus(cache),/거래일 미검증/);
+console.log('PASS Korean history display missing cache, duplicate and invalid rows');
