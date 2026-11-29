@@ -557,5 +557,5 @@ function mount(){
  render();
 }
 window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals};
-if(document.documentElement.dataset.v17Readonly!=='true')mount();
+if(document.documentElement?.dataset?.v17Readonly!=='true')mount();
 })();
