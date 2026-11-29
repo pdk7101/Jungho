@@ -288,7 +288,7 @@ function analyzeDaily(symbol,raw,expected){
  const rows=new Map(),conflict=new Set();
  for(const b of raw){
   if(!dailyTradingDate(b?.date)||b.date>expected||symbol==='SPCX'&&b.date<'20260612'||![b.open,b.high,b.low,b.close].every(positive)||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close))continue;
-  const row={date:b.date,open:b.open,high:b.high,low:b.low,close:b.close};
+  const row={date:b.date,open:b.open,high:b.high,low:b.low,close:b.close,volume:Number.isFinite(b.volume)&&b.volume>=0?b.volume:null};
   if(rows.has(b.date)&&JSON.stringify(rows.get(b.date))!==JSON.stringify(row))conflict.add(b.date);
   rows.set(b.date,row);
  }
@@ -304,9 +304,12 @@ function analyzeDaily(symbol,raw,expected){
   d.setUTCDate(d.getUTCDate()-1);
  }
  const complete=bars.length===40&&consecutive&&last.date===expected;
- const avg=n=>bars.slice(-n).reduce((a,b)=>a+b.close,0)/n;
+ const avg=(n,end=bars.length)=>bars.slice(end-n,end).reduce((a,b)=>a+b.close,0)/n;
+ const volumeReady=complete&&bars.slice(-21).every(b=>b.volume!==null);
+ const previousVolumeAverage=volumeReady?bars.slice(-21,-1).reduce((a,b)=>a+b.volume,0)/20:null;
+ const trend=complete?{ma5:avg(5),ma20:avg(20),maRising:avg(20)>avg(20,bars.length-1),deadCross:avg(5,bars.length-1)>=avg(20,bars.length-1)&&avg(5)<avg(20),volume:volumeReady?last.volume:null,previousVolumeAverage}:null;
  return {symbol,date:last.date,close:last.close,expectedDate:expected,barCount:bars.length,
-  status:last.date!==expected?'stale':complete?'ready':'history_incomplete',currency:'USD',
+  status:last.date!==expected?'stale':complete?'ready':'history_incomplete',currency:'USD',analysisVersion:2,bars:complete?bars:[],trend,
   source:'Yahoo Finance 비공식 일봉',ma5:complete?avg(5):null,ma20:complete?avg(20):null,
   low20:complete?Math.min(...bars.slice(-20).map(b=>b.low)):null,high20:complete?Math.max(...bars.slice(-20).map(b=>b.high)):null,signal:'wait'};
 }
@@ -318,7 +321,7 @@ function yahooDaily(fetchImpl=fetch){
   if(!r.ok)return {status:r.status};
   const v=(await r.json())?.chart?.result?.[0],q=v?.indicators?.quote?.[0];
   if(v?.meta?.symbol!==symbol||v?.meta?.currency!=='USD'||!q||!Array.isArray(v.timestamp))throw Error('daily_identity');
-  const rows=v.timestamp.map((t,i)=>{const p=Object.fromEntries(ET.formatToParts(new Date(t*1000)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:q.open?.[i],high:q.high?.[i],low:q.low?.[i],close:q.close?.[i]};});
+  const rows=v.timestamp.map((t,i)=>{const p=Object.fromEntries(ET.formatToParts(new Date(t*1000)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:q.open?.[i],high:q.high?.[i],low:q.low?.[i],close:q.close?.[i],volume:q.volume?.[i]};});
   return {status:200,rows};
  };
 }
@@ -333,7 +336,7 @@ function alpacaDaily(key,secret,fetchImpl=fetch){
   if(!r.ok)return {status:r.status};
   const j=await r.json();
   if(j.symbol!==symbol||!Array.isArray(j.bars)||j.next_page_token)throw Error('daily_identity');
-  const rows=j.bars.map(b=>{const p=Object.fromEntries(ET.formatToParts(new Date(b.t)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:b.o,high:b.h,low:b.l,close:b.c};});
+  const rows=j.bars.map(b=>{const p=Object.fromEntries(ET.formatToParts(new Date(b.t)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v};});
   return {status:200,rows,source:'Alpaca SIP raw daily'};
  };
 }
@@ -381,7 +384,7 @@ function dailyPayload(symbols,records,now){
   const q=records[symbol]?.q;
   if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait'};continue;}
   const status=q.date===expectedDate?q.status:'stale';
-  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null}:{})};
+  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
  }
  return {schema:'us-private-daily-v17',expectedDate,bySymbol,cachedOnly:true};
 }
