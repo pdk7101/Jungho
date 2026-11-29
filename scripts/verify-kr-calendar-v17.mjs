@@ -7,3 +7,13 @@ assert.equal(resolve(new Date('2026-12-28T07:30:00Z'),c).expected,'20261228');
 assert.equal(resolve(new Date('2026-12-29T00:00:00Z'),c).confirmed,false);
 assert.equal(resolve(new Date(),null).confirmed,false);
 console.log('PASS bounded KR calendar');
+
+import {confirmKRCloseDate as check} from '../kr-calendar-v17.mjs';
+const verified=resolve(new Date('2026-12-28T07:30:00Z'),c),q={date:'20261228',symbol:'329200',close:4000};
+assert.equal(check(verified,q,'329200'),true);
+assert.equal(check(verified,{...q,date:'20261224'},'329200'),false);
+assert.equal(check(verified,q,'000000'),false);
+assert.equal(check(verified,{...q,close:0},'329200'),false);
+assert.equal(check(verified,null,'329200'),false);
+assert.equal(check(resolve(new Date(),null),q,'329200'),false);
+console.log('PASS KR close date matching');
