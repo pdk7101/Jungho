@@ -117,7 +117,7 @@ export function mountUnified(doc,win){
    const reader=sharedRegistryRead(win.localStorage);if(!reader)throw Error('sync_required');
    const client=watchClient({url:TARGET,sharedRead:reader});
    const next=await client.load();if(start!==epoch)throw Error('changed');model=next;
-   const results=await Promise.allSettled([loadPublishedReference(),client.quotes(),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic')]);
+   const results=await Promise.allSettled([loadPublishedReference(),client.quotes(),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic'),reader('/kr-history')]);
    if(start!==epoch)throw Error('changed');registryConfirmed=true;
    reference=results[0].status==='fulfilled'?results[0].value:null;live=results[1].status==='fulfilled'?results[1].value:null;daily=results[2].status==='fulfilled'?results[2].value:null;
    common=results[4]?.status==='fulfilled'?results[4].value:null;
@@ -126,6 +126,12 @@ export function mountUnified(doc,win){
    positionConfirmed=model.added.length===0||results[3].status==='fulfilled'&&results[3].value!==null;
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
+   const history=results[6]?.status==='fulfilled'?results[6].value:null;
+   const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+   if(history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true){
+    const counts=symbols.map(symbol=>new Set((Array.isArray(history.bySymbol?.[symbol])?history.bySymbol[symbol]:[]).filter(b=>b?.code===symbol&&/^\d{8}$/.test(b.date)&&positive(b.close)).map(b=>b.date)).size);
+    status.textContent+=' · 국내 일봉 '+counts.filter(n=>n>=40).length+'/6종목 40개 확보 (거래일 미검증)';
+   }else status.textContent+=' · 국내 일봉 조회 대기';
   }catch(_){registryConfirmed=false;positionConfirmed=false;status.textContent='동기화 또는 v17 조회 연결 확인 필요 · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
  }
