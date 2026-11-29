@@ -1,4 +1,4 @@
-import {resolveKRCalendar} from './kr-calendar-v17.mjs';
+import {resolveKRCalendar,confirmKRCloseDate} from './kr-calendar-v17.mjs';
 // Combined reference view, independently calculated from confirmed per-position records.
 // Never adds to old account totals, writes storage, or creates orders.
 import {aliases} from './legacy-registry-preview.mjs';
@@ -90,7 +90,7 @@ export function mountUnified(doc,win){
   const kr=mergeKR(commonKR(common),dynamic),calendar=resolveKRCalendar(new Date(),null),expectedKR=calendar.expected,legacyKR=confirmedLegacy(win.localStorage);
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
-   const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
+   const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+v.label+' · '+v.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
