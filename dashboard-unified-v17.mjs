@@ -112,6 +112,10 @@ export function mountUnified(doc,win){
   }
   // Calendar remains unverified; synchronized settings must match the saved revision.
   const configKR=confirmedKRSettings(win.localStorage);
+  const fundingLine=doc.createElement('p');fundingLine.className='sub';
+  const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
+  fundingLine.textContent='월 신규 투자예산 '+(fundingLimit===null?'설정 동기화 확인 대기':won(fundingLimit))+' · 실제 입금액 미확인 · 잔여 예산 산정 보류 · 분배금 및 계좌 이동 별도';
+  root.append(fundingLine);
   const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
@@ -178,4 +182,13 @@ export function krHistoryStatus(history){
   return {name,count:dates.length,last:dates.at(-1)||'없음'};
  });
  return '국내 일봉 '+details.filter(d=>d.count>=40).length+'/6종목 40개 확보 (거래일 미검증) · '+details.map(d=>d.name+' '+d.count+'/40 이상 필요 · 최근 '+d.last).join(' / ');
+}
+
+export function confirmedMonthlyLimit(storage,revision){
+ try{
+  const b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')),c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),k='isa-unattended-order-plan-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
+  if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(revision)||revision<1||b.revision!==revision||typeof b.data?.[k]!=='string'||storage.getItem(k)!==b.data[k])return null;
+  const n=JSON.parse(b.data[k]).monthlyMax;
+  return Number.isSafeInteger(n)&&n>0?n:null;
+ }catch(_){return null;}
 }
