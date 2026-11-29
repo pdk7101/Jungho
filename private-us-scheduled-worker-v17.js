@@ -369,7 +369,7 @@ async function collectDaily({symbols,store,fetchDaily,now=Date.now()}){
  for(const symbol of batch){
   if(!await store.reserve(symbol,expected,now))continue;
   attempted++;
-  let result;try{result=await fetchDaily(symbol,expected)}catch(_){result={status:0};}
+  let result;try{result=await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
   let q=null;try{if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
   const old=records[symbol]?.q;
   const usable=q&&(!old||q.date>=old.date)?q:null;
