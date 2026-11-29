@@ -16,11 +16,13 @@ const day=(now)=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{ti
 export {confirmedLegacy};
 export function commonKR(common,now=Date.now()){
  const byId={},today=day(now);let asOfCandidate=null;
+ const clock=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+ const afterClose=Number(clock.hour)*60+Number(clock.minute)>=990;
  if(common?.version!==1)return {byId,asOfCandidate};
  for(const a of aliases.filter(x=>x.market==='KR')){
   const id=instrument(a).id,q=common.kr?.[krIds[a.legacyId]||a.legacyId];
   const date=typeof q?.date==='string'?q.date.replaceAll('-',''):null,stamp=Date.parse(q?.date||'');
-  if(q?.source!=='KRX 공식 확정 종가'||!positive(q.amount)||!/^\d{8}$/.test(date||'')||date>=today||!Number.isFinite(stamp)||now-stamp>14*86400000)continue;
+  if(q?.source!=='KRX 공식 확정 종가'||!positive(q.amount)||!/^\d{8}$/.test(date||'')||(date>today||date===today&&!afterClose)||!Number.isFinite(stamp)||now-stamp>14*86400000)continue;
   byId[id]={id,symbol:a.symbol,venue:a.venue,currency:'KRW',date,close:q.amount};
   if(!asOfCandidate||date>asOfCandidate)asOfCandidate=date;
  }
