@@ -74,3 +74,14 @@ for(const mode of ['disabled','enabled','db-error']){
  assert.ok(valuationWrites.some(x=>x.sql.includes('INSERT INTO market_valuation')));
 }
 console.log('PASS scheduled history opt-in, one upstream call, isolated writes and failure containment');
+
+for(const mode of ['needed','complete','partial']){
+ const paths=[],marks=[],tasks=[],bars=[],date='20261127';
+ const db={prepare(sql){return {async run(){},bind(...args){return {async first(){return null},async all(){return {results:sql.includes('COUNT(*)')?['329200','0167B0','469070','0131V0','455030','278530'].map(symbol=>({symbol,n:mode==='complete'?40:14})):[]}},async run(){if(sql.includes('INSERT OR IGNORE INTO kr_history_backfill_v17'))marks.push(args)}}}}},async batch(items){bars.push(...items)}};
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:00:00Z')},{...env,DB:db,KR_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_BACKFILL_AUTHORIZED:'true',KRX_SERVICE:{async fetch(req){const page=Number(new URL(req.url).searchParams.get('page'));paths.push(page);return Response.json({ok:true,page,latestExpected:date,errors:mode==='partial'&&page?[{day:'20261105'}]:[],rows:[{id:'reit',code:'329200',date:page?'20261105':date,open:4000,high:4100,low:3900,close:4000,volume:1000}]})}}},{waitUntil(p){tasks.push(p)}});
+ await Promise.all(tasks);
+ assert.deepEqual(paths,mode==='complete'?[0]:[0,1]);
+ assert.equal(marks.length,mode==='needed'?1:0);
+ assert.equal(bars.length,mode==='complete'?1:2);
+}
+console.log('PASS backfill bounded requests, sufficient history stop and partial retry');
