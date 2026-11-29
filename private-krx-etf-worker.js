@@ -135,10 +135,10 @@ function dynamicPlan(input){
  return [...groups].map(([venue,codes])=>({venue,codes:[...codes].sort()}));
 }
 function candidateDays(now=new Date()){
- // Existing KRX daily feed may only publish the prior session on the next business day.
- // Do not presume today is published, or infer holidays from weekdays alone.
+ // After 16:30 KST try today's official rows; missing rows fall back to dated prior closes.
+ // Candidate dates are not proof of an exchange session.
  const p=kst(now),d=new Date(p.year+'-'+p.month+'-'+p.day+'T12:00:00Z');
- d.setUTCDate(d.getUTCDate()-1);
+ if(Number(p.hour)*60+Number(p.minute)<990)d.setUTCDate(d.getUTCDate()-1);
  const days=[];
  while(days.length<3){if(![0,6].includes(d.getUTCDay()))days.push(d.toISOString().slice(0,10).replace(/-/g,''));d.setUTCDate(d.getUTCDate()-1);}
  return days;
