@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {krCloseBudget as guard} from '../kr-close-budget-v17.mjs';
+const rows={robot:{type:'buy',qty:1},reit:{type:'buy',qty:3},tr:{type:'wait',qty:0},sol:{type:'stop',qty:0}},prices={robot:9000,reit:4000};
+assert.equal(guard(rows,prices,21000).estimated,21000);
+assert.equal(guard(rows,prices,21000).rows.robot.type,'buy');
+const over=guard(rows,prices,20999);
+assert.equal(over.overBudget,true);
+assert.equal(over.rows.robot.qty,0);
+assert.equal(over.rows.reit.type,'wait');
+assert.equal(over.rows.sol.type,'stop');
+assert.equal(rows.robot.type,'buy');
+assert.equal(guard(rows,prices,'').budgetConfigured,false);
+assert.equal(guard(rows,prices,'21000').rows.reit.qty,3);
+for(const b of [0,-1,'bad',Infinity])assert.equal(guard(rows,prices,b).rows.robot.type,'wait');
+assert.equal(guard(rows,{robot:9000},21000).rows.reit.type,'wait');
+console.log('PASS daily close budget boundaries');
