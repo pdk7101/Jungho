@@ -27,3 +27,8 @@ export const KR_PLANNED_CLOSURES_2026=Object.freeze({
  '20261231':null,'20270101':null,'20270102':null,'20270103':null
 });
 // Do not promote planned dates to verified sessions without independent confirmation.
+
+// A matching received close is necessary, but never substitutes for the calendar.
+export function confirmKRCloseDate(calendar,quote,symbol){
+ return calendar?.confirmed===true&&/^\\d{8}$/.test(calendar.expected)&&quote?.date===calendar.expected&&quote?.symbol===symbol&&typeof quote.close==='number'&&Number.isFinite(quote.close)&&quote.close>0;
+}
