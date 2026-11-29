@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {analyzeKRHistory} from '../kr-history-analysis-v17.mjs';
+const sessions=[];for(let d=new Date('2026-09-01T00:00:00Z');sessions.length<40;d.setUTCDate(d.getUTCDate()+1))if(![0,6].includes(d.getUTCDay()))sessions.push(d.toISOString().slice(0,10).replaceAll('-',''));
+const symbol='329200',rows=sessions.map((date,i)=>({code:symbol,date,open:100+i,high:101+i,low:99+i,close:100+i,volume:100+i}));
+const args={symbol,rows,expected:sessions.at(-1),sessions,calendarConfirmed:true};
+const x=analyzeKRHistory(args);assert.equal(x.ok,true);assert.equal(x.trend.ma5,137);assert.equal(x.trend.ma20,129.5);assert.equal(x.trend.previousMa20,128.5);assert.equal(x.low20,119);assert.equal(x.high20,140);assert.equal(x.previousVolumeAverage,128.5);assert.equal(x.trend.maRising,true);
+assert.equal(analyzeKRHistory({...args,calendarConfirmed:false}).ok,false);
+assert.equal(analyzeKRHistory({...args,rows:rows.slice(1)}).ok,false);
+assert.equal(analyzeKRHistory({...args,rows:[...rows,{...rows[0],volume:1}]}).ok,false);
+console.log('PASS KR analysis arithmetic and missing/conflicting session gates');
