@@ -234,9 +234,19 @@ export default {async scheduled(event,env,ctx){
 },async fetch(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
- if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
+ if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
  if(!await authorized(request,env))return response(401,{error:'authorization'});
+ if(path==='/quote/kr-dynamic'){
+  if(request.method!=='GET'||new URL(request.url).search)return response(405,{error:'method'});
+  if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED!=='true')return response(503,{error:'dynamic_disabled'});
+  try{
+   const result=await env.DB.prepare('SELECT id,trade_date,close FROM kr_dynamic_close_v17 ORDER BY id LIMIT 100').all();
+   const byId={};
+   for(const q of result.results||[])if(/^KR:(KRX-ETF|KOSPI|KOSDAQ):[0-9A-Z]{6}$/.test(q.id)&&date8(q.trade_date)&&validPositive(q.close))byId[q.id]={id:q.id,date:q.trade_date,close:q.close,currency:'KRW',source:'KRX 공식 일별매매정보'};
+   return response(200,{schema:'kr-dynamic-cache-v17',cachedOnly:true,byId});
+  }catch(_){return response(503,{error:'dynamic_cache_unavailable'});}
+ }
  if(path==='/quote/valuation')return sharedValuation(request,env);
  if(path!=='/sync')return forwardQuote(request,env,path==='/quote/krx'?'krx':path==='/quote/watchlist'?'watchlist':path==='/quote/daily'?'daily':path==='/quote/positions'?'positions':'us');
  if(!['GET','PUT'].includes(request.method))return response(405,{error:'method'});
