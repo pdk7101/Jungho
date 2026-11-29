@@ -49,3 +49,17 @@ export function resolveKRNextSession(now,calendar){
  }
  return {confirmed:false,expected:null,nextSession:null,reason:'다음 공식 거래일 확인 대기'};
 }
+
+export function krHistorySessions(now,calendar){
+ const plan=resolveKRNextSession(now,calendar);
+ if(!plan.confirmed)return {...plan,sessions:[]};
+ const d=new Date(plan.expected.slice(0,4)+'-'+plan.expected.slice(4,6)+'-'+plan.expected.slice(6)+'T00:00:00Z'),sessions=[];
+ for(let i=0;i<100&&sessions.length<40;i++,d.setUTCDate(d.getUTCDate()-1)){
+  const key=d.toISOString().slice(0,10).replaceAll('-','');
+  if(!Object.hasOwn(calendar.sessions,key))break;
+  const s=calendar.sessions[key];if(s===null)continue;
+  if(!Number.isInteger(s?.open)||!Number.isInteger(s?.ready)||s.open<0||s.ready>1439||s.open>=s.ready)break;
+  sessions.unshift(key);
+ }
+ return sessions.length===40?{...plan,sessions}:{confirmed:false,expected:null,nextSession:null,sessions:[],reason:'공식 40거래일 일정 부족'};
+}
