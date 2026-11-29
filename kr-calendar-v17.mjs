@@ -19,3 +19,11 @@ export function resolveKRCalendar(now=new Date(),calendar=null){
  }
  return wait('직전 거래일 확인 실패');
 }
+
+// Published planned closures, not a live exchange-session confirmation.
+// Source: KRX 2026 올빼미공시 안내 (KIND notice 11637), KRX trading rules.
+export const KR_PLANNED_CLOSURES_2026=Object.freeze({
+ '20261225':null,'20261226':null,'20261227':null,
+ '20261231':null,'20270101':null,'20270102':null,'20270103':null
+});
+// Do not promote planned dates to verified sessions without independent confirmation.
