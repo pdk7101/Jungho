@@ -1,3 +1,28 @@
+// Bounded initial history backfill; page 0 is collected by the existing scheduled task.
+function krBackfillPage({counts,completedPages=[],expected}={}){
+ if(typeof expected!=='string'||!/^\d{8}$/.test(expected)||!counts||!Array.isArray(completedPages))return null;
+ const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+ if(symbols.every(s=>Number.isInteger(counts[s])&&counts[s]>=40))return null;
+ return [1,2,3,4].find(p=>!completedPages.includes(p))??null;
+}
+
+
+async function backfillKRHistory(env,expected){
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_history_backfill_v17 (trade_date TEXT NOT NULL,page INTEGER NOT NULL,PRIMARY KEY(trade_date,page))').run();
+ const countsResult=await env.DB.prepare('SELECT symbol,COUNT(*) AS n FROM kr_daily_history_v17 WHERE trade_date<=? AND trade_date>=? GROUP BY symbol').bind(expected,new Date(Date.parse(isoDay(expected))-100*86400000).toISOString().slice(0,10).replaceAll('-','')).all();
+ const counts=Object.fromEntries((countsResult.results||[]).map(r=>[r.symbol,Number(r.n)]));
+ const done=await env.DB.prepare('SELECT page FROM kr_history_backfill_v17 WHERE trade_date=?').bind(expected).all();
+ const page=krBackfillPage({counts,expected,completedPages:(done.results||[]).map(r=>r.page)});
+ if(page===null)return;
+ const res=await forwardQuote(new Request(ORIGIN+'/quote/krx?page='+page),env,'krx');
+ if(!res.ok)return;
+ const body=await res.json();
+ if(body.ok!==true||body.page!==page||body.latestExpected!==expected||!Array.isArray(body.rows))return;
+ const saved=await storeKRHistory(env.DB,body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code),expected);
+ if(saved.accepted>0&&saved.conflicts===0&&Array.isArray(body.errors)&&body.errors.length===0)await env.DB.prepare('INSERT OR IGNORE INTO kr_history_backfill_v17(trade_date,page) VALUES(?,?)').bind(expected,page).run();
+ console.log('KR_HISTORY_BACKFILL',expected,page,saved.accepted,saved.conflicts);
+}
+
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 function validateKRBar(row,expected){
@@ -250,6 +275,7 @@ export default {async scheduled(event,env,ctx){
     const rows=body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code);
     const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
     console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
+    if(env.KR_HISTORY_BACKFILL_AUTHORIZED==='true')await backfillKRHistory(env,body.latestExpected);
    }catch(_){console.log('KR_HISTORY_SCHEDULED_ERROR');}
   }
   const data=krValuation(body,before,now);
