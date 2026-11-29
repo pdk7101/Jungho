@@ -31,3 +31,11 @@ assert.equal(records[symbols[0]].quote.usd,old.usd);
 assert.equal(normalize('T0',{c:10,t:(start+120000)/1000},start),null);
 assert.equal(normalize('T0',{c:0,t:start/1000},start),null);
 console.log('PASS: 100 US symbols, deduplicated queue, shared reservation, closed market, fair rotation, 429 backoff, last good quote');
+
+const small=addHolding({catalog:{},holdings:{}},'toss-us',{market:'US',venue:'US',symbol:'SCHD',name:'SCHD'});
+const expanded=addHolding(small,'toss-us',{market:'US',venue:'US',symbol:'QQQM',name:'QQQM'});
+assert.deepEqual(activeUS(expanded.catalog,expanded.holdings),['QQQM','SCHD']);
+assert.deepEqual(selectBatch(activeUS(expanded.catalog,expanded.holdings),{SCHD:{attemptAt:start}},start),['QQQM']);
+const archived=Object.fromEntries(Object.entries(expanded.holdings).map(([id,h])=>[id,{...h,archived:expanded.catalog[h.instrumentId].symbol==='QQQM'}]));
+assert.deepEqual(activeUS(expanded.catalog,archived),['SCHD']);
+console.log('PASS new US ticker priority and archived exclusion');
