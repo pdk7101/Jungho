@@ -53,3 +53,24 @@ for(const time of ['2026-11-29T22:00:00Z','2026-11-29T23:30:00Z','2026-11-30T09:
 }
 assert.equal(calls,0);
 console.log('PASS five KST collection slots including 08:30 and weekend exclusion');
+
+for(const mode of ['disabled','enabled','db-error']){
+ const historyWrites=[],valuationWrites=[],pending=[];let requests=0;
+ const historyDate='20261127';
+ const db3={prepare(sql){
+  assert.ok(sql.includes('market_valuation')||sql.includes('kr_daily_history_v17'));
+  if(sql.includes('kr_daily_history_v17')&&mode==='db-error')throw Error('mock history DB failure');
+  return {async run(){},bind(...args){return {sql,args,async first(){return null},async run(){valuationWrites.push({sql,args})}}}};
+ },async batch(items){historyWrites.push(...items)}};
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:00:00Z')},{...env,DB:db3,KR_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true',KRX_SERVICE:{async fetch(req){
+  requests++;assert.equal(new URL(req.url).pathname,'/api/krx-history');
+  const bar={id:'reit',code:'329200',date:historyDate,open:4000,high:4100,low:3900,close:4000,volume:1000};
+  return Response.json({ok:true,page:0,latestExpected:historyDate,rows:[bar,bar,{...bar,id:'robot'},{...bar,date:'20261128'}]});
+ }}},{waitUntil(p){pending.push(p)}});
+ await Promise.all(pending);
+ assert.equal(requests,1);
+ assert.equal(historyWrites.length,mode==='enabled'?1:0);
+ if(mode==='enabled')assert.deepEqual(historyWrites[0].args,['329200',historyDate,4000,4100,3900,4000,1000]);
+ assert.ok(valuationWrites.some(x=>x.sql.includes('INSERT INTO market_valuation')));
+}
+console.log('PASS scheduled history opt-in, one upstream call, isolated writes and failure containment');
