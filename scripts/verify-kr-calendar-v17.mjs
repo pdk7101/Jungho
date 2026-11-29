@@ -30,3 +30,12 @@ assert.equal(next(new Date('2026-11-19T00:30:00Z'),special).nextSession,'2026111
 assert.equal(next(new Date('2026-11-19T07:45:00Z'),special).confirmed,false);
 assert.equal(next(new Date('2026-11-19T08:30:00Z'),special).nextSession,'20261120');
 console.log('PASS next session explicit coverage and special hours');
+
+import {krHistorySessions} from '../kr-calendar-v17.mjs';
+const full={verified:true,source:'synthetic only',sessions:{}};
+for(let i=0;i<90;i++){const d=new Date(Date.UTC(2026,8,1+i));full.sessions[d.toISOString().slice(0,10).replaceAll('-','')]=[0,6].includes(d.getUTCDay())?null:{open:540,ready:990};}
+const at=new Date('2026-11-27T08:00:00Z');
+full.sessions['20261130']={open:540,ready:990};
+const h=krHistorySessions(at,full);assert.equal(h.sessions.length,40);assert.equal(h.sessions.at(-1),'20261127');assert.equal(h.nextSession,'20261130');
+delete full.sessions['20261120'];assert.equal(krHistorySessions(at,full).confirmed,false);
+assert.equal(krHistorySessions(at,null).confirmed,false);
