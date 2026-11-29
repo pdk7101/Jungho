@@ -21,6 +21,8 @@ jobs:
         run: node scripts/verify-kr-close-file-preview-v17.mjs
       - name: Shared Toss Korean quote plan (synthetic)
         run: node scripts/verify-toss-kr-quote-plan-v17.mjs
+      - name: Korean decision safety tests
+        run: node scripts/verify-kr-decision-v17.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
