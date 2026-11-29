@@ -36,3 +36,13 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs"/);
 assert.match(read('.github/workflows/pages.yml'),/dashboard-unified-v17\.mjs/);
 console.log('PASS: confirmed shared records, common KRX prices, integrated valuation, unknown data, duplicate venue protection and no dividend double count');
+
+import {confirmedKRSettings} from '../dashboard-unified-v17.mjs';
+const rules={capMode:'ma',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''};
+const order={robotDaily:1,spaceDaily:1,solDaily:1,reitDaily:1,sofrWeekly:1,solMode:'standby',trQty:1};
+function fixture(a=rules,p=order){const data={'isa-rules':JSON.stringify(a),'isa-unattended-order-plan-v1':JSON.stringify(p)};const m=new Map(Object.entries(data));m.set('isa-portfolio-sync-config-v1',JSON.stringify({url:sync}));m.set('isa-portfolio-sync-base-v1',JSON.stringify({url:sync,revision:3,data}));return m;}
+const m=fixture(),s={getItem:k=>m.get(k)??null};
+assert.equal(confirmedKRSettings(s).settings.robotCap,9500);
+m.set('isa-rules',JSON.stringify({...rules,robotCap:9600}));assert.equal(confirmedKRSettings(s),null);
+for(const [a,p] of [[{...rules,capMode:'bad'},order],[{...rules,dailyBudget:-1},order],[{...rules,trBase:null},order],[rules,{...order,trQty:0}],[rules,{...order,reitDaily:3}],[rules,{...order,solMode:'exclusive'}]]){const f=fixture(a,p);assert.equal(confirmedKRSettings({getItem:k=>f.get(k)??null}),null);}
+console.log('PASS synchronized ISA settings mismatch and unsupported quantity gates');
