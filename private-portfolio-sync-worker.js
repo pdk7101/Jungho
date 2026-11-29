@@ -39,6 +39,21 @@ async function fetchDynamicKR(env,plan){
  if(p?.schema!=='krx-dynamic-close-v17'||p.realTime!==false||!date8(p.asOfCandidate)||!p.byId)throw Error('dynamic_response_unconfirmed');
  return p;
 }
+// Separate cache: only validated requested instruments, monotonic source dates.
+async function storeDynamicKR(env,plan,p,now=Date.now()){
+ if(!env.DB||p?.schema!=='krx-dynamic-close-v17'||p.realTime!==false||!date8(p.asOfCandidate))throw Error('dynamic_cache_unconfirmed');
+ const rows=[];
+ for(const i of plan.instruments){
+  const id='KR:'+i.venue+':'+i.symbol,q=p.byId?.[id];
+  if(q?.id!==id||q.symbol!==i.symbol||q.venue!==i.venue||q.currency!=='KRW'||q.source!=='KRX 공식 일별매매정보'||!date8(q.date)||q.date>p.asOfCandidate||typeof q.close!=='number'||!Number.isFinite(q.close)||q.close<=0)continue;
+  const day=Date.parse(q.date.slice(0,4)+'-'+q.date.slice(4,6)+'-'+q.date.slice(6,8)+'T00:00:00+09:00');
+  if(!Number.isFinite(day)||day>now||now-day>14*86400000)continue;
+  rows.push({id,date:q.date,close:q.close});
+ }
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_dynamic_close_v17 (id TEXT PRIMARY KEY, trade_date TEXT NOT NULL, close REAL NOT NULL, updated_at TEXT NOT NULL)').run();
+ for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
+ return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
+}
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
 async function forwardQuote(request,env,kind){
  if(request.method!=='GET')return response(405,{error:'method'});
