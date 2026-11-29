@@ -173,7 +173,11 @@ export default {async scheduled(event,env,ctx){
   const req=new Request(ORIGIN+'/quote/krx?page=0');
   const res=await forwardQuote(req,env,'krx');
   if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
-  const data=krValuation(await res.json(),before,now);
+  const body=await res.json();
+  const data=krValuation(body,before,now);
+  const expected=body.latestExpected;
+  const fresh=new Set([... (Array.isArray(body.rows)?body.rows:[]),...(Array.isArray(body.extraQuotes)?body.extraQuotes:[])].filter(q=>body.ok===true&&body.page===0&&date8(expected)&&q&&q.date===expected&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validPositive(q.close)&&within(isoDay(q.date),14*86400000,now)).map(q=>q.id));
+  console.log('KR_SCHEDULED_DATE_CHECK',date8(expected)?expected:'unknown',fresh.size,Object.keys(KR_CODES).length);
   await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('kr',slot,JSON.stringify(data),new Date(now).toISOString()).run();
   console.log('KR_SCHEDULED_FETCH',res.status,Object.keys(data).length);
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
