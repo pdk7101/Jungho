@@ -3,7 +3,7 @@
  * This static page NEVER authenticates with brokers, places, pauses or cancels orders. */
 (function(){
 'use strict';
-const READ_ONLY=document.documentElement?.dataset?.v17Readonly==='true';
+const READ_ONLY=typeof document!=='undefined'&&document.documentElement?.dataset?.v17Readonly==='true';
 const PLAN='isa-unattended-order-plan-v1',STATE='isa-unattended-order-status-v1';
 const DEFAULT={monthlyMax:1000000,tradingDays:21,conyCashDaily:15000,conyCashDays:10,
  reitDaily:1,robotDaily:1,spaceDaily:1,sofrWeekly:1,solDaily:1,trQty:1,
