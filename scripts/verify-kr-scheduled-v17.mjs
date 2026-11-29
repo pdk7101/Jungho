@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+const source=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+let calls=0;
+const env={DB:{prepare(){calls++;throw Error('unexpected DB access')}},KRX_QUOTE_URL:'https://example.test.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40)};
+const ctx={waitUntil(){throw Error('unexpected scheduling')}};
+await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:00:00Z')},env,ctx);
+await worker.scheduled({scheduledTime:Date.parse('2026-11-29T09:00:00Z')},{...env,KR_SCHEDULED_AUTHORIZED:'true'},ctx);
+await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:01:00Z')},{...env,KR_SCHEDULED_AUTHORIZED:'true'},ctx);
+assert.equal(calls,0);
+console.log('PASS Korean scheduled refresh negative gates');
