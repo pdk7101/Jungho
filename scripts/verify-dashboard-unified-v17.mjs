@@ -54,3 +54,13 @@ assert.match(krHistoryStatus(cache),/리츠 1\/40 이상 필요 · 최근 202611
 assert.match(krHistoryStatus(cache),/SOL 0\/40 이상 필요 · 최근 없음/);
 assert.match(krHistoryStatus(cache),/거래일 미검증/);
 console.log('PASS Korean history display missing cache, duplicate and invalid rows');
+
+import {monthlyFunding} from '../monthly-funding-v17.mjs';
+const funding={limit:1000000,contributed:650000,planned:300000,confirmed:true};
+assert.equal(monthlyFunding(funding).status,'within');
+assert.equal(monthlyFunding(funding).projected,950000);
+assert.equal(monthlyFunding(funding).remaining,350000);
+assert.equal(monthlyFunding({...funding,planned:350000}).status,'within');
+assert.equal(monthlyFunding({...funding,planned:350001}).status,'stop');
+for(const patch of [{confirmed:false},{contributed:null},{planned:-1},{limit:0},{planned:NaN},{contributed:'650000'},{limit:Number.MAX_SAFE_INTEGER,contributed:Number.MAX_SAFE_INTEGER,planned:1}])assert.equal(monthlyFunding({...funding,...patch}).status,'wait');
+console.log('PASS monthly funding limit, exact boundary and unknown input safety');
