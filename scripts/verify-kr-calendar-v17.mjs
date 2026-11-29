@@ -17,3 +17,16 @@ assert.equal(check(verified,{...q,close:0},'329200'),false);
 assert.equal(check(verified,null,'329200'),false);
 assert.equal(check(resolve(new Date(),null),q,'329200'),false);
 console.log('PASS KR close date matching');
+
+import {resolveKRNextSession as next} from '../kr-calendar-v17.mjs';
+const before=new Date('2026-12-27T22:00:00Z');
+assert.equal(next(before,c).nextSession,'20261228');
+assert.equal(next(before,c).expected,'20261224');
+assert.equal(next(new Date('2026-12-28T01:00:00Z'),c).confirmed,false);
+assert.equal(next(new Date('2026-12-28T08:00:00Z'),c).confirmed,false);
+assert.equal(next(before,null).confirmed,false);
+const special={verified:true,source:'synthetic special session',sessions:{20261118:{open:540,ready:990},20261119:{open:600,ready:1050},20261120:{open:540,ready:990}}};
+assert.equal(next(new Date('2026-11-19T00:30:00Z'),special).nextSession,'20261119');
+assert.equal(next(new Date('2026-11-19T07:45:00Z'),special).confirmed,false);
+assert.equal(next(new Date('2026-11-19T08:30:00Z'),special).nextSession,'20261120');
+console.log('PASS next session explicit coverage and special hours');
