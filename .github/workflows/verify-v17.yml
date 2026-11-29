@@ -22,7 +22,7 @@ jobs:
       - name: Shared Toss Korean quote plan (synthetic)
         run: node scripts/verify-toss-kr-quote-plan-v17.mjs
       - name: Korean decision safety tests
-        run: node scripts/verify-kr-decision-v17.mjs && node scripts/verify-kr-scheduled-v17.mjs && node scripts/verify-kr-history-analysis-v17.mjs && node scripts/verify-kr-history-backfill-v17.mjs && node scripts/verify-kr-history-store-v17.mjs && node scripts/verify-kr-tr-watch-v17.mjs && node scripts/verify-kr-pair-engine-v17.mjs && node scripts/verify-kr-cap-engine-v17.mjs && node scripts/verify-order-readonly-v17.mjs && node scripts/verify-kr-calendar-v17.mjs && node scripts/verify-kr-scheduled-plan-v17.mjs && node scripts/verify-kr-merge-v17.mjs
+        run: node scripts/verify-kr-close-entry-v17.mjs && node scripts/verify-kr-decision-v17.mjs && node scripts/verify-kr-scheduled-v17.mjs && node scripts/verify-kr-history-analysis-v17.mjs && node scripts/verify-kr-history-backfill-v17.mjs && node scripts/verify-kr-history-store-v17.mjs && node scripts/verify-kr-tr-watch-v17.mjs && node scripts/verify-kr-pair-engine-v17.mjs && node scripts/verify-kr-cap-engine-v17.mjs && node scripts/verify-order-readonly-v17.mjs && node scripts/verify-kr-calendar-v17.mjs && node scripts/verify-kr-scheduled-plan-v17.mjs && node scripts/verify-kr-merge-v17.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
