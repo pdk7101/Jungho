@@ -27,6 +27,18 @@ function quoteConfig(env,kind){
   return {url:u.origin,token,service:kind==='krx'?env.KRX_SERVICE:env.US_SERVICE};
  }catch(_){return null;}
 }
+// Server-only dynamic collection; no browser token or portfolio mutation.
+async function fetchDynamicKR(env,plan){
+ if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED!=='true')throw Error('dynamic_disabled');
+ const cfg=quoteConfig(env,'krx');
+ if(!cfg?.service?.fetch)throw Error('krx_service_required');
+ if(!Array.isArray(plan?.instruments)||plan.instruments.length<1||plan.instruments.length>100)throw Error('invalid_plan');
+ const res=await cfg.service.fetch(new Request(cfg.url+'/api/krx-dynamic-close',{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(plan)}));
+ if(!res.ok)throw Error('dynamic_http_'+res.status);
+ const p=await res.json();
+ if(p?.schema!=='krx-dynamic-close-v17'||p.realTime!==false||!date8(p.asOfCandidate)||!p.byId)throw Error('dynamic_response_unconfirmed');
+ return p;
+}
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
 async function forwardQuote(request,env,kind){
  if(request.method!=='GET')return response(405,{error:'method'});
