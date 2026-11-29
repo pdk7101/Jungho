@@ -18,12 +18,5 @@ export function krDecision({account,symbol,quote,basis,expected,confirmed=false,
  if(!basis||!Number.isFinite(basis.qty)||basis.qty<0||basis.qty>0&&!pos(basis.avgKRW))return wait('보유 기록 확인 대기');
  if(account==='toss-kr')return basis.qty>0&&quote.close>=basis.avgKRW?{label:'매도 검토',reason:'평단 도달 · 수수료 및 실제 체결가 확인'}:wait('본전 회복 대기');
  if(account!=='kiwoom-isa')return wait('계좌 기준 미확인');
- const buy=reason=>({label:'매수 검토',reason});
- const cap={'469070':9500,'0131V0':9700}[symbol];
- if(cap)return quote.close<=cap?buy('상한 이하 1주 적립 검토'):{label:'중지',reason:'매수 상한 '+cap+'원 초과'};
- if(symbol==='329200')return buy('3주 적립 검토 · 예산 확인');
- if(symbol==='455030')return buy('지속 적립 검토 · 예산 확인');
- if(symbol==='0167B0')return substitute?buy('대체 1주 적립 검토'):wait('대체 적립 조건 대기');
- if(symbol==='278530')return pos(trTarget)&&quote.close<=trTarget?buy('설정 감시가격 도달'):wait('감시가격 또는 하락 조건 확인 대기');
- return wait('신규 종목 투자 기준 확인 대기');
+ return wait('기존 ISA 투자 기준 통합 검증 대기');
 }
