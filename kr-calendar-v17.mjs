@@ -32,3 +32,20 @@ export const KR_PLANNED_CLOSURES_2026=Object.freeze({
 export function confirmKRCloseDate(calendar,quote,symbol){
  return calendar?.confirmed===true&&/^\d{8}$/.test(calendar.expected)&&quote?.date===calendar.expected&&quote?.symbol===symbol&&typeof quote.close==='number'&&Number.isFinite(quote.close)&&quote.close>0;
 }
+
+// Explicit verified coverage only: never infer a missing day to be a holiday.
+export function resolveKRNextSession(now,calendar){
+ const base=resolveKRCalendar(now,calendar);
+ if(!base.confirmed)return {...base,nextSession:null};
+ const d=new Date(base.expected.slice(0,4)+'-'+base.expected.slice(4,6)+'-'+base.expected.slice(6)+'T00:00:00Z');
+ for(let i=0;i<15;i++){
+  d.setUTCDate(d.getUTCDate()+1);
+  const key=d.toISOString().slice(0,10).replaceAll('-','');
+  if(!Object.hasOwn(calendar.sessions,key))break;
+  const s=calendar.sessions[key];
+  if(s===null)continue;
+  if(!Number.isInteger(s?.open)||!Number.isInteger(s?.ready)||s.open<0||s.ready>1439||s.open>=s.ready)break;
+  return {...base,nextSession:key};
+ }
+ return {confirmed:false,expected:null,nextSession:null,reason:'다음 공식 거래일 확인 대기'};
+}
