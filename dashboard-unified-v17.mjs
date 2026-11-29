@@ -10,12 +10,25 @@ import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
 import {krUnifiedClosePlan} from './kr-unified-close-plan-v17.mjs';
 import {krDecision} from './kr-decision-v17.mjs';
 const TARGET='https://jungho-v17.pdk7101.workers.dev';
-const basisKeys=['isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
+const basisKeys=['isa-rules','isa-unattended-order-plan-v1','isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
 const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토스 미국',all:'전체'};
 const krIds={tsofr:'sofr',treit:'reit',ttr:'tr',tspace:'space',trobot:'robot'};
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const day=(now)=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).map(p=>[p.type,p.value]));return x.year+x.month+x.day;};
 export {confirmedLegacy};
+export function confirmedKRSettings(storage){
+ try{
+  const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1'));
+  const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',keys=['isa-rules','isa-unattended-order-plan-v1'];
+  if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(b.revision)||b.revision<1||!keys.every(k=>typeof b.data?.[k]==='string'&&storage.getItem(k)===b.data[k]))return null;
+  const settings=JSON.parse(b.data[keys[0]]),plan=JSON.parse(b.data[keys[1]]);
+  const pos=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>0;
+  if(!['ma','manual','both'].includes(settings?.capMode)||!['robotCap','spaceCap','solCap','trBase'].every(k=>pos(settings[k]))||!Object.hasOwn(settings,'dailyBudget')||!(settings.dailyBudget===''||pos(settings.dailyBudget))||!pos(plan?.trQty)||!Number.isSafeInteger(Number(plan.trQty)))return null;
+  if(!['robotDaily','spaceDaily','solDaily','reitDaily','sofrWeekly'].every(k=>Number(plan[k])===1)||plan.solMode!=='standby')return null;
+  return {revision:b.revision,settings,trQty:Number(plan.trQty)};
+ }catch(_){return null;}
+}
+
 export function commonKR(common,now=Date.now()){
  const byId={},today=day(now);let asOfCandidate=null;
  const clock=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
@@ -97,8 +110,9 @@ export function mountUnified(doc,win){
    isaBasis[i.symbol]=legacyKR?.basis?.[h.id];
    isaQuotes[i.symbol]=kr.byId[i.id];
   }
-  // Calendar and synchronized settings adapters are not yet authorized.
-  const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settingsConfirmed:false});
+  // Calendar remains unverified; synchronized settings must match the saved revision.
+  const configKR=confirmedKRSettings(win.localStorage);
+  const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
