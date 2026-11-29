@@ -160,7 +160,24 @@ async function sharedValuation(request,env){
   return response(200,{version:1,kr:kr.data,us:us.data,krCheckedAt:kr.checkedAt,usCheckedAt:us.checkedAt});
  }catch(_){return response(503,{error:'공통 평가가격 조회 실패'});}
 }
-export default {async fetch(request,env){
+// Explicit opt-in: scheduled refresh uses only market valuation storage.
+export default {async scheduled(event,env,ctx){
+ if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
+ if(['Sat','Sun'].includes(p.weekday)||!['07','18','20','22'].includes(p.hour)||p.minute!=='00')return;
+ ctx.waitUntil((async()=>{
+  const now=Date.now(),slot=Math.floor(now/(30*60000));
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS market_valuation (id TEXT PRIMARY KEY, slot INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
+  const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first();
+  let before={};try{before=JSON.parse(old?.payload||'{}')}catch(_){}
+  const req=new Request(ORIGIN+'/quote/krx?page=0');
+  const res=await forwardQuote(req,env,'krx');
+  if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
+  const data=krValuation(await res.json(),before,now);
+  await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('kr',slot,JSON.stringify(data),new Date(now).toISOString()).run();
+  console.log('KR_SCHEDULED_FETCH',res.status,Object.keys(data).length);
+ })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
+},async fetch(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
  if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
