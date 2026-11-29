@@ -46,3 +46,10 @@ const dynamicWrite=writes.find(x=>x.sql.includes('INSERT INTO kr_dynamic_close_v
 assert.ok(dynamicWrite);assert.deepEqual(dynamicWrite.args.slice(0,3),[iid,date,4000]);
 assert.ok(writes.some(x=>x.sql.includes('INSERT INTO market_valuation')));
 console.log('PASS dynamic scheduled collection and isolated cache write');
+
+for(const time of ['2026-11-29T23:29:00Z','2026-11-29T23:31:00Z','2026-11-28T23:30:00Z'])await worker.scheduled({scheduledTime:Date.parse(time)},{...env,KR_SCHEDULED_AUTHORIZED:'true'},ctx);
+for(const time of ['2026-11-29T22:00:00Z','2026-11-29T23:30:00Z','2026-11-30T09:00:00Z','2026-11-30T11:00:00Z','2026-11-30T13:00:00Z']){
+ let task;await worker.scheduled({scheduledTime:Date.parse(time)},{...env,DB:db,KR_SCHEDULED_AUTHORIZED:'true',KRX_SERVICE:{async fetch(){return Response.json({ok:true,page:0,latestExpected:date,rows:[{id:'reit',code:'329200',date,close:4000}]})}}},{waitUntil(p){task=p}});assert.ok(task,time);await task;
+}
+assert.equal(calls,0);
+console.log('PASS five KST collection slots including 08:30 and weekend exclusion');
