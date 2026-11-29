@@ -288,9 +288,21 @@ export default {async scheduled(event,env,ctx){
 },async fetch(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
- if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
+ if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/kr-history','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
  if(!await authorized(request,env))return response(401,{error:'authorization'});
+ if(path==='/quote/kr-history'){
+  if(request.method!=='GET'||new URL(request.url).search)return response(405,{error:'method'});
+  if(env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true')return response(503,{error:'history_disabled'});
+  try{
+   const bySymbol={};
+   for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+    const result=await env.DB.prepare('SELECT trade_date AS date,open,high,low,close,volume FROM kr_daily_history_v17 WHERE symbol=? ORDER BY trade_date DESC LIMIT 60').bind(symbol).all();
+    bySymbol[symbol]=(result.results||[]).map(q=>({...q,code:symbol})).reverse();
+   }
+   return response(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol});
+  }catch(_){return response(503,{error:'history_cache_unavailable'});}
+ }
  if(path==='/quote/kr-dynamic'){
   if(request.method!=='GET'||new URL(request.url).search)return response(405,{error:'method'});
   if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED!=='true')return response(503,{error:'dynamic_disabled'});
