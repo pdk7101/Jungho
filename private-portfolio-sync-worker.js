@@ -54,6 +54,20 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
  for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
  return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
 }
+function krScheduledPlan(payload){
+ if(payload?.schema!=='watchlist-v17'||!payload.catalog||!payload.holdings||Object.keys(payload.catalog).length>100||Object.keys(payload.holdings).length>300)throw Error('registry_unconfirmed');
+ const seen=new Map();
+ for(const [id,h] of Object.entries(payload.holdings)){
+  if(h.archived===true)continue;
+  const i=payload.catalog[h.instrumentId];
+  if(!i||h.archived!==false)throw Error('holding_unconfirmed');
+  if(i.market!=='KR')continue;
+  if(!['KRX-ETF','KOSPI','KOSDAQ'].includes(i.venue)||!/^[0-9A-Z]{6}$/.test(i.symbol)||h.instrumentId!=='KR:'+i.venue+':'+i.symbol||!['kiwoom-isa','toss-kr'].some(a=>id===a+'|'+h.instrumentId))throw Error('kr_identity_unconfirmed');
+  seen.set(h.instrumentId,{venue:i.venue,symbol:i.symbol});
+ }
+ return {instruments:[...seen.values()]};
+}
+
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
 async function forwardQuote(request,env,kind){
  if(request.method!=='GET')return response(405,{error:'method'});
@@ -192,6 +206,15 @@ export default {async scheduled(event,env,ctx){
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
  if(['Sat','Sun'].includes(p.weekday)||!['07','18','20','22'].includes(p.hour)||p.minute!=='00')return;
+ if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
+  const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
+  if(!registry.ok)throw Error('registry_http_'+registry.status);
+  const plan=krScheduledPlan(await registry.json());
+  if(!plan.instruments.length)return;
+  const result=await fetchDynamicKR(env,plan);
+  const saved=await storeDynamicKR(env,plan,result);
+  console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
+ })().catch(()=>console.log('KR_DYNAMIC_SCHEDULED_ERROR')));
  ctx.waitUntil((async()=>{
   const now=Date.now(),slot=Math.floor(now/(30*60000));
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS market_valuation (id TEXT PRIMARY KEY, slot INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
