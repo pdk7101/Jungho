@@ -4,7 +4,7 @@ const calendar={verified:true,source:'synthetic test only',sessions:{}},dates=[]
 for(let i=0;i<91;i++){const d=new Date(Date.UTC(2026,8,1+i)),key=d.toISOString().slice(0,10).replaceAll('-','');calendar.sessions[key]=[0,6].includes(d.getUTCDay())?null:{open:540,ready:990};if(calendar.sessions[key]&&key<='20261127')dates.push(key);}
 const history={},quotes={},basis={};
 for(const symbol of ['469070','0131V0','0167B0','329200','455030','278530']){
- history[symbol]=dates.slice(-40).map((date,i)=>({code:symbol,date,open:9000,high:10000,low:8500,close:9000,volume:100}));
+ history[symbol]=dates.slice(-40).map((date,i)=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
  quotes[symbol]={symbol,date:'20261127',close:9000};basis[symbol]={qty:1,avgKRW:9500};
 }
 const base={now:new Date('2026-11-29T11:00:00Z'),calendar,history,quotes,basis,settings:{capMode:'manual',robotCap:9500,spaceCap:9500,solCap:9500,trBase:10000,dailyBudget:40000},settingsConfirmed:true,trQty:1};
