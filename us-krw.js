@@ -708,6 +708,6 @@ function mount(){
  window.addEventListener('isa-personal-us-quote-refreshed',()=>render());
  render();
 }
-if(document.documentElement.dataset.v17Readonly==='true')window.ISA_US_KRW={netDividend};
+if(document.documentElement?.dataset?.v17Readonly==='true')window.ISA_US_KRW={netDividend};
 else mount();
 })();
