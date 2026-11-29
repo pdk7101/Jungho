@@ -361,7 +361,7 @@ async function collectDaily({symbols,store,fetchDaily,now=Date.now()}){
  if(!expected||session(now).open)return {attempted:0,status:'closed-or-unknown'};
  await store.init();
  const records=await store.load();
- const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready')&&
+ const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===2)&&
   (records[s]?.expected!==expected||records[s].attempts<2&&now-records[s].attempted_at>=30*60000))
   .sort((a,b)=>(records[a]?.attempted_at||0)-(records[b]?.attempted_at||0)||a.localeCompare(b)).slice(0,3);
  if(!batch.length||!await store.claim(now))return {attempted:0,status:'cached-or-limited'};
