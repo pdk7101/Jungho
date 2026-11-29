@@ -59,6 +59,19 @@ jobs:
           cp index.html insights.js live-prices.js private-krx-client.js personal-us-live.js us-dashboard.js us-krw.js us-signals.js unattended-orders.js portfolio-import.js intraday-signals.js portfolio-totals.js personal-toss-client.js account-summary.js kr-dividends.js portfolio-sync.js quotes.json intraday-quotes.json metrics.json us-quotes.json site/
           cp data/metric-history.json site/metric-history.json
           node scripts/stamp-assets.js site/index.html
+      - name: Prepare isolated read-only v17 preview
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/v17-preview" 357434aae8e064c446e9950d7afa276f328ba409 || {
+            git fetch origin architecture-v17
+            git worktree add --detach "$RUNNER_TEMP/v17-preview" 357434aae8e064c446e9950d7afa276f328ba409
+          }
+          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=357434aae8e064c446e9950d7afa276f328ba409 node scripts/build-v17-validation-bundle.mjs)
+          mkdir -p site/v17-test
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"*.mjs site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/us-signals.js" site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
+          cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
+          cp site/us-quotes.json site/v17-test/us-quotes.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
