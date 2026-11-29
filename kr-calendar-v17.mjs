@@ -1,0 +1,21 @@
+// Calendar data must be independently verified before activation.
+// No inferred holidays or extrapolation beyond verified coverage.
+export function resolveKRCalendar(now=new Date(),calendar=null){
+ const wait=reason=>({confirmed:false,expected:null,reason});
+ if(!calendar||calendar.verified!==true||typeof calendar.source!=='string'||!calendar.source.trim()||!calendar.sessions)return wait('공식 거래일 자료 미확인');
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]));
+ const d=new Date(p.year+'-'+p.month+'-'+p.day+'T00:00:00Z'),minute=Number(p.hour)*60+Number(p.minute);
+ const key=()=>d.toISOString().slice(0,10).replaceAll('-','');
+ for(let n=0;n<15;n++){
+  const date=key();
+  if(!Object.hasOwn(calendar.sessions,date))return wait('공식 일정 범위 밖');
+  const session=calendar.sessions[date];
+  if(session!==null){
+   if(!Number.isInteger(session?.open)||!Number.isInteger(session?.ready)||session.open<0||session.ready>1439||session.open>=session.ready)return wait('거래시간 자료 오류');
+   if(n===0&&minute>=session.open&&minute<session.ready)return wait('장중 또는 확정 종가 대기');
+   if(n>0||minute>=session.ready)return {confirmed:true,expected:date,reason:'공식 거래일 확인'};
+  }
+  d.setUTCDate(d.getUTCDate()-1);
+ }
+ return wait('직전 거래일 확인 실패');
+}
