@@ -30,5 +30,5 @@ export const KR_PLANNED_CLOSURES_2026=Object.freeze({
 
 // A matching received close is necessary, but never substitutes for the calendar.
 export function confirmKRCloseDate(calendar,quote,symbol){
- return calendar?.confirmed===true&&/^\\d{8}$/.test(calendar.expected)&&quote?.date===calendar.expected&&quote?.symbol===symbol&&typeof quote.close==='number'&&Number.isFinite(quote.close)&&quote.close>0;
+ return calendar?.confirmed===true&&/^\d{8}$/.test(calendar.expected)&&quote?.date===calendar.expected&&quote?.symbol===symbol&&typeof quote.close==='number'&&Number.isFinite(quote.close)&&quote.close>0;
 }
