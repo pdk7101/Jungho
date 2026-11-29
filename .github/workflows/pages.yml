@@ -61,11 +61,11 @@ jobs:
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
         run: |
-          git worktree add --detach "$RUNNER_TEMP/v17-preview" e05153cbac9792add1dd54dd82d955d30471cf30 || {
+          git worktree add --detach "$RUNNER_TEMP/v17-preview" 3a552ea12ac4562c3b2a1f25a06174de83bb138d || {
             git fetch origin architecture-v17
-            git worktree add --detach "$RUNNER_TEMP/v17-preview" e05153cbac9792add1dd54dd82d955d30471cf30
+            git worktree add --detach "$RUNNER_TEMP/v17-preview" 3a552ea12ac4562c3b2a1f25a06174de83bb138d
           }
-          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=e05153cbac9792add1dd54dd82d955d30471cf30 node scripts/build-v17-validation-bundle.mjs)
+          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=3a552ea12ac4562c3b2a1f25a06174de83bb138d node scripts/build-v17-validation-bundle.mjs)
           mkdir -p site/v17-test
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"*.mjs site/v17-test/
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/us-signals.js" site/v17-test/
