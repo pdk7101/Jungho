@@ -61,14 +61,15 @@ jobs:
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
         run: |
-          git worktree add --detach "$RUNNER_TEMP/v17-preview" cb8546ab315047f89404aed5842f1ee4c396a70d || {
+          git worktree add --detach "$RUNNER_TEMP/v17-preview" df09ce0095a7a3e009cb7b9b81da839031cbf99e || {
             git fetch origin architecture-v17
-            git worktree add --detach "$RUNNER_TEMP/v17-preview" cb8546ab315047f89404aed5842f1ee4c396a70d
+            git worktree add --detach "$RUNNER_TEMP/v17-preview" df09ce0095a7a3e009cb7b9b81da839031cbf99e
           }
-          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=cb8546ab315047f89404aed5842f1ee4c396a70d node scripts/build-v17-validation-bundle.mjs)
+          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=df09ce0095a7a3e009cb7b9b81da839031cbf99e node scripts/build-v17-validation-bundle.mjs)
           mkdir -p site/v17-test
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"*.mjs site/v17-test/
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/us-signals.js" site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"{us-krw,kr-dividends,account-summary}.js site/v17-test/
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
           cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
           cp site/us-quotes.json site/v17-test/us-quotes.json
