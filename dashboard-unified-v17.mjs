@@ -29,6 +29,20 @@ export function commonKR(common,now=Date.now()){
  }
  return {byId,asOfCandidate};
 }
+export function mergeKR(base,dynamic,now=Date.now()){
+ const byId={...base.byId},today=day(now);
+ const clock=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+ if(dynamic?.schema==='kr-dynamic-cache-v17'&&dynamic.cachedOnly===true)for(const [id,q] of Object.entries(dynamic.byId||{})){
+  const m=/^KR:(KRX-ETF|KOSPI|KOSDAQ):([0-9A-Z]{6})$/.exec(id);
+  if(!m||q?.id!==id||q.currency!=='KRW'||q.source!=='KRX 공식 일별매매정보'||!positive(q.close)||!/^\d{8}$/.test(q.date)||q.date>today||q.date===today&&Number(clock.hour)*60+Number(clock.minute)<990)continue;
+  const stamp=Date.parse(q.date.slice(0,4)+'-'+q.date.slice(4,6)+'-'+q.date.slice(6,8)+'T00:00:00+09:00');
+  if(!Number.isFinite(stamp)||now-stamp>14*86400000||stamp>now)continue;
+  const old=byId[id];
+  if(old?.date===q.date&&old.close!==q.close){delete byId[id];continue;}
+  if(!old||q.date>old.date)byId[id]={...q,venue:m[1],symbol:m[2]};
+ }
+ return {byId,asOfCandidate:Object.values(byId).map(q=>q.date).sort().at(-1)||null};
+}
 export function unifiedReference(model,{legacy,records,registryConfirmed=false,positionConfirmed=false,inputs={}}={}){
  const seen=new Set();let ambiguous=false;
  for(const h of Object.values(model.state.holdings)){
@@ -43,7 +57,7 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 export function mountUnified(doc,win){
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
- let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
+ let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
  const render=()=>{
   root.replaceChildren();
@@ -52,7 +66,7 @@ export function mountUnified(doc,win){
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:records||{},registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
   if(!model)return;
-  const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx}});
+  const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx}});
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');
@@ -73,7 +87,7 @@ export function mountUnified(doc,win){
     root.append(line);
    }
   }
-  const kr=commonKR(common),calendar=resolveKRCalendar(new Date(),null),expectedKR=calendar.expected,legacyKR=confirmedLegacy(win.localStorage);
+  const kr=mergeKR(commonKR(common),dynamic),calendar=resolveKRCalendar(new Date(),null),expectedKR=calendar.expected,legacyKR=confirmedLegacy(win.localStorage);
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id],expected:expectedKR,confirmed:registryConfirmed&&!result.ambiguous&&!!legacyKR,calendarConfirmed:calendar.confirmed});
@@ -103,10 +117,11 @@ export function mountUnified(doc,win){
    const reader=sharedRegistryRead(win.localStorage);if(!reader)throw Error('sync_required');
    const client=watchClient({url:TARGET,sharedRead:reader});
    const next=await client.load();if(start!==epoch)throw Error('changed');model=next;
-   const results=await Promise.allSettled([loadPublishedReference(),client.quotes(),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation')]);
+   const results=await Promise.allSettled([loadPublishedReference(),client.quotes(),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic')]);
    if(start!==epoch)throw Error('changed');registryConfirmed=true;
    reference=results[0].status==='fulfilled'?results[0].value:null;live=results[1].status==='fulfilled'?results[1].value:null;daily=results[2].status==='fulfilled'?results[2].value:null;
    common=results[4]?.status==='fulfilled'?results[4].value:null;
+   dynamic=results[5]?.status==='fulfilled'?results[5].value:null;
    records=results[3].status==='fulfilled'&&results[3].value!==null?Object.fromEntries(Object.entries(results[3].value).map(([id,r])=>[id,r.data])):{};
    positionConfirmed=model.added.length===0||results[3].status==='fulfilled'&&results[3].value!==null;
    $('v17-unified-auth-settings').hidden=positionConfirmed;
