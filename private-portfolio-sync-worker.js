@@ -205,7 +205,7 @@ async function sharedValuation(request,env){
 export default {async scheduled(event,env,ctx){
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
- if(['Sat','Sun'].includes(p.weekday)||!['07','18','20','22'].includes(p.hour)||p.minute!=='00')return;
+ if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
  if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
   const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
   if(!registry.ok)throw Error('registry_http_'+registry.status);
