@@ -24,3 +24,25 @@ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:00:00Z')},{...en
 assert.ok(pending);await pending;
 assert.equal(requests,1);assert.equal(saved[0],'kr');assert.equal(JSON.parse(saved[2]).reit.amount,4000);
 console.log('PASS Korean scheduled refresh writes only market cache');
+
+const iid='KR:KRX-ETF:329200',tasks=[],writes=[],paths=[];
+const db2={prepare(sql){
+ assert.ok(sql.includes('market_valuation')||sql.includes('kr_dynamic_close_v17'));
+ return {async run(){},bind(...args){return {async first(){return null},async run(){writes.push({sql,args})}}}};
+}};
+await worker.scheduled({scheduledTime:Date.parse('2026-11-30T09:00:00Z')},{...env,DB:db2,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:'u'.repeat(40),US_SERVICE:{async fetch(req){
+ assert.equal(new URL(req.url).pathname,'/watchlist');
+ return Response.json({schema:'watchlist-v17',catalog:{[iid]:{market:'KR',venue:'KRX-ETF',symbol:'329200'}},holdings:{['kiwoom-isa|'+iid]:{instrumentId:iid,archived:false},['toss-kr|'+iid]:{instrumentId:iid,archived:false}}});
+}},KRX_SERVICE:{async fetch(req){
+ const path=new URL(req.url).pathname;paths.push(path);
+ if(path==='/api/krx-history')return Response.json({ok:true,page:0,latestExpected:date,rows:[{id:'reit',code:'329200',date,close:4000}]});
+ assert.equal(path,'/api/krx-dynamic-close');assert.equal(req.method,'POST');
+ assert.deepEqual(await req.json(),{instruments:[{venue:'KRX-ETF',symbol:'329200'}]});
+ return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:date,byId:{[iid]:{id:iid,venue:'KRX-ETF',symbol:'329200',date,close:4000,currency:'KRW',source:'KRX 공식 일별매매정보'}}});
+}}},{waitUntil(p){tasks.push(p)}});
+await Promise.all(tasks);
+assert.equal(tasks.length,2);assert.equal(paths.length,2);
+const dynamicWrite=writes.find(x=>x.sql.includes('INSERT INTO kr_dynamic_close_v17'));
+assert.ok(dynamicWrite);assert.deepEqual(dynamicWrite.args.slice(0,3),[iid,date,4000]);
+assert.ok(writes.some(x=>x.sql.includes('INSERT INTO market_valuation')));
+console.log('PASS dynamic scheduled collection and isolated cache write');
