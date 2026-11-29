@@ -44,7 +44,8 @@ export function mountUnified(doc,win){
  const render=()=>{
   root.replaceChildren();
   const payout=$('v17-unified-payout');
-  const payment=unifiedPayouts(model,{legacy:confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.()),records:records||{},registryConfirmed,positionConfirmed});
+  const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
+  const payment=unifiedPayouts(model,{legacy:legacyPayout,records:records||{},registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
   if(!model)return;
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx}});
@@ -52,6 +53,21 @@ export function mountUnified(doc,win){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');
    root.append(p);
+  }
+  if(payment.recorded!==null){
+   for(const [account,pay] of Object.entries(payment.accounts)){
+    const line=doc.createElement('p');line.className='sub';
+    line.textContent=names[account]+' · 기록된 세후 지급금 '+won(pay.recorded)+(pay.unknown?' · 신규 미입력 '+pay.unknown+'건':'')+(pay.overlap>0?' · 중복 가능액 제외 '+won(pay.overlap):'');
+    root.append(line);
+   }
+   const note=doc.createElement('p');note.className='sub';
+   note.textContent=(legacyPayout.missing.length?'미확인: '+legacyPayout.missing.join(', ')+' · ':'')+(legacyPayout.provisional.length?'기준일 또는 지급내역 확인 필요: '+legacyPayout.provisional.join(', ')+' · ':'')+'재투자 및 외부 입출금 대조 전에는 실제 총수익률을 확정하지 않습니다.';
+   root.append(note);
+   if(Number.isFinite(result.all.profit)&&Number.isFinite(result.all.cost)&&result.all.cost>0){
+    const simple=result.all.profit+payment.recorded,line=doc.createElement('p');line.className='sub';
+    line.textContent='기록 지급금 단순 합산 참고 손익 '+won(simple)+' ('+(simple/result.all.cost*100).toFixed(2)+'%) · '+(payment.complete?'기록 기준':'일부 지급금 미확인')+' · 재투자 중복 가능, 실제 총수익률 아님';
+    root.append(line);
+   }
   }
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||h.account!=='toss-us'||i?.market!=='US')continue;
