@@ -7,6 +7,7 @@ import {confirmedLegacy,consolidated,loadPublishedReference,mergeReferenceDaily}
 import {sharedRegistryRead,watchClient} from './registry-cloud-client-v17.mjs';
 import {positionClient} from './registry-position-client-v17.mjs';
 import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
+import {krUnifiedClosePlan} from './kr-unified-close-plan-v17.mjs';
 import {krDecision} from './kr-decision-v17.mjs';
 const TARGET='https://jungho-v17.pdk7101.workers.dev';
 const basisKeys=['isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
@@ -57,7 +58,7 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 export function mountUnified(doc,win){
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
- let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
+ let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
  const render=()=>{
   root.replaceChildren();
@@ -88,10 +89,22 @@ export function mountUnified(doc,win){
    }
   }
   const kr=mergeKR(commonKR(common),dynamic),calendar=resolveKRCalendar(new Date(),null),expectedKR=calendar.expected,legacyKR=confirmedLegacy(win.localStorage);
+  const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
+  const isaBasis={},isaQuotes={};
+  for(const h of Object.values(model.state.holdings)){
+   const i=model.state.catalog[h.instrumentId];
+   if(h.archived||h.account!=='kiwoom-isa'||i?.market!=='KR'||!isaIds[i.symbol])continue;
+   isaBasis[i.symbol]=legacyKR?.basis?.[h.id];
+   isaQuotes[i.symbol]=kr.byId[i.id];
+  }
+  // Calendar and synchronized settings adapters are not yet authorized.
+  const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settingsConfirmed:false});
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
-   const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+v.label+' · '+v.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
+   const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
+   const advice=planRow?{label:planRow.type==='buy'?'매수 검토':planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||h.account!=='toss-us'||i?.market!=='US')continue;
@@ -126,7 +139,7 @@ export function mountUnified(doc,win){
    positionConfirmed=model.added.length===0||results[3].status==='fulfilled'&&results[3].value!==null;
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
-   const history=results[6]?.status==='fulfilled'?results[6].value:null;
+   history=results[6]?.status==='fulfilled'?results[6].value:null;
    const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
    if(history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true){
     const counts=symbols.map(symbol=>new Set((Array.isArray(history.bySymbol?.[symbol])?history.bySymbol[symbol]:[]).filter(b=>b?.code===symbol&&/^\d{8}$/.test(b.date)&&positive(b.close)).map(b=>b.date)).size);
