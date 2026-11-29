@@ -6,6 +6,7 @@ import {confirmedLegacy,consolidated,loadPublishedReference,mergeReferenceDaily}
 import {sharedRegistryRead,watchClient} from './registry-cloud-client-v17.mjs';
 import {positionClient} from './registry-position-client-v17.mjs';
 import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
+import {krExpected,krDecision} from './kr-decision-v17.mjs';
 const TARGET='https://jungho-v17.pdk7101.workers.dev';
 const basisKeys=['isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
 const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토스 미국',all:'전체'};
@@ -68,6 +69,12 @@ export function mountUnified(doc,win){
     line.textContent='기록 지급금 단순 합산 참고 손익 '+won(simple)+' ('+(simple/result.all.cost*100).toFixed(2)+'%) · '+(payment.complete?'기록 기준':'일부 지급금 미확인')+' · 재투자 중복 가능, 실제 총수익률 아님';
     root.append(line);
    }
+  }
+  const kr=commonKR(common),expectedKR=krExpected(),legacyKR=confirmedLegacy(win.localStorage);
+  for(const h of Object.values(model.state.holdings)){
+   const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
+   const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id],expected:expectedKR,confirmed:registryConfirmed&&!result.ambiguous&&!!legacyKR,calendarConfirmed:false});
+   const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+v.label+' · '+v.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||h.account!=='toss-us'||i?.market!=='US')continue;
