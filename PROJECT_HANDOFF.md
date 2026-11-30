@@ -63,3 +63,8 @@
 
 ## 22:21 KST KRX evidence
 - Production 22:00:53 KR_SCHEDULED_DATE_CHECK 20261130 0 10; 22:00:49 KR_DYNAMIC_SCHEDULED 20261130 10 10 0 (requested, validated, candidateMatched). Both routes lack current-date closes; actual upstream cause unknown. Added dev-only KRX_CANDIDATE_DIAGNOSTIC counts venue/date/total rows/date matches/requested/matched on incomplete candidate, no extra calls or secrets. Not deployed or CI verified. Existing schedules and production rollback unchanged.
+
+## 2026-11-30 22:36 KST 이후 회귀 복구 및 KRX 진단 검증
+- #407 (2e18e6e) V16 실패 원인: 기존 합계 제목 assertion이 사용자 승인 UI 간소화 이전 문구를 요구. 3600a3d에서 scripts/verify-investment-contract.js의 두 제목 기대값만 전체 평가 합계로 갱신. 손익 금액·수익률 검증 및 기존 UI 세 항목 유지. Actions #408 전체 success 확인 (46430195502).
+- fc70223: scripts/verify-krx-dynamic-v17.mjs에 합성 응답의 원본/날짜/요청/일치 건수, 이전 거래일 fallback, 호출 횟수, 비밀값 미노출 검증 추가. #409 (46430294273) V16 및 V17 테스트 성공 확인; 전체 실행 상태 기록 시점 completed/success. 실제 KRX 원본 응답 원인 및 실제 모바일 화면은 미확인.
+- 운영 Worker, 실제 데이터, 비밀키, 예약, main 변경 없음. 후속: 개발 진단 검증 결과와 실제 원본 증거 구분, 운영 배포·통합 플래그 활성화는 별도 승인 필요. 정상 운영 sync Worker 591691cc 유지.
