@@ -67,3 +67,10 @@ console.log('PASS monthly funding limit, exact boundary and unknown input safety
 
 assert.match(krHistoryStatus(cache),/40개 이상 확보 0\/6종목/);
 assert.match(krHistoryStatus(cache),/국내 일봉 수집 \d+\/240개/);
+
+import {verifiedUSSplit} from '../dashboard-unified-v17.mjs';
+const splitQuote={source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3};
+assert.equal(verifiedUSSplit(splitQuote),true);
+for(const patch of [{source:'Alpaca SIP raw daily'},{valuationSource:null},{analysisVersion:2},{status:'stale'},{status:'history_incomplete'}])assert.equal(verifiedUSSplit({...splitQuote,...patch}),false);
+assert.equal(verifiedUSSplit(null),false);
+console.log('PASS US split decision provenance gate');
