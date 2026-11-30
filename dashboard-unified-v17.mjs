@@ -97,6 +97,15 @@ export function mountUnified(doc,win){
    const heading=extension.querySelector(':scope > .flex > div > b');if(heading)heading.hidden=true;
   }
   const duplicateRefresh=doc.getElementById('v17-unified-refresh');if(duplicateRefresh)duplicateRefresh.hidden=true;
+  const usChart=doc.getElementById('us-chart-panel'),krChart=doc.getElementById('detail');
+  if(usChart&&krChart){
+   const group=doc.createElement('details');group.className='panel';
+   const title=doc.createElement('summary');title.textContent='차트·상세 분석';group.append(title);
+   krChart.before(group);group.append(usChart,krChart);
+   usChart.open=false;krChart.open=false;
+   const usTitle=usChart.querySelector(':scope > summary');if(usTitle)usTitle.textContent='미국주식';
+   const krTitle=krChart.querySelector(':scope > summary');if(krTitle)krTitle.textContent='국내주식 · 종가·이동평균';
+  }
   const settings=doc.getElementById('dashboard-settings');
   if(settings){
    const heading=settings.querySelector(':scope > summary');if(heading)heading.textContent='관리 설정';
