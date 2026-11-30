@@ -74,3 +74,15 @@ assert.equal(verifiedUSSplit(splitQuote),true);
 for(const patch of [{source:'Alpaca SIP raw daily'},{valuationSource:null},{analysisVersion:2},{status:'stale'},{status:'history_incomplete'}])assert.equal(verifiedUSSplit({...splitQuote,...patch}),false);
 assert.equal(verifiedUSSplit(null),false);
 console.log('PASS US split decision provenance gate');
+
+const auditInputs={...inputs,daily:{...inputs.daily,bySymbol:{...inputs.daily.bySymbol,SCHD:{...inputs.daily.bySymbol.SCHD,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',analysisVersion:3}}}};
+const auditResult=unifiedReference(model,{...opts,inputs:auditInputs});
+const auditRow=auditResult.rows.find(x=>x.account==='toss-us'&&x.qty===2);
+assert.equal(auditRow.quote.usd,10);
+assert.equal(auditRow.quote.fxRate,1400);
+assert.equal(auditRow.quote.source,'Alpaca SIP raw daily');
+assert.equal(auditRow.value,28000);
+assert.equal(auditResult.all.value,r.all.value);
+assert.equal(auditResult.all.cost,r.all.cost);
+assert.match(read('dashboard-unified-v17.mjs'),/미국 평가금액 산출 근거/);
+console.log('PASS valuation audit provenance and unchanged portfolio totals');
