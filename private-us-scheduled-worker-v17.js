@@ -172,7 +172,15 @@ async function registryRow(db){
  return db.prepare('SELECT payload FROM us_collect_registry_v17 WHERE id=1').first();
 }
 async function registryFromDB(db){return decodeRegistry(await registryRow(db));}
-async function readRegistryOnly(db){return decodeRegistry(await db.prepare('SELECT payload FROM us_collect_registry_v17 WHERE id=1').first());}
+async function readRegistryOnly(db){
+ try{return decodeRegistry(await db.prepare('SELECT payload FROM us_collect_registry_v17 WHERE id=1').first());}
+ catch(e){
+  // An uninitialized registry has the same built-in catalog as an empty registry.
+  // Never create a table on a read; propagate all other database failures.
+  if(/no such table:\s*(?:main\.)?us_collect_registry_v17\b/i.test(String(e?.message||e)))return seedRegistry();
+  throw e;
+ }
+}
 async function registerWatch(db,input){
  const i=watchInput(input);
  for(let attempt=0;attempt<5;attempt++){
