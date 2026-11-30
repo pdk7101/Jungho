@@ -218,7 +218,7 @@ export default {
    const extras=page===0?result.rows.filter(x=>EXTRA_IDS.has(x.id)).map(({id,code,date,close})=>({id,code,date,close})):[];
    return reply(200,{ok:true,source:'한국거래소(KRX) ETF 일별매매정보',
     page,latestExpected:result.latestExpected,rows:result.rows.filter(x=>!EXTRA_IDS.has(x.id)),
-    extraQuotes:[...extras,...stocks.filter(x=>!x.error)],extraErrors:stocks.filter(x=>x.error)},origin);
+    extraQuotes:[...extras,...stocks.filter(x=>!x.error)],extraErrors:stocks.filter(x=>x.error),errors:result.errors},origin);
   }catch(_){
    return reply(502,{error:'KRX 공식 자료 조회 실패'},origin);
   }
