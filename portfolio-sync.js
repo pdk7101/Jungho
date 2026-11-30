@@ -79,7 +79,7 @@ function setQuoteCapabilities(config,result){
  if(quoteIdentity!==config.url)valuation=null;
  quoteFlags=next;quoteIdentity=config.url;
  const label=$('portfolio-sync-quote-status');
- if(label)label.textContent='공통 시세: 국내 '+(next.krx?'설정됨':'미설정')+' · 미국 '+(next.us?'설정됨':'미설정');
+ if(label)label.textContent=next.valuation&&!next.krx&&!next.us?'공통 시세: 저장 평가가격 읽기 전용 · 최신 종가 별도 검증 필요':'공통 시세: 국내 '+(next.krx?'설정됨':'미설정')+' · 미국 '+(next.us?'설정됨':'미설정');
  return changed;
 }
 
