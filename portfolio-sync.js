@@ -137,7 +137,9 @@ async function sync(choice=null){
    save(BASE,{url:config.url,revision:server.revision,data:server.data});
    conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
    status('읽기 전용 조회 완료 · 서버 수정 없음');
+   setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(changed)location.reload();
+   else if(server.quoteCapabilities?.valuation===true)void refreshValuation();
    return;
   }
   let data,initial=!base||base.url!==config.url||!valid(base.data);
