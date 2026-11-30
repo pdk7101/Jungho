@@ -98,11 +98,11 @@ async function stockClose(id,code,service,days,key){
  }
  return {id,error:'최근 공식 종가 미확인'};
 }
-async function pageRows(page,key){
+async function pageRows(page,key,latestOnly=false){
  const end=targetDay(),start=new Date(end);
  start.setUTCDate(start.getUTCDate()-(page*20));
  const dates=[];
- for(let i=0;i<20;i++){
+ for(let i=0;i<(latestOnly?1:20);i++){
   const d=new Date(start);d.setUTCDate(d.getUTCDate()-i);
   if([0,6].includes(d.getUTCDay()))continue;
   dates.push(d.toISOString().slice(0,10).replace(/-/g,''));
@@ -119,7 +119,7 @@ async function pageRows(page,key){
  });
  await Promise.all(jobs);
  return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)),errors:errs,
-  latestExpected:targetDay().toISOString().slice(0,10).replace(/-/g,'')};
+  latestExpected:end.toISOString().slice(0,10).replace(/-/g,'')};
 }
 // v17 dynamic daily-close route, independent of the existing history route.
 // Authorized private request only: no database, public storage, or shared price cache.
@@ -205,7 +205,9 @@ export default {
   const page=int(u.searchParams.get('page'));
   if(page===null||page<0||page>4)return reply(400,{error:'조회 범위 오류'},origin);
   try{
-   const result=await pageRows(page,String(env.KRX_AUTH_KEY));
+   const latestOnly=u.searchParams.get('latestOnly')==='1';
+   if(latestOnly&&page!==0)return reply(400,{error:'조회 범위 오류'},origin);
+   const result=await pageRows(page,String(env.KRX_AUTH_KEY),latestOnly);
    if(result.errors.some(x=>/KRX HTTP (401|403|429)/.test(x.reason)))
     return reply(502,{error:'KRX 인증·이용 승인 또는 API 호출 제한 확인 필요'},origin);
    if(result.errors.length)return reply(502,{error:'KRX 일별 자료 일부 수집 실패 · 해당 페이지 보류'},origin);
