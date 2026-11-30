@@ -65,7 +65,7 @@ export function consolidated(model,{legacyBasis={},newBasis={},inputs={},legacyC
    const cost=qty===0?0:finite(qty)&&finite(avg)&&avg>0&&Number.isFinite(qty*avg)?qty*avg:null;
    const q=chooseValuationQuote(i,inputs);
    const value=qty===0?0:finite(qty)&&q&&finite(q.amountKRW)&&Number.isFinite(qty*q.amountKRW)?qty*q.amountKRW:null;
-   rows.push({id:h.id,account:h.account,kind:'legacy',cost,value,netDistributionsKRW:null,quoteDate:q?.date??null});
+   rows.push({id:h.id,account:h.account,kind:'legacy',cost,value,qty:qty??null,quote:q,netDistributionsKRW:null,quoteDate:q?.date??null});
   }else if(model.added.includes(h.id)){
    const v=valueNewPosition(model,newConfirmed?newBasis:{},h.id,inputs);
    rows.push({...v,kind:'new',quoteDate:v.quote?.date??null});
