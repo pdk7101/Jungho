@@ -298,13 +298,20 @@ export default {async scheduled(event,env,ctx){
   const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json','X-Content-Type-Options':'nosniff'}});
   if(env.V17_PREVIEW_READ_ENABLED!=='true')return reply(403,{error:'preview_disabled'});
   const url=new URL(request.url);
-  if(!['/sync','/quote/valuation'].includes(url.pathname)||url.search)return reply(404,{error:'path'});
+  if(!['/sync','/quote/valuation','/quote/daily'].includes(url.pathname)||url.search)return reply(404,{error:'path'});
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(request.method!=='GET')return reply(405,{error:'read_only'});
   const previewSecret=env.V17_PREVIEW_READ_TOKEN;
   if(typeof previewSecret!=='string'||previewSecret.length<32||previewSecret===env.PORTFOLIO_SYNC_TOKEN)return reply(503,{error:'preview_auth_not_configured'});
   if(!await authorized(request,{PORTFOLIO_SYNC_TOKEN:previewSecret}))return reply(401,{error:'authorization'});
   try{
+   if(url.pathname==='/quote/daily'){
+    const upstream=await forwardQuote(request,env,'daily');
+    if(!upstream.ok)return reply(upstream.status,{error:'daily_cache_unavailable'});
+    const data=await upstream.json();
+    if(data?.schema!=='us-private-daily-v17'||data.cachedOnly!==true||!data.bySymbol)return reply(502,{error:'daily_cache_invalid'});
+    return reply(200,data);
+   }
    if(url.pathname==='/quote/valuation'){
     const load=async id=>env.DB.prepare('SELECT payload,updated_at FROM market_valuation WHERE id=?').bind(id).first();
     const [kr,us]=await Promise.all([load('kr'),load('us')]);
