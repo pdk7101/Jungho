@@ -301,7 +301,9 @@ export default {async scheduled(event,env,ctx){
   if(url.pathname!=='/sync'||url.search)return reply(404,{error:'path'});
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(request.method!=='GET')return reply(405,{error:'read_only'});
-  if(!await authorized(request,env))return reply(401,{error:'authorization'});
+  const previewSecret=env.V17_PREVIEW_READ_TOKEN;
+  if(typeof previewSecret!=='string'||previewSecret.length<32||previewSecret===env.PORTFOLIO_SYNC_TOKEN)return reply(503,{error:'preview_auth_not_configured'});
+  if(!await authorized(request,{PORTFOLIO_SYNC_TOKEN:previewSecret}))return reply(401,{error:'authorization'});
   try{
    const row=await env.DB.prepare('SELECT revision,payload,updated_at FROM portfolio_sync WHERE id=1').first();
    return reply(200,{revision:row?.revision||0,data:row?JSON.parse(row.payload):null,updatedAt:row?.updated_at||null,readOnly:true});
