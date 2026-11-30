@@ -298,15 +298,20 @@ export default {async scheduled(event,env,ctx){
   const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json','X-Content-Type-Options':'nosniff'}});
   if(env.V17_PREVIEW_READ_ENABLED!=='true')return reply(403,{error:'preview_disabled'});
   const url=new URL(request.url);
-  if(url.pathname!=='/sync'||url.search)return reply(404,{error:'path'});
+  if(!['/sync','/quote/valuation'].includes(url.pathname)||url.search)return reply(404,{error:'path'});
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(request.method!=='GET')return reply(405,{error:'read_only'});
   const previewSecret=env.V17_PREVIEW_READ_TOKEN;
   if(typeof previewSecret!=='string'||previewSecret.length<32||previewSecret===env.PORTFOLIO_SYNC_TOKEN)return reply(503,{error:'preview_auth_not_configured'});
   if(!await authorized(request,{PORTFOLIO_SYNC_TOKEN:previewSecret}))return reply(401,{error:'authorization'});
   try{
+   if(url.pathname==='/quote/valuation'){
+    const load=async id=>env.DB.prepare('SELECT payload,updated_at FROM market_valuation WHERE id=?').bind(id).first();
+    const [kr,us]=await Promise.all([load('kr'),load('us')]);
+    return reply(200,{version:1,kr:JSON.parse(kr?.payload||'{}'),us:JSON.parse(us?.payload||'{}'),krCheckedAt:kr?.updated_at||null,usCheckedAt:us?.updated_at||null});
+   }
    const row=await env.DB.prepare('SELECT revision,payload,updated_at FROM portfolio_sync WHERE id=1').first();
-   return reply(200,{revision:row?.revision||0,data:row?JSON.parse(row.payload):null,updatedAt:row?.updated_at||null,readOnly:true});
+   return reply(200,{revision:row?.revision||0,data:row?JSON.parse(row.payload):null,updatedAt:row?.updated_at||null,readOnly:true,quoteCapabilities:{krx:false,us:false,valuation:true}});
   }catch(_){return reply(503,{error:'database'});}
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
