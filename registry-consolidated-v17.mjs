@@ -30,7 +30,10 @@ export function mergeReferenceDaily(publicDaily,privateDaily){
  if(!publicDaily?.expectedDate)return privateDaily;
  if(privateDaily?.expectedDate!==publicDaily.expectedDate)return publicDaily;
  const bySymbol={...publicDaily.bySymbol};
- for(const [symbol,q] of Object.entries(privateDaily.bySymbol||{}))if(q?.symbol===symbol&&q.date===privateDaily.expectedDate&&q.currency==='USD'&&finite(q.close)&&q.close>0)bySymbol[symbol]=q;
+ for(const [symbol,q] of Object.entries(privateDaily.bySymbol||{}))if(q?.symbol===symbol&&q.date===privateDaily.expectedDate&&q.currency==='USD'&&finite(q.close)&&q.close>0){
+  if(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))bySymbol[symbol]=q;
+  else delete bySymbol[symbol];
+ }
  return {expectedDate:publicDaily.expectedDate,bySymbol};
 }
 export async function loadPublishedReference(fetchImpl=fetch,now=Date.now()){
