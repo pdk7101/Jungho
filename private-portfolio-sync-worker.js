@@ -292,6 +292,21 @@ export default {async scheduled(event,env,ctx){
   console.log('KR_SCHEDULED_FETCH',res.status,Object.keys(data).length);
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
+ const previewOrigin='https://jungho-v17-preview.pages.dev';
+ if(request.headers.get('Origin')===previewOrigin){
+  const headers={'Access-Control-Allow-Origin':previewOrigin,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Vary':'Origin','Cache-Control':'no-store'};
+  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json','X-Content-Type-Options':'nosniff'}});
+  if(env.V17_PREVIEW_READ_ENABLED!=='true')return reply(403,{error:'preview_disabled'});
+  const url=new URL(request.url);
+  if(url.pathname!=='/sync'||url.search)return reply(404,{error:'path'});
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+  if(request.method!=='GET')return reply(405,{error:'read_only'});
+  if(!await authorized(request,env))return reply(401,{error:'authorization'});
+  try{
+   const row=await env.DB.prepare('SELECT revision,payload,updated_at FROM portfolio_sync WHERE id=1').first();
+   return reply(200,{revision:row?.revision||0,data:row?JSON.parse(row.payload):null,updatedAt:row?.updated_at||null,readOnly:true});
+  }catch(_){return reply(503,{error:'database'});}
+ }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
  if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/kr-history','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
