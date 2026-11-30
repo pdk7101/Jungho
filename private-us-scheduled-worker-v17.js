@@ -529,7 +529,7 @@ export default {
    const registry=await registryFromDB(env.DB);
    if(url.pathname==='/daily'){
     if(env.US_DAILY_AUTHORIZED!=='true')return response(503,{error:'daily_source_not_authorized'});
-    const daily=dailyStore(env.DB);await daily.init();
+    const daily=dailyStore(env.DB); // Scheduled collector initializes storage; GET never creates tables.
     return response(200,dailyPayload(activeUS(registry.catalog,registry.holdings),await daily.load(),Date.now()));
    }
    const store=d1Store(env.DB);
