@@ -1560,7 +1560,7 @@ async function refreshOnce(){
   }
   var knownDates=FUNDS.map(function(f){return byId[f.id];}).filter(hasBars).map(function(x){return x.date;}).sort();
   var knownDay=knownDates.length?day(knownDates[knownDates.length-1]):null;
-  el('signal').textContent=knownDay?'최신 조회 실패 · 종가 '+knownDay:'자료 확인 실패';
+  el('signal').textContent=location.origin==='https://jungho-v17-preview.pages.dev'?'기존 KRX 조회 실패 · 통합 조회 별도':(knownDay?'최신 조회 실패 · 종가 '+knownDay:'자료 확인 실패');
   el('checked').textContent='화면 확인 실패: '+new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
   el('alert').textContent='최신 KRX 공식 조회 실패: '+String(err.message||err)+
    (knownDay?' · 보관된 '+knownDay+' 종가는 과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.':
