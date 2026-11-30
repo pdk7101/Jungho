@@ -1,9 +1,10 @@
 // Bounded initial history backfill; page 0 is collected by the existing scheduled task.
-function krBackfillPage({counts=null,completedPages=[],expected=null}={}){
- if(typeof expected!=='string'||!/^\d{8}$/.test(expected)||!counts||!Array.isArray(completedPages))return null;
+function krBackfillPage({counts=null,completedPages=[],expected=null,attemptedPages=[]}={}){
+ if(typeof expected!=='string'||!/^\d{8}$/.test(expected)||!counts||!Array.isArray(completedPages)||!Array.isArray(attemptedPages))return null;
  const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
  if(symbols.every(s=>Number.isInteger(counts[s])&&counts[s]>=40))return null;
- return [1,2,3,4].find(p=>!completedPages.includes(p))??null;
+ const pending=[1,2,3,4].filter(p=>!completedPages.includes(p));
+ return pending.find(p=>!attemptedPages.includes(p))??pending[0]??null;
 }
 
 
@@ -12,8 +13,11 @@ async function backfillKRHistory(env,expected){
  const countsResult=await env.DB.prepare('SELECT symbol,COUNT(*) AS n FROM kr_daily_history_v17 WHERE trade_date<=? AND trade_date>=? GROUP BY symbol').bind(expected,new Date(Date.parse(isoDay(expected))-100*86400000).toISOString().slice(0,10).replaceAll('-','')).all();
  const counts=Object.fromEntries((countsResult.results||[]).map(r=>[r.symbol,Number(r.n)]));
  const done=await env.DB.prepare('SELECT page FROM kr_history_backfill_v17 WHERE trade_date=?').bind(expected).all();
- const page=krBackfillPage({counts,expected,completedPages:(done.results||[]).map(r=>r.page)});
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_history_attempt_v17 (trade_date TEXT NOT NULL,page INTEGER NOT NULL,PRIMARY KEY(trade_date,page))').run();
+ const attempts=await env.DB.prepare('SELECT page FROM kr_history_attempt_v17 WHERE trade_date=?').bind(expected).all();
+ const page=krBackfillPage({counts,expected,completedPages:(done.results||[]).map(r=>r.page),attemptedPages:(attempts.results||[]).map(r=>r.page)});
  if(page===null)return;
+ await env.DB.prepare('INSERT OR IGNORE INTO kr_history_attempt_v17(trade_date,page) VALUES(?,?)').bind(expected,page).run();
  const res=await forwardQuote(new Request(ORIGIN+'/quote/krx?page='+page),env,'krx');
  if(!res.ok)return;
  const body=await res.json();
