@@ -527,7 +527,7 @@ export default {
   if(!await authorized(request,env.VIEW_TOKEN))return response(401,{error:'unauthorized'});
   if(!env.DB)return response(503,{error:'missing database binding'});
   try{
-   const registry=await readRegistryOnly(env.DB);
+   const registry=url.pathname==='/daily'?await readRegistryOnly(env.DB):await registryFromDB(env.DB);
    if(url.pathname==='/daily'){
     if(env.US_DAILY_AUTHORIZED!=='true')return response(503,{error:'daily_source_not_authorized'});
     const daily=dailyStore(env.DB); // Scheduled collector initializes storage; GET never creates tables.
