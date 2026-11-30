@@ -142,3 +142,20 @@ for(const enabled of [undefined,'true','false']){
 }
 assert.deepEqual(krPaths,['?page=0','?page=0&latestOnly=1','?page=0']);
 console.log('PASS: scheduled KRX latest-only opt-in, default and explicit disabled compatibility');
+
+const unifiedCalls=[],unifiedWrites=[];
+const newId='KR:KRX-ETF:123456';
+const unifiedEnv={...scheduledEnv,KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:token,US_SERVICE:{async fetch(){return Response.json({schema:'watchlist-v17',catalog:{[newId]:{market:'KR',venue:'KRX-ETF',symbol:'123456'}},holdings:{['kiwoom-isa|'+newId]:{instrumentId:newId,archived:false}}})}},KRX_SERVICE:{async fetch(req){
+ unifiedCalls.push(new URL(req.url).pathname);
+ const plan=await req.json();assert.equal(plan.instruments.length,11);
+ const byId=Object.fromEntries(plan.instruments.map(i=>{const id='KR:'+i.venue+':'+i.symbol;return [id,{id,...i,date:'20261130',close:105,currency:'KRW',source:'KRX 공식 일별매매정보'}]}));
+ return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:'20261130',byId,errors:[],historyRows:[{id:'reit',code:'329200',date:'20261130',open:100,high:110,low:90,close:105,volume:10}]});
+}},DB:{prepare(sql){return {bind(...args){return {...this,args}},async first(){return null},async run(){unifiedWrites.push(sql);return {success:true}}}},async batch(items){unifiedWrites.push('history batch');return items.map(()=>({success:true}))}}};
+const unifiedJobs=[];
+await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
+await Promise.all(unifiedJobs);
+assert.deepEqual(unifiedCalls,['/api/krx-dynamic-close']);
+assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')));
+assert.ok(unifiedWrites.includes('history batch'));
+assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO market_valuation')));
+console.log('PASS: unified scheduled route, registry expansion and all three cache writes');
