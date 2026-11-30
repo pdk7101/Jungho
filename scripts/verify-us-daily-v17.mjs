@@ -23,7 +23,7 @@ assert.equal(api.analyzeDaily('QQQM',[...raw,{date:'20261130',open:10,high:12,lo
 assert.equal(api.analyzeDaily('QQQM',[...raw,{...raw.at(-1),close:10}],expected).status,'stale');
 assert.equal(api.analyzeDaily('SPCX',[{date:'20260611',open:10,high:12,low:9,close:11}],expected),null);
 const db=new DatabaseSync(':memory:');
-const DB={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null},async all(){return {results:db.prepare(sql).all(...args)}}}}};
+const DB={async batch(stmts){db.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.run());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null},async all(){return {results:db.prepare(sql).all(...args)}}}}};
 const store=api.dailyStore(DB);
 let calls=0;
 const fetchDaily=async()=>{calls++;return {status:200,rows:raw}};
@@ -79,6 +79,9 @@ assert.equal((await splitAdapter('QQQM',expected)).source,'Alpaca SIP split dail
 console.log('PASS paired Alpaca history, split request, rate limit and mismatch rejection');
 
 const pairedStore=api.dailyStore(DB);
+await pairedStore.prepareSplit(expected);
+assert.equal((await pairedStore.load()).QQQM.attempts,0);
+assert.equal((await pairedStore.load()).QQQM.q.analysisVersion,2);
 const later=now+3600000;
 assert.equal((await api.collectDaily({symbols:['SPLT'],store:pairedStore,fetchDaily:rawFetch,fetchSplit:splitFetch,now:later})).attempted,1);
 const saved=(await pairedStore.load()).SPLT.q;
@@ -88,3 +91,13 @@ assert.equal((await api.collectDaily({symbols:['FAIL'],store:pairedStore,fetchDa
 assert.equal((await pairedStore.load()).FAIL.error,'rate_limited');
 assert.equal((await pairedStore.load()).FAIL.q,null);
 console.log('PASS scheduled paired collection, versioned cache and rate limit');
+
+await pairedStore.prepareSplit(expected);
+const before=(await pairedStore.load()).QQQM;
+assert.equal(before.attempts,0);
+assert.equal(before.q.analysisVersion,2);
+await pairedStore.reserve('QQQM',expected,now+7200000);
+await pairedStore.prepareSplit(expected);
+assert.equal((await pairedStore.load()).QQQM.attempts,1);
+assert.equal((await pairedStore.load()).QQQM.q.analysisVersion,2);
+console.log('PASS one-time raw cache migration preserves valuation and retry limits');
