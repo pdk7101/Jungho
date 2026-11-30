@@ -60,3 +60,6 @@
 
 ## 22:10 KST UI recovery
 - 8027855 and 8702bfd restore three labels. Source-level regression assertions appended to existing sync race suite; CI and actual mobile layout remain unverified. Do not claim fresh prices. Continue independent development steps without requesting next-step prompts; pause only for genuine access or approval blockers. No Worker deployment or data changes.
+
+## 22:21 KST KRX evidence
+- Production 22:00:53 KR_SCHEDULED_DATE_CHECK 20261130 0 10; 22:00:49 KR_DYNAMIC_SCHEDULED 20261130 10 10 0 (requested, validated, candidateMatched). Both routes lack current-date closes; actual upstream cause unknown. Added dev-only KRX_CANDIDATE_DIAGNOSTIC counts venue/date/total rows/date matches/requested/matched on incomplete candidate, no extra calls or secrets. Not deployed or CI verified. Existing schedules and production rollback unchanged.
