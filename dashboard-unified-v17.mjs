@@ -15,6 +15,15 @@ const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토�
 const krIds={tsofr:'sofr',treit:'reit',ttr:'tr',tspace:'space',trobot:'robot'};
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const day=(now)=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).map(p=>[p.type,p.value]));return x.year+x.month+x.day;};
+import {validFx} from './registry-valuation-v17.mjs';
+export function cachedCommonFx(common,now=Date.now()){
+ if(common?.version!==1)return null;
+ const rows=Object.values(common.us||{});if(!rows.length)return null;
+ const first=rows[0],rate=first?.fxRate,observedAt=first?.fxAt,stamp=Date.parse(observedAt);
+ if(!Number.isFinite(stamp)||stamp>now||!rows.every(q=>q.fxRate===rate&&q.fxAt===observedAt))return null;
+ const fx={rate,observedAt,date:day(stamp),source:'서버 공통 저장 참고환율',manual:false};
+ return validFx(fx,now)?fx:null;
+}
 export {confirmedLegacy};
 export function confirmedKRSettings(storage){
  try{
@@ -169,6 +178,7 @@ export function mountUnified(doc,win){
    if(start!==epoch)throw Error('changed');registryConfirmed=true;
    reference=results[0].status==='fulfilled'?results[0].value:null;live=results[1].status==='fulfilled'?results[1].value:null;daily=results[2].status==='fulfilled'?results[2].value:null;
    common=results[4]?.status==='fulfilled'?results[4].value:null;
+   const cachedFx=cachedCommonFx(common);if(cachedFx)reference={...(reference||{}),fx:cachedFx};
    dynamic=results[5]?.status==='fulfilled'?results[5].value:null;
    records=results[3].status==='fulfilled'&&results[3].value!==null?Object.fromEntries(Object.entries(results[3].value).map(([id,r])=>[id,r.data])):{};
    positionConfirmed=model.added.length===0||results[3].status==='fulfilled'&&results[3].value!==null;
