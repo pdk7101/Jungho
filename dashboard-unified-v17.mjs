@@ -136,7 +136,7 @@ export function mountUnified(doc,win){
    const symbol=i.symbol,id=symbol.toLowerCase(),q=daily?.bySymbol?.[symbol],engine=win.ISA_US_SIGNAL,session=engine?.session?.(),fx=reference?.fx;
    let label='보류',reason='최신 분할·병합 보정 일봉 또는 투자 기준 확인 대기';
    if(symbol==='CONY'){label='중지';reason='기존 자동매수 중단 유지';}
-   else if(registryConfirmed&&!result.ambiguous&&['SCHD','AGNC','SPYM'].includes(symbol)&&session?.calendarKnown&&!session.open&&q?.symbol===symbol&&q.source==='Alpaca SIP split daily'&&q.valuationSource==='Alpaca SIP raw daily'&&q.status==='ready'&&q.analysisVersion===3&&q.date===session.expected&&q.currency==='USD'&&q.bars?.length===40&&q.bars.at(-1)?.close===q.close&&typeof q.trend?.maRising==='boolean'&&typeof q.trend?.deadCross==='boolean'&&positive(q.trend?.previousVolumeAverage)&&Number.isFinite(q.trend?.volume)&&positive(fx?.rate)&&Date.now()-Date.parse(fx.observedAt)>=0&&Date.now()-Date.parse(fx.observedAt)<=3*86400000){
+   else if(registryConfirmed&&!result.ambiguous&&['SCHD','AGNC','SPYM'].includes(symbol)&&session?.calendarKnown&&!session.open&&q?.symbol===symbol&&verifiedUSSplit(q)&&q.date===session.expected&&q.currency==='USD'&&q.bars?.length===40&&q.bars.at(-1)?.close===q.close&&typeof q.trend?.maRising==='boolean'&&typeof q.trend?.deadCross==='boolean'&&positive(q.trend?.previousVolumeAverage)&&Number.isFinite(q.trend?.volume)&&positive(fx?.rate)&&Date.now()-Date.parse(fx.observedAt)>=0&&Date.now()-Date.parse(fx.observedAt)<=3*86400000){
     const b=confirmedLegacy(win.localStorage)?.basis?.[h.id];
     if(b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW))){
      const rawCap=engine.settings?.[id],cap=rawCap==null?null:Number(rawCap);
@@ -199,3 +199,5 @@ export function confirmedMonthlyLimit(storage,revision){
   return Number.isSafeInteger(n)&&n>0?n:null;
  }catch(_){return null;}
 }
+
+export function verifiedUSSplit(q){return q?.source==='Alpaca SIP split daily'&&q.valuationSource==='Alpaca SIP raw daily'&&q.status==='ready'&&q.analysisVersion===3;}
