@@ -77,3 +77,21 @@ assert.equal(prices.headers.get('Access-Control-Allow-Origin'),preview);
 assert.deepEqual(await prices.json(),{version:1,...cache,krCheckedAt:stamp,usCheckedAt:stamp});
 assert.deepEqual(cacheReads.sort(),['kr','us']);
 console.log('PASS: preview valuation reads cached rows only and preserves source dates');
+
+const dailyCache={schema:'us-private-daily-v17',expectedDate:'20261127',cachedOnly:true,bySymbol:{}};
+let serviceCalls=0;
+const dailyEnv={...env,US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:token+'-upstream',US_SERVICE:{async fetch(req){
+ serviceCalls++;assert.equal(req.method,'GET');assert.equal(new URL(req.url).pathname,'/daily');assert.equal(req.headers.get('Authorization'),'Bearer '+token+'-upstream');return Response.json(dailyCache);
+}}};
+const dailyRequest=(method='GET',secret=previewToken)=>request(method,preview,secret,'/quote/daily');
+assert.equal((await worker.fetch(dailyRequest('PUT'),dailyEnv)).status,405);
+assert.equal((await worker.fetch(dailyRequest('GET',token),dailyEnv)).status,401);
+assert.equal(serviceCalls,0);
+const dailyResponse=await worker.fetch(dailyRequest(),dailyEnv);
+assert.equal(dailyResponse.status,200);
+assert.equal(dailyResponse.headers.get('Access-Control-Allow-Origin'),preview);
+assert.deepEqual(await dailyResponse.json(),dailyCache);
+assert.equal(serviceCalls,1);
+assert.equal((await worker.fetch(dailyRequest(),{...dailyEnv,US_SERVICE:undefined})).status,503);
+assert.equal((await worker.fetch(dailyRequest(),{...dailyEnv,US_SERVICE:{fetch:async()=>Response.json({cachedOnly:false})}})).status,502);
+console.log('PASS: preview daily service binding, authorization and cached-only response validation');
