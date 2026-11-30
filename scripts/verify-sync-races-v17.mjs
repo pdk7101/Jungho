@@ -115,3 +115,20 @@ for(const [route,schema] of [['/quote/kr-history','kr-history-cache-v17'],['/quo
 }
 assert.equal(krReads.length,7);
 console.log('PASS: preview Korean cache reads only, with original trade dates');
+
+const watchCache={schema:'watchlist-v17',catalog:{},holdings:{}};
+let watchCalls=0;
+const watchEnv={...dailyEnv,US_SERVICE:{async fetch(req){
+ watchCalls++;assert.equal(req.method,'GET');assert.equal(new URL(req.url).pathname,'/watchlist');assert.equal(req.headers.get('Authorization'),'Bearer '+token+'-upstream');return Response.json(watchCache);
+}}};
+const watchRequest=(method='GET',secret=previewToken)=>request(method,preview,secret,'/quote/watchlist');
+assert.equal((await worker.fetch(watchRequest('POST'),watchEnv)).status,405);
+assert.equal((await worker.fetch(watchRequest('GET',token),watchEnv)).status,401);
+assert.equal(watchCalls,0);
+const watchResponse=await worker.fetch(watchRequest(),watchEnv);
+assert.equal(watchResponse.status,200);
+assert.equal(watchResponse.headers.get('Access-Control-Allow-Origin'),preview);
+assert.deepEqual(await watchResponse.json(),watchCache);
+assert.equal(watchCalls,1);
+assert.equal((await worker.fetch(watchRequest(),{...watchEnv,US_SERVICE:{fetch:async()=>Response.json({schema:'wrong'})}})).status,502);
+console.log('PASS: preview watchlist GET only and response validation');
