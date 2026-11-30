@@ -165,7 +165,7 @@ export function mountUnified(doc,win){
    const reader=sharedRegistryRead(win.localStorage);if(!reader)throw Error('sync_required');
    const client=watchClient({url:TARGET,sharedRead:reader});
    const next=await client.load();if(start!==epoch)throw Error('changed');model=next;
-   const results=await Promise.allSettled([loadPublishedReference(),client.quotes(),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic'),reader('/kr-history')]);
+   const results=await Promise.allSettled([loadPublishedReference(),(win.location?.origin==='https://jungho-v17-preview.pages.dev'?Promise.resolve(null):client.quotes()),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic'),reader('/kr-history')]);
    if(start!==epoch)throw Error('changed');registryConfirmed=true;
    reference=results[0].status==='fulfilled'?results[0].value:null;live=results[1].status==='fulfilled'?results[1].value:null;daily=results[2].status==='fulfilled'?results[2].value:null;
    common=results[4]?.status==='fulfilled'?results[4].value:null;
@@ -177,7 +177,7 @@ export function mountUnified(doc,win){
    history=results[6]?.status==='fulfilled'?results[6].value:null;
    const labels=['공개 참고자료','미국 장중','미국 공식 일봉','신규 투자기록','공통 평가가격','국내 종가','국내 일봉'];
    const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
-   status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');
+   status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(i===1&&win.location?.origin==='https://jungho-v17-preview.pages.dev'?'미리보기 조회 제외 · 공식 일봉 사용':r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
   }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
