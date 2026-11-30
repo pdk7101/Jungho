@@ -36,3 +36,6 @@
 ## 2026-11-30 21:40 KST 배포 준비
 - 사용자 Actions 화면 #390 49b6d63, #391 a1ca664, #392 415bf22, #393 7e9602f 성공 확인. 동일 SHA 재검증 요청 금지. 개별 로그 미열람.
 - 운영 반영 후보: private-krx-etf-worker.js 및 private-portfolio-sync-worker.js, 검증 기준 7e9602f. 먼저 KRX Worker 호환 코드, 다음 sync Worker 코드, 신규 플래그는 기본 비활성 유지. 두 Worker 호환성 확인 후 KR_UNIFIED_SCHEDULED_AUTHORIZED=true 별도 승인으로 활성화. 기존 토큰, D1, 바인딩, 예약 유지. main 병합 금지. 실패 시 신규 플래그 비활성화, 기존 경로 유지. 실제 최신 종가 및 호출량은 다음 예약 로그로 검증.
+
+## 21:41 KST 운영 승인
+- 사용자 명시 승인: 기존 데이터, 비밀키, 자동 실행 예약 유지 조건으로 두 Worker 검증 코드 운영 반영 및 호환성 확인 후 통합 수집 활성화. 기준 SHA 7e9602f. 직접 Cloudflare 배포 권한 없음. 실제 배포 미실행.
