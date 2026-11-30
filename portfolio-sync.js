@@ -127,6 +127,19 @@ async function sync(choice=null){
   if(!sameConnection(config))return status('연결 설정 변경 감지 · 다시 확인합니다');
   if(!equal(snapshot(),original)||editing())return status('입력 중 · 저장 후 자동 동기화');
   if(!valid(original))throw Error('기기 기록 형식 확인 필요 · 변경하지 않았습니다');
+  if(server.readOnly===true|| (typeof location!=='undefined'&&location.origin==='https://jungho-v17-preview.pages.dev')){
+   if(server.readOnly!==true||!Number.isSafeInteger(server.revision)||server.revision<1||!valid(server.data))return status('읽기 전용 클라우드 기록 확인 실패 · 기기 기록 유지');
+   if(base?.url===config.url&&base.revision>server.revision)return status('최신 기기 기록 유지');
+   if(!equal(original,server.data)&&choice!=='cloud'&&(!base||!equal(original,base.data))){
+    conflict=true;choices(true,true);status('읽기 전용 · 클라우드 기록 가져오기를 선택하세요');return;
+   }
+   const changed=apply(server.data,original,true);
+   save(BASE,{url:config.url,revision:server.revision,data:server.data});
+   conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
+   status('읽기 전용 조회 완료 · 서버 수정 없음');
+   if(changed)location.reload();
+   return;
+  }
   let data,initial=!base||base.url!==config.url||!valid(base.data);
   if(initial){
    if(server.revision===0){
