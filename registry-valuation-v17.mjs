@@ -34,10 +34,10 @@ export function chooseValuationQuote(i,{live,daily,kr,fx,now=Date.now()}={}){
  const minute=minuteET(now),tradeMinute=Number.isFinite(t)?minuteET(t):-1;
  const tradeDay=Number.isFinite(t)?dateKey(t,'America/New_York'):null;
  if(session?.open===true&&session.date===et&&[780,960].includes(session.close)&&minute>=570&&minute<session.close&&tradeDay===et&&tradeMinute>=570&&tradeMinute<session.close&&q?.symbol===i.symbol&&positive(q.usd)&&t<=now&&now-t<=45*60000&&r<=now&&now-r<=7*60000)
-  return {amountKRW:q.usd*fx.rate,date:et,kind:'us-live-reference-fx',fxDate:fx.date,reference:true};
+  return {amountKRW:q.usd*fx.rate,usd:q.usd,fxRate:fx.rate,source:q.source??null,date:et,kind:'us-live-reference-fx',fxDate:fx.date,reference:true};
  const d=daily?.bySymbol?.[i.symbol],expected=closeContext(new Date(now)).expected;
  if(d?.symbol===i.symbol&&d.currency==='USD'&&positive(d.close)&&day(d.date)&&expected&&d.date===expected&&daily.expectedDate===expected)
-  return {amountKRW:d.close*fx.rate,date:d.date,kind:'us-daily-reference-fx',fxDate:fx.date,reference:true};
+  return {amountKRW:d.close*fx.rate,usd:d.close,fxRate:fx.rate,source:d.valuationSource??d.source??null,date:d.date,kind:'us-daily-reference-fx',fxDate:fx.date,reference:true};
  return null;
 }
 export function valueNewPosition(model,records,id,inputs){
