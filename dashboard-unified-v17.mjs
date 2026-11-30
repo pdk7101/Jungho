@@ -175,8 +175,11 @@ export function mountUnified(doc,win){
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
    history=results[6]?.status==='fulfilled'?results[6].value:null;
+   const labels=['공개 참고자료','미국 장중','미국 공식 일봉','신규 투자기록','공통 평가가격','국내 종가','국내 일봉'];
+   const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
+   status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
-  }catch(_){registryConfirmed=false;positionConfirmed=false;status.textContent='동기화 또는 v17 조회 연결 확인 필요 · 기존 투자현황 유지';}
+  }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
  }
  form.addEventListener('submit',e=>{e.preventDefault();if(busy)return;const token=input.value;input.value='';try{position=positionClient({url:TARGET,token});load();}catch(_){status.textContent='투자기록 전용 암호 확인 필요';}});
