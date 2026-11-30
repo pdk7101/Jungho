@@ -57,3 +57,6 @@
 
 ## 22:02 KST 모바일 UI 회귀 방지 요구
 - 사용자 확인: 이전 해결된 세 항목 재발. 첫 화면 기존 KRX 실패 문구는 상세 진단으로 이동, 제목 한 줄 유지, 과거 참고 합계(토스 실계좌 미연결) 문구 간소화하되 가격 기준일 및 미연결 사실은 상세에 유지. 향후 UI 회귀 테스트 필수. 운영 Worker 591691cc 및 데이터/인증 변경 금지. UI 수정 자체는 아직 미완료.
+
+## 22:10 KST UI recovery
+- 8027855 and 8702bfd restore three labels. Source-level regression assertions appended to existing sync race suite; CI and actual mobile layout remain unverified. Do not claim fresh prices. Continue independent development steps without requesting next-step prompts; pause only for genuine access or approval blockers. No Worker deployment or data changes.
