@@ -119,6 +119,26 @@ function krScheduledPlan(payload){
  return {instruments:[...seen.values()]};
 }
 
+function unifiedKRPlan(plan){
+ const seen=new Map(plan.instruments.map(i=>[i.venue+':'+i.symbol,i]));
+ for(const [id,symbol] of Object.entries(KR_CODES)){
+  const venue=id==='hongah'?'KOSPI':id==='sensor'?'KOSDAQ':'KRX-ETF';
+  seen.set(venue+':'+symbol,{venue,symbol});
+ }
+ if(seen.size>100)throw Error('unified_plan_limit');
+ return {instruments:[...seen.values()]};
+}
+function unifiedKRHistory(p){
+ if(!Array.isArray(p.historyRows))throw Error('unified_upstream_version_required');
+ const rows=p.historyRows.filter(q=>q&&q.date===p.asOfCandidate&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validateKRBar(q,p.asOfCandidate));
+ const extraQuotes=[];
+ for(const [id,code] of Object.entries(KR_CODES)){
+  const venue=id==='hongah'?'KOSPI':id==='sensor'?'KOSDAQ':'KRX-ETF';
+  const key='KR:'+venue+':'+code,q=p.byId?.[key];
+  if(q?.id===key&&q.symbol===code&&q.venue===venue&&q.currency==='KRW'&&q.source==='KRX 공식 일별매매정보'&&q.date===p.asOfCandidate&&validPositive(q.close))extraQuotes.push({id,code,date:q.date,close:q.close});
+ }
+ return {ok:true,page:0,latestExpected:p.asOfCandidate,rows,extraQuotes,errors:p.errors};
+}
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
 async function forwardQuote(request,env,kind,{latestOnly=false}={}){
  if(request.method!=='GET')return response(405,{error:'method'});
@@ -282,7 +302,8 @@ export default {async scheduled(event,env,ctx){
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
  if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
- if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
+ const unified=env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true';
+ if(!unified&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
   const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
   if(!registry.ok)throw Error('registry_http_'+registry.status);
   const plan=krScheduledPlan(await registry.json());
@@ -297,9 +318,20 @@ export default {async scheduled(event,env,ctx){
   const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first();
   let before={};try{before=JSON.parse(old?.payload||'{}')}catch(_){}
   const req=new Request(ORIGIN+'/quote/krx?page=0');
-  const res=await forwardQuote(req,env,'krx',{latestOnly:env.KR_LATEST_ONLY_AUTHORIZED==='true'});
-  if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
-  const body=await res.json();
+  let body,status=200;
+  if(unified){
+   const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
+   if(!registry.ok)throw Error('unified_registry_unavailable');
+   const plan=unifiedKRPlan(krScheduledPlan(await registry.json()));
+   const result=await fetchDynamicKR(env,plan);
+   body=unifiedKRHistory(result);
+   const saved=await storeDynamicKR(env,plan,result,now);
+   console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
+  }else{
+   const res=await forwardQuote(req,env,'krx',{latestOnly:env.KR_LATEST_ONLY_AUTHORIZED==='true'});
+   if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
+   status=res.status;body=await res.json();
+  }
   if(env.KR_HISTORY_SCHEDULED_AUTHORIZED==='true'&&body.ok===true&&body.page===0&&date8(body.latestExpected)&&Array.isArray(body.rows)){
    try{
     const rows=body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code);
@@ -314,7 +346,7 @@ export default {async scheduled(event,env,ctx){
   const fresh=new Set([... (Array.isArray(body.rows)?body.rows:[]),...(Array.isArray(body.extraQuotes)?body.extraQuotes:[])].filter(q=>body.ok===true&&body.page===0&&date8(expected)&&q&&q.date===expected&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validPositive(q.close)&&within(isoDay(q.date),14*86400000,now)).map(q=>q.id));
   console.log('KR_SCHEDULED_DATE_CHECK',date8(expected)?expected:'unknown',fresh.size,Object.keys(KR_CODES).length);
   await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('kr',slot,JSON.stringify(data),new Date(now).toISOString()).run();
-  console.log('KR_SCHEDULED_FETCH',res.status,Object.keys(data).length);
+  console.log('KR_SCHEDULED_FETCH',status,Object.keys(data).length);
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
  const previewOrigin='https://jungho-v17-preview.pages.dev';
