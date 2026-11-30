@@ -120,7 +120,7 @@ function krScheduledPlan(payload){
 }
 
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
-async function forwardQuote(request,env,kind){
+async function forwardQuote(request,env,kind,{latestOnly=false}={}){
  if(request.method!=='GET')return response(405,{error:'method'});
  const cfg=quoteConfig(env,kind);
  if(!cfg)return response(503,{error:'공통 시세 설정 필요'});
@@ -139,6 +139,7 @@ async function forwardQuote(request,env,kind){
   const page=incoming.searchParams.get('page');
   if(!/^[0-4]$/.test(page||''))return response(400,{error:'page'});
   path='/api/krx-history?page='+page;
+  if(latestOnly&&page==='0')path+='&latestOnly=1';
  }
  try{
   const options={method:'GET',redirect:'manual',
@@ -296,7 +297,7 @@ export default {async scheduled(event,env,ctx){
   const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first();
   let before={};try{before=JSON.parse(old?.payload||'{}')}catch(_){}
   const req=new Request(ORIGIN+'/quote/krx?page=0');
-  const res=await forwardQuote(req,env,'krx');
+  const res=await forwardQuote(req,env,'krx',{latestOnly:env.KR_LATEST_ONLY_AUTHORIZED==='true'});
   if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
   const body=await res.json();
   if(env.KR_HISTORY_SCHEDULED_AUTHORIZED==='true'&&body.ok===true&&body.page===0&&date8(body.latestExpected)&&Array.isArray(body.rows)){
