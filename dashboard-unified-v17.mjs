@@ -189,10 +189,10 @@ export function mountUnified(doc,win){
    const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
    status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(i===1&&win.location?.origin==='https://jungho-v17-preview.pages.dev'?'미리보기 조회 제외 · 공식 일봉 사용':r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');
    const usSymbols=[...new Set(Object.values(model.state.holdings).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='US').map(i=>i.symbol))];
-   const usDetails=usSymbols.map(symbol=>{const q=daily?.bySymbol?.[symbol];return symbol+' '+(q?.symbol===symbol&&q.currency==='USD'&&positive(q.close)&&/^\d{8}$/.test(q.date||'')&&(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))?q.date+' USD '+q.close:'공식 가격 미확인');});
+   const usDetails=usSymbols.map(symbol=>{const q=daily?.bySymbol?.[symbol];return symbol+' '+(q?.symbol===symbol&&q.currency==='USD'&&positive(q.close)&&/^\d{8}$/.test(q.date||'')&&(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))?q.date+' USD '+q.close+(validFx(reference?.fx)?' (참고 '+Math.round(q.close*reference.fx.rate).toLocaleString('ko-KR')+'원/주)':''):'공식 가격 미확인');});
    status.textContent+=' · 미국 저장 일봉 (최신 여부 별도 검증): '+(usDetails.join(' / ')||'등록 종목 미확인');
    const fx=reference?.fx;
-   status.textContent+=' · 참고 환율: '+(positive(fx?.rate)?fx.rate+'원/USD · 기준일 '+(fx.date||'미확인'):'미확인');
+   status.textContent+=' · 참고 환율: '+(positive(fx?.rate)?fx.rate.toFixed(2)+'원/USD · 기준일 '+(fx.date||'미확인'):'미확인');
    const krCache=mergeKR(commonKR(common),dynamic);
    const krDetails=Object.entries(krCache.byId||{}).map(([id,q])=>id+' '+(q?.date||'날짜 미확인'));
    status.textContent+=' · 국내 저장 가격일: '+(krDetails.join(' / ')||'미확인');
