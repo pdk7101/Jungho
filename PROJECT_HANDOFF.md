@@ -32,3 +32,7 @@
 
 ## 21:39 KST 통합 수집 개발 기록
 - a8fa362 통합 예약 수집 연결, bca5ba8 모의 통합 테스트, 49b6d63 과거 수집 errors 필드 복구, a1ca664 기존 경로 복구 추가. 통합 DB 저장 성공 후에만 통합 결과 채택하도록 추가 보완. CI 실제 성공 미확인. KR_UNIFIED_SCHEDULED_AUTHORIZED 기본 비활성. 운영 배포 및 예약 변경 없음.
+
+## 2026-11-30 21:40 KST 배포 준비
+- 사용자 Actions 화면 #390 49b6d63, #391 a1ca664, #392 415bf22, #393 7e9602f 성공 확인. 동일 SHA 재검증 요청 금지. 개별 로그 미열람.
+- 운영 반영 후보: private-krx-etf-worker.js 및 private-portfolio-sync-worker.js, 검증 기준 7e9602f. 먼저 KRX Worker 호환 코드, 다음 sync Worker 코드, 신규 플래그는 기본 비활성 유지. 두 Worker 호환성 확인 후 KR_UNIFIED_SCHEDULED_AUTHORIZED=true 별도 승인으로 활성화. 기존 토큰, D1, 바인딩, 예약 유지. main 병합 금지. 실패 시 신규 플래그 비활성화, 기존 경로 유지. 실제 최신 종가 및 호출량은 다음 예약 로그로 검증.
