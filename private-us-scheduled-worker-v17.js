@@ -348,7 +348,7 @@ async function pairedAlpacaDaily(symbol,expected,fetchRaw,fetchSplit){
  if(split.status!==200||split.source!=='Alpaca SIP split daily')return {ok:false,status:split.status};
  const a=analyzeDaily(symbol,raw.rows,expected),b=analyzeDaily(symbol,split.rows,expected);
  if(a?.status!=='ready'||b?.status!=='ready'||a.bars.length!==40||b.bars.length!==40||a.bars.some((x,i)=>x.date!==b.bars[i].date||x.volume===null||b.bars[i].volume===null)||Math.abs(a.close-b.close)>0.000001)return {ok:false,status:422};
- return {ok:true,valuation:{symbol,date:a.date,close:a.close,source:raw.source},analysis:{...b,source:split.source,analysisVersion:3}};
+ return {ok:true,status:200,valuation:{symbol,date:a.date,close:a.close,source:raw.source},analysis:{...b,source:split.source,analysisVersion:3}};
 }
 function dailyStore(db){
  return {
@@ -366,12 +366,12 @@ function dailyStore(db){
   async save(symbol,expected,now,quote,error){await db.prepare('UPDATE us_daily_v17 SET payload=COALESCE(?,payload),error=? WHERE symbol=? AND expected=? AND attempted_at=?').bind(quote?JSON.stringify(quote):null,error,symbol,expected,now).run();}
  };
 }
-async function collectDaily({symbols,store,fetchDaily,now=Date.now()}){
+async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.now()}){
  const expected=dailyContext(now);
  if(!expected||session(now).open)return {attempted:0,status:'closed-or-unknown'};
  await store.init();
  const records=await store.load();
- const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===2)&&
+ const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===(fetchSplit?3:2))&&
   (records[s]?.expected!==expected||records[s].attempts<2&&now-records[s].attempted_at>=30*60000))
   .sort((a,b)=>(records[a]?.attempted_at||0)-(records[b]?.attempted_at||0)||a.localeCompare(b)).slice(0,3);
  if(!batch.length||!await store.claim(now))return {attempted:0,status:'cached-or-limited'};
@@ -379,8 +379,8 @@ async function collectDaily({symbols,store,fetchDaily,now=Date.now()}){
  for(const symbol of batch){
   if(!await store.reserve(symbol,expected,now))continue;
   attempted++;
-  let result;try{result=await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
-  let q=null;try{if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
+  let result;try{result=fetchSplit?await pairedAlpacaDaily(symbol,expected,fetchDaily,fetchSplit):await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
+  let q=null;try{if(fetchSplit){if(result.ok===true)q={...result.analysis,close:result.valuation.close,valuationSource:result.valuation.source};}else if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
   const old=records[symbol]?.q;
   const usable=q&&(!old||q.date>=old.date)?q:null;
   await store.save(symbol,expected,now,usable,result.status===429?'rate_limited':q?null:'unavailable');
@@ -499,7 +499,7 @@ export default {
   // Use the actual invocation time, not an old scheduledTime after platform delay.
   const now=Date.now();
   if(!session(now).open){
-   if(env.US_DAILY_AUTHORIZED==='true'&&env.DB&&env.ALPACA_API_KEY&&env.ALPACA_SECRET_KEY)ctx.waitUntil((async()=>{const state=await registryFromDB(env.DB);return collectDaily({symbols:activeUS(state.catalog,state.holdings),store:dailyStore(env.DB),fetchDaily:alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY),now});})());
+   if(env.US_DAILY_AUTHORIZED==='true'&&env.DB&&env.ALPACA_API_KEY&&env.ALPACA_SECRET_KEY)ctx.waitUntil((async()=>{const state=await registryFromDB(env.DB);return collectDaily({symbols:activeUS(state.catalog,state.holdings),store:dailyStore(env.DB),fetchDaily:alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY),fetchSplit:env.US_SPLIT_DAILY_AUTHORIZED==='true'?alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY,fetch,'split'):null,now});})());
    return;
   }
   if(!env.DB||!env.FINNHUB_API_KEY)throw Error('missing collector bindings');
