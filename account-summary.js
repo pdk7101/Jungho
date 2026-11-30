@@ -425,7 +425,7 @@ function render(){
    const profitText=(profit>0?'+':'')+money(profit);
    const rateText=cost>0?' ('+(profit>=0?'+':'')+(100*profit/cost).toFixed(2)+'%)':' (수익률 계산 불가)';
    const difference=!(t.date&&k.date&&t.date===k.date);
-   combined.textContent=(!t.brokerApi?'과거 참고 합계 (토스 실계좌 미연결)':
+   combined.textContent=(!t.brokerApi?'전체 평가 합계':
     difference?'참고 합계 (계좌별 기준일 다름)':'두 계좌 합계')+
     ' · 총투자금 '+money(cost)+' · 평가금액 '+money(value)+
     ' · 평가손익 '+profitText+rateText;
