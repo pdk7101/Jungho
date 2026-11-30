@@ -158,7 +158,7 @@ function extractDynamic(group,day,body){
  return [...found.values()];
 }
 async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
- const byId={},errors=[];let requests=0,rateLimited=false;
+ const byId={},errors=[],historyRows=[];let requests=0,rateLimited=false;
  for(const group of groups){
   const pending=new Set(group.codes);
   for(const day of days){
@@ -168,13 +168,15 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
     const url='https://data-dbg.krx.co.kr/svc/apis/'+MARKETS[group.venue]+'?basDd='+day;
     const r=await fetchImpl(url,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
     if(!r.ok){errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
-    const rows=extractDynamic({...group,codes:[...pending]},day,await r.json());
+    const body=await r.json();
+    const rows=extractDynamic({...group,codes:[...pending]},day,body);
+    if(group.venue==='KRX-ETF'&&day===days[0])historyRows.push(...match(day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(_){errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }
- return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false};
+ return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows};
 }
 async function dynamicRequest(request,env,origin){
  if(env.KRX_DYNAMIC_ENABLED!=='true')return reply(503,{error:'dynamic_route_disabled'},origin);
