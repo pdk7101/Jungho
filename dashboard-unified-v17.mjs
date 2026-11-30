@@ -79,6 +79,14 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 export function mountUnified(doc,win){
+ // Preview-only presentation: keep legacy elements available to their scripts.
+ if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){
+  for(const id of ['toss-broker-config','krx-private-config','personal-us-live','toss-broker-holdings-panel','krx-last-status','etf-flow-panel']){
+   const node=doc.getElementById(id);
+   if(node){node.hidden=true;node.style.setProperty('display','none','important');}
+  }
+ }
+
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
