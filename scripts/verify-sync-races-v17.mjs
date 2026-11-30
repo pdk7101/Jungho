@@ -34,3 +34,21 @@ d=device();d.local(remote);d.base(1,remote);const changed={...remote,[key]:'{"re
 d.setResponder(async(u,opt)=>{if(opt.method==='GET')return {revision:1,data:remote};d.storage.removeItem(CONFIG);return {revision:2,data:changed}});
 await d.sync();assert.equal(d.readBase().revision,1);assert.equal(d.snapshot()[key],changed[key]);assert.deepEqual(d.calls,['GET','PUT']);
 console.log('PASS: first cloud restore without overwrite, delayed credential change, newer tab base, and disconnect during upload');
+
+const workerSource=fs.readFileSync(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+const worker=(await import('data:text/javascript;base64,'+Buffer.from(workerSource).toString('base64'))).default;
+const preview='https://jungho-v17-preview.pages.dev';
+let reads=0;
+const env={PORTFOLIO_SYNC_TOKEN:token,V17_PREVIEW_READ_ENABLED:'true',DB:{prepare(sql){assert.match(sql,/^SELECT revision,payload,updated_at FROM portfolio_sync WHERE id=1$/);return {async first(){reads++;return {revision:7,payload:JSON.stringify(remote),updated_at:'2026-11-30T00:00:00Z'}}}}}};
+const request=(method='GET',origin=preview,secret=token,path='/sync')=>new Request('https://example.invalid'+path,{method,headers:{Origin:origin,Authorization:'Bearer '+secret}});
+assert.equal((await worker.fetch(request(),{...env,V17_PREVIEW_READ_ENABLED:'false'})).status,403);
+assert.equal((await worker.fetch(request('GET',preview,'wrong'),env)).status,401);
+assert.equal((await worker.fetch(request('PUT'),env)).status,405);
+assert.equal((await worker.fetch(request('GET','https://other.invalid'),env)).status,403);
+assert.equal((await worker.fetch(request('GET',preview,token,'/quote/us'),env)).status,404);
+assert.equal((await worker.fetch(request('OPTIONS'),env)).status,204);
+assert.equal(reads,0);
+const read=await worker.fetch(request(),env);
+assert.equal(read.status,200);assert.equal(read.headers.get('Access-Control-Allow-Origin'),preview);
+assert.equal((await read.json()).readOnly,true);assert.equal(reads,1);
+console.log('PASS: opt-in preview authenticated read only; rejected requests never access DB');
