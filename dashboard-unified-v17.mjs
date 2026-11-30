@@ -178,6 +178,48 @@ export function mountUnified(doc,win){
    const labels=['공개 참고자료','미국 장중','미국 공식 일봉','신규 투자기록','공통 평가가격','국내 종가','국내 일봉'];
    const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
    status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(i===1&&win.location?.origin==='https://jungho-v17-preview.pages.dev'?'미리보기 조회 제외 · 공식 일봉 사용':r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');
+   const usSymbols=[...new Set(Object.values(model.state.holdings).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='US').map(i=>i.symbol))];
+   const usDetails=usSymbols.map(symbol=>{const q=daily?.bySymbol?.[symbol];return symbol+' '+(q?.symbol===symbol&&q.currency==='USD'&&positive(q.close)&&/^\d{8}$/.test(q.date||'')&&(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))?q.date+' 
+  }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
+  finally{busy=false;refresh.disabled=false;render();}
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();if(busy)return;const token=input.value;input.value='';try{position=positionClient({url:TARGET,token});load();}catch(_){status.textContent='투자기록 전용 암호 확인 필요';}});
+ refresh.addEventListener('click',load);
+ const topRefresh=$('account-summary-recalc');
+ const topStatus=doc.createElement('p');topStatus.className='sub';topStatus.setAttribute('role','status');topStatus.style.cssText='overflow-wrap:anywhere;min-width:0;max-width:100%';
+ if(topRefresh?.parentElement){topRefresh.parentElement.after(topStatus);const mirror=()=>{topStatus.textContent=status.textContent;};mirror();if(typeof MutationObserver!=='undefined')new MutationObserver(mirror).observe(status,{childList:true,characterData:true,subtree:true});topRefresh.addEventListener('click',load);}
+ win.addEventListener('storage',e=>{if(e.oldValue===e.newValue&&e.key!==null)return;if(e.key===null||basisKeys.includes(e.key)||['isa-portfolio-sync-config-v1','isa-portfolio-sync-base-v1'].includes(e.key)){epoch++;registryConfirmed=false;positionConfirmed=false;records=null;render();status.textContent='기존 기록 변경 감지 · 자동 재조회 대기';}});
+ win.addEventListener('isa-personal-us-quote-refreshed',()=>{live=win.ISA_PERSONAL_US?.scheduledSnapshot?.()||null;render();if(!model&&!busy&&Date.now()-lastLoad>60000&&confirmedLegacy(win.localStorage))load();});
+ // Read cached records only, at most once per five minutes while visible.
+ const auto=()=>{render();if(!doc.hidden&&!busy&&Date.now()-lastLoad>=300000&&confirmedLegacy(win.localStorage))load();};
+ win.addEventListener('isa-us-valuation-refreshed',render);doc.addEventListener('isa-kr-dividends-updated',render);
+ win.setInterval(auto,60000);win.addEventListener('pageshow',auto);doc.addEventListener('visibilitychange',auto);win.addEventListener('online',auto);
+ if(confirmedLegacy(win.localStorage))load();
+}
+if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(document,window);
+
+export function krHistoryStatus(history){
+ const names={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
+ if(history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return '국내 일봉 조회 실패 또는 서버 미준비 · 투자 판단 보류';
+ const details=Object.entries(names).map(([symbol,name])=>{
+  const dates=[...new Set((Array.isArray(history.bySymbol?.[symbol])?history.bySymbol[symbol]:[]).filter(b=>b?.code===symbol&&/^\d{8}$/.test(b.date)&&positive(b.close)).map(b=>b.date))].sort();
+  return {name,count:dates.length,last:dates.at(-1)||'없음'};
+ });
+ return '국내 일봉 수집 '+details.reduce((n,d)=>n+Math.min(d.count,40),0)+'/240개 (목표 기준) · 40개 이상 확보 '+details.filter(d=>d.count>=40).length+'/6종목 · 거래일 미검증 · '+details.map(d=>d.name+' '+d.count+'개 (목표 40개) · 최근 '+d.last).join(' / ');
+}
+
+export function confirmedMonthlyLimit(storage,revision){
+ try{
+  const b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')),c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),k='isa-unattended-order-plan-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
+  if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(revision)||revision<1||b.revision!==revision||typeof b.data?.[k]!=='string'||storage.getItem(k)!==b.data[k])return null;
+  const n=JSON.parse(b.data[k]).monthlyMax;
+  return Number.isSafeInteger(n)&&n>0?n:null;
+ }catch(_){return null;}
+}
+
+export function verifiedUSSplit(q){return q?.source==='Alpaca SIP split daily'&&q.valuationSource==='Alpaca SIP raw daily'&&q.status==='ready'&&q.analysisVersion===3;}
++q.close:'공식 가격 미확인');});
+   status.textContent+=' · 미국 저장 일봉 (최신 여부 별도 검증): '+(usDetails.join(' / ')||'등록 종목 미확인');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
   }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
