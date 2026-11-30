@@ -184,6 +184,9 @@ export function mountUnified(doc,win){
  }
  form.addEventListener('submit',e=>{e.preventDefault();if(busy)return;const token=input.value;input.value='';try{position=positionClient({url:TARGET,token});load();}catch(_){status.textContent='투자기록 전용 암호 확인 필요';}});
  refresh.addEventListener('click',load);
+ const topRefresh=$('account-summary-recalc');
+ const topStatus=doc.createElement('p');topStatus.className='sub';topStatus.setAttribute('role','status');topStatus.style.cssText='overflow-wrap:anywhere;min-width:0;max-width:100%';
+ if(topRefresh?.parentElement){topRefresh.parentElement.after(topStatus);const mirror=()=>{topStatus.textContent=status.textContent;};mirror();if(typeof MutationObserver!=='undefined')new MutationObserver(mirror).observe(status,{childList:true,characterData:true,subtree:true});topRefresh.addEventListener('click',load);}
  win.addEventListener('storage',e=>{if(e.oldValue===e.newValue&&e.key!==null)return;if(e.key===null||basisKeys.includes(e.key)||['isa-portfolio-sync-config-v1','isa-portfolio-sync-base-v1'].includes(e.key)){epoch++;registryConfirmed=false;positionConfirmed=false;records=null;render();status.textContent='기존 기록 변경 감지 · 자동 재조회 대기';}});
  win.addEventListener('isa-personal-us-quote-refreshed',()=>{live=win.ISA_PERSONAL_US?.scheduledSnapshot?.()||null;render();if(!model&&!busy&&Date.now()-lastLoad>60000&&confirmedLegacy(win.localStorage))load();});
  // Read cached records only, at most once per five minutes while visible.
