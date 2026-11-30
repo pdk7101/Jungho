@@ -325,19 +325,19 @@ function yahooDaily(fetchImpl=fetch){
   return {status:200,rows};
  };
 }
-function alpacaDaily(key,secret,fetchImpl=fetch){
+function alpacaDaily(key,secret,fetchImpl=fetch,adjustment='raw'){
  return async (symbol,expected)=>{
-  if(!validSymbol(symbol)||!dailyTradingDate(expected)||!key||!secret)throw Error('daily_input');
+  if(!['raw','split'].includes(adjustment)||!validSymbol(symbol)||!dailyTradingDate(expected)||!key||!secret)throw Error('daily_input');
   const day=expected.slice(0,4)+'-'+expected.slice(4,6)+'-'+expected.slice(6,8);
   const start=new Date(day+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-100);
   const url=new URL('https://data.alpaca.markets/v2/stocks/'+encodeURIComponent(symbol)+'/bars');
-  for(const [k,v] of Object.entries({timeframe:'1Day',start:start.toISOString().slice(0,10)+'T04:00:00Z',end:day+'T19:00:00Z',feed:'sip',adjustment:'raw',limit:'1000'}))url.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({timeframe:'1Day',start:start.toISOString().slice(0,10)+'T04:00:00Z',end:day+'T19:00:00Z',feed:'sip',adjustment,limit:'1000'}))url.searchParams.set(k,v);
   const r=await fetchImpl(url,{headers:{Accept:'application/json','APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret},redirect:'manual',signal:AbortSignal.timeout(10000)});
   if(!r.ok)return {status:r.status};
   const j=await r.json();
   if(j.symbol!==symbol||!Array.isArray(j.bars)||j.next_page_token)throw Error('daily_identity');
   const rows=j.bars.map(b=>{const p=Object.fromEntries(ET.formatToParts(new Date(b.t)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v};});
-  return {status:200,rows,source:'Alpaca SIP raw daily'};
+  return {status:200,rows,source:'Alpaca SIP '+adjustment+' daily'};
  };
 }
 function dailyStore(db){
