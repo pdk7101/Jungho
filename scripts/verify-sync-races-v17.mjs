@@ -62,3 +62,18 @@ await d.sync();assert.deepEqual(d.calls,['GET']);assert.equal(d.snapshot()[key],
 await d.sync('cloud');assert.deepEqual(d.calls,['GET','GET']);assert.equal(d.snapshot()[key],remote[key]);
 d.local(changed);await d.sync();assert.deepEqual(d.calls,['GET','GET','GET']);assert.equal(d.snapshot()[key],changed[key]);
 console.log('PASS: read-only client never uploads and preserves local edits until explicit restore');
+
+const stamp='2026-11-30T06:00:00Z';
+const cache={kr:{sample:{amount:1000,date:'2026-11-30',source:'synthetic'}},us:{sample:{amount:2000,date:'2026-11-27',source:'synthetic'}}};
+const cacheReads=[];
+const cacheEnv={...env,DB:{prepare(sql){assert.equal(sql,'SELECT payload,updated_at FROM market_valuation WHERE id=?');return {bind(id){return {async first(){cacheReads.push(id);return {payload:JSON.stringify(cache[id]),updated_at:stamp}}}}}}}};
+const valuationRequest=(method='GET',secret=previewToken)=>request(method,preview,secret,'/quote/valuation');
+assert.equal((await worker.fetch(valuationRequest('PUT'),cacheEnv)).status,405);
+assert.equal((await worker.fetch(valuationRequest('GET',token),cacheEnv)).status,401);
+assert.deepEqual(cacheReads,[]);
+const prices=await worker.fetch(valuationRequest(),cacheEnv);
+assert.equal(prices.status,200);
+assert.equal(prices.headers.get('Access-Control-Allow-Origin'),preview);
+assert.deepEqual(await prices.json(),{version:1,...cache,krCheckedAt:stamp,usCheckedAt:stamp});
+assert.deepEqual(cacheReads.sort(),['kr','us']);
+console.log('PASS: preview valuation reads cached rows only and preserves source dates');
