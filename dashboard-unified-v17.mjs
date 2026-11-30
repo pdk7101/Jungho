@@ -181,6 +181,11 @@ export function mountUnified(doc,win){
    const usSymbols=[...new Set(Object.values(model.state.holdings).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='US').map(i=>i.symbol))];
    const usDetails=usSymbols.map(symbol=>{const q=daily?.bySymbol?.[symbol];return symbol+' '+(q?.symbol===symbol&&q.currency==='USD'&&positive(q.close)&&/^\d{8}$/.test(q.date||'')&&(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))?q.date+' USD '+q.close:'공식 가격 미확인');});
    status.textContent+=' · 미국 저장 일봉 (최신 여부 별도 검증): '+(usDetails.join(' / ')||'등록 종목 미확인');
+   const fx=reference?.fx;
+   status.textContent+=' · 참고 환율: '+(positive(fx?.rate)?fx.rate+'원/USD · 기준일 '+(fx.date||'미확인'):'미확인');
+   const krCache=mergeKR(commonKR(common),dynamic);
+   const krDetails=Object.entries(krCache.byId||{}).map(([id,q])=>id+' '+(q?.date||'날짜 미확인'));
+   status.textContent+=' · 국내 저장 가격일: '+(krDetails.join(' / ')||'미확인');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
   }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
