@@ -325,8 +325,9 @@ export default {async scheduled(event,env,ctx){
    if(!registry.ok)throw Error('unified_registry_unavailable');
    const plan=unifiedKRPlan(krScheduledPlan(await registry.json()));
    const result=await fetchDynamicKR(env,plan);
-   body=unifiedKRHistory(result);
+   const candidate=unifiedKRHistory(result);
    const saved=await storeDynamicKR(env,plan,result,now);
+   body=candidate;
    console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
    }catch(_){console.log('KR_UNIFIED_FALLBACK');}
   }
