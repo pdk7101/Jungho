@@ -170,6 +170,11 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
     if(!r.ok){errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
     const body=await r.json();
     const rows=extractDynamic({...group,codes:[...pending]},day,body);
+    if(day===days[0]&&rows.length<pending.size){
+     const sourceRows=body.OutBlock_1;
+     const matchingDate=sourceRows.filter(x=>String(x?.BAS_DD??'').replace(/-/g,'')===day).length;
+     console.log('KRX_CANDIDATE_DIAGNOSTIC',group.venue,day,sourceRows.length,matchingDate,pending.size,rows.length);
+    }
     if(group.venue==='KRX-ETF'&&day===days[0])historyRows.push(...match(day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(_){errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
