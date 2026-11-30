@@ -95,3 +95,23 @@ assert.equal(serviceCalls,1);
 assert.equal((await worker.fetch(dailyRequest(),{...dailyEnv,US_SERVICE:undefined})).status,503);
 assert.equal((await worker.fetch(dailyRequest(),{...dailyEnv,US_SERVICE:{fetch:async()=>Response.json({cachedOnly:false})}})).status,502);
 console.log('PASS: preview daily service binding, authorization and cached-only response validation');
+
+const krReads=[];
+const krCacheEnv={...env,KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',DB:{prepare(sql){
+ assert.match(sql,/^SELECT /);krReads.push(sql);
+ return {bind(symbol){return {async all(){return {results:[{date:'20261130',close:1000}]}}}},async all(){return {results:[{id:'KR:KRX-ETF:329200',trade_date:'20261130',close:1000}]}}};
+}}};
+for(const route of ['/quote/kr-history','/quote/kr-dynamic']){
+ assert.equal((await worker.fetch(request('PUT',preview,previewToken,route),krCacheEnv)).status,405);
+ assert.equal((await worker.fetch(request('GET',preview,token,route),krCacheEnv)).status,401);
+}
+assert.equal(krReads.length,0);
+for(const [route,schema] of [['/quote/kr-history','kr-history-cache-v17'],['/quote/kr-dynamic','kr-dynamic-cache-v17']]){
+ const res=await worker.fetch(request('GET',preview,previewToken,route),krCacheEnv);
+ assert.equal(res.status,200);assert.equal(res.headers.get('Access-Control-Allow-Origin'),preview);
+ const p=await res.json();assert.equal(p.schema,schema);assert.equal(p.cachedOnly,true);
+ if(route.endsWith('history')){assert.equal(p.calendarConfirmed,false);assert.equal(p.bySymbol['329200'][0].date,'20261130');}
+ else assert.equal(p.byId['KR:KRX-ETF:329200'].date,'20261130');
+}
+assert.equal(krReads.length,7);
+console.log('PASS: preview Korean cache reads only, with original trade dates');
