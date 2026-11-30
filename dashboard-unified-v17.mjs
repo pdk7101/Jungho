@@ -85,6 +85,21 @@ export function mountUnified(doc,win){
    const node=doc.getElementById(id);
    if(node){node.hidden=true;node.style.setProperty('display','none','important');}
   }
+  const settings=doc.getElementById('dashboard-settings');
+  if(settings){
+   const heading=settings.querySelector(':scope > summary');if(heading)heading.textContent='관리 설정';
+   const note=settings.querySelector(':scope > p.sub');if(note)note.hidden=true;
+   const cap=doc.getElementById('cap-settings'),budget=doc.getElementById('watch-budget-settings');
+   if(cap&&budget){
+    const group=doc.createElement('details');group.className='panel';
+    const title=doc.createElement('summary');title.textContent='투자 기준·예산 설정';group.append(title);
+    cap.before(group);group.append(cap,budget);
+   }
+   const holdings=doc.getElementById('holdings-settings');
+   const label=holdings?.querySelector(':scope > summary');if(label)label.textContent='보유종목·수량·평단 관리';
+   const sync=doc.getElementById('portfolio-sync-panel');
+   const syncLabel=sync?.querySelector(':scope > summary');if(syncLabel)syncLabel.textContent='연결 관리';
+  }
  }
 
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
