@@ -77,3 +77,14 @@ assert.equal((await api.pairedAlpacaDaily('QQQM',expected,rawFetch,async()=>({..
 const splitAdapter=api.alpacaDaily('k','s',async url=>{assert.equal(url.searchParams.get('adjustment'),'split');return {ok:true,json:async()=>({symbol:'QQQM',bars:[]})}},'split');
 assert.equal((await splitAdapter('QQQM',expected)).source,'Alpaca SIP split daily');
 console.log('PASS paired Alpaca history, split request, rate limit and mismatch rejection');
+
+const pairedStore=api.dailyStore(DB);
+const later=now+3600000;
+assert.equal((await api.collectDaily({symbols:['SPLT'],store:pairedStore,fetchDaily:rawFetch,fetchSplit:splitFetch,now:later})).attempted,1);
+const saved=(await pairedStore.load()).SPLT.q;
+assert.equal(saved.analysisVersion,3);assert.equal(saved.close,11);assert.equal(saved.valuationSource,'Alpaca SIP raw daily');
+assert.equal((await api.collectDaily({symbols:['SPLT'],store:pairedStore,fetchDaily:rawFetch,fetchSplit:splitFetch,now:later+180000})).attempted,0);
+assert.equal((await api.collectDaily({symbols:['FAIL'],store:pairedStore,fetchDaily:rawFetch,fetchSplit:async()=>({status:429}),now:later+360000})).attempted,1);
+assert.equal((await pairedStore.load()).FAIL.error,'rate_limited');
+assert.equal((await pairedStore.load()).FAIL.q,null);
+console.log('PASS scheduled paired collection, versioned cache and rate limit');
