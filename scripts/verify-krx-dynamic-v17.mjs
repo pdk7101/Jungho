@@ -44,3 +44,30 @@ const client=krxClient({url:'https://test.account.workers.dev',token:env.KRX_VIE
 assert.equal((await client.closes(model)).byId['KR:KRX-ETF:123456'].close,1000);
 assert.equal(clientCalls,1);
 console.log('PASS: dynamic KRX market batching, deduplication, date validation, authorization, rate-limit stop and client connection');
+
+ // Current-day opt-in must preserve the legacy history contract and source dates.
+ const historyCalls=[];
+ const realFetch=globalThis.fetch;
+ try{
+  globalThis.fetch=async url=>{
+   const u=new URL(url),date=u.searchParams.get('basDd');
+   historyCalls.push(u.pathname);
+   return {ok:true,json:async()=>({OutBlock_1:[{ISU_SRT_CD:'329200',BAS_DD:date,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10}]})};
+  };
+  const getHistory=query=>api.worker.fetch(new Request('https://test.invalid/api/krx-history?'+query,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+env.KRX_VIEW_TOKEN}}),env);
+  const latest=await getHistory('page=0&latestOnly=1');
+  assert.equal(latest.status,200);
+  const payload=await latest.json();
+  assert.equal(payload.rows.length,1);
+  assert.equal(payload.rows[0].date,payload.latestExpected);
+  assert.equal(historyCalls.filter(p=>p.includes('etf_bydd_trd')).length,1);
+  const count=historyCalls.length;
+  assert.equal((await getHistory('page=1&latestOnly=1')).status,400);
+  assert.equal(historyCalls.length,count);
+  historyCalls.length=0;
+  const legacy=await getHistory('page=0');
+  assert.equal(legacy.status,200);
+  assert.ok((await legacy.json()).rows.length>=14);
+  assert.ok(historyCalls.filter(p=>p.includes('etf_bydd_trd')).length>=14);
+ }finally{globalThis.fetch=realFetch;}
+ console.log('PASS: current-day opt-in and legacy history regression (mock provider)');
