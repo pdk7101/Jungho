@@ -340,6 +340,16 @@ function alpacaDaily(key,secret,fetchImpl=fetch,adjustment='raw'){
   return {status:200,rows,source:'Alpaca SIP '+adjustment+' daily'};
  };
 }
+// Paired collection is isolated until the decision consumer is upgraded.
+async function pairedAlpacaDaily(symbol,expected,fetchRaw,fetchSplit){
+ const raw=await fetchRaw(symbol,expected);
+ if(raw.status!==200||raw.source!=='Alpaca SIP raw daily')return {ok:false,status:raw.status};
+ const split=await fetchSplit(symbol,expected);
+ if(split.status!==200||split.source!=='Alpaca SIP split daily')return {ok:false,status:split.status};
+ const a=analyzeDaily(symbol,raw.rows,expected),b=analyzeDaily(symbol,split.rows,expected);
+ if(a?.status!=='ready'||b?.status!=='ready'||a.bars.length!==40||b.bars.length!==40||a.bars.some((x,i)=>x.date!==b.bars[i].date||x.volume===null||b.bars[i].volume===null)||Math.abs(a.close-b.close)>0.000001)return {ok:false,status:422};
+ return {ok:true,valuation:{symbol,date:a.date,close:a.close,source:raw.source},analysis:{...b,source:split.source,analysisVersion:3}};
+}
 function dailyStore(db){
  return {
   async init(){
