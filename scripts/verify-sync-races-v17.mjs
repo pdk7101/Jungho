@@ -132,3 +132,13 @@ assert.deepEqual(await watchResponse.json(),watchCache);
 assert.equal(watchCalls,1);
 assert.equal((await worker.fetch(watchRequest(),{...watchEnv,US_SERVICE:{fetch:async()=>Response.json({schema:'wrong'})}})).status,502);
 console.log('PASS: preview watchlist GET only and response validation');
+
+const krPaths=[];
+const scheduledEnv={KR_SCHEDULED_AUTHORIZED:'true',KRX_QUOTE_URL:'https://krx-test.pdk7101.workers.dev',KRX_QUOTE_TOKEN:token,KRX_SERVICE:{async fetch(req){krPaths.push(new URL(req.url).search);return Response.json({ok:true,page:0,latestExpected:'20261130',rows:[]});}},DB:{prepare(sql){return {bind(){return this},async first(){return null},async run(){return {success:true}}}}}};
+for(const enabled of [undefined,'true','false']){
+ const jobs=[];
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},{...scheduledEnv,KR_LATEST_ONLY_AUTHORIZED:enabled},{waitUntil(p){jobs.push(p)}});
+ await Promise.all(jobs);
+}
+assert.deepEqual(krPaths,['?page=0','?page=0&latestOnly=1','?page=0']);
+console.log('PASS: scheduled KRX latest-only opt-in, default and explicit disabled compatibility');
