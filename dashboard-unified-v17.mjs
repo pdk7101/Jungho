@@ -85,6 +85,18 @@ export function mountUnified(doc,win){
    const node=doc.getElementById(id);
    if(node){node.hidden=true;node.style.setProperty('display','none','important');}
   }
+  const unified=doc.getElementById('v17-unified-panel');
+  if(unified){
+   unified.open=false;
+   const title=unified.querySelector(':scope > summary');if(title)title.textContent='상세 평가·자료 확인';
+  }
+  const extension=doc.getElementById('v17-extension');
+  if(extension){
+   const intro=extension.querySelector(':scope > .flex > div > p.sub');if(intro)intro.hidden=true;
+   const link=extension.querySelector(':scope > .flex > a');if(link){link.textContent='종목 추가·관리';link.style.whiteSpace='nowrap';}
+   const heading=extension.querySelector(':scope > .flex > div > b');if(heading)heading.hidden=true;
+  }
+  const duplicateRefresh=doc.getElementById('v17-unified-refresh');if(duplicateRefresh)duplicateRefresh.hidden=true;
   const settings=doc.getElementById('dashboard-settings');
   if(settings){
    const heading=settings.querySelector(':scope > summary');if(heading)heading.textContent='관리 설정';
