@@ -358,6 +358,13 @@ function dailyStore(db){
   },
   async claim(now){const r=await db.prepare('INSERT INTO us_daily_gate_v17(id,next_at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET next_at=excluded.next_at WHERE us_daily_gate_v17.next_at<=?').bind(now+180000,now).run();return r.meta.changes===1;},
   async defer(until){await db.prepare('UPDATE us_daily_gate_v17 SET next_at=MAX(next_at,?) WHERE id=1').bind(until).run();},
+  async prepareSplit(expected){
+   await db.prepare('CREATE TABLE IF NOT EXISTS us_split_upgrade_v17(trade_date TEXT PRIMARY KEY)').run();
+   await db.batch([
+    db.prepare("UPDATE us_daily_v17 SET attempts=0, attempted_at=0 WHERE expected=? AND json_valid(payload) AND json_extract(payload,'$.analysisVersion')=2 AND NOT EXISTS (SELECT 1 FROM us_split_upgrade_v17 WHERE trade_date=?)").bind(expected,expected),
+    db.prepare('INSERT OR IGNORE INTO us_split_upgrade_v17(trade_date) VALUES(?)').bind(expected)
+   ]);
+  },
   async load(){const out={};for(const r of (await db.prepare('SELECT * FROM us_daily_v17').all()).results||[]){let q=null;try{q=JSON.parse(r.payload||'null')}catch(_){}out[r.symbol]={...r,q};}return out;},
   async reserve(symbol,expected,now){
    const r=await db.prepare('INSERT INTO us_daily_v17(symbol,expected,attempts,attempted_at) VALUES(?,?,1,?) ON CONFLICT(symbol) DO UPDATE SET expected=excluded.expected,attempts=CASE WHEN us_daily_v17.expected=excluded.expected THEN us_daily_v17.attempts+1 ELSE 1 END,attempted_at=excluded.attempted_at WHERE us_daily_v17.expected<excluded.expected OR (us_daily_v17.expected=excluded.expected AND us_daily_v17.attempts<2 AND us_daily_v17.attempted_at<=?)').bind(symbol,expected,now,now-30*60000).run();
@@ -370,6 +377,7 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
  const expected=dailyContext(now);
  if(!expected||session(now).open)return {attempted:0,status:'closed-or-unknown'};
  await store.init();
+ if(fetchSplit)await store.prepareSplit(expected);
  const records=await store.load();
  const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===(fetchSplit?3:2))&&
   (records[s]?.expected!==expected||records[s].attempts<2&&now-records[s].attempted_at>=30*60000))
