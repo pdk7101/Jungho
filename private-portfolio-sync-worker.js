@@ -320,6 +320,7 @@ export default {async scheduled(event,env,ctx){
   const req=new Request(ORIGIN+'/quote/krx?page=0');
   let body,status=200;
   if(unified){
+   try{
    const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
    if(!registry.ok)throw Error('unified_registry_unavailable');
    const plan=unifiedKRPlan(krScheduledPlan(await registry.json()));
@@ -327,7 +328,9 @@ export default {async scheduled(event,env,ctx){
    body=unifiedKRHistory(result);
    const saved=await storeDynamicKR(env,plan,result,now);
    console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
-  }else{
+   }catch(_){console.log('KR_UNIFIED_FALLBACK');}
+  }
+  if(!body){
    const res=await forwardQuote(req,env,'krx',{latestOnly:env.KR_LATEST_ONLY_AUTHORIZED==='true'});
    if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
    status=res.status;body=await res.json();
