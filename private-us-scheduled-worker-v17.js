@@ -172,6 +172,7 @@ async function registryRow(db){
  return db.prepare('SELECT payload FROM us_collect_registry_v17 WHERE id=1').first();
 }
 async function registryFromDB(db){return decodeRegistry(await registryRow(db));}
+async function readRegistryOnly(db){return decodeRegistry(await db.prepare('SELECT payload FROM us_collect_registry_v17 WHERE id=1').first());}
 async function registerWatch(db,input){
  const i=watchInput(input);
  for(let attempt=0;attempt<5;attempt++){
@@ -244,7 +245,7 @@ async function registrationRoute(request,env,full=false){
  if(full&&request.method==='GET'){
   if(!await authorized(request,env.VIEW_TOKEN))return response(401,{error:'unauthorized'});
   if(!env.DB)return response(503,{error:'missing database binding'});
-  try{return response(200,{schema:'watchlist-v17',...(await registryFromDB(env.DB))});}catch(_){return response(503,{error:'registry_unavailable'});}
+  try{return response(200,{schema:'watchlist-v17',...(await readRegistryOnly(env.DB))});}catch(_){return response(503,{error:'registry_unavailable'});}
  }
  if(request.method!=='POST')return response(405,{error:'method'});
  const secret=env.REGISTRY_WRITE_TOKEN;
@@ -526,7 +527,7 @@ export default {
   if(!await authorized(request,env.VIEW_TOKEN))return response(401,{error:'unauthorized'});
   if(!env.DB)return response(503,{error:'missing database binding'});
   try{
-   const registry=await registryFromDB(env.DB);
+   const registry=await readRegistryOnly(env.DB);
    if(url.pathname==='/daily'){
     if(env.US_DAILY_AUTHORIZED!=='true')return response(503,{error:'daily_source_not_authorized'});
     const daily=dailyStore(env.DB); // Scheduled collector initializes storage; GET never creates tables.
