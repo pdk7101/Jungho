@@ -188,7 +188,7 @@ export function krHistoryStatus(history){
   const dates=[...new Set((Array.isArray(history.bySymbol?.[symbol])?history.bySymbol[symbol]:[]).filter(b=>b?.code===symbol&&/^\d{8}$/.test(b.date)&&positive(b.close)).map(b=>b.date))].sort();
   return {name,count:dates.length,last:dates.at(-1)||'없음'};
  });
- return '국내 일봉 '+details.filter(d=>d.count>=40).length+'/6종목 40개 확보 (거래일 미검증) · '+details.map(d=>d.name+' '+d.count+'/40 이상 필요 · 최근 '+d.last).join(' / ');
+ return '국내 일봉 수집 '+details.reduce((n,d)=>n+Math.min(d.count,40),0)+'/240개 (목표 기준) · 40개 이상 확보 '+details.filter(d=>d.count>=40).length+'/6종목 · 거래일 미검증 · '+details.map(d=>d.name+' '+d.count+'개 (목표 40개) · 최근 '+d.last).join(' / ');
 }
 
 export function confirmedMonthlyLimit(storage,revision){
