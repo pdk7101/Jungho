@@ -1395,7 +1395,7 @@ equal(totalData.kiwoom.value,37400,'Kiwoom total comes from 6 domestic ETF calcu
 truth(cards['toss-total-value'].textContent.includes('3,300원')&&
  cards['kiwoom-total-invested'].textContent.includes('36,000원'),
  'top portfolio cards render totals in KRW without USD amounts');
-truth(cards['account-summary-total'].textContent.includes('과거 참고 합계')&&
+truth(cards['account-summary-total'].textContent.includes('전체 평가 합계')&&
  cards['account-summary-total'].textContent.includes('평가손익 +1,210원 (+3.06%)'),
  'combined mixed-date reference includes signed KRW evaluation gain and percentage');
 accountEl('account-toss-invested').value='5000';
@@ -1424,7 +1424,7 @@ aggStore.setItem('isa-account-totals-v1',JSON.stringify({
 aggStore.setItem('isa-account-calculation-mode-v1',JSON.stringify({toss:'manual',kiwoom:'manual'}));
 accountWindow.ISA_ACCOUNT_SUMMARY.refresh();
 const screenshotReference=cards['account-summary-total'].textContent;
-truth(screenshotReference.includes('과거 참고 합계 (토스 실계좌 미연결)')&&
+truth(screenshotReference.includes('전체 평가 합계')&&
  screenshotReference.includes('총투자금 13,255,258원')&&
  screenshotReference.includes('평가금액 9,637,761원')&&
  screenshotReference.includes('평가손익 -3,617,497원 (-27.29%)'),
