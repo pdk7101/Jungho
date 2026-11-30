@@ -52,3 +52,9 @@ const read=await worker.fetch(request(),env);
 assert.equal(read.status,200);assert.equal(read.headers.get('Access-Control-Allow-Origin'),preview);
 assert.equal((await read.json()).readOnly,true);assert.equal(reads,1);
 console.log('PASS: opt-in preview authenticated read only; rejected requests never access DB');
+
+d=device();d.setResponder(async()=>({revision:7,data:remote,readOnly:true}));
+await d.sync();assert.deepEqual(d.calls,['GET']);assert.equal(d.snapshot()[key],null);
+await d.sync('cloud');assert.deepEqual(d.calls,['GET','GET']);assert.equal(d.snapshot()[key],remote[key]);
+d.local(changed);await d.sync();assert.deepEqual(d.calls,['GET','GET','GET']);assert.equal(d.snapshot()[key],changed[key]);
+console.log('PASS: read-only client never uploads and preserves local edits until explicit restore');
