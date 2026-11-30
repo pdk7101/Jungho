@@ -159,3 +159,15 @@ assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')))
 assert.ok(unifiedWrites.includes('history batch'));
 assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO market_valuation')));
 console.log('PASS: unified scheduled route, registry expansion and all three cache writes');
+
+ // Mobile UI regression contract: source-level checks, not a browser layout test.
+const mobileHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const mobileSummary=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
+assert.match(mobileHtml,/<h1>투자 현황<\/h1>/);
+assert.ok(!mobileHtml.includes('기존 KRX 조회 실패 · 통합 조회 별도'));
+assert.ok(mobileHtml.includes('저장 시세 기준'));
+assert.ok(mobileHtml.includes('최신 KRX 공식 조회 실패'));
+assert.ok(mobileSummary.includes('전체 평가 합계'));
+assert.ok(!mobileSummary.includes('과거 참고 합계 (토스 실계좌 미연결)'));
+assert.ok(mobileSummary.includes('토스 실계좌 미연결'));
+console.log('PASS: mobile headline and account label regression contract');
