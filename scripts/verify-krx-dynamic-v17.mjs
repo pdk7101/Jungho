@@ -71,3 +71,28 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
   assert.ok(historyCalls.filter(p=>p.includes('etf_bydd_trd')).length>=14);
  }finally{globalThis.fetch=realFetch;}
  console.log('PASS: current-day opt-in and legacy history regression (mock provider)');
+
+ // Diagnostic must distinguish stale source dates from missing requested symbols,
+ // preserve prior-day fallback, and never add provider requests or expose keys.
+ const diagnosticLogs=[], diagnosticRequests=[];
+ const originalLog=console.log;
+ let diagnosticResult;
+ try{
+  console.log=(...args)=>diagnosticLogs.push(args);
+  diagnosticResult=await api.dynamicCloses({
+   groups:[group],days:[day,'20261126'],key:'synthetic-diagnostic-key',
+   fetchImpl:async url=>{
+    const date=new URL(url).searchParams.get('basDd');
+    diagnosticRequests.push(date);
+    return {ok:true,json:async()=>({OutBlock_1:date===day?
+     [row('0167B0',10000),row('123456',5000,'20261126'),row('999999',100)]:
+     [row('123456',4900,'20261126')]})};
+   }
+  });
+ }finally{console.log=originalLog;}
+ assert.deepEqual(diagnosticRequests,[day,'20261126']);
+ assert.deepEqual(diagnosticLogs,[['KRX_CANDIDATE_DIAGNOSTIC','KRX-ETF',day,3,2,2,1]]);
+ assert.equal(diagnosticResult.byId['KR:KRX-ETF:0167B0'].date,day);
+ assert.equal(diagnosticResult.byId['KR:KRX-ETF:123456'].date,'20261126');
+ assert.ok(!JSON.stringify(diagnosticLogs).includes('synthetic-diagnostic-key'));
+ console.log('PASS: KRX incomplete candidate diagnostics and dated fallback without additional requests');
