@@ -12,7 +12,8 @@ assert.equal(publishedFx({...payload,fx:{...payload.fx,observedAt:'2026-11-28T00
 const daily=publishedDaily(payload,now);assert.equal(daily.bySymbol.SCHD.close,10);
 assert.equal(publishedDaily({...payload,items:[{...payload.items[0],ticker:'QQQM'}]},now).bySymbol.QQQM,undefined);
 assert.equal(mergeReferenceDaily(daily,{expectedDate:'20260101',bySymbol:{}}).bySymbol.SCHD.close,10);
-assert.equal(mergeReferenceDaily(daily,{expectedDate:expected,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expected,close:11}}}).bySymbol.SCHD.close,11);
+assert.equal(mergeReferenceDaily(daily,{expectedDate:expected,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expected,close:11,valuationSource:'Alpaca SIP raw daily'}}}).bySymbol.SCHD.close,11);
+assert.equal(mergeReferenceDaily(daily,{expectedDate:expected,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expected,close:11,source:'Alpaca SIP split daily'}}}).bySymbol.SCHD,undefined);
 const keys={'kiwoom-isa':'isa-private-positions-v1','toss-kr':'isa-private-toss-domestic-holdings-v1','toss-us':'isa-us-holdings-v1'},data={};
 for(const a of aliases){data[keys[a.account]]??={};data[keys[a.account]][a.legacyId]={qty:0};}
 data[keys['toss-us']].schd={qty:2,krwAvg:12000};
@@ -23,7 +24,7 @@ assert.equal(readLegacyBasis({getItem:()=>null})['toss-us|US:US:SCHD'].qty,null)
 let model=initialPreview();const a=previewAdd(model,{account:'toss-us',symbol:'QQQM',name:'QQQM'});model=a.model;
 const b=previewAdd(model,{account:'toss-kr',venue:'KRX-ETF',symbol:'0167B0',name:'SOL'});model=b.model;
 const newBasis={[a.id]:{qty:1,avgKRW:10000,netDistributionsKRW:100},[b.id]:{qty:0,avgKRW:null,netDistributionsKRW:0}};
-const inputs={now,fx,daily:mergeReferenceDaily(daily,{expectedDate:expected,bySymbol:{QQQM:{symbol:'QQQM',currency:'USD',date:expected,close:20}}})};
+const inputs={now,fx,daily:mergeReferenceDaily(daily,{expectedDate:expected,bySymbol:{QQQM:{symbol:'QQQM',currency:'USD',date:expected,close:20,source:'Alpaca SIP raw daily'}}})};
 const opts={legacyBasis,newBasis,inputs,legacyConfirmed:true,newConfirmed:true,registryConfirmed:true};
 const total=consolidated(model,opts);assert.equal(total.all.count,22);assert.equal(total.all.cost,34000);assert.equal(total.all.value,56000);assert.equal(total.all.profit,22000);assert.equal(total.all.newNetDistributionsKRW,100);assert.equal(total.all.combinedNetDistributionsKRW,null);
 assert.equal(total.accounts['toss-us'].cost,34000);
