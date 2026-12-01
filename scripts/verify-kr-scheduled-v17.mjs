@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {closeContext,tradingDate} from './us-close-calendar.mjs';
-const source=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+async function verifySchedule(file){
+const source=await fs.readFile(new URL('../'+file,import.meta.url),'utf8');
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 let calls=0;
 const env={DB:{prepare(){calls++;throw Error('unexpected DB access')}},KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40)};
@@ -96,9 +97,9 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
   const date=new Date(time).toISOString().slice(0,10).replaceAll('-','');
   if(tradingDate(date))usBars.unshift({date,open:10,high:10,low:10,close:10});
  }
- const usBody={market:'US',currency:'USD',isRealtime:false,calendarKnown:true,expectedDate:usDate,fx:{ok:true,usdKrw:1400,observedAt:new Date(Date.now()-3600000).toISOString()},items:[{id:'schd',ticker:'SCHD',currency:'USD',ok:true,date:usDate,expectedDate:usDate,closeStatus:'current',close:10,bars:usBars}]};
+ const usBody={market:'US',currency:'USD',isRealtime:false,fetchedAt:new Date().toISOString(),calendarKnown:true,expectedDate:usDate,fx:{ok:true,usdKrw:1400,observedAt:new Date(Date.now()-3600000).toISOString()},items:[{id:'schd',ticker:'SCHD',currency:'USD',ok:true,date:usDate,expectedDate:usDate,closeStatus:'current',close:10,bars:usBars}]};
  try{
-  for(const mode of ['disabled','evening','success','http-error','bad-bars','duplicate-bars','stale-date','stale-fx','future-fx','duplicate-symbol','unknown-calendar','older']){
+  for(const mode of ['disabled','evening','success','http-error','bad-bars','duplicate-bars','stale-date','stale-fx','future-fx','duplicate-symbol','unknown-calendar','legacy-success','legacy-stale-publication','legacy-stale-item','legacy-partial-schema','future-publication','older']){
    let requests=0;const tasks=[],writes=[];
    const prior=mode==='older'?{schd:{usd:12,date:new Date().toISOString().slice(0,10),amount:16800,fxRate:1400,fxAt:usBody.fx.observedAt,source:'미국 확정 일봉 × 공통 참고환율'}}:{};
    const mockDB={prepare(sql){
@@ -108,19 +109,26 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
    globalThis.fetch=async (url,options)=>{requests++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');assert.equal(options.redirect,'error');assert.ok(!options.headers.Authorization);
     if(mode==='http-error')return new Response('',{status:502});
     const q=usBody.items[0];
+    const {calendarKnown,expectedDate,...legacyBody}=usBody;
+    const {expectedDate:itemExpected,closeStatus,...legacyItem}=q;
     return Response.json(mode==='bad-bars'?{...usBody,items:[{...q,bars:[]}]}:
      mode==='duplicate-bars'?{...usBody,items:[{...q,bars:[usBars[1],...usBars.slice(1)]}]}:
      mode==='stale-date'?{...usBody,expectedDate:usBars.at(-2).date}:
      mode==='stale-fx'?{...usBody,fx:{...usBody.fx,observedAt:new Date(Date.now()-4*86400000).toISOString()}}:
      mode==='future-fx'?{...usBody,fx:{...usBody.fx,observedAt:new Date(Date.now()+86400000).toISOString()}}:
      mode==='duplicate-symbol'?{...usBody,items:[q,q]}:
-     mode==='unknown-calendar'?{...usBody,calendarKnown:false}:usBody);
+     mode==='unknown-calendar'?{...usBody,calendarKnown:false}:
+     mode==='legacy-success'?{...legacyBody,items:[legacyItem]}:
+     mode==='legacy-stale-publication'?{...legacyBody,fetchedAt:new Date(Date.now()-7*86400000).toISOString(),items:[legacyItem]}:
+     mode==='legacy-stale-item'?{...legacyBody,items:[{...legacyItem,date:usBars.at(-2).date}]}:
+     mode==='legacy-partial-schema'?{...legacyBody,calendarKnown:true,items:[legacyItem]}:
+     mode==='future-publication'?{...usBody,fetchedAt:new Date(Date.now()+86400000).toISOString()}:usBody);
    };
    await worker.scheduled({scheduledTime:Date.parse(mode==='evening'?'2026-11-30T09:00:00Z':'2026-11-30T22:00:00Z')},{DB:mockDB,US_VALUATION_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true'},{waitUntil(p){tasks.push(p)}});
    await Promise.all(tasks);
    assert.equal(requests,['disabled','evening'].includes(mode)?0:1,mode);
-   assert.equal(writes.length,mode==='success'?1:0,mode);
-   if(mode==='success'){const data=JSON.parse(writes[0][2]);assert.equal(data.schd.date,usISO);assert.equal(data.schd.amount,14000);}
+   assert.equal(writes.length,['success','legacy-success'].includes(mode)?1:0,mode);
+   if(['success','legacy-success'].includes(mode)){const data=JSON.parse(writes[0][2]);assert.equal(data.schd.date,usISO);assert.equal(data.schd.amount,14000);}
   }
  }finally{globalThis.fetch=usOriginalFetch;}
  console.log('PASS opt-in independent US morning valuation, dated cache, no portfolio writes, failure and stale preservation');
@@ -133,3 +141,7 @@ for(let t=Date.parse('2026-01-01T00:00:00Z');t<Date.parse('2029-01-02T00:00:00Z'
 assert.equal(embedded.consecutiveBars(usBars),true);
 assert.equal(embedded.consecutiveBars([usBars[1],...usBars.slice(1)]),false);
 console.log('PASS embedded US calendar parity including holidays, early closes, DST and unknown calendar');
+
+}
+await verifySchedule('private-portfolio-sync-worker.js');
+await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');

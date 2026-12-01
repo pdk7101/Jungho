@@ -350,10 +350,17 @@ async function scheduledUSValuation(env,now=Date.now()){
  if(!r.ok)throw Error('published_http');
  const body=await r.json();
  const expected=scheduledUSCalendar.closeContext(new Date(now)).expected;
- if(!expected||body?.market!=='US'||body.currency!=='USD'||body.isRealtime!==false||body.calendarKnown!==true||body.expectedDate!==expected||!Array.isArray(body.items))throw Error('published_schema');
+ if(!expected||body?.market!=='US'||body.currency!=='USD'||body.isRealtime!==false||!Array.isArray(body.items))throw Error('published_schema');
+ // Production Pages still emits the legacy schema. Independently validate its publication
+ // time against the same completed-session calendar; never infer freshness from HTTP 200.
+ const legacy=!Object.hasOwn(body,'calendarKnown')&&!Object.hasOwn(body,'expectedDate');
+ const publishedAt=Date.parse(body.fetchedAt);
+ if(!Number.isFinite(publishedAt)||publishedAt>now||now-publishedAt>3*86400000||scheduledUSCalendar.closeContext(new Date(publishedAt)).expected!==expected)throw Error('published_date');
+ if(!legacy&&(body.calendarKnown!==true||body.expectedDate!==expected))throw Error('published_schema');
+ const currentItem=q=>legacy?!Object.hasOwn(q,'expectedDate')&&!Object.hasOwn(q,'closeStatus'):q.expectedDate===expected&&q.closeStatus==='current';
  const fx=body.fx,fxAt=Date.parse(fx?.observedAt);
  if(fx?.ok!==true||!validPositive(fx.usdKrw)||fx.usdKrw<700||fx.usdKrw>3000||!Number.isFinite(fxAt)||fxAt>now||now-fxAt>3*86400000)throw Error('published_fx');
- const eligible=[...body.items,body.extraQuotes?.spacex].filter(q=>q?.ok===true&&Object.hasOwn(US_CODES,q.id)&&US_CODES[q.id]===q.ticker&&q.currency==='USD'&&q.date===expected&&q.expectedDate===expected&&q.closeStatus==='current'&&scheduledUSCalendar.consecutiveBars(q.bars)&&q.bars.at(-1)?.date===q.date&&q.bars.at(-1)?.close===q.close&&(q.id!=='spacex'||q.bars.every(b=>b.date>='20260612')));
+ const eligible=[...body.items,body.extraQuotes?.spacex].filter(q=>q?.ok===true&&Object.hasOwn(US_CODES,q.id)&&US_CODES[q.id]===q.ticker&&q.currency==='USD'&&q.date===expected&&currentItem(q)&&scheduledUSCalendar.consecutiveBars(q.bars)&&q.bars.at(-1)?.date===q.date&&q.bars.at(-1)?.close===q.close&&(q.id!=='spacex'||q.bars.every(b=>b.date>='20260612')));
  const candidates=eligible.filter(q=>eligible.filter(x=>x.id===q.id).length===1);
  if(!candidates.length)throw Error('published_empty');
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS market_valuation (id TEXT PRIMARY KEY, slot INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
