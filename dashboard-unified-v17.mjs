@@ -1,4 +1,5 @@
-import {resolveKRCalendar,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
+import {resolveKRCalendar,krHistorySessions,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
+import {validateKRBar} from './kr-history-store-v17.mjs';
 // Combined reference view, independently calculated from confirmed per-position records.
 // Never adds to old account totals, writes storage, or creates orders.
 import {aliases} from './legacy-registry-preview.mjs';
@@ -224,7 +225,7 @@ export function mountUnified(doc,win){
   const historyPanel=doc.createElement('section');
   historyPanel.setAttribute('aria-label','국내 일봉 수집 상태');
   const historyTitle=doc.createElement('h3');historyTitle.textContent='국내 일봉 수집 상태';historyPanel.append(historyTitle);
-  for(const part of krHistoryStatus(history).split(' · ').flatMap(p=>p.split(' / '))){
+  for(const part of krHistoryStatus(history,{now:decisionNow,quotes:isaQuotes}).split(' · ').flatMap(p=>p.split(' / '))){
    const line=doc.createElement('p');line.className='sub';line.textContent=part;historyPanel.append(line);
   }
   root.append(historyPanel);
@@ -303,7 +304,36 @@ export function mountUnified(doc,win){
 }
 if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(document,window);
 
-export function krHistoryStatus(history){
+export function krHistoryStatus(history,context=null){
+ if(context){
+  const phase=krHistorySessions(context.now??new Date(),KR_REVIEWED_SCHEDULE_2026);
+  if(!phase.confirmed)return '국내 일봉 검증 대기 · '+phase.reason;
+  if(history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return '국내 일봉 조회 실패 또는 서버 미준비 · 필요 종가 '+phase.expected+' · 투자 판단 보류';
+  const names={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
+  const needed=new Set(phase.sessions);
+  let total=0,ready=0,fresh=0;
+  const details=Object.entries(names).map(([symbol,name])=>{
+   const seen=new Map(),conflicts=new Set();
+   const rows=Array.isArray(history.bySymbol?.[symbol])?history.bySymbol[symbol]:[];
+   for(const row of rows){
+    const b=validateKRBar(row,phase.expected);
+    if(!b||b.symbol!==symbol||!needed.has(b.date))continue;
+    if(seen.has(b.date)&&JSON.stringify(seen.get(b.date))!==JSON.stringify(b))conflicts.add(b.date);
+    else seen.set(b.date,b);
+   }
+   for(const date of conflicts)seen.delete(date);
+   const missing=phase.sessions.filter(date=>!seen.has(date)),q=context.quotes?.[symbol];
+   const quoteOK=confirmKRCloseDate(phase,q,symbol);
+   const match=quoteOK&&seen.get(phase.expected)?.close===q.close;
+   total+=seen.size;
+   if(quoteOK)fresh++;
+   if(!missing.length&&match)ready++;
+   return name+' '+seen.size+'/40 · '+(!missing.length?'필수 일봉 확보':'누락 '+missing.length+'일 (최근 '+missing.at(-1)+')')+
+    (conflicts.size?' · 충돌 '+conflicts.size+'일':'')+' · '+(!quoteOK?'필요 종가 미확인':match?'종가 일치':seen.has(phase.expected)?'종가 불일치':'최신 일봉 누락');
+  });
+  return '필요 종가 '+phase.expected+' · 다음 거래일 '+phase.nextSession+' · 필수 일봉 '+total+'/240개 · 최신 종가 '+fresh+'/6종목 · 종가·일봉 일치 '+ready+'/6종목 · '+details.join(' / ');
+ }
+
  const names={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
  if(history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return '국내 일봉 조회 실패 또는 서버 미준비 · 투자 판단 보류';
  const details=Object.entries(names).map(([symbol,name])=>{

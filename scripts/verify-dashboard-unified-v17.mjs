@@ -177,3 +177,25 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  compare(now,{},'manual','','missingBasis');
  console.log('PASS '+comparisons+' legacy/V17 same-input comparisons and two stricter safety differences');
 }
+
+ // Diagnostics count only independently validated required dates, never arbitrary stored bars.
+{
+ const now=new Date('2026-12-01T23:30:00Z'),p=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ const rows={},quotes={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  rows[symbol]=p.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:p.expected,close:9000};
+ }
+ const h={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:rows};
+ const status=(history=h,q=quotes)=>krHistoryStatus(history,{now,quotes:q});
+ assert.match(status(),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ const robot=rows['469070'];
+ const broken={...h,bySymbol:{...rows,'469070':[...robot.slice(0,-1),robot[0],{...robot[1],close:9100},{...robot.at(-1),date:'20261202'}]}};
+ assert.match(status(broken),/필수 일봉 238\/240개/);
+ assert.match(status(broken),/로봇 38\/40 · 누락 2일 \(최근 20261201\) · 충돌 1일 · 최신 일봉 누락/);
+ assert.match(status(h,{...quotes,'469070':{...quotes['469070'],close:9001}}),/종가·일봉 일치 5\/6종목/);
+ assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
+ assert.match(status(null),/조회 실패/);
+}
+console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
