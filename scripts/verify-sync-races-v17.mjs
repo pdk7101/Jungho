@@ -222,3 +222,35 @@ console.log('PASS: mobile headline and account label regression contract');
   }
  }
  console.log('PASS minimal US-only candidate inverse patch, exact read parity, authentication and service bindings');
+
+// Historical summary never alters current totals or record storage, and is scoped to a verified tab connection.
+{
+ const c=device();c.local(remote);c.base(7,remote);
+ const sample={version:1,kr:{reit:{amount:4000,date:'2026-11-30',source:'synthetic'}},us:{}};
+ c.setResponder(async(u,opt)=>{assert.equal(opt.method,'GET');return u.endsWith('/sync')?{revision:7,data:remote,readOnly:true,quoteCapabilities:{valuation:true}}:sample;});
+ await c.sync();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.quotes.readOnlyBasisConfirmed(),true);
+ const scope=c.quotes.readOnlyReferenceScope();assert.ok(scope);
+ let tossValue=900,krValue=1800;
+ const w={ISA_SHARED_QUOTES:c.quotes,ISA_PORTFOLIO_TOTALS:{sharedBasis:()=>true,totals:()=>({invested:1000,value:tossValue,date:'2026-11-27',source:'synthetic',completeBasis:true,completeValue:true,rows:[]})},ISA_KR_APP:{accountTotals:()=>({principal:2000,value:krValue,dates:['2026-11-30'],missingHoldings:[],missingPrice:[]})}};
+ const storageBefore=JSON.stringify(c.snapshot());
+ const accountSource=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
+ vm.runInNewContext(accountSource,{window:w,document:{documentElement:{dataset:{v17Readonly:'true'}},getElementById:c.el},localStorage:c.storage,Date,Intl,Number,JSON,Object,Array,Math,String});
+ w.ISA_ACCOUNT_SUMMARY.refresh();assert.equal(c.el('account-last-confirmed').hidden,true);
+ assert.equal(JSON.stringify(c.snapshot()),storageBefore);
+ c.local(changed);await c.sync();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.quotes.readOnlyBasisConfirmed(),false);assert.equal(c.quotes.readOnlyReferenceScope(),scope);
+ tossValue=600;krValue=null;w.ISA_ACCOUNT_SUMMARY.refresh();
+ assert.equal(c.el('account-last-confirmed').hidden,false);
+ assert.match(c.el('account-last-confirmed').textContent,/2,700원/);
+ assert.match(c.el('account-last-confirmed').textContent,/현재 잔고 아님/);
+ assert.match(c.el('account-summary-total').textContent,/전체 평가금액 확인 대기/);
+ assert.equal(c.el('toss-total-value').textContent,'600원');
+ assert.equal(c.el('kiwoom-total-value').textContent,'평가액 미확인');
+ assert.equal(c.snapshot()[key],changed[key]);
+ c.storage.setItem(CONFIG,JSON.stringify({url,token:token+'other'}));w.ISA_ACCOUNT_SUMMARY.refresh();
+ assert.equal(c.el('account-last-confirmed').hidden,true);assert.equal(c.el('account-last-confirmed').textContent,'');
+ assert.equal(c.quotes.readOnlyReferenceScope(),null);
+ assert.ok(c.calls.every(m=>m==='GET'));
+}
+console.log('PASS: last confirmed reference isolated to authenticated tab; no stale replacement or writes');

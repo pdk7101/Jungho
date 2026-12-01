@@ -26,7 +26,13 @@ function endpoint(raw){
 let busy=false,conflict=false,lastSeen=null,lastEdit=0,checkingAt=0;
 let quoteFlags={krx:false,us:false,valuation:false},quoteIdentity=null;
 // Only set after a successful authenticated read-only /sync response in this session.
-let previewReadConfig=null,previewConflict=false;
+let previewReadConfig=null,previewConflict=false,previewScope=null,valuationReadScope=null;
+// Opaque per-connection identity; no credentials or balances are persisted here.
+function readOnlyReferenceScope(){return previewReadConfig&&sameConnection(previewReadConfig)?previewScope:null;}
+function readOnlyBasisConfirmed(){
+ const scope=readOnlyReferenceScope(),b=read(BASE);
+ return !!scope&&scope===valuationReadScope&&!previewConflict&&valuationEnabled()&&b?.url===previewReadConfig.url&&Number.isSafeInteger(b.revision)&&b.revision>0&&valid(b.data)&&equal(snapshot(),b.data);
+}
 function readOnlyConflict(){return previewConflict&&!!previewReadConfig&&sameConnection(previewReadConfig);}
 function quoteConnection(kind){
  const c=read(CONFIG),b=read(BASE);
@@ -68,7 +74,7 @@ async function refreshValuation(force=false){
   if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json();if(!validValuation(data))throw Error('응답 검증 실패');
   if(quoteConnection('valuation')?.url!==c.url||quoteConnection('valuation')?.token!==c.token)return;
-  valuation=data;
+  valuation=data;valuationReadScope=readOnlyReferenceScope();
   try{save(VAL_CACHE,{url:read(CONFIG).url,data})}catch(_){}
   if(label)label.textContent='공통 평가가격 · 국내 '+Object.keys(data.kr).length+'/10 · 미국 '+Object.keys(data.us).length+'/5 · 동일 환율';
  }catch(_){if(label)label.textContent='공통 평가가격 조회 실패 · 마지막 공통 가격 유지';}
@@ -77,7 +83,7 @@ async function refreshValuation(force=false){
   window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();
  }
 }
-window.ISA_SHARED_QUOTES={connection:quoteConnection,valuationEnabled,valuationPrice,valuationData,refreshValuation,readOnlyConflict};
+window.ISA_SHARED_QUOTES={connection:quoteConnection,valuationEnabled,valuationPrice,valuationData,refreshValuation,readOnlyConflict,readOnlyReferenceScope,readOnlyBasisConfirmed};
 function setQuoteCapabilities(config,result){
  const next={krx:result?.quoteCapabilities?.krx===true,us:result?.quoteCapabilities?.us===true,valuation:result?.quoteCapabilities?.valuation===true};
  const changed=quoteIdentity!==config.url||next.krx!==quoteFlags.krx||next.us!==quoteFlags.us||next.valuation!==quoteFlags.valuation;
@@ -136,6 +142,7 @@ async function sync(choice=null){
   if(server.readOnly===true|| (typeof location!=='undefined'&&location.origin==='https://jungho-v17-preview.pages.dev')){
    if(server.readOnly!==true||!Number.isSafeInteger(server.revision)||server.revision<1||!valid(server.data))return status('읽기 전용 클라우드 기록 확인 실패 · 기기 기록 유지');
    if(base?.url===config.url&&base.revision>server.revision)return status('최신 기기 기록 유지');
+   if(!previewReadConfig||!sameConnection(previewReadConfig)){previewScope={};valuationReadScope=null;}
    previewReadConfig={url:config.url,token:config.token};
    setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(!equal(original,server.data)&&choice!=='cloud'&&(!base||!equal(original,base.data))){
@@ -152,7 +159,7 @@ async function sync(choice=null){
    else if(server.quoteCapabilities?.valuation===true)void refreshValuation();
    return;
   }
-  previewReadConfig=null;previewConflict=false;
+  previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;
   let data,initial=!base||base.url!==config.url||!valid(base.data);
   if(initial){
    if(server.revision===0){
@@ -201,10 +208,10 @@ function mount(){
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
   const url=endpoint($('portfolio-sync-url').value),token=$('portfolio-sync-token').value.trim();
   if(!url||token.length<32)return status('정확한 workers.dev 주소 및 32자 이상 전용 비밀키를 입력하세요.');
-  try{const prev=read(CONFIG);if(prev&&(prev.url!==url||prev.token!==token))localStorage.removeItem(BASE);save(CONFIG,{url,token});previewReadConfig=null;previewConflict=false;conflict=false;choices(false);sync();}
+  try{const prev=read(CONFIG);if(prev&&(prev.url!==url||prev.token!==token))localStorage.removeItem(BASE);save(CONFIG,{url,token});previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);sync();}
   catch(_){status('기기 저장 실패 · 기존 기록 유지');}
  };
- $('portfolio-sync-disconnect').onclick=()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
+ $('portfolio-sync-disconnect').onclick=()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
  $('portfolio-sync-local').onclick=()=>sync('local');
  $('portfolio-sync-cloud').onclick=()=>sync('cloud');
  try{const y=sessionStorage.getItem('isa-portfolio-sync-scroll-v1');if(y!==null){sessionStorage.removeItem('isa-portfolio-sync-scroll-v1');window.addEventListener('load',()=>window.scrollTo(0,Number(y)||0),{once:true});}}catch(_){}

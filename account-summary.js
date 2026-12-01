@@ -343,8 +343,30 @@ function displayAccount(id,data){
   (data.locked?' · 이전 정상값':'');
  source.textContent=sourceText;
 }
+// The last confirmed total is a separate, tab-memory-only historical reference.
+// Never substitute it for current records, current totals or decision inputs.
+let lastConfirmedAccount=null;
+function showConfirmedAccount(x){
+ const el=$('account-last-confirmed');if(!el)return;
+ const quotes=window.ISA_SHARED_QUOTES,scope=quotes?.readOnlyReferenceScope?.();
+ if(lastConfirmedAccount?.scope!==scope)lastConfirmedAccount=null;
+ const t=x.toss,k=x.kiwoom;
+ if(scope&&quotes?.readOnlyBasisConfirmed?.()&&[t,k].every(v=>v?.complete&&v.estimated&&!v.brokerApi&&!v.locked&&finite(v.invested)&&finite(v.value)&&v.date)){
+  const cost=Math.round(Number(t.invested))+Math.round(Number(k.invested));
+  const value=Math.round(Number(t.value))+Math.round(Number(k.value));
+  const d=dividendTotals();
+  lastConfirmedAccount={scope,cost,value,tossDate:t.priceRange||t.date,kiwoomDate:k.date,recorded:d.all,complete:d.complete};
+ }
+ el.hidden=true;el.textContent='';
+ if(!scope||!quotes?.readOnlyConflict?.())return;
+ el.hidden=false;
+ if(!lastConfirmedAccount){el.textContent='기록 선택 대기 · 이 탭에서 확인한 이전 정상 계좌 합계 없음. 현재 표시값은 기기 기록 기준입니다.';return;}
+ const s=lastConfirmedAccount;
+ el.textContent='이 탭의 마지막 정상 참고평가 (현재 잔고 아님) · 총투자금 '+money(s.cost)+' · 평가금액 '+money(s.value)+' · 기록된 세후 분배금 '+money(s.recorded)+(s.complete?'':' (일부 확인 필요)')+' · 토스 가격 '+s.tossDate+' / 키움 가격 '+s.kiwoomDate+' · 현재 합계와 별도, 투자 판단에 사용하지 않음';
+}
 function render(){
  const x=viewTotals();
+ showConfirmedAccount(x);
  displayAccount('toss',x.toss);displayAccount('kiwoom',x.kiwoom);
  renderDividends();
  const notice=$('account-live-state'),connect=$('account-connect-broker');
