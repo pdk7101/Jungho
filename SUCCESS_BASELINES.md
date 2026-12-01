@@ -43,3 +43,6 @@
 - 실제 승인 배포 후보 941272f의 private-portfolio-sync-us-only-candidate-v17.js 및 KRX 원본 소스 점검: page=0은 20일 달력 범위, 별도 backfill은 부족 시 page 1~4 중 한 페이지를 조회한다. 기존 D1 일봉 저장은 중복 삽입 방지. KR_HISTORY_LATEST_DIAG 로그가 18시에 관찰되었으므로 해당 실행에서 history 저장 경로는 작동했으나 필수 40거래일 완전성 및 backfill 활성 설정은 미확인. KR_HISTORY_BACKFILL_AUTHORIZED 값을 추정하거나 변경하지 않는다. 기존 backfill은 최근 100일의 개수 기준으로 충분하다고 볼 수 있으므로 최신 필수 날짜의 누락은 #437 진단으로 별도 확인한다.
 - 남은 실제 검증은 22시 기존 실행의 KR_SCHEDULED_DATE_CHECK, KR_HISTORY_LATEST_DIAG 및 존재하는 경우 KR_HISTORY_BACKFILL_DIAG, 12/2 07:00/08:30 US_VALUATION_SCHEDULED 또는 _ERROR, 08:30 국내 12/1 종가·필수 40거래일 및 휴대폰 화면이다. 10종목 공통 평가 확보와 키움 6종목 240일봉 판단 준비를 별개로 판단한다. 이미 확보한 18·20시 로그 재요청 금지. 원본 0건 재현 시 새 코드 배포보다 공급원 제공 시각 확인 우선.
 - 현재 단계는 문서 기록 및 읽기 전용 점검만. 운영 Worker/비밀키/예약/실제 기록/main 수정 없음. 추가 개발은 실제 미충족 자료 또는 기능 증거에 맞춰 진행한다.
+
+## 2026-12-01 종료 시점 확인
+- #438 전체 성공 및 검증용 artifact 생성 확인. 최신 확인된 개발 기준 b81ef8d. 실기기/가격 검증은 미완료. 12/2 재개 순서와 PC 401 복구 제한은 PROJECT_HANDOFF.md 마지막 절 참고. 기존 성공을 재사용하며 휴대폰 정상 연결 및 기존 데이터 보존.
