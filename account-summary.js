@@ -362,6 +362,7 @@ function render(){
    own?.loading?'보유정보·시세 확인 중':'토스 실계좌 미연결 · 참고 평가 확인 필요';
   if(!actual&&ready&&x.toss?.estimated)notice.textContent+=' · 새 매매 미반영';
   if(window.ISA_PORTFOLIO_TOTALS?.sharedBasis?.())notice.textContent=window.ISA_SHARED_QUOTES?.valuationEnabled?.()?'공통 보유기록·평가가격 기준 · 새 매매 자동 반영 아님':'공통 보유기록 기준 · 참고 평가 · 새 매매 자동 반영 아님';
+   if(window.ISA_SHARED_QUOTES?.readOnlyConflict?.())notice.textContent='기기·클라우드 기록 불일치 · 현재 기기 기록 기준 참고평가 · 연결 관리에서 확인 필요';
  const diagnostic=$('account-connection-detail');
   if(diagnostic)diagnostic.textContent=(own?.diagnosis?'토스 연결: '+own.diagnosis:
    connected?'토스 연결 설정 저장됨':'토스 연결 설정 없음')+

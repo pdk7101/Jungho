@@ -25,10 +25,15 @@ function endpoint(raw){
 }
 let busy=false,conflict=false,lastSeen=null,lastEdit=0,checkingAt=0;
 let quoteFlags={krx:false,us:false,valuation:false},quoteIdentity=null;
+// Only set after a successful authenticated read-only /sync response in this session.
+let previewReadConfig=null,previewConflict=false;
+function readOnlyConflict(){return previewConflict&&!!previewReadConfig&&sameConnection(previewReadConfig);}
 function quoteConnection(kind){
  const c=read(CONFIG),b=read(BASE);
- if(!quoteFlags[kind]||!c||!b||c.url!==b.url||b.revision<1||
-  quoteIdentity!==c.url||!endpoint(c.url)||typeof c.token!=='string'||c.token.length<32)return null;
+ const verifiedPreview=kind==='valuation'&&!!previewReadConfig&&sameConnection(previewReadConfig);
+ const confirmedBase=!!b&&c?.url===b.url&&Number.isSafeInteger(b.revision)&&b.revision>0;
+ if(!quoteFlags[kind]||!c||(!confirmedBase&&!verifiedPreview)||
+  (previewReadConfig&&!sameConnection(previewReadConfig))||quoteIdentity!==c.url||!endpoint(c.url)||typeof c.token!=='string'||c.token.length<32)return null;
  return {url:new URL(c.url).origin+'/quote/'+kind,token:c.token};
 }
 const VAL_CACHE='isa-common-valuation-v1';
@@ -72,7 +77,7 @@ async function refreshValuation(force=false){
   window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();
  }
 }
-window.ISA_SHARED_QUOTES={connection:quoteConnection,valuationEnabled,valuationPrice,valuationData,refreshValuation};
+window.ISA_SHARED_QUOTES={connection:quoteConnection,valuationEnabled,valuationPrice,valuationData,refreshValuation,readOnlyConflict};
 function setQuoteCapabilities(config,result){
  const next={krx:result?.quoteCapabilities?.krx===true,us:result?.quoteCapabilities?.us===true,valuation:result?.quoteCapabilities?.valuation===true};
  const changed=quoteIdentity!==config.url||next.krx!==quoteFlags.krx||next.us!==quoteFlags.us||next.valuation!==quoteFlags.valuation;
@@ -86,6 +91,7 @@ function setQuoteCapabilities(config,result){
 function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message;}
 function choices(show,initial=false){
  $('portfolio-sync-choices').hidden=!show;
+ $('portfolio-sync-local').hidden=!!previewReadConfig&&sameConnection(previewReadConfig);
  $('portfolio-sync-local').textContent=initial?'이 기기 기록을 최초 저장':'충돌 항목: 이 기기 기록 사용';
  $('portfolio-sync-cloud').textContent=initial?'클라우드 기록 가져오기':'충돌 항목: 클라우드 기록 사용';
 }
@@ -119,7 +125,7 @@ function sameConnection(config){const c=read(CONFIG);return c?.url===config.url&
 async function sync(choice=null){
  const config=read(CONFIG);
  if(!config||busy||document.visibilityState==='hidden'||editing())return;
- if(conflict&&!choice)return;
+ if(conflict&&!choice){if(readOnlyConflict())void refreshValuation();return;}
  if(!endpoint(config.url)||typeof config.token!=='string'||config.token.length<32)return status('연결 설정을 확인하세요.');
  busy=true;checkingAt=Date.now();
  try{
@@ -130,18 +136,23 @@ async function sync(choice=null){
   if(server.readOnly===true|| (typeof location!=='undefined'&&location.origin==='https://jungho-v17-preview.pages.dev')){
    if(server.readOnly!==true||!Number.isSafeInteger(server.revision)||server.revision<1||!valid(server.data))return status('읽기 전용 클라우드 기록 확인 실패 · 기기 기록 유지');
    if(base?.url===config.url&&base.revision>server.revision)return status('최신 기기 기록 유지');
+   previewReadConfig={url:config.url,token:config.token};
+   setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(!equal(original,server.data)&&choice!=='cloud'&&(!base||!equal(original,base.data))){
-    conflict=true;choices(true,true);status('읽기 전용 · 클라우드 기록 가져오기를 선택하세요');return;
+    previewConflict=true;conflict=true;choices(true,true);status('읽기 전용 · 기기와 클라우드 기록 다름 · 클라우드 기록 가져오기를 선택하세요');
+    window.ISA_ACCOUNT_SUMMARY?.refresh?.();
+    if(server.quoteCapabilities?.valuation===true)void refreshValuation(true);
+    return;
    }
    const changed=apply(server.data,original,true);
    save(BASE,{url:config.url,revision:server.revision,data:server.data});
-   conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
+   previewConflict=false;conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
    status('읽기 전용 조회 완료 · 서버 수정 없음');
-   setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(changed)location.reload();
    else if(server.quoteCapabilities?.valuation===true)void refreshValuation();
    return;
   }
+  previewReadConfig=null;previewConflict=false;
   let data,initial=!base||base.url!==config.url||!valid(base.data);
   if(initial){
    if(server.revision===0){
@@ -190,10 +201,10 @@ function mount(){
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
   const url=endpoint($('portfolio-sync-url').value),token=$('portfolio-sync-token').value.trim();
   if(!url||token.length<32)return status('정확한 workers.dev 주소 및 32자 이상 전용 비밀키를 입력하세요.');
-  try{const prev=read(CONFIG);if(prev&&(prev.url!==url||prev.token!==token))localStorage.removeItem(BASE);save(CONFIG,{url,token});conflict=false;choices(false);sync();}
+  try{const prev=read(CONFIG);if(prev&&(prev.url!==url||prev.token!==token))localStorage.removeItem(BASE);save(CONFIG,{url,token});previewReadConfig=null;previewConflict=false;conflict=false;choices(false);sync();}
   catch(_){status('기기 저장 실패 · 기존 기록 유지');}
  };
- $('portfolio-sync-disconnect').onclick=()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
+ $('portfolio-sync-disconnect').onclick=()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
  $('portfolio-sync-local').onclick=()=>sync('local');
  $('portfolio-sync-cloud').onclick=()=>sync('cloud');
  try{const y=sessionStorage.getItem('isa-portfolio-sync-scroll-v1');if(y!==null){sessionStorage.removeItem('isa-portfolio-sync-scroll-v1');window.addEventListener('load',()=>window.scrollTo(0,Number(y)||0),{once:true});}}catch(_){}

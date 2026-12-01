@@ -18,7 +18,7 @@ function device(){
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -62,6 +62,28 @@ await d.sync();assert.deepEqual(d.calls,['GET']);assert.equal(d.snapshot()[key],
 await d.sync('cloud');assert.deepEqual(d.calls,['GET','GET']);assert.equal(d.snapshot()[key],remote[key]);
 d.local(changed);await d.sync();assert.deepEqual(d.calls,['GET','GET','GET']);assert.equal(d.snapshot()[key],changed[key]);
 console.log('PASS: read-only client never uploads and preserves local edits until explicit restore');
+ // A validated read-only conflict must keep quote GET independent of any record restore.
+ for(const existingBase of [false,true]){
+  const c=device();c.local(changed);if(existingBase)c.base(6,remote);
+  const prior=c.storage.getItem(BASE),localBefore=JSON.stringify(c.snapshot());
+  const sample={version:1,kr:{reit:{amount:4000,date:'2026-11-30',source:'synthetic'}},us:{}};
+  const paths=[];
+  c.setResponder(async(u,opt)=>{paths.push(new URL(u).pathname);assert.equal(opt.method,'GET');return u.endsWith('/sync')?{revision:7,data:remote,readOnly:true,quoteCapabilities:{valuation:true}}:sample;});
+  await c.sync();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(paths,['/sync','/quote/valuation']);
+  assert.equal(c.quotes.readOnlyConflict(),true);
+  assert.equal(c.quotes.valuationEnabled(),true);
+  assert.equal(c.quotes.valuationData().kr.reit.amount,4000);
+  assert.equal(c.el('portfolio-sync-local').hidden,true);
+  assert.equal(c.storage.getItem(BASE),prior);
+  assert.equal(JSON.stringify(c.snapshot()),localBefore);
+  assert.equal(c.reloads(),0);
+  c.storage.setItem(CONFIG,JSON.stringify({url,token:token+'different'}));
+  assert.equal(c.quotes.valuationEnabled(),false);
+  assert.equal(c.quotes.valuationData(),null);
+ }
+ console.log('PASS: read-only conflict retains local records and base, independently reads prices, hides unsafe upload choice, rejects changed credential');
+
 
 const stamp='2026-11-30T06:00:00Z';
 const cache={kr:{sample:{amount:1000,date:'2026-11-30',source:'synthetic'}},us:{sample:{amount:2000,date:'2026-11-27',source:'synthetic'}}};
