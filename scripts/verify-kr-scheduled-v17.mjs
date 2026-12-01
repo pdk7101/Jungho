@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {closeContext,tradingDate} from './us-close-calendar.mjs';
 const source=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 let calls=0;
@@ -88,11 +89,16 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
 
  // US refresh uses existing morning slots independently of KRX and never writes portfolio data.
  const usOriginalFetch=globalThis.fetch;
- const usDate=new Date(Date.now()-86400000).toISOString().slice(0,10).replaceAll('-','');
+ const usDate=closeContext(new Date()).expected;
  const usISO=usDate.slice(0,4)+'-'+usDate.slice(4,6)+'-'+usDate.slice(6);
- const usBody={market:'US',currency:'USD',isRealtime:false,fx:{ok:true,usdKrw:1400,observedAt:new Date(Date.now()-3600000).toISOString()},items:[{id:'schd',ticker:'SCHD',currency:'USD',ok:true,date:usDate,close:10,bars:Array.from({length:40},()=>({date:usDate,close:10}))}]};
+ const usBars=[];
+ for(let time=Date.parse(usISO);usBars.length<40;time-=86400000){
+  const date=new Date(time).toISOString().slice(0,10).replaceAll('-','');
+  if(tradingDate(date))usBars.unshift({date,open:10,high:10,low:10,close:10});
+ }
+ const usBody={market:'US',currency:'USD',isRealtime:false,calendarKnown:true,expectedDate:usDate,fx:{ok:true,usdKrw:1400,observedAt:new Date(Date.now()-3600000).toISOString()},items:[{id:'schd',ticker:'SCHD',currency:'USD',ok:true,date:usDate,expectedDate:usDate,closeStatus:'current',close:10,bars:usBars}]};
  try{
-  for(const mode of ['disabled','evening','success','http-error','bad-bars','older']){
+  for(const mode of ['disabled','evening','success','http-error','bad-bars','duplicate-bars','stale-date','stale-fx','future-fx','duplicate-symbol','unknown-calendar','older']){
    let requests=0;const tasks=[],writes=[];
    const prior=mode==='older'?{schd:{usd:12,date:new Date().toISOString().slice(0,10),amount:16800,fxRate:1400,fxAt:usBody.fx.observedAt,source:'미국 확정 일봉 × 공통 참고환율'}}:{};
    const mockDB={prepare(sql){
@@ -100,7 +106,15 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
     return {async run(){},bind(...args){assert.equal(args[0],'us');return {async first(){return {slot:-1,payload:JSON.stringify(prior)}},async run(){writes.push(args)}}}};
    }};
    globalThis.fetch=async (url,options)=>{requests++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');assert.equal(options.redirect,'error');assert.ok(!options.headers.Authorization);
-    return mode==='http-error'?new Response('',{status:502}):Response.json(mode==='bad-bars'?{...usBody,items:[{...usBody.items[0],bars:[]}]}:usBody);
+    if(mode==='http-error')return new Response('',{status:502});
+    const q=usBody.items[0];
+    return Response.json(mode==='bad-bars'?{...usBody,items:[{...q,bars:[]}]}:
+     mode==='duplicate-bars'?{...usBody,items:[{...q,bars:[usBars[1],...usBars.slice(1)]}]}:
+     mode==='stale-date'?{...usBody,expectedDate:usBars.at(-2).date}:
+     mode==='stale-fx'?{...usBody,fx:{...usBody.fx,observedAt:new Date(Date.now()-4*86400000).toISOString()}}:
+     mode==='future-fx'?{...usBody,fx:{...usBody.fx,observedAt:new Date(Date.now()+86400000).toISOString()}}:
+     mode==='duplicate-symbol'?{...usBody,items:[q,q]}:
+     mode==='unknown-calendar'?{...usBody,calendarKnown:false}:usBody);
    };
    await worker.scheduled({scheduledTime:Date.parse(mode==='evening'?'2026-11-30T09:00:00Z':'2026-11-30T22:00:00Z')},{DB:mockDB,US_VALUATION_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true'},{waitUntil(p){tasks.push(p)}});
    await Promise.all(tasks);
@@ -110,3 +124,12 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
   }
  }finally{globalThis.fetch=usOriginalFetch;}
  console.log('PASS opt-in independent US morning valuation, dated cache, no portfolio writes, failure and stale preservation');
+
+// Check the embedded deployment calendar against the existing shared calendar.
+const embedded=new Function(source.replace('export default {','const worker={')+'\nreturn scheduledUSCalendar;')();
+for(let t=Date.parse('2026-01-01T00:00:00Z');t<Date.parse('2029-01-02T00:00:00Z');t+=6*3600000){
+ const d=new Date(t);assert.deepEqual(embedded.closeContext(d),closeContext(d));
+}
+assert.equal(embedded.consecutiveBars(usBars),true);
+assert.equal(embedded.consecutiveBars([usBars[1],...usBars.slice(1)]),false);
+console.log('PASS embedded US calendar parity including holidays, early closes, DST and unknown calendar');

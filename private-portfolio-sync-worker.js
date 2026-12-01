@@ -297,14 +297,64 @@ async function readKRCache(path,request,env,reply){
   }catch(_){return reply(503,{error:'dynamic_cache_unavailable'});}
  }
 }
+// Standalone Worker deployment: mirror the existing US calendar and bar validators.
+// Parity is checked against scripts/us-close-calendar.mjs and us-close-retention.mjs.
+const scheduledUSCalendar=(()=>{
+// NYSE 2026–2028 schedule: https://www.nyse.com/trade/hours-calendars
+const HOLIDAYS=new Set('20260101 20260119 20260216 20260403 20260525 20260619 20260703 20260907 20261126 20261225 20270101 20270118 20270215 20270326 20270531 20270618 20270705 20270906 20271125 20271224 20280117 20280221 20280414 20280529 20280619 20280704 20280904 20281123 20281225'.split(' '));
+const EARLY=new Set('20261127 20261224 20271126 20280703 20281124'.split(' '));
+const ET=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const parts=d=>Object.fromEntries(ET.formatToParts(d).map(x=>[x.type,x.value]));
+const key=d=>d.toISOString().slice(0,10).replaceAll('-','');
+const known=s=>['2026','2027','2028'].includes(s.slice(0,4));
+function tradingDate(s){
+ if(typeof s!=='string'||!/^\d{8}$/.test(s)||!known(s))return false;
+ const d=new Date(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+'T00:00:00Z');
+ return Number.isFinite(d.getTime())&&key(d)===s&&![0,6].includes(d.getUTCDay())&&!HOLIDAYS.has(s);
+}
+function closeContext(now=new Date()){
+ const p=parts(now),today=p.year+p.month+p.day;
+ const minute=Number(p.hour)*60+Number(p.minute),close=EARLY.has(today)?780:960;
+ if(!known(today))return {today,expected:null,calendarKnown:false};
+ const day=new Date(p.year+'-'+p.month+'-'+p.day+'T00:00:00Z');
+ // Require 30 min after regular close before accepting that day's daily bar.
+ if(!tradingDate(today)||minute<close+30)day.setUTCDate(day.getUTCDate()-1);
+ for(let i=0;i<10;i++,day.setUTCDate(day.getUTCDate()-1)){
+  const date=key(day);
+  if(!known(date))break;
+  if(tradingDate(date))return {today,expected:date,calendarKnown:true,closeMinute:close};
+ }
+ return {today,expected:null,calendarKnown:false};
+}
+const pos=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
+const dateMs=s=>Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z');
+function consecutiveBars(bars){
+ if(!Array.isArray(bars)||bars.length!==40)return false;
+ for(let i=0;i<bars.length;i++){
+  const x=bars[i];
+  if(!tradingDate(x?.date)||![x.open,x.high,x.low,x.close].every(pos)||x.high<Math.max(x.open,x.close)||x.low>Math.min(x.open,x.close))return false;
+  if(i){
+   const prev=dateMs(bars[i-1].date),next=dateMs(x.date);
+   if(next<=prev||next-prev>10*86400000)return false;
+   for(let t=prev+86400000;t<next;t+=86400000)if(tradingDate(new Date(t).toISOString().slice(0,10).replaceAll('-','')))return false;
+  }
+ }
+ return true;
+}
+return {closeContext,tradingDate,consecutiveBars};
+})();
 // Optional US-only morning cache refresh reuses existing cron slots.
 // Reads published completed bars only; never invokes KRX or a broker service.
 async function scheduledUSValuation(env,now=Date.now()){
  const r=await fetch(ORIGIN+'/Jungho/us-quotes.json',{redirect:'error',headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw Error('published_http');
  const body=await r.json();
- if(body?.isRealtime!==false||!Array.isArray(body.items))throw Error('published_schema');
- const candidates=[...body.items,body.extraQuotes?.spacex].filter(q=>q?.ok===true&&Object.hasOwn(US_CODES,q.id)&&US_CODES[q.id]===q.ticker&&q.currency==='USD'&&date8(q.date)&&Array.isArray(q.bars)&&q.bars.length===40&&q.bars.at(-1)?.date===q.date&&q.bars.at(-1)?.close===q.close);
+ const expected=scheduledUSCalendar.closeContext(new Date(now)).expected;
+ if(!expected||body?.market!=='US'||body.currency!=='USD'||body.isRealtime!==false||body.calendarKnown!==true||body.expectedDate!==expected||!Array.isArray(body.items))throw Error('published_schema');
+ const fx=body.fx,fxAt=Date.parse(fx?.observedAt);
+ if(fx?.ok!==true||!validPositive(fx.usdKrw)||fx.usdKrw<700||fx.usdKrw>3000||!Number.isFinite(fxAt)||fxAt>now||now-fxAt>3*86400000)throw Error('published_fx');
+ const eligible=[...body.items,body.extraQuotes?.spacex].filter(q=>q?.ok===true&&Object.hasOwn(US_CODES,q.id)&&US_CODES[q.id]===q.ticker&&q.currency==='USD'&&q.date===expected&&q.expectedDate===expected&&q.closeStatus==='current'&&scheduledUSCalendar.consecutiveBars(q.bars)&&q.bars.at(-1)?.date===q.date&&q.bars.at(-1)?.close===q.close&&(q.id!=='spacex'||q.bars.every(b=>b.date>='20260612')));
+ const candidates=eligible.filter(q=>eligible.filter(x=>x.id===q.id).length===1);
  if(!candidates.length)throw Error('published_empty');
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS market_valuation (id TEXT PRIMARY KEY, slot INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
  const slot=Math.floor(now/(5*60000));
