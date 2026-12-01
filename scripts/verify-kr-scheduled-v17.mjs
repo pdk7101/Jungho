@@ -85,3 +85,28 @@ for(const mode of ['needed','complete','partial']){
  assert.equal(bars.length,mode==='complete'?1:2);
 }
 console.log('PASS backfill bounded requests, sufficient history stop and partial retry');
+
+ // US refresh uses existing morning slots independently of KRX and never writes portfolio data.
+ const usOriginalFetch=globalThis.fetch;
+ const usDate=new Date(Date.now()-86400000).toISOString().slice(0,10).replaceAll('-','');
+ const usISO=usDate.slice(0,4)+'-'+usDate.slice(4,6)+'-'+usDate.slice(6);
+ const usBody={market:'US',currency:'USD',isRealtime:false,fx:{ok:true,usdKrw:1400,observedAt:new Date(Date.now()-3600000).toISOString()},items:[{id:'schd',ticker:'SCHD',currency:'USD',ok:true,date:usDate,close:10,bars:Array.from({length:40},()=>({date:usDate,close:10}))}]};
+ try{
+  for(const mode of ['disabled','evening','success','http-error','bad-bars','older']){
+   let requests=0;const tasks=[],writes=[];
+   const prior=mode==='older'?{schd:{usd:12,date:new Date().toISOString().slice(0,10),amount:16800,fxRate:1400,fxAt:usBody.fx.observedAt,source:'미국 확정 일봉 × 공통 참고환율'}}:{};
+   const mockDB={prepare(sql){
+    assert.ok(sql.includes('market_valuation'));assert.ok(!sql.includes('portfolio_sync'));
+    return {async run(){},bind(...args){assert.equal(args[0],'us');return {async first(){return {slot:-1,payload:JSON.stringify(prior)}},async run(){writes.push(args)}}}};
+   }};
+   globalThis.fetch=async (url,options)=>{requests++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');assert.equal(options.redirect,'error');assert.ok(!options.headers.Authorization);
+    return mode==='http-error'?new Response('',{status:502}):Response.json(mode==='bad-bars'?{...usBody,items:[{...usBody.items[0],bars:[]}]}:usBody);
+   };
+   await worker.scheduled({scheduledTime:Date.parse(mode==='evening'?'2026-11-30T09:00:00Z':'2026-11-30T22:00:00Z')},{DB:mockDB,US_VALUATION_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true'},{waitUntil(p){tasks.push(p)}});
+   await Promise.all(tasks);
+   assert.equal(requests,['disabled','evening'].includes(mode)?0:1,mode);
+   assert.equal(writes.length,mode==='success'?1:0,mode);
+   if(mode==='success'){const data=JSON.parse(writes[0][2]);assert.equal(data.schd.date,usISO);assert.equal(data.schd.amount,14000);}
+  }
+ }finally{globalThis.fetch=usOriginalFetch;}
+ console.log('PASS opt-in independent US morning valuation, dated cache, no portfolio writes, failure and stale preservation');
