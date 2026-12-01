@@ -89,3 +89,8 @@
 ## 2026-12-01 14:12 KST 이후 미국 평가 갱신 안전성 보완
 - #417 전체 성공. 3fd1313: 기존 scripts/us-close-calendar.mjs 및 us-close-retention.mjs의 거래일/연속 일봉 기준을 단일 파일 배포용 sync Worker에 내장하고 2026~2028 달력 동등성 검사 추가. 새 오전 US 갱신에서 정확한 완료 거래일 및 current 표시, 40개 연속 정상 OHLC, 중복 종목 제외, SPCX 상장일, 3일 이내 비미래 환율을 요구. 이전 가격 및 기준일 보존, 기본 비활성 유지. 기존 운영 GET/인증 및 국내 예약 변경 없음.
 - #418 (46581433303) 기존 V16/V17 및 신규 안전성 테스트 성공 확인; 전체 상태 기록 시점 completed/success. 실제 운영 적용 및 캐시 최신성 미검증. sync 591691cc 및 KRX 진단 버전 19dfc338 유지. 다음: 정상 운영 읽기 계약과 개발 후보 호환성 검증 및 배포 승인 전 점검, 18시 국내 진단 로그 확인. 실제 데이터·비밀키·예약 변경 없음.
+
+## 2026-12-01 14:15 KST 이후 최소 변경 미국 평가 배포 후보
+- #419 전체 성공. GitHub 기준 f072f4b Worker blob 9ec941a와 7e9602f 및 현 개발 Worker의 fetch handler와 sharedValuation 함수 동일 확인. 7e9602f 이후 국내 unified/latestOnly 변경은 실제 운영 장애와의 인과관계 미확정.
+- aa8c33d: private-portfolio-sync-us-only-candidate-v17.js는 f072f4b에 검증된 미국 오전 갱신 helper와 스케줄 분기만 추가한 별도 후보. 국내 통합/latestOnly 분기 제외. 역패치 Git blob SHA 일치 및 현 개발 후보와 preview 6개 GET 경로/잘못된 토큰/POST 응답 동등성 테스트 추가. #420 (46581727540) V16/V17 및 안전성 테스트 성공 확인; 전체 상태 기록 시점 completed/success.
+- 중요: f072f4b는 GitHub 기준 소스이며 Cloudflare 활성 591691cc의 전체 바이트와 동일하다는 독립 증거는 없음. 운영 코드 원본을 읽기 전용으로 확보·비교하고 비공개 설정 변경 없이 실제 호환성 검증 후 별도 배포 승인. 이전 장애 후보 전체 재배포 금지. 현재 운영 Worker/데이터/비밀키/예약 변경 없음. 18시 KRX 실제 로그 확인도 유지.
