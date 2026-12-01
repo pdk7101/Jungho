@@ -68,3 +68,9 @@
 - #407 (2e18e6e) V16 실패 원인: 기존 합계 제목 assertion이 사용자 승인 UI 간소화 이전 문구를 요구. 3600a3d에서 scripts/verify-investment-contract.js의 두 제목 기대값만 전체 평가 합계로 갱신. 손익 금액·수익률 검증 및 기존 UI 세 항목 유지. Actions #408 전체 success 확인 (46430195502).
 - fc70223: scripts/verify-krx-dynamic-v17.mjs에 합성 응답의 원본/날짜/요청/일치 건수, 이전 거래일 fallback, 호출 횟수, 비밀값 미노출 검증 추가. #409 (46430294273) V16 및 V17 테스트 성공 확인; 전체 실행 상태 기록 시점 completed/success. 실제 KRX 원본 응답 원인 및 실제 모바일 화면은 미확인.
 - 운영 Worker, 실제 데이터, 비밀키, 예약, main 변경 없음. 후속: 개발 진단 검증 결과와 실제 원본 증거 구분, 운영 배포·통합 플래그 활성화는 별도 승인 필요. 정상 운영 sync Worker 591691cc 유지.
+
+## 2026-12-01 14:02 KST 국내 종가 실측 및 진단 보완
+- #410 전체 성공 확인. 운영 Pages #716 (46528001774) 로그에 SCHD/AGNC/SPYM/CONY/SPCX 모두 20261130 Yahoo Finance 비공식 일봉 수집 확인. 실제 공통 평가 반영은 미확인. GitHub 공개 KRX 수집은 인증키 미설정 또는 승인 대기 안내 및 0/6; 운영 비공개 경로와 구분.
+- 사용자 제공 Cloudflare 로그: 운영 sync 591691cc 유지. 07:00 KR_SCHEDULED_DATE_CHECK 20261130 0 10 및 FETCH 200 10; 08:31 KR_DYNAMIC_SCHEDULED 20261130 10 0 0, FETCH 502. 원본 my-private-krx 버전 60628ef9: POST dynamic HTTP 200 wall 30000ms, GET history?page=0 HTTP 502 wall 60000ms. 외부 지연/timeout 가능성 높지만 원본 응답 미확보로 확정 불가. 실제 최신 국내 종가 확보 실패, 판단 보류. 예약 실행 정상.
+- 2637ce1: private-krx-etf-worker.js에 고정 분류 로그 KRX_UPSTREAM_FAILURE 및 KRX_HISTORY_UPSTREAM_FAILURE 추가. HTTP 상태, timeout, network_or_schema 구분; 비밀값·가격·원본 응답·임의 예외 메시지 기록 금지. 기존 응답 계약과 호출 횟수 유지. #411 전체 성공. 5fd5afb: 모의 HTTP403, timeout, 형식 오류 및 history 502/비밀값 미노출 테스트 추가. #412 V16/V17 및 안전성 테스트 성공 확인; 전체 실행 상태 기록 시점 completed/success.
+- 다음 단계: 새 진단 코드 운영 원본 Worker 적용은 별도 승인 필요. 기존 sync Worker/예약/데이터/비밀키/main 유지, 통합 플래그 활성화 금지. 승인 전 실제 원본 장애 원인이나 국내 최신 종가 확보를 완료로 표시하지 않음. 동일 로그 재요청 금지.
