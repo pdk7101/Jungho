@@ -297,11 +297,32 @@ async function readKRCache(path,request,env,reply){
   }catch(_){return reply(503,{error:'dynamic_cache_unavailable'});}
  }
 }
+// Optional US-only morning cache refresh reuses existing cron slots.
+// Reads published completed bars only; never invokes KRX or a broker service.
+async function scheduledUSValuation(env,now=Date.now()){
+ const r=await fetch(ORIGIN+'/Jungho/us-quotes.json',{redirect:'error',headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('published_http');
+ const body=await r.json();
+ if(body?.isRealtime!==false||!Array.isArray(body.items))throw Error('published_schema');
+ const candidates=[...body.items,body.extraQuotes?.spacex].filter(q=>q?.ok===true&&Object.hasOwn(US_CODES,q.id)&&US_CODES[q.id]===q.ticker&&q.currency==='USD'&&date8(q.date)&&Array.isArray(q.bars)&&q.bars.length===40&&q.bars.at(-1)?.date===q.date&&q.bars.at(-1)?.close===q.close);
+ if(!candidates.length)throw Error('published_empty');
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS market_valuation (id TEXT PRIMARY KEY, slot INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
+ const slot=Math.floor(now/(5*60000));
+ const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('us').first();
+ if(old&&old.slot>=slot)return;
+ const before=JSON.parse(old?.payload||'{}');
+ const data=usValuation({...body,items:candidates,extraQuotes:{}},JSON.parse(JSON.stringify(before)),now);
+ if(JSON.stringify(data)===JSON.stringify(before))return;
+ await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('us',slot,JSON.stringify(data),new Date(now).toISOString()).run();
+ console.log('US_VALUATION_SCHEDULED',Object.keys(data).length);
+}
 // Explicit opt-in: scheduled refresh uses only market valuation storage.
 export default {async scheduled(event,env,ctx){
- if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;
+ if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
  if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
+ if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(()=>console.log('US_VALUATION_SCHEDULED_ERROR')));
+ if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;
  const unified=env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true';
  if(!unified&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
   const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
