@@ -109,3 +109,71 @@ assert.equal(dashboardKRPlan({...decisionInput,history:{...h40,'469070':h40['469
 assert.match(read('dashboard-unified-v17.mjs'),/\{calendar,plan:isaPlan\}=dashboardKRPlan\(/);
 assert.doesNotMatch(read('dashboard-unified-v17.mjs'),/resolveKRCalendar\(new Date\(\),null\)|krUnifiedClosePlan\(\{calendar:null/);
 console.log('PASS actual dashboard KR entry: same baseline decision pattern, stale/missing history and unverified settings wait');
+
+ // Compare the running legacy engine (same source as main 4ca7d37) with the V17 dashboard entry.
+ // Independent summaries of the same synthetic daily bars, not live exchange data.
+{
+ const html=read('index.html'),source=html.slice(html.indexOf('var FUNDS='),html.indexOf('function chart(bars){'));
+ const symbols={robot:'469070',space:'0131V0',sol:'0167B0',reit:'329200',sofr:'455030',tr:'278530'};
+ const ids=Object.keys(symbols),states=['buy','stop','wait'];
+ const shape=rows=>ids.map(id=>[rows[id].type,rows[id].qty]);
+ const mean=(rows,key)=>rows.reduce((s,b)=>s+b[key],0)/rows.length;
+ function compare(now,choices,mode,budget,variant='normal'){
+  const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+  assert.ok(phase.confirmed);
+  const Fixed=class extends Date{constructor(...args){super(...(args.length?args:[now.toISOString()]));}static now(){return +now;}};
+  const old=new Function('window','localStorage','document','Date',source+
+   '\nreturn {settings,positions,byId,nextSessionPlan,setCollectedAt:v=>loadTime=v};')(
+   {ISA_livePriceFetch:{active:()=>false}},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},{getElementById:()=>null},Fixed);
+  const history={},quotes={},basis={},settings={capMode:mode,robotCap:9500,spaceCap:9500,solCap:9500,trBase:10000,dailyBudget:budget};
+  for(const [id,symbol] of Object.entries(symbols)){
+   const state=choices[id]||'buy';
+   const bars=phase.sessions.map((date,i)=>{
+    const price=variant==='rising'?8800+i*10:9000;
+    return {code:symbol,date,open:price,high:10200,low:8500,close:price,volume:variant==='noVolume'?0:100};
+   });
+   // In all three cap modes, stop is produced by a high-price band / no average reduction
+   // rather than by a manual cap that MA-only ignores.
+   if(state==='stop'){
+    for(const b of bars){b.open=10000;b.close=10000;}
+    settings[id+'Cap']=9500;
+   }
+   const qty=1,avg=state==='stop'?9000:9500;
+   basis[symbol]={qty,avgKRW:avg};old.positions[id]={qty,avg};
+   if(state==='wait')continue;
+   history[symbol]=bars;
+   const close=bars.at(-1).close;
+   quotes[symbol]={symbol,date:phase.expected,close};
+   const ma5=mean(bars.slice(-5),'close'),ma20=mean(bars.slice(-20),'close'),previousMa20=mean(bars.slice(-21,-1),'close');
+   old.byId[id]={id,ok:true,date:phase.expected,close,bars,low20:Math.min(...bars.slice(-20).map(b=>b.low)),high20:Math.max(...bars.slice(-20).map(b=>b.high)),
+    trend:{ma5,ma20,previousMa5:mean(bars.slice(-6,-1),'close'),previousMa20,ma5Above20:ma5>ma20,maRising:ma20>previousMa20,volumeToday:bars.at(-1).volume,avgVolume20:mean(bars.slice(-21,-1),'volume')}};
+  }
+  Object.assign(old.settings,settings);
+  old.setCollectedAt(now.toISOString());
+  if(variant==='missingBasis'){delete basis[symbols.robot];delete old.positions.robot;}
+  const legacy=old.nextSessionPlan(now),modern=dashboardKRPlan({now,history,quotes,basis,settings,settingsConfirmed:true,trQty:1}).plan;
+  assert.ok(legacy);
+  if(variant==='noVolume'||variant==='missingBasis'){
+   assert.equal(legacy.rows.robot.type,'buy');
+   assert.equal(modern.rows.robot.type,'wait');
+   assert.equal(modern.rows.reit.type,'wait');
+   return;
+  }
+  assert.deepEqual(shape(modern.rows),shape(legacy.rows),JSON.stringify({now,choices,mode,budget,variant}));
+  assert.equal(modern.estimated,legacy.estimated);
+  assert.equal(modern.overBudget,legacy.overBudget);
+  assert.equal(modern.rows.tr.watch.target,legacy.rows.tr.cap);
+  assert.equal(modern.rows.tr.watch.reached,legacy.rows.tr.close<=legacy.rows.tr.cap);
+ }
+ let comparisons=0;
+ for(const now of [new Date('2026-11-29T11:00:00Z'),new Date('2026-12-01T23:30:00Z')])
+  for(const mode of ['ma','manual','both'])for(const robot of states)for(const space of states)for(const sol of states)
+   for(const budget of ['',18000,100000]){
+    compare(now,{robot,space,sol},mode,budget);comparisons++;
+   }
+ const now=new Date('2026-12-01T23:30:00Z');
+ compare(now,{},'ma','','rising');comparisons++;
+ compare(now,{},'manual','','noVolume');
+ compare(now,{},'manual','','missingBasis');
+ console.log('PASS '+comparisons+' legacy/V17 same-input comparisons and two stricter safety differences');
+}
