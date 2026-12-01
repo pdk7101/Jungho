@@ -1,4 +1,4 @@
-import {resolveKRCalendar,confirmKRCloseDate} from './kr-calendar-v17.mjs';
+import {resolveKRCalendar,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
 // Combined reference view, independently calculated from confirmed per-position records.
 // Never adds to old account totals, writes storage, or creates orders.
 import {aliases} from './legacy-registry-preview.mjs';
@@ -9,6 +9,11 @@ import {positionClient} from './registry-position-client-v17.mjs';
 import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
 import {krUnifiedClosePlan} from './kr-unified-close-plan-v17.mjs';
 import {krDecision} from './kr-decision-v17.mjs';
+// Use the same bounded reviewed schedule for both the displayed date and the actual plan.
+export function dashboardKRPlan(input={}){
+ const now=input.now??new Date(),calendar=KR_REVIEWED_SCHEDULE_2026;
+ return {calendar:resolveKRCalendar(now,calendar),plan:krUnifiedClosePlan({...input,now,calendar})};
+}
 const TARGET='https://jungho-v17.pdk7101.workers.dev';
 const basisKeys=['isa-rules','isa-unattended-order-plan-v1','isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
 const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토스 미국',all:'전체'};
@@ -201,7 +206,7 @@ export function mountUnified(doc,win){
     root.append(line);
    }
   }
-  const kr=mergeKR(commonKR(common),dynamic),calendar=resolveKRCalendar(new Date(),null),expectedKR=calendar.expected,legacyKR=confirmedLegacy(win.localStorage);
+  const kr=mergeKR(commonKR(common),dynamic),decisionNow=new Date(),legacyKR=confirmedLegacy(win.localStorage);
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
   const isaBasis={},isaQuotes={};
   for(const h of Object.values(model.state.holdings)){
@@ -210,7 +215,7 @@ export function mountUnified(doc,win){
    isaBasis[i.symbol]=legacyKR?.basis?.[h.id];
    isaQuotes[i.symbol]=kr.byId[i.id];
   }
-  // Calendar remains unverified; synchronized settings must match the saved revision.
+  // Published calendar and actual closes are separate; settings must match the saved revision.
   const configKR=confirmedKRSettings(win.localStorage);
   const fundingLine=doc.createElement('p');fundingLine.className='sub';
   const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
@@ -223,7 +228,9 @@ export function mountUnified(doc,win){
    const line=doc.createElement('p');line.className='sub';line.textContent=part;historyPanel.append(line);
   }
   root.append(historyPanel);
-  const isaPlan=krUnifiedClosePlan({calendar:null,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
+  const {calendar,plan:isaPlan}=dashboardKRPlan({now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
+  const expectedKR=calendar.expected;
+  const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});

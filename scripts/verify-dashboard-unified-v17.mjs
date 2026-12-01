@@ -86,3 +86,26 @@ assert.equal(auditResult.all.value,r.all.value);
 assert.equal(auditResult.all.cost,r.all.cost);
 assert.match(read('dashboard-unified-v17.mjs'),/미국 평가금액 산출 근거/);
 console.log('PASS valuation audit provenance and unchanged portfolio totals');
+
+// Exercise the actual dashboard entry point, not only the isolated plan engine.
+import {dashboardKRPlan} from '../dashboard-unified-v17.mjs';
+import {KR_REVIEWED_SCHEDULE_2026,krHistorySessions} from '../kr-calendar-v17.mjs';
+const decisionNow=new Date('2026-12-01T23:30:00Z'),phase=krHistorySessions(decisionNow,KR_REVIEWED_SCHEDULE_2026);
+const h40={},q40={},b40={};
+for(const symbol of ['469070','0131V0','0167B0','329200','455030','278530']){
+ h40[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+ q40[symbol]={symbol,date:phase.expected,close:9000};b40[symbol]={qty:1,avgKRW:9500};
+}
+const decisionInput={now:decisionNow,history:h40,quotes:q40,basis:b40,settings:{capMode:'manual',robotCap:9500,spaceCap:9500,solCap:9500,trBase:10000,dailyBudget:40000},settingsConfirmed:true,trQty:1};
+const decision=dashboardKRPlan(decisionInput);
+assert.equal(decision.calendar.expected,'20261201');
+assert.equal(decision.plan.phase.nextSession,'20261202');
+assert.deepEqual(['robot','space','sol','reit','sofr','tr'].map(id=>decision.plan.rows[id].type),['buy','buy','stop','buy','wait','wait']);
+assert.deepEqual(['robot','space','sol','reit'].map(id=>decision.plan.rows[id].qty),[1,1,0,1]);
+assert.equal(dashboardKRPlan({...decisionInput,settings:{...decisionInput.settings,robotCap:8999}}).plan.rows.robot.type,'stop');
+for(const patch of [{history:null},{quotes:null},{settingsConfirmed:false},{now:new Date('2027-01-04T00:00:00Z')}])assert.ok(Object.values(dashboardKRPlan({...decisionInput,...patch}).plan.rows).every(x=>x.type==='wait'));
+assert.equal(dashboardKRPlan({...decisionInput,quotes:{...q40,'469070':{...q40['469070'],date:'20261130'}}}).plan.rows.robot.type,'wait');
+assert.equal(dashboardKRPlan({...decisionInput,history:{...h40,'469070':h40['469070'].slice(1)}}).plan.rows.robot.type,'wait');
+assert.match(read('dashboard-unified-v17.mjs'),/\{calendar,plan:isaPlan\}=dashboardKRPlan\(/);
+assert.doesNotMatch(read('dashboard-unified-v17.mjs'),/resolveKRCalendar\(new Date\(\),null\)|krUnifiedClosePlan\(\{calendar:null/);
+console.log('PASS actual dashboard KR entry: same baseline decision pattern, stale/missing history and unverified settings wait');

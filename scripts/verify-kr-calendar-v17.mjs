@@ -39,3 +39,16 @@ full.sessions['20261130']={open:540,ready:990};
 const h=krHistorySessions(at,full);assert.equal(h.sessions.length,40);assert.equal(h.sessions.at(-1),'20261127');assert.equal(h.nextSession,'20261130');
 delete full.sessions['20261120'];assert.equal(krHistorySessions(at,full).confirmed,false);
 assert.equal(krHistorySessions(at,null).confirmed,false);
+
+import {KR_REVIEWED_SCHEDULE_2026 as reviewed} from '../kr-calendar-v17.mjs';
+assert.equal(reviewed.sessions['20261005'],null);assert.equal(reviewed.sessions['20261009'],null);
+assert.deepEqual(reviewed.sessions['20261119'],{open:600,ready:1050});
+assert.equal(resolve(new Date('2026-11-19T07:45:00Z'),reviewed).confirmed,false);
+assert.equal(resolve(new Date('2026-11-19T08:30:00Z'),reviewed).expected,'20261119');
+assert.equal(next(new Date('2026-12-01T12:00:00Z'),reviewed).nextSession,'20261202');
+assert.equal(resolve(new Date('2026-12-01T23:30:00Z'),reviewed).expected,'20261201');
+assert.equal(krHistorySessions(new Date('2026-12-01T23:30:00Z'),reviewed).sessions.length,40);
+assert.equal(krHistorySessions(new Date('2026-12-01T23:30:00Z'),reviewed).sessions.includes('20261009'),false);
+assert.equal(resolve(new Date('2027-01-04T00:00:00Z'),reviewed).confirmed,false);
+assert.equal(next(new Date('2026-12-30T12:00:00Z'),reviewed).confirmed,false);
+console.log('PASS bounded published KRX schedule, holidays, special hours and no extrapolation');

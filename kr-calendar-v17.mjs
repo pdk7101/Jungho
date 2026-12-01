@@ -63,3 +63,18 @@ export function krHistorySessions(now,calendar){
  }
  return sessions.length===40?{...plan,sessions}:{confirmed:false,expected:null,nextSession:null,sessions:[],reason:'공식 40거래일 일정 부족'};
 }
+
+// Bounded reconstruction of the published KRX schedule, NOT evidence of a received close.
+// KIND notice 11637 identifies the 2026 autumn/December holiday blocks and their reopening dates.
+// November 5 market notices specify the normal and November 19 exceptional session hours.
+// Saturday/Sunday are closed under KRX market rules. Never extrapolate outside this reviewed interval.
+// ready is our conservative close acceptance threshold (one hour after regular close),
+// not a promise that the KRX API has published data by then. Actual dated bars remain mandatory.
+export const KR_REVIEWED_SCHEDULE_2026=(()=>{
+ const sessions={},closed=new Set(['20261005','20261009','20261225','20261231']);
+ for(let t=Date.UTC(2026,8,28);t<=Date.UTC(2026,11,31);t+=86400000){
+  const d=new Date(t),key=d.toISOString().slice(0,10).replaceAll('-','');
+  sessions[key]=[0,6].includes(d.getUTCDay())||closed.has(key)?null:Object.freeze(key==='20261119'?{open:600,ready:1050}:{open:540,ready:990});
+ }
+ return Object.freeze({verified:true,source:'KRX published schedule: KIND notice 11637; KOSPI/KOSDAQ 2026-11-05 notices; reviewed 2026-12-01; schedule only',sessions:Object.freeze(sessions)});
+})();
