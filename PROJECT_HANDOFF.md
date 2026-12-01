@@ -99,3 +99,8 @@
 - 사용자 제공 활성 591691cc 전체 소스 381줄의 CRLF/마지막 개행 정규화 후 Git blob SHA-1 9ec941ad931f06e0d81158a77e5e812acf10f557 일치 확인. GitHub f072f4b와 동일. Cloudflare 편집기 최신 비활성 d1e0f05d는 KRX 원본 코드가 잘못 들어간 화면으로 확인; 운영에는 활성 591691cc 유지. 기존 활성 코드는 별도 변경 없음.
 - #421 전체 성공. main의 scripts/update-us.js는 calendarKnown/expectedDate/closeStatus를 발행하지 않는 기존 형식임을 확인. 941272f: 신규/기존 발행 형식을 구분하고 발행 시각의 완료 거래일, 종가 기준일, 연속 40일봉 및 3일 이내 환율을 독립 검증하도록 양쪽 개발 Worker 보완. 실제 배포 후보 자체에 동일 예약 테스트 실행. #422 completed/success (46582583966). 실제 Pages 자료의 현재 환율 및 운영 캐시 갱신은 아직 미검증.
 - 배포 후보는 private-portfolio-sync-us-only-candidate-v17.js (941272f), 기존 정상 국내 수집/읽기 인증 계약 보존 및 US_VALUATION_SCHEDULED_AUTHORIZED 기본 비활성. 운영 적용/플래그 활성화는 별도 승인 필요. 배포 시 파일 종류와 대상 Worker 재확인, 591691cc 롤백 기준 보존, 읽기 검증 후에만 활성화. 신규 예약/데이터/비밀키/main 변경 없음. 18시 KRX 진단 예정.
+
+## 2026-12-01 14:36 KST 미국 자동 평가 운영 적용
+- #423 전체 성공 확인. 사용자 승인 및 직접 조작으로 941272f의 private-portfolio-sync-us-only-candidate-v17.js (blob e6639445ed6abe1447e8a9bdde1db7da9c0d50fe)를 jungho-portfolio-sync에 적용. 화면에서 4d45d9af 활성 확인, 복구 기준 591691cc 유지. 이후 모바일 첫 화면의 기존 평가액·손익·분배금·UI 세 항목 유지 확인 (가격 기준일 11/27, 실제 조회 성공 여부 별도 확인 필요).
+- 사용자 제공 변수 화면에서 US_VALUATION_SCHEDULED_AUTHORIZED=true 저장 확인 (프로덕션 일반 텍스트). 변수 추가 후 새 활성 버전 번호 및 전체 설정은 아직 미확인. 기존 예약/비밀키/투자 기록 변경 요청 없음. my-private-krx 19dfc338 유지. 새 예약 추가 없음.
+- 다음: 배포 탭에서 변수 추가 후 활성 버전 확인. 12/1 18:00 이후 KRX 원본 진단 및 동기화 날짜 검증, 12/2 07:00 및 08:30 기존 예약에서 US_VALUATION_SCHEDULED / US_VALUATION_SCHEDULED_ERROR와 실제 미국 가격일 확인. 로그 성공만으로 최신 평가 반영 확정 금지. 컴퓨터 상시 가동 불필요. 자동 실행 실제 성공 및 국내 최신 종가 미검증; 추가 배포나 수동 수집 없이 확인 우선.
