@@ -171,3 +171,32 @@ assert.ok(mobileSummary.includes('전체 평가 합계'));
 assert.ok(!mobileSummary.includes('과거 참고 합계 (토스 실계좌 미연결)'));
 assert.ok(mobileSummary.includes('토스 실계좌 미연결'));
 console.log('PASS: mobile headline and account label regression contract');
+
+ // Minimal US-only deployment candidate: compare all unchanged baseline bytes,
+ // and execute the exact same authenticated read contract against the full development candidate.
+ // The GitHub baseline is not proof of the deployed Cloudflare version.
+ const minimalSource=fs.readFileSync(new URL('../private-portfolio-sync-us-only-candidate-v17.js',import.meta.url),'utf8');
+ const helperStart='// Standalone Worker deployment: mirror the existing US calendar and bar validators.';
+ const helperEnd='// Explicit opt-in: scheduled refresh uses only market valuation storage.';
+ const extractHelper=s=>s.slice(s.indexOf(helperStart),s.indexOf(helperEnd));
+ assert.equal(extractHelper(minimalSource),extractHelper(workerSource));
+ assert.ok(!minimalSource.includes('KR_UNIFIED_SCHEDULED_AUTHORIZED'));
+ assert.ok(!minimalSource.includes('KR_LATEST_ONLY_AUTHORIZED'));
+ const routeStart='},async fetch(request,env){';
+ assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),workerSource.slice(workerSource.indexOf(routeStart)));
+ const restored=minimalSource.replace(extractHelper(minimalSource),'')
+  .replace(" if(!env.DB)return;\n const p="," if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;\n const p=")
+  .replace(" if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(()=>console.log('US_VALUATION_SCHEDULED_ERROR')));\n if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;\n if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil("," if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil(");
+ const {createHash}=await import('node:crypto');
+ const blobHash=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\\0'.replace('\\0','\0')).update(s).digest('hex');
+ assert.equal(blobHash(restored),'9ec941ad931f06e0d81158a77e5e812acf10f557','US-only candidate inverse patch equals pinned GitHub baseline');
+ const minimal=(await import('data:text/javascript;base64,'+Buffer.from(minimalSource).toString('base64'))).default;
+ for(const [path,e] of [['/sync',env],['/quote/valuation',cacheEnv],['/quote/watchlist',watchEnv],['/quote/daily',dailyEnv],['/quote/kr-history',krCacheEnv],['/quote/kr-dynamic',krCacheEnv]]){
+  for(const [method,secret] of [['GET',previewToken],['GET',token],['POST',previewToken]]){
+   const a=await worker.fetch(request(method,preview,secret,path),e),b=await minimal.fetch(request(method,preview,secret,path),e);
+   assert.equal(b.status,a.status,path);
+   assert.equal(b.headers.get('Access-Control-Allow-Origin'),a.headers.get('Access-Control-Allow-Origin'),path);
+   assert.equal(await b.text(),await a.text(),path);
+  }
+ }
+ console.log('PASS minimal US-only candidate inverse patch, exact read parity, authentication and service bindings');
