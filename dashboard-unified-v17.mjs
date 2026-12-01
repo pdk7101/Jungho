@@ -78,6 +78,42 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
  return {...data,ambiguous,legacyRevision:legacy?.revision??null,registryConfirmed:ready,positionConfirmed};
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
+// Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
+export function mountManagementLayout(doc,win){
+ const $=id=>doc.getElementById(id);
+ const settings=$('dashboard-settings'),account=$('account-summary'),holdings=$('holdings-settings'),kr=$('kr-dividend-panel'),us=$('us-distribution-details');
+ if(!settings||!account||!holdings||!kr||$('v17-management-hub'))return;
+ const hub=doc.createElement('section');hub.id='v17-management-hub';hub.className='panel';hub.setAttribute('aria-labelledby','v17-management-title');
+ const title=doc.createElement('h2');title.id='v17-management-title';title.textContent='투자기록 관리';
+ const actions=doc.createElement('div');actions.className='v17-management-actions';
+ const group=doc.createElement('details');group.id='v17-payout-inputs';group.className='panel';
+ const groupTitle=doc.createElement('summary');groupTitle.textContent='세후 배당·분배금 입력';group.append(groupTitle);
+ account.before(hub);hub.append(title,actions,settings);
+ const note=doc.createElement('p');note.className='sub v17-management-note';
+ note.textContent=win.location?.origin==='https://jungho-v17-preview.pages.dev'?'미리보기는 클라우드 읽기 전용 · 입력은 이 기기에만 저장됩니다. 실제 동기화 수정은 운영 화면에서 하세요.':'보유수량·원화 평단·세후 실제 입금액을 관리합니다. 실제 증권사 주문은 변경하지 않습니다.';
+ actions.after(note);
+ if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){
+  const a=doc.createElement('a');a.href='https://pdk7101.github.io/Jungho/';a.textContent='운영 입력 화면';note.append(' · ',a);
+ }
+ const heading=settings.querySelector(':scope > summary');if(heading)heading.textContent='입력 및 관리 설정';
+ const holdTitle=holdings.querySelector(':scope > summary');if(holdTitle)holdTitle.textContent='보유수량·원화 평단';
+ settings.insertBefore(holdings,heading?.nextSibling||null);holdings.after(group);
+ group.append(kr);if(us)group.append(us);
+ const krTitle=kr.querySelector(':scope > summary');if(krTitle)krTitle.textContent='국내 · 키움 ISA / 토스';
+ const usTitle=us?.querySelector(':scope > summary');if(usTitle)usTitle.textContent='미국 · 토스';
+ const baseline=$('account-dividend-edit');if(baseline)group.append(baseline);
+ const quick=(label,target)=>{
+  const b=doc.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.setAttribute('aria-controls',target.id);
+  b.addEventListener('click',()=>{settings.open=true;target.open=true;target.scrollIntoView?.({block:'nearest'});});actions.append(b);
+ };
+ quick('수량·평단',holdings);quick('분배금 입력',group);
+ const extension=$('v17-extension'),intro=extension?.querySelector(':scope > .flex'),link=intro?.querySelector('a');
+ if(link){link.textContent='종목 추가·관리';actions.append(link);intro.hidden=true;}
+ // Secondary settings stay available, but do not interrupt daily input.
+ const sub=settings.querySelector(':scope > p.sub');if(sub)sub.hidden=true;
+ settings.open=false;holdings.open=false;group.open=false;kr.open=false;if(us)us.open=false;
+}
+
 export function mountUnified(doc,win){
  // Preview-only presentation: keep legacy elements available to their scripts.
  if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){
@@ -122,6 +158,7 @@ export function mountUnified(doc,win){
    const syncLabel=sync?.querySelector(':scope > summary');if(syncLabel)syncLabel.textContent='연결 관리';
   }
  }
+ mountManagementLayout(doc,win);
 
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;

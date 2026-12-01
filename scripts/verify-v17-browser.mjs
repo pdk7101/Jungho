@@ -9,6 +9,32 @@ const checks={
  if(!$('v17-auto-status')||!$('v17-unified-panel')||!$('v17-unified-payout'))throw Error('integrated dashboard missing');
  if(!$('portfolio-sync-panel')||$('dashboard-settings').open)throw Error('sync or collapsed settings missing');
  if(!window.ISA_ACCOUNT_SUMMARY||!window.ISA_SHARED_QUOTES)throw Error('existing modules not initialized');
+ const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
+ if(!hub||!group||!hub.contains(settings)||!(hub.compareDocumentPosition($('account-summary'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('management hub not above account totals');
+ for(const id of ['positions','toss-domestic-positions','us-krw-editor','toss-other-us-positions','kr-dividend-panel','us-distribution-details','account-dividend-edit','portfolio-sync-panel','account-edit']){
+  if(document.querySelectorAll('#'+id).length!==1||!hub.contains($(id)))throw Error('editor not uniquely retained: '+id);
+ }
+ if(!group.contains($('kr-dividend-panel'))||!group.contains($('us-distribution-details'))||!group.contains($('account-dividend-edit')))throw Error('payout editors not grouped');
+ if(hub.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1||document.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1)throw Error('registry link duplicated');
+ hub.querySelector('button[aria-controls="holdings-settings"]').click();
+ if(!settings.open||!$('holdings-settings').open)throw Error('holding shortcut failed');
+ const qty=$('positions').querySelector('input[data-pos="reit"][data-kind="qty"]');
+ const avg=$('positions').querySelector('input[data-pos="reit"][data-kind="avg"]');
+ qty.value='2';qty.dispatchEvent(new Event('change'));avg.value='4000';avg.dispatchEvent(new Event('change'));
+ const holding=JSON.parse(localStorage.getItem('isa-private-positions-v1')).reit;
+ if(holding.qty!==2||holding.avg!==4000)throw Error('existing quantity and average save lost');
+ hub.querySelector('button[aria-controls="v17-payout-inputs"]').click();
+ if(!group.open)throw Error('payout shortcut failed');
+ $('kr-dividend-panel').open=true;$('kr-div-symbol').value='kiwoom:reit';$('kr-div-date').value='2026-01-02';$('kr-div-net').value='123';$('kr-div-save').click();
+ if(!JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).some(x=>x.symbol==='kiwoom:reit'&&x.net===123))throw Error('Korean payout save lost');
+ $('kr-div-net').value='123';$('kr-div-save').click();
+ if(JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).filter(x=>x.symbol==='kiwoom:reit'&&x.date==='2026-01-02').length!==1)throw Error('duplicate Korean payout');
+ $('us-distribution-details').open=true;$('us-distribution-ticker').value='cony';$('us-distribution-date').value='2026-01-02';$('us-dist-net').value='456';$('us-dist-add').click();
+ if(!JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).some(x=>x.id==='cony'&&x.net===456))throw Error('US payout save lost');
+ $('us-dist-net').value='456';$('us-dist-add').click();
+ if(JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).filter(x=>x.id==='cony'&&x.date==='2026-01-02').length!==1)throw Error('duplicate US payout');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
+ settings.open=false;
  if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
