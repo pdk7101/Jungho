@@ -74,3 +74,8 @@
 - 사용자 제공 Cloudflare 로그: 운영 sync 591691cc 유지. 07:00 KR_SCHEDULED_DATE_CHECK 20261130 0 10 및 FETCH 200 10; 08:31 KR_DYNAMIC_SCHEDULED 20261130 10 0 0, FETCH 502. 원본 my-private-krx 버전 60628ef9: POST dynamic HTTP 200 wall 30000ms, GET history?page=0 HTTP 502 wall 60000ms. 외부 지연/timeout 가능성 높지만 원본 응답 미확보로 확정 불가. 실제 최신 국내 종가 확보 실패, 판단 보류. 예약 실행 정상.
 - 2637ce1: private-krx-etf-worker.js에 고정 분류 로그 KRX_UPSTREAM_FAILURE 및 KRX_HISTORY_UPSTREAM_FAILURE 추가. HTTP 상태, timeout, network_or_schema 구분; 비밀값·가격·원본 응답·임의 예외 메시지 기록 금지. 기존 응답 계약과 호출 횟수 유지. #411 전체 성공. 5fd5afb: 모의 HTTP403, timeout, 형식 오류 및 history 502/비밀값 미노출 테스트 추가. #412 V16/V17 및 안전성 테스트 성공 확인; 전체 실행 상태 기록 시점 completed/success.
 - 다음 단계: 새 진단 코드 운영 원본 Worker 적용은 별도 승인 필요. 기존 sync Worker/예약/데이터/비밀키/main 유지, 통합 플래그 활성화 금지. 승인 전 실제 원본 장애 원인이나 국내 최신 종가 확보를 완료로 표시하지 않음. 동일 로그 재요청 금지.
+
+## 2026-12-01 14:08 KST 원본 진단 배포 및 모바일 확인
+- #413 전체 성공 확인. 사용자 승인 진행으로 검증 코드 (693b51d, Worker blob a922c2a)를 my-private-krx 편집기에 적용, 새 활성 버전 19dfc338 화면 확인. 이전 복구 기준 60628ef9. sync Worker 591691cc, 기존 예약/비밀키/데이터/main 변경 요청 없음. 실제 배포 소스 전체 바이트 및 비공개 설정 독립 검증은 불가.
+- 사용자 모바일 화면에서 토스/키움 평가 및 합계·누적 분배금 표시, 제목 한 줄, 상세 진단 접힘, 간소화 합계 확인. 두 계좌 기준일 2026-11-27; 최신 국내 종가 및 미국 11/30 공통 평가 반영은 미확인. 계좌 금액은 문서에 기록하지 않음.
+- 다음 기존 예약 18:00 KST 이후 my-private-krx의 KRX_UPSTREAM_FAILURE / KRX_HISTORY_UPSTREAM_FAILURE / KRX_CANDIDATE_DIAGNOSTIC 및 sync의 날짜 검증 결과 확인. 추가 수동 수집 또는 예약 변경 불필요. 미확인 가격 기반 매수 판단 금지. 미국 공개 일봉과 preview 읽기 전용 공통 캐시 갱신 경로 별도 검토.
