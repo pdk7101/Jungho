@@ -113,7 +113,7 @@ async function pageRows(page,key,latestOnly=false){
   while(cursor<dates.length){
    const day=dates[cursor++];
    try{rows.push(...await daily(day,key));}
-   catch(err){errs.push({day,reason:/^KRX HTTP (401|403|429)$/.test(String(err.message))?
+   catch(err){console.log('KRX_HISTORY_UPSTREAM_FAILURE',day,err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':/^KRX HTTP [0-9]{3}$/.test(String(err?.message))?String(err.message):'network_or_schema');errs.push({day,reason:/^KRX HTTP (401|403|429)$/.test(String(err.message))?
     String(err.message):'KRX 자료 확인 실패'});}
   }
  });
@@ -167,7 +167,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
    try{
     const url='https://data-dbg.krx.co.kr/svc/apis/'+MARKETS[group.venue]+'?basDd='+day;
     const r=await fetchImpl(url,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
-    if(!r.ok){errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
+    if(!r.ok){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,'http',r.status);errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
     const body=await r.json();
     const rows=extractDynamic({...group,codes:[...pending]},day,body);
     if(day===days[0]&&rows.length<pending.size){
@@ -177,7 +177,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
     }
     if(group.venue==='KRX-ETF'&&day===days[0])historyRows.push(...match(day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
-   }catch(_){errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
+   }catch(err){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'network_or_schema');errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }
