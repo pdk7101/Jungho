@@ -94,3 +94,8 @@
 - #419 전체 성공. GitHub 기준 f072f4b Worker blob 9ec941a와 7e9602f 및 현 개발 Worker의 fetch handler와 sharedValuation 함수 동일 확인. 7e9602f 이후 국내 unified/latestOnly 변경은 실제 운영 장애와의 인과관계 미확정.
 - aa8c33d: private-portfolio-sync-us-only-candidate-v17.js는 f072f4b에 검증된 미국 오전 갱신 helper와 스케줄 분기만 추가한 별도 후보. 국내 통합/latestOnly 분기 제외. 역패치 Git blob SHA 일치 및 현 개발 후보와 preview 6개 GET 경로/잘못된 토큰/POST 응답 동등성 테스트 추가. #420 (46581727540) V16/V17 및 안전성 테스트 성공 확인; 전체 상태 기록 시점 completed/success.
 - 중요: f072f4b는 GitHub 기준 소스이며 Cloudflare 활성 591691cc의 전체 바이트와 동일하다는 독립 증거는 없음. 운영 코드 원본을 읽기 전용으로 확보·비교하고 비공개 설정 변경 없이 실제 호환성 검증 후 별도 배포 승인. 이전 장애 후보 전체 재배포 금지. 현재 운영 Worker/데이터/비밀키/예약 변경 없음. 18시 KRX 실제 로그 확인도 유지.
+
+## 2026-12-01 14:21 KST 운영 소스 대조 및 실제 발행 형식 호환
+- 사용자 제공 활성 591691cc 전체 소스 381줄의 CRLF/마지막 개행 정규화 후 Git blob SHA-1 9ec941ad931f06e0d81158a77e5e812acf10f557 일치 확인. GitHub f072f4b와 동일. Cloudflare 편집기 최신 비활성 d1e0f05d는 KRX 원본 코드가 잘못 들어간 화면으로 확인; 운영에는 활성 591691cc 유지. 기존 활성 코드는 별도 변경 없음.
+- #421 전체 성공. main의 scripts/update-us.js는 calendarKnown/expectedDate/closeStatus를 발행하지 않는 기존 형식임을 확인. 941272f: 신규/기존 발행 형식을 구분하고 발행 시각의 완료 거래일, 종가 기준일, 연속 40일봉 및 3일 이내 환율을 독립 검증하도록 양쪽 개발 Worker 보완. 실제 배포 후보 자체에 동일 예약 테스트 실행. #422 completed/success (46582583966). 실제 Pages 자료의 현재 환율 및 운영 캐시 갱신은 아직 미검증.
+- 배포 후보는 private-portfolio-sync-us-only-candidate-v17.js (941272f), 기존 정상 국내 수집/읽기 인증 계약 보존 및 US_VALUATION_SCHEDULED_AUTHORIZED 기본 비활성. 운영 적용/플래그 활성화는 별도 승인 필요. 배포 시 파일 종류와 대상 Worker 재확인, 591691cc 롤백 기준 보존, 읽기 검증 후에만 활성화. 신규 예약/데이터/비밀키/main 변경 없음. 18시 KRX 진단 예정.
