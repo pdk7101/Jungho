@@ -96,3 +96,31 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
  assert.equal(diagnosticResult.byId['KR:KRX-ETF:123456'].date,'20261126');
  assert.ok(!JSON.stringify(diagnosticLogs).includes('synthetic-diagnostic-key'));
  console.log('PASS: KRX incomplete candidate diagnostics and dated fallback without additional requests');
+
+ // Failure diagnostics must distinguish HTTP, timeout and malformed data
+ // without changing the response contract or logging upstream payloads.
+ const failureLogs=[];
+ const savedLog=console.log;
+ try{
+  console.log=(...args)=>failureLogs.push(args);
+  const cases=[
+   [async()=>({ok:false,status:403}),['http',403],403],
+   [async()=>{throw new DOMException('synthetic-private-detail','TimeoutError')},['timeout'],'unavailable'],
+   [async()=>({ok:true,json:async()=>({unexpected:'synthetic-private-detail'})}),['network_or_schema'],'unavailable']
+  ];
+  for(const [fetchImpl,expected,status] of cases){
+   const start=failureLogs.length;
+   const failure=await api.dynamicCloses({groups:[group],days:[day,'20261126'],key:'synthetic-private-key',fetchImpl});
+   assert.equal(failure.requests,1);
+   assert.equal(failure.errors[0].status,status);
+   assert.equal(failure.byId['KR:KRX-ETF:123456'].error,'official_close_unconfirmed');
+   assert.deepEqual(failureLogs.slice(start),[['KRX_UPSTREAM_FAILURE','KRX-ETF',day,...expected]]);
+  }
+  const start=failureLogs.length;
+  globalThis.fetch=async()=>{throw new DOMException('synthetic-private-detail','TimeoutError')};
+  const failedHistory=await api.worker.fetch(new Request('https://test.invalid/api/krx-history?page=0&latestOnly=1',{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+env.KRX_VIEW_TOKEN}}),env);
+  assert.equal(failedHistory.status,502);
+  assert.deepEqual(failureLogs.slice(start),[['KRX_HISTORY_UPSTREAM_FAILURE',api.candidateDays()[0],'timeout']]);
+ }finally{console.log=savedLog;globalThis.fetch=realFetch;}
+ assert.ok(!JSON.stringify(failureLogs).includes('synthetic-private'));
+ console.log('PASS: sanitized upstream HTTP, timeout and malformed-response diagnostics');
