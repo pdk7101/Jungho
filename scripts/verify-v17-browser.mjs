@@ -34,6 +34,9 @@ const checks={
  $('us-dist-net').value='456';$('us-dist-add').click();
  if(JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).filter(x=>x.id==='cony'&&x.date==='2026-01-02').length!==1)throw Error('duplicate US payout');
 
+ // Rejected duplicate entries intentionally remain in legacy input fields.
+ // Clear these synthetic drafts before exercising the unified entry.
+ $('kr-div-net').value='';$('us-dist-net').value='';
  const common=$('v17-receipt-symbol'),result=$('v17-receipt-result'),current=$('v17-receipt-current');
  if(!group.contains($('v17-receipt-entry'))||common.options.length!==19)throw Error('unified receipt entry missing account symbols');
  const receipt=(symbol,date,net)=>{
