@@ -267,3 +267,8 @@
 ## 2026-12-02 15:03 KST 미국 DB 백업 및 통합 보존 방침
 - 실제 프로덕션 jungho-v17 Worker 바인딩 DB → D1 jungho-v17 확인. 사용자 터미널에서 15:00 remote SQL export 성공(jungho-v17-20261202.sql), 15:01 Node SQLite :memory: 복원 및 integrity_check ok, 9개 테이블(us_collect_registry_v17, us_collect_gate_v17, us_collect_quotes_v17, new_position_basis_v17, v17_test_registry, v17_test_basis, us_daily_v17, us_daily_gate_v17, us_split_upgrade_v17) 확인. 파일 크기 및 SHA-256 화면은 미확인. 15:03 Wrangler logout 성공 확인. 실제 운영 DB 복원/수정 없음.
 - 사용자 요청: 국내/전체 투자기록 및 미국 시세 DB를 독립 SQL 파일로 유지하되 날짜별 단일 통합 백업으로 묶는다. 이미 검증한 국내 SQL 및 해시 재사용. 고정 소스 아카이브, 복구 명세와 절차, 각 DB 해시, 독립 암호화 보관 포함. 두 DB export 시각이 달라 원자적 동시 스냅샷 아님. SQL 및 비밀값은 GitHub에 올리지 않는다. 통합 파일 생성/암호화 및 미국 SHA-256 재대조는 아직 미완료. 운영 9e558d6c/예약/main 유지. 이전 복구 브랜치 유지.
+
+## 2026-12-02 15:26 KST 통합 백업 생성 및 원본 일치 검증
+- 사용자 PC %USERPROFILE%\Jungho_Backup에 Jungho_Full_Backup_20261202.zip (501476 bytes, 15:13 생성) 및 Jungho_Full_Backup_20261202.sha256.txt 저장 확인. 15:25 tar 목록에서 국내/전체 투자기록 SQL 및 SHA256 파일, 미국 SQL 및 SHA256 파일, Source_Code_20261202.zip 총 5개 확인. 소스 ZIP 다운로드 기준 471bccdafe01b896301dccb548737233e1a4007e (사용자 안내 기준, 내부 커밋 내용 별도 검증 미실행).
+- 15:26 사용자 PowerShell 화면에서 ZIP 내 각 파일과 PC 원본의 SHA-256 비교 5개 PASS 및 ALL 5 FILES VERIFIED 확인. 양 DB는 이전에 각각 메모리 SQLite 복원/무결성 ok 확인(6개+9개 테이블). 압축 파일 자체의 원본 SQL과 일치 검증 완료. 운영 DB 직접 복원 및 행별 대조 미실행. 두 DB export 시각이 달라 동시 스냅샷 아님.
+- 통합 ZIP은 아직 암호화되지 않음. 독립 암호화 저장장치 사본 및 별도 소스 내부 검증 미완료. SQL, 실제 개인 기록, 비밀값, .wrangler는 GitHub에 저장하지 않음. 기존 로컬 원본과 이전 복구 기준 유지. 이후 새 투자 입력은 본 백업에 포함되지 않으므로 날짜별 새 백업 필요. 정기 자동 백업 미설정. 기존 운영 Worker 9e558d6c, DB, 비밀키, 예약, main 변경 없음.
