@@ -318,3 +318,36 @@ import {diagnoseKRSettings} from '../dashboard-unified-v17.mjs';
  assert.equal(inspect(fixture(rules,{...order,solMode:'exclusive'})).config,null);
  console.log('PASS specific KR synchronization blocker diagnosis without weakening settings gates');
 }
+
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ for(const trQty of [0,null,undefined,-1,1.5,'','bad']){
+  const x=inspect(fixture(rules,{...order,trQty}));
+  assert.equal(x.config,null,'current decision gate unchanged');
+  assert.equal(x.replayConfig.trQty,null,'never substitute a quantity');
+  assert.equal(x.replayConfig.trQtyUnconfirmed,true);
+  assert.equal(x.replayConfig.revision,3);
+ }
+ assert.equal(inspect(fixture(rules,{...order,trQty:0,reitDaily:3})).replayConfig,undefined);
+ assert.equal(inspect(fixture({...rules,dailyBudget:-1},{...order,trQty:0})).replayConfig,undefined);
+ const mismatch=fixture(rules,{...order,trQty:0});mismatch.set('isa-rules','{}');assert.equal(inspect(mismatch).replayConfig,undefined);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const opts={now,history,quotes,basis,settings:rules,settingsConfirmed:true};
+ const ordinary=dashboardKRPlan({...opts,trQty:1}).plan,isolated=dashboardKRPlan({...opts,trQty:null}).plan;
+ for(const id of ['robot','space','sol','reit','sofr'])assert.deepEqual(isolated.rows[id],ordinary.rows[id]);
+ assert.equal(isolated.estimated,ordinary.estimated);
+ assert.equal(isolated.rows.tr.type,'wait');assert.equal(isolated.rows.tr.qty,0);assert.equal(isolated.rows.tr.watch.target,null);
+ assert.ok(Object.values(dashboardKRPlan({...opts,settingsConfirmed:false,trQty:null}).plan.rows).every(r=>r.type==='wait'));
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div'),config=inspect(fixture(rules,{...order,trQty:0})).replayConfig;
+ mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config,settingsConfirmed:true,settingsReason:'200TR 감시 수량 확인 필요'});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('다른 5종목 모의 재현만 허용')));
+ assert.ok(lines.some(s=>s.startsWith('200TR · 40/40 · 보류')&&s.includes('감시 수량 미확인')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 검토')));
+ console.log('PASS independent TR watch quantity isolation for reference replay only, all other gates and current decision unchanged');
+}
