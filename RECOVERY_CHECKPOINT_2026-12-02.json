@@ -1,0 +1,160 @@
+{
+  "schema": "jungho-recovery-checkpoint-v1",
+  "recordedAtKST": "2026-12-02T14:14:00+09:00",
+  "purpose": "non-secret recovery reference, never an executable deployment or data restore",
+  "repository": "pdk7101/Jungho",
+  "developmentBranch": "architecture-v17",
+  "archiveBranch": "recovery/v17-2026-12-02-1414",
+  "development": {
+    "commit": "f46009d6b094c14f5c119bc764a6f77a3fbdfdd7",
+    "path": "dashboard-unified-v17.mjs",
+    "blob": "9a405985ea7ca6c377b3c7119d21c5e0b3ff812b",
+    "ci": {
+      "run": 452,
+      "id": 46815328600,
+      "result": "success"
+    },
+    "pagesDeployment": "not verified",
+    "previewURL": "https://jungho-v17-preview.pages.dev/",
+    "productionURL": "https://pdk7101.github.io/Jungho/"
+  },
+  "workers": {
+    "jungho-portfolio-sync": {
+      "activeVersionPrefix": "9e558d6c",
+      "evidence": "user deployment screenshot 13:38 KST; whole deployed file hash not checked",
+      "source": {
+        "commit": "09fea9341add8336aebface4ee1b33722823339c",
+        "path": "private-portfolio-sync-worker.js",
+        "blob": "30839a65d976022dadb073b9e536433239cb8c09",
+        "ciRun": 446,
+        "ciRunId": 46805767678
+      },
+      "stages": [
+        {
+          "version": "591691cc",
+          "purpose": "older working synchronization reference; exact live configuration not verified"
+        },
+        {
+          "version": "4d45d9af",
+          "purpose": "US scheduled code before enable",
+          "commit": "941272f3de6b13fdff7372de793ff19559243a46"
+        },
+        {
+          "version": "7c337135",
+          "purpose": "US scheduled enabled, previous operational baseline",
+          "commit": "941272f3de6b13fdff7372de793ff19559243a46",
+          "path": "private-portfolio-sync-us-only-candidate-v17.js",
+          "blob": "e6639445ed6abe1447e8a9bdde1db7da9c0d50fe"
+        },
+        {
+          "version": "b2fb5b47",
+          "purpose": "KR unified / US diagnostic code before unified enable",
+          "commit": "1b5a24ec5a43db91073fa8e1c5e7cff9d7f1fa56",
+          "blob": "8d7a0eb8174cd1c0dd53393bc1c32ea738a20c1e"
+        },
+        {
+          "version": "f413ad7c",
+          "purpose": "KR unified enabled, before US fallback code",
+          "commit": "1b5a24ec5a43db91073fa8e1c5e7cff9d7f1fa56"
+        },
+        {
+          "version": "accb78bf",
+          "purpose": "US fallback code before enable",
+          "commit": "09fea9341add8336aebface4ee1b33722823339c"
+        },
+        {
+          "version": "9e558d6c",
+          "purpose": "both KR unified and US fallback enabled",
+          "commit": "09fea9341add8336aebface4ee1b33722823339c"
+        }
+      ],
+      "neverRestore": [
+        "d1e0f05d"
+      ],
+      "expectedTextVariables": {
+        "KR_DYNAMIC_SCHEDULED_AUTHORIZED": "true",
+        "KR_HISTORY_BACKFILL_AUTHORIZED": "true",
+        "KR_HISTORY_SCHEDULED_AUTHORIZED": "true",
+        "KR_SCHEDULED_AUTHORIZED": "true",
+        "US_VALUATION_SCHEDULED_AUTHORIZED": "true",
+        "V17_PREVIEW_READ_ENABLED": "true",
+        "KR_UNIFIED_SCHEDULED_AUTHORIZED": "true",
+        "US_PRIVATE_DAILY_VALUATION_AUTHORIZED": "true",
+        "KRX_QUOTE_URL": "https://my-private-krx.pdk7101.workers.dev",
+        "US_QUOTE_URL": "https://jungho-v17.pdk7101.workers.dev"
+      },
+      "variableEvidence": "Earlier screenshot partially truncated names; mapped to source. Two new flags verified individually; final full inventory not rechecked. Compare before restore; never blindly apply.",
+      "absentAtEarlierInspection": [
+        "KR_LATEST_ONLY_AUTHORIZED"
+      ],
+      "secretNamesOnly": [
+        "KRX_QUOTE_TOKEN",
+        "PORTFOLIO_SYNC_TOKEN",
+        "US_QUOTE_TOKEN",
+        "V17_POSITION_READ_TOKEN",
+        "V17_PREVIEW_READ_TOKEN"
+      ],
+      "bindingNamesToVerify": [
+        "DB",
+        "KRX_SERVICE",
+        "US_SERVICE"
+      ],
+      "databaseNameAndId": "not verified; identify from current binding before backup",
+      "cronObservedUTC": [
+        "0 9,11,13,22 * * *",
+        "30 23 * * *"
+      ],
+      "codeWeekdayGate": "Asia/Seoul Mon-Fri",
+      "localSlotsKST": [
+        "07:00",
+        "08:30",
+        "18:00",
+        "20:00",
+        "22:00"
+      ],
+      "scheduleEvidence": "past log screenshots and code; full current trigger list not inspected"
+    },
+    "my-private-krx": {
+      "lastObservedVersionPrefix": "19dfc338",
+      "previousVersionPrefix": "60628ef9",
+      "source": {
+        "commit": "693b51dc48d18d7427e5599a6bd328cb07e50c20",
+        "path": "private-krx-etf-worker.js",
+        "blob": "a922c2acc84b8f630c470dcf31f9193bae0a9bcf"
+      },
+      "status": "unchanged during 12/2 deployment; latest active inventory not rechecked"
+    },
+    "jungho-v17": {
+      "status": "existing US daily cache responding; active version and bindings not verified; do not change"
+    }
+  },
+  "verified": [
+    "#441 and #442 KR collection and US diagnostic regression",
+    "#446 US fallback and existing regression",
+    "#452 intraday display-only diagnostics",
+    "PC preview authenticated recovery",
+    "mobile V16 writes to cloud; PC preview reflected same totals",
+    "KR reference close 20261201 matched broker display",
+    "US daily dates 20261201 and differentiated advice displayed"
+  ],
+  "pending": [
+    "12/2 18:00 KR automatic close and 40-session completeness",
+    "12/3 07:00/08:30 US automatic common valuation",
+    "PC V16 authentication 401",
+    "actual latest Pages deployment",
+    "final runtime bindings and full variable inventory",
+    "D1 backup/export and restore rehearsal"
+  ],
+  "privateData": {
+    "secretValues": "excluded; retain existing private copies",
+    "portfolioValues": "excluded",
+    "localBackupKeys": [
+      "isa-portfolio-sync-backup-v1",
+      "isa-portfolio-sync-initial-backup-v1"
+    ],
+    "localBackupContent": "not verified; browser-only not independent archive",
+    "d1Export": "not created",
+    "d1TimeTravel": "production D1 typically always on; actual database identity/version/bookmark not verified",
+    "noRestoreWithoutApproval": true
+  }
+}
