@@ -64,3 +64,11 @@
 - main 운영 Actions 최근 #719 (46692474484), 12/2 01:32 KST 시작, build/publish 성공. build 원문 미국 5종목 일봉 모두 20261130. 조회 시점 main에 12/2 오전 최신 일봉 발행 실행은 확인되지 않음. 공개 us-quotes.json 본문 직접 열기 실패로 현재 실제 파일 발행 시각 미확인. 운영 08:30 일반 US_VALUATION_SCHEDULED_ERROR의 정확한 원인은 아직 미확정. 발행 지연 가능성이 유력하나 단정 금지.
 - 기존 미국 가격 검증 함수/운영 최소 후보는 그대로 유지. 개발 Worker에 한정해 기존 오류 로그에 고정 사유(published_http/schema/date/fx/empty, timeout, network_or_storage) 및 목표 거래일을 추가. 실제 응답/비밀키/임의 오류 메시지 미기록. 기존 실패 테스트에 사유 일치 검증 추가. 신규 CI 미확인.
 - 기존 무료 GitHub Pages 발행 작업과 Cloudflare 수집 시각 불일치 여부 및 기존 private /daily Alpaca 원시 종가 캐시 재사용 가능성은 후속 실제 자료 확인 필요. 자동 일정 또는 운영 Worker/main 수정 및 수동 운영 workflow 실행 없음. 필요 시 사용자 별도 승인 후 진행.
+
+## 2026-12-02 12:29 KST 운영 적용 준비 — 승인 전 정지
+- #442 (46799742545) completed/success, 모든 job step 성공. 개발 후보 1b5a24ec5a43db91073fa8e1c5e7cff9d7f1fa56/private-portfolio-sync-worker.js, Git blob 8d7a0eb8174cd1c0dd53393bc1c32ea738a20c1e 고정. #441 국내 수집 회귀와 #442 미국 오류 분류 회귀 통과는 개발 검증이며 실제 공급원 성공 아님.
+- 이전 승인된 운영 소스 941272f3de6b13fdff7372de793ff19559243a46/private-portfolio-sync-us-only-candidate-v17.js (blob e6639445ed6abe1447e8a9bdde1db7da9c0d50fe)와 개발 후보 전체 소스 대조. fetch 라우트 이후 문자열 완전 동일, 차이는 KRX 통합 요청/최신 단독 옵션/예약 평가 선저장·보충 순서 및 미국 고정 오류 진단으로 한정. 기존 정상 소스와 Cloudflare 7c337135 보존, 직전 실제 버전은 배포 직전 화면 재확인.
+- 승인 전 확인: jungho-portfolio-sync의 활성 버전 및 변수 이름/일반 텍스트 플래그 상태(특히 KR_SCHEDULED_AUTHORIZED, KR_DYNAMIC_SCHEDULED_AUTHORIZED, KR_HISTORY_SCHEDULED_AUTHORIZED, KR_HISTORY_BACKFILL_AUTHORIZED, KR_UNIFIED_SCHEDULED_AUTHORIZED, KR_LATEST_ONLY_AUTHORIZED, US_VALUATION_SCHEDULED_AUTHORIZED), 기존 KRX_SERVICE/US_SERVICE/DB 바인딩과 예약 유지 여부. Secret 값 확인/노출/변경 금지. 실제 backfill 플래그 미확인인 상태에서 통합 모드 활성화하면 기존 page0 과거 조회가 중단될 수 있어 활성화 여부를 별도로 검토한다.
+- 별도 승인 후에만 고정 SHA의 코드 적용. 코드 배포와 신규 플래그 활성화는 구분. 기존 예약/비밀키/바인딩/투자기록/main 변경 없음. 실제 my-private-krx 19dfc338은 수정하지 않는다. 통합 모드가 비활성이면 기존 과거 조회 실패로 인한 최신 수집 실패 가능성은 남는다. 운영 확인 실패 시 승인된 이전 버전 복구 검토, 사용자 승인 없이 변경 금지.
+- PC 401 진단 정정: 양 후보에서 preview origin은 V17_PREVIEW_READ_TOKEN을 검증하며 운영 PORTFOLIO_SYNC_TOKEN과 달라야 한다(같으면 서버 503). 미리보기에 운영 키를 입력했다면 401 원인이 될 수 있다. 정확한 기존 키를 사용자 개인 보관자료에서만 확인하고, 운영용/미리보기용 구분하여 재사용. 키를 채팅 또는 저장소에 기록하거나 재발급하지 않는다. 기존 휴대폰 정상 연결 유지.
+- main 최신 확인 실행은 #719(11/30 미국 일봉)로 오전 이후 발행 확인되지 않음. 실제 공개 파일/Cloudflare 미국 오류 종류 미확인. 자료 발행 지연 확정 아님. 실제 사용자 개입 또는 운영 승인 필요 지점이므로 여기서 정지.
