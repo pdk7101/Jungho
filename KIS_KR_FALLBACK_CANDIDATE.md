@@ -1,4 +1,6 @@
 # 국내 종가 대체 수집 후보 (KIS) — 2026-12-02
+
+**현재 사용자 운영 조건에서 채택 제외.** 2026-11-27에 KIS 계좌 없음 및 신규 증권계좌 개설 제외가 확인되었다. 아래 내용은 비활성 개발 참고자료로만 보존한다. 사용자 조건 변경 없이는 추가 신청·키 발급·운영 연결하지 않는다.
 - 기존 토스/키움 허용 IP 제한 때문에 일반 무료 Worker의 고정 출구 IP를 가정하지 않는다. 토스는 TOSS_READONLY_SETUP.md와 기존 후보 파서 보존.
 - 공식 KIS 예제: https://github.com/koreainvestment/open-trading-api/tree/main/examples_llm/domestic_stock/inquire_daily_itemchartprice
 - 서비스 신청: https://apiportal.koreainvestment.com/about-howto
