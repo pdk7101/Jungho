@@ -261,3 +261,21 @@ import {auditSavedUS,savedUSScenario,confirmedUSReplayConfig} from '../dashboard
  map.set(key,'{}');assert.equal(confirmedUSReplayConfig(storage,3),null);
  console.log('PASS independent US saved-indicator reconciliation and reference-only current-settings scenario gates');
 }
+
+import {savedReplayVisible,mountSavedReplay} from '../dashboard-unified-v17.mjs';
+{
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const preview={location:{origin:'https://jungho-v17-preview.pages.dev'}};
+ assert.equal(savedReplayVisible(doc,preview),true,'actual preview index has no readonly dataset');
+ assert.equal(savedReplayVisible(doc,{location:{origin:'https://pdk7101.github.io'}}),false,'production index stays unchanged');
+ assert.equal(savedReplayVisible({documentElement:{dataset:{v17Readonly:'true'}}},{location:{origin:'http://localhost'}}),true,'isolated readonly page');
+ assert.equal(savedReplayVisible(doc,{location:{origin:'https://jungho-v17-preview.pages.dev.example.org'}}),false);
+ const root=doc.createElement('div');
+ mountSavedReplay(doc,root,{now:new Date('2026-12-02T14:00:00Z'),history:null,daily:null,quotes:{},basis:{},config:null,settingsConfirmed:false,usBasis:{},usConfig:null,fx:null,engine:null});
+ assert.equal(root.children.length,1);
+ assert.equal(root.children[0].id,'v17-saved-replay');
+ assert.match(root.children[0].children[0].textContent,/과거 실제 일봉 재현 검증/);
+ assert.ok(root.children[0].children.some(n=>n.textContent.includes('CONY')&&n.textContent.includes('중지')));
+ assert.match(read('dashboard-unified-v17.mjs'),/if\(savedReplayVisible\(doc,win\)\)\{/);
+ console.log('PASS actual preview origin visibility, isolated readonly fallback, production exclusion and empty-cache render');
+}

@@ -294,7 +294,7 @@ export function mountUnified(doc,win){
   const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
   fundingLine.textContent='월 신규 투자예산 '+(fundingLimit===null?'설정 동기화 확인 대기':won(fundingLimit))+' · 실제 입금액 미확인 · 잔여 예산 산정 보류 · 분배금 및 계좌 이동 별도';
   root.append(fundingLine);
-  if(doc.documentElement.dataset.v17Readonly==='true'){
+  if(savedReplayVisible(doc,win)){
    const usBasis={};
    for(const h of Object.values(model.state.holdings)){
     const i=model.state.catalog[h.instrumentId];
@@ -520,9 +520,14 @@ export function savedUSScenario({q,symbol,audit,basis,config,fx,engine,now=new D
  const v=engine.evaluate(id,{x:{...q,ok:true},usdClose:q.close,usdPrice:q.close,krw:{amount:q.close*fx.rate,source:fx.source,manual:false},session:{expected:q.date,calendarKnown:true,open:false},qty:basis.qty,avg:basis.qty===0?null:basis.avgKRW,priceKind:'usd-close'},cap);
  return {type:['buy','wait','stop','sell'].includes(v?.type)?v.type:'wait',reason:v?.title||'판단 확인 대기',evaluated:true};
 }
-function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,now,usBasis,usConfig,fx,engine}){
+// The deployed preview uses index.html, not the isolated readonly-preview-v17.html flag.
+export function savedReplayVisible(doc,win){
+ return win?.location?.origin==='https://jungho-v17-preview.pages.dev'||doc?.documentElement?.dataset?.v17Readonly==='true';
+}
+export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,now,usBasis,usConfig,fx,engine}){
+
  const panel=doc.createElement('details'),title=doc.createElement('summary');
- title.textContent='과거 실제 일봉 재현 검증 (참고 전용)';panel.append(title);
+ panel.id='v17-saved-replay';title.textContent='과거 실제 일봉 재현 검증 (참고 전용)';panel.append(title);
  const line=s=>{const p=doc.createElement('p');p.className='sub';p.textContent=s;panel.append(p);};
  line('이미 조회한 저장 자료만 사용 · 추가 수집/저장/주문 없음 · 현재 투자판단과 분리. 이후 종가 변화는 가격 수익률 참고이며 실제 체결·배당·환율 포함 성과가 아닙니다.');
  const dayText=day(now),prior=new Date(dayText.slice(0,4)+'-'+dayText.slice(4,6)+'-'+dayText.slice(6,8)+'T00:00:00+09:00');
