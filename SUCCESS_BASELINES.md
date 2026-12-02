@@ -116,3 +116,9 @@
 - 사용자 Cloudflare 프로덕션 바인딩 화면 확인: DB(D1) → jungho-portfolio-sync, KRX_SERVICE → my-private-krx, US_SERVICE → jungho-v17. DB UUID 및 실제 백업 파일/복구 시점은 미확인.
 - 관찰 가능성: Workers 로그 ON, 호출 로그 포함 ON, Workers 대시보드 로그 유지 ON, Workers Traces OFF, 이슈 OFF. 로그 내보내기 대상 없음(데이터베이스 백업과 별개).
 - 기존 복구 브랜치 recovery/v17-2026-12-02-1414 및 체크포인트는 변경하지 않고 이 후속 증거를 추가 기록. 다음 단계는 연결된 D1 이름 링크를 열어 DB 상세 화면 확인, 실제 백업 전 DB UUID 및 복구 옵션 확인. 비밀값·개인 투자값 저장 금지. DB 복구/import/삭제, 운영 변경 없음.
+
+## 2026-12-02 14:44 KST D1 실제 백업 및 로컬 복원 검증 (후속 기록)
+- 생산 DB jungho-portfolio-sync, 운영 DB 바인딩 DB. 14:22 개요 6개 테이블, 94.21kB. 14:23 Time Travel 최근 7일 복구 창 확인. 책갈피 ID 발급/개인 저장 여부 미확인.
+- 사용자 PC에서 Wrangler 4.170.0, 제한 OAuth account:read user:read d1:write 인증으로 14:38 실제 remote D1 export 성공. 파일 %USERPROFILE%\Jungho_Backup\jungho-portfolio-sync-20261202.sql, 61,853 bytes. SHA-256 f81ff17608a5d27934db8c0152f9b0104d56eea0badcc547a266af60e16b2de1. 동일 해시가 별도 jungho-portfolio-sync-20261202.sha256.txt에 저장됨을 사용자 화면으로 확인. 실제 SQL 파일 및 다운로드 URL, DB ID, OAuth 관련 값은 저장소에 넣지 않음.
+- 14:42 사용자 PC의 Node 내장 SQLite :memory:에 SQL 실행 성공, PRAGMA integrity_check = ok, 테이블 6개(portfolio_sync, market_valuation, kr_daily_history_v17, kr_dynamic_close_v17, kr_history_backfill_v17, kr_history_attempt_v17) 확인. 행별 원본 대조 및 실제 Cloudflare 복원은 미실행. SQL 구조 및 로컬 복원 가능성 검증 완료, 독립 암호화 복사 및 Wrangler logout 결과 미확인.
+- 기존 recovery/v17-2026-12-02-1414 보존. 실제 백업 증거를 별도 RECOVERY_DATA_BACKUP_2026-12-02.json 및 새 recovery/v17-2026-12-02-1444 브랜치로 보존. 실제 투자기록, 비밀값, 임시 다운로드 링크 미포함. 다른 Worker(jungho-v17)의 별도 저장소 백업은 미확인. 운영 9e558d6c, 기존 예약, DB 및 main 변경 없음. 다음 사용자 조작은 Wrangler logout 결과 확인 및 개인 암호화 저장장치에 복사. 정기 자동 백업은 미설정. 18시 국내 실측 및 다음날 오전 미국 실측 유지.

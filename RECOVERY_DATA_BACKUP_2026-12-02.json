@@ -1,0 +1,46 @@
+{
+  "schema": "jungho-data-backup-evidence-v1",
+  "recordedAtKST": "2026-12-02T14:44:00+09:00",
+  "previousCheckpoint": "recovery/v17-2026-12-02-1414",
+  "operationalVersion": "9e558d6c",
+  "database": "jungho-portfolio-sync",
+  "export": {
+    "observedAtKST": "2026-12-02T14:38:00+09:00",
+    "remote": true,
+    "filename": "jungho-portfolio-sync-20261202.sql",
+    "localDirectory": "%USERPROFILE%\\Jungho_Backup",
+    "bytes": 61853,
+    "sha256": "f81ff17608a5d27934db8c0152f9b0104d56eea0badcc547a266af60e16b2de1",
+    "hashFile": "jungho-portfolio-sync-20261202.sha256.txt",
+    "evidence": "user terminal screenshots, file itself not accessed"
+  },
+  "restoreTest": {
+    "observedAtKST": "2026-12-02T14:42:00+09:00",
+    "target": "local SQLite :memory:",
+    "integrityCheck": "ok",
+    "tables": [
+      "portfolio_sync",
+      "market_valuation",
+      "kr_daily_history_v17",
+      "kr_dynamic_close_v17",
+      "kr_history_backfill_v17",
+      "kr_history_attempt_v17"
+    ],
+    "productionRestore": false,
+    "rowComparison": "not performed"
+  },
+  "timeTravel": {
+    "days": 7,
+    "observedAtKST": "2026-12-02T14:23:00+09:00",
+    "bookmarkSaved": "not verified"
+  },
+  "pending": [
+    "Wrangler logout",
+    "encrypted independent copy",
+    "separate US Worker database inventory/backup",
+    "actual scheduled price update"
+  ],
+  "secretValues": "excluded",
+  "portfolioRecords": "excluded",
+  "automaticBackup": "not configured"
+}
