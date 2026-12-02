@@ -234,3 +234,30 @@ import {replaySavedBars} from '../dashboard-unified-v17.mjs';
  assert.equal(replaySavedBars({rows:us,market:'US',symbol:'SCHD',expected:'20261126'}).length,0);
  console.log('PASS saved-history replay: missing/duplicate/future protection, 39-bar indicators, complete 40, US calendar and no look-ahead');
 }
+
+import {auditSavedUS,savedUSScenario,confirmedUSReplayConfig} from '../dashboard-unified-v17.mjs';
+{
+ const now=new Date('2026-12-02T14:00:00Z'),dates=[];
+ for(let d=new Date('2026-12-01T00:00:00Z');dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))dates.unshift(k);
+ }
+ const bars=dates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100+i}));
+ const q={symbol:'SCHD',date:'20261201',currency:'USD',close:139,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:90,high20:150,ma5:137,ma20:129.5,trend:{ma5:137,ma20:129.5,maRising:true,deadCross:false,volume:139,previousVolumeAverage:128.5}};
+ const audit=auditSavedUS(q,'SCHD',now);
+ assert.equal(audit.ok,true);assert.equal(audit.rows.length,3);
+ assert.equal(auditSavedUS({...q,trend:{...q.trend,ma20:130}},'SCHD',now).ok,false);
+ assert.equal(auditSavedUS({...q,bars:[...bars.slice(0,-2),bars.at(-1),bars.at(-1)]},'SCHD',now).ok,false);
+ assert.equal(auditSavedUS({...q,valuationSource:'other'},'SCHD',now).ok,false);
+ const fx={rate:1400,date:'20261202',observedAt:'2026-12-02T08:00:00Z',source:'reference'},config={caps:{schd:200000}},basis={qty:1,avgKRW:200000};let calls=0;
+ const engine={evaluate(id,source,cap){calls++;assert.equal(id,'schd');assert.equal(source.session.expected,q.date);assert.equal(source.session.open,false);assert.equal(source.krw.amount,194600);assert.equal(cap,200000);return {type:'buy',title:'fixture'};}};
+ const input={q,symbol:'SCHD',audit,basis,config,fx,engine,now};
+ assert.equal(savedUSScenario(input).type,'buy');assert.equal(calls,1);
+ for(const changes of [{audit:{ok:false}},{basis:null},{config:null},{fx:{...fx,observedAt:'2026-12-03T00:00:00Z'}},{symbol:'SPCX'}])assert.equal(savedUSScenario({...input,...changes}).evaluated,false);
+ assert.equal(savedUSScenario({...input,symbol:'CONY'}).type,'stop');assert.equal(calls,1);
+ const key='isa-us-signal-limits-v1',saved=JSON.stringify(config.caps),data={[key]:saved};
+ const map=new Map([[key,saved],['isa-portfolio-sync-config-v1',JSON.stringify({url:sync})],['isa-portfolio-sync-base-v1',JSON.stringify({url:sync,revision:3,data})]]);
+ const storage={getItem:k=>map.get(k)??null};
+ assert.deepEqual(confirmedUSReplayConfig(storage,3),config);
+ map.set(key,'{}');assert.equal(confirmedUSReplayConfig(storage,3),null);
+ console.log('PASS independent US saved-indicator reconciliation and reference-only current-settings scenario gates');
+}
