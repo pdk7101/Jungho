@@ -279,3 +279,28 @@ import {savedReplayVisible,mountSavedReplay} from '../dashboard-unified-v17.mjs'
  assert.match(read('dashboard-unified-v17.mjs'),/if\(savedReplayVisible\(doc,win\)\)\{/);
  console.log('PASS actual preview origin visibility, isolated readonly fallback, production exclusion and empty-cache render');
 }
+
+{
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const now=new Date('2026-12-02T09:00:00Z'),date='20261201',at=new Date('2026-12-01T09:00:00Z'),p=krHistorySessions(at,KR_REVIEWED_SCHEDULE_2026);
+ const history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=p.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const settings={capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:100000};
+ const root=doc.createElement('div');
+ const input={history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:{settings,trQty:1},settingsConfirmed:true,now,open:true,detailOpen:false};
+ mountSavedReplay(doc,root,input);
+ const panel=root.children[0],lines=panel.children.map(n=>n.textContent),detail=panel.children.find(n=>n.id==='v17-saved-replay-detail');
+ assert.equal(panel.open,true);assert.equal(detail.open,false);
+ assert.ok(lines.some(s=>s.includes('국내 저장 종가 20261201')&&s.includes('다음 거래일 20261202')));
+ for(const name of ['리츠','SOL','로봇','우주항공','SOFR','200TR'])assert.ok(lines.some(s=>s.startsWith(name+' · 40/40')));
+ assert.ok(lines.some(s=>s.startsWith('국내 모의 합계')&&s.includes('최종 예상')));
+ assert.ok(lines.some(s=>s.startsWith('CONY')&&s.includes('중지')));
+ assert.ok(lines.some(s=>s.startsWith('SPCX')&&s.includes('기존 전략 대상 외')));
+ assert.ok(detail.children.some(n=>n.textContent.includes('5일선')));
+ const blocked=doc.createElement('div');mountSavedReplay(doc,blocked,{...input,settingsConfirmed:false});
+ assert.ok(blocked.children[0].children.some(n=>n.textContent.startsWith('로봇 · 40/40 · 보류')));
+ console.log('PASS compact actual-cache replay summary, exact historical date, budget and safety labels, preserved detail');
+}

@@ -241,7 +241,11 @@ export function mountUnified(doc,win){
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
+ let replayOpen=false,replayDetailOpen=false;
  const render=()=>{
+  const previousReplay=root.querySelector('#v17-saved-replay'),previousDetail=root.querySelector('#v17-saved-replay-detail');
+  if(previousReplay)replayOpen=previousReplay.open;
+  if(previousDetail)replayDetailOpen=previousDetail.open;
   root.replaceChildren();
   const payout=$('v17-unified-payout');
   const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
@@ -300,7 +304,7 @@ export function mountUnified(doc,win){
     const i=model.state.catalog[h.instrumentId];
     if(!h.archived&&h.account==='toss-us'&&i?.market==='US')usBasis[i.symbol]=legacyKR?.basis?.[h.id];
    }
-   mountSavedReplay(doc,root,{history,daily,quotes:isaQuotes,basis:isaBasis,config:configKR,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous,now:decisionNow,usBasis,usConfig:registryConfirmed&&!result.ambiguous?confirmedUSReplayConfig(win.localStorage,legacyKR?.revision):null,fx:reference?.fx,engine:win.ISA_US_SIGNAL});
+   mountSavedReplay(doc,root,{history,daily,quotes:isaQuotes,basis:isaBasis,config:configKR,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous,now:decisionNow,usBasis,usConfig:registryConfirmed&&!result.ambiguous?confirmedUSReplayConfig(win.localStorage,legacyKR?.revision):null,fx:reference?.fx,engine:win.ISA_US_SIGNAL,open:replayOpen,detailOpen:replayDetailOpen});
   }
   const historyPanel=doc.createElement('section');
   historyPanel.setAttribute('aria-label','국내 일봉 수집 상태');
@@ -524,10 +528,10 @@ export function savedUSScenario({q,symbol,audit,basis,config,fx,engine,now=new D
 export function savedReplayVisible(doc,win){
  return win?.location?.origin==='https://jungho-v17-preview.pages.dev'||doc?.documentElement?.dataset?.v17Readonly==='true';
 }
-export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,now,usBasis,usConfig,fx,engine}){
+export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,now,usBasis,usConfig,fx,engine,open=false,detailOpen=false}){
 
  const panel=doc.createElement('details'),title=doc.createElement('summary');
- panel.id='v17-saved-replay';title.textContent='과거 실제 일봉 재현 검증 (참고 전용)';panel.append(title);
+ panel.id='v17-saved-replay';panel.open=open;title.textContent='과거 실제 일봉 재현 검증 (참고 전용)';panel.append(title);
  const line=s=>{const p=doc.createElement('p');p.className='sub';p.textContent=s;panel.append(p);};
  line('이미 조회한 저장 자료만 사용 · 추가 수집/저장/주문 없음 · 현재 투자판단과 분리. 이후 종가 변화는 가격 수익률 참고이며 실제 체결·배당·환율 포함 성과가 아닙니다.');
  const dayText=day(now),prior=new Date(dayText.slice(0,4)+'-'+dayText.slice(4,6)+'-'+dayText.slice(6,8)+'T00:00:00+09:00');
@@ -535,28 +539,51 @@ export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,set
  const codeNames={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
  const validHistory=history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null;
  const fmt=n=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:3}):'미확인';
- const show=(name,rows)=>{
-  if(!rows.length){line(name+' · 저장 일봉 검증 대기');return;}
-  for(const r of rows)line(name+' '+r.date+' · '+r.count+'/40 · 종가 '+fmt(r.close)+(r.metrics?' · 5일선 '+fmt(r.metrics.ma5)+' · 20일선 '+fmt(r.metrics.ma20)+' · 거래량 배율 '+fmt(r.metrics.volumeRatio):' · 지표 계산 자료 부족')+(r.nextCloseReturn===null?'':' · 다음 종가 변화 '+fmt(r.nextCloseReturn)+'%'));
- };
- line('국내 · 최근 완료 거래일 3일');
- for(const [symbol,name] of Object.entries(codeNames))show(name,replaySavedBars({rows:validHistory?.[symbol],market:'KR',symbol,expected:krExpected}));
- // Reuse the real production decision engine only for a stored independent quote date.
- // This is a scenario using current saved settings/basis, NOT an original historical recommendation.
- const quoteDates=[...new Set(Object.values(quotes||{}).map(q=>q?.date).filter(d=>/^\d{8}$/.test(d||'')&&d<=krExpected))].sort().reverse();
- for(const date of quoteDates.slice(0,3)){
+ const labels={buy:'매수 검토',stop:'중지',sell:'매도 검토',wait:'보류'};
+ const ids={'329200':'reit','0167B0':'sol','469070':'robot','0131V0':'space','455030':'sofr','278530':'tr'};
+ const krRows=Object.entries(codeNames).map(([symbol,name])=>({symbol,name,rows:replaySavedBars({rows:validHistory?.[symbol],market:'KR',symbol,expected:krExpected})}));
+ // Replay only independently stored quote dates, never synthesize a closing quote from its candle.
+ const quoteDates=[...new Set(Object.values(quotes||{}).map(q=>q?.date).filter(d=>/^\d{8}$/.test(d||'')&&d<=krExpected))].sort().reverse().slice(0,3);
+ const plans=quoteDates.map(date=>{
   const at=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T18:00:00+09:00');
-  const plan=dashboardKRPlan({now:at,history:validHistory,quotes,basis,settings:config?.settings,trQty:config?.trQty,settingsConfirmed}).plan;
-  line('국내 '+date+' · 현재 동기화 투자기준 적용 모의 재현 (당시 보유기록 아님): '+Object.entries(plan.rows).map(([id,r])=>id+' '+(r.type==='buy'?'매수 검토':r.type==='stop'?'중지':'보류')+(r.qty>0?' '+r.qty+'주':'')+' ('+r.reason+')').join(' / '));
- }
- line('미국 · 최근 저장된 공식 분할 보정 일봉의 최대 3개 거래일 · 원본과 저장 지표 대조');
- for(const symbol of ['SCHD','AGNC','SPYM','CONY','SPCX']){
+  return {date,plan:dashboardKRPlan({now:at,history:validHistory,quotes,basis,settings:config?.settings,trQty:config?.trQty,settingsConfirmed}).plan};
+ });
+ const usRows=['SCHD','AGNC','SPYM','CONY','SPCX'].map(symbol=>{
   const q=daily?.bySymbol?.[symbol],audit=auditSavedUS(q,symbol,now);
-  line(symbol+' · '+(audit.ok?'검증 일치':'검증 대기')+' · '+audit.reason);
-  show(symbol,audit.rows);
-  const v=savedUSScenario({q,symbol,audit,basis:usBasis?.[symbol],config:usConfig,fx,engine,now});
-  line(symbol+' · '+(v.evaluated?'저장 종가 + 현재 보유·상한·참고환율 적용 모의 재현 (당시 판단 아님, 환율일 '+fx.date+')':'모의 재현 상태')+' · '+({buy:'매수 검토',stop:'중지',sell:'매도 검토',wait:'보류'}[v.type])+' · '+v.reason);
+  return {symbol,q,audit,v:savedUSScenario({q,symbol,audit,basis:usBasis?.[symbol],config:usConfig,fx,engine,now})};
+ });
+ const best=plans[0];
+ const heading=doc.createElement('h4');heading.textContent='검증 요약 · 현재 투자기준 적용 모의 재현';panel.append(heading);
+ line('국내 '+(best?'저장 종가 '+best.date+' · 다음 거래일 '+(best.plan.phase?.nextSession||'미확인'):'독립 저장 종가 미확인')+' · 당시 투자기록 아님');
+ for(const {symbol,name,rows} of krRows){
+  const row=best&&rows.find(r=>r.date===best.date),r=best?.plan.rows?.[ids[symbol]];
+  // Older cached closes may fall outside the three displayed dates; do not mislabel a different date.
+  line(name+' · '+(row?row.count+'/40':'일봉 개수 미확인')+' · '+(r?labels[r.type]||'보류':'보류')+(r?.qty>0?' '+r.qty+'주':'')+' · '+(r?.reason||'독립 저장 종가 확인 대기'));
  }
- line('CONY 기존 자동매수 중지 유지 · SPCX 기존 전략 대상 외 · 과거 판단이나 이후 가격은 실제 주문에 연결하지 않습니다.');
+ if(best){
+  const p=best.plan,accepted=Object.entries(p.rows||{}).filter(([,r])=>r.type==='buy');
+  const total=accepted.reduce((sum,[id,r])=>{const symbol=Object.keys(ids).find(k=>ids[k]===id),q=quotes?.[symbol];return sum+(q?.date===best.date&&positive(q.close)&&Number.isSafeInteger(r.qty)?q.close*r.qty:NaN);},0);
+  line('국내 모의 합계 · 매수 검토 '+accepted.length+'종목 · 최종 예상 '+(p.verified&&Number.isFinite(total)?fmt(total)+'원':'미확인')+' · '+(p.overBudget?'예산 초과로 보류':p.budgetConfigured?'일 예산 '+fmt(p.budget)+'원':'일 예산 미설정 또는 미확인'));
+ }
+ line('미국 · 저장 일봉 검증 및 현재 기준 모의 판단 (환율일 '+(fx?.date||'미확인')+')');
+ for(const {symbol,q,audit,v} of usRows)line(symbol+' · '+(q?.date||'기준일 미확인')+' · '+(audit.ok?'40/40 지표 일치':'검증 대기')+' · '+labels[v.type]+' · '+v.reason);
+ const detail=doc.createElement('details'),detailTitle=doc.createElement('summary');
+ detail.id='v17-saved-replay-detail';detail.open=detailOpen;detailTitle.textContent='종목별 3거래일 상세 지표 및 근거';detail.append(detailTitle);
+ const detailLine=s=>{const p=doc.createElement('p');p.className='sub';p.textContent=s;detail.append(p);};
+ const show=(name,rows)=>{
+  if(!rows.length){detailLine(name+' · 저장 일봉 검증 대기');return;}
+  for(const r of rows)detailLine(name+' '+r.date+' · '+r.count+'/40 · 종가 '+fmt(r.close)+(r.metrics?' · 5일선 '+fmt(r.metrics.ma5)+' · 20일선 '+fmt(r.metrics.ma20)+' · 거래량 배율 '+fmt(r.metrics.volumeRatio):' · 지표 계산 자료 부족')+(r.nextCloseReturn===null?'':' · 다음 종가 변화 '+fmt(r.nextCloseReturn)+'%'));
+ };
+ detailLine('국내 · 최근 완료 거래일 3일');
+ for(const {name,rows} of krRows)show(name,rows);
+ for(const {date,plan} of plans)detailLine('국내 '+date+' · 현재 동기화 투자기준 적용 모의 재현 (당시 보유기록 아님): '+Object.entries(plan.rows).map(([id,r])=>id+' '+(labels[r.type]||'보류')+(r.qty>0?' '+r.qty+'주':'')+' ('+r.reason+')').join(' / '));
+ detailLine('미국 · 최근 저장된 공식 분할 보정 일봉의 최대 3개 거래일 · 원본과 저장 지표 대조');
+ for(const {symbol,audit,v} of usRows){
+  detailLine(symbol+' · '+(audit.ok?'검증 일치':'검증 대기')+' · '+audit.reason);
+  show(symbol,audit.rows);
+  detailLine(symbol+' · '+(v.evaluated?'저장 종가 + 현재 보유·상한·참고환율 적용 모의 재현 (당시 판단 아님, 환율일 '+fx.date+')':'모의 재현 상태')+' · '+labels[v.type]+' · '+v.reason);
+ }
+ detailLine('CONY 기존 자동매수 중지 유지 · SPCX 기존 전략 대상 외 · 과거 판단이나 이후 가격은 실제 주문에 연결하지 않습니다.');
+ panel.append(detail);
  root.append(panel);
 }
