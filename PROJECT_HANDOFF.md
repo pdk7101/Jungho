@@ -243,3 +243,8 @@
 
 ## 2026-12-02 14:14 KST 단계별 복구 체크포인트
 - [복구 설정 명세](RECOVERY_CHECKPOINT_2026-12-02.json), [복구 절차](RECOVERY_RUNBOOK.md)를 새로 작성. 성공 이력과 일반 설정, 복구 대상별 절차, 미확인 항목을 기록. 보존용 브랜치 recovery/v17-2026-12-02-1414는 별도 생성 후 검증한다. 실제 D1 export/북마크/전체 바인딩 확인은 미실행. Secret 값 및 실제 개인 금액·수량 기록 금지. 새 작업은 이 명세와 정상 기능 기록 확인부터 시작하며 성공 기준 추가만 수행. 실제 운영 Worker, DB, 비밀키, 예약, main 변경 없음.
+
+## 2026-12-02 14:19 KST 운영 바인딩 실측 (추가 보존 기록)
+- 사용자 Cloudflare 프로덕션 바인딩 화면 확인: DB(D1) → jungho-portfolio-sync, KRX_SERVICE → my-private-krx, US_SERVICE → jungho-v17. DB UUID 및 실제 백업 파일/복구 시점은 미확인.
+- 관찰 가능성: Workers 로그 ON, 호출 로그 포함 ON, Workers 대시보드 로그 유지 ON, Workers Traces OFF, 이슈 OFF. 로그 내보내기 대상 없음(데이터베이스 백업과 별개).
+- 기존 복구 브랜치 recovery/v17-2026-12-02-1414 및 체크포인트는 변경하지 않고 이 후속 증거를 추가 기록. 다음 단계는 연결된 D1 이름 링크를 열어 DB 상세 화면 확인, 실제 백업 전 DB UUID 및 복구 옵션 확인. 비밀값·개인 투자값 저장 금지. DB 복구/import/삭제, 운영 변경 없음.
