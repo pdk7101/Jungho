@@ -7,6 +7,20 @@ const root=new URL('../',import.meta.url);
 const dest=path.resolve('v17-validation-bundle');
 const staticFiles=['readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs'];
 const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js','private-portfolio-sync-worker.js'];
+ // The future production deployment must ship the same dependencies as the
+ // validated dashboard, without publishing synthetic fixtures or Workers.
+ const productionWorkflow=await fs.readFile(new URL('.github/workflows/pages.yml',root),'utf8');
+ const productionAssets=new Set();
+ for(const line of productionWorkflow.split('\n')){
+  const m=line.trim().match(/^cp (.+) (site\/|site\/scripts\/)$/);
+  if(m)for(const name of m[1].split(/\s+/))productionAssets.add(name);
+ }
+ for(const name of staticFiles.filter(n=>n!=='readonly-preview-v17.html')){
+  if(!productionAssets.has(name))throw Error('Production Pages dependency missing: '+name);
+ }
+ for(const name of workers)if(productionAssets.has(name))throw Error('Private Worker in production Pages assets: '+name);
+ console.log('PASS: future production Pages asset list includes validated dashboard dependencies');
+
 await fs.rm(dest,{recursive:true,force:true});
 const manifest=[];
 async function write(relative,body){

@@ -4,12 +4,12 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../portfolio-sync.js',import.meta.url),'utf8');
 const CONFIG='isa-portfolio-sync-config-v1',BASE='isa-portfolio-sync-base-v1';
 const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',token='synthetic-long-token-never-real-secret';
-function device(){
+function device(origin){
  const data=new Map(),nodes=new Map(),calls=[];
  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
  const el=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:true});return nodes.get(id)};
  let responder=null,reloads=0;
- const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
+ const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
  vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
@@ -254,3 +254,42 @@ console.log('PASS: mobile headline and account label regression contract');
  assert.ok(c.calls.every(m=>m==='GET'));
 }
 console.log('PASS: last confirmed reference isolated to authenticated tab; no stale replacement or writes');
+
+ // Existing production origin and 18-key snapshot survive a V16 -> V17
+ // UI upgrade. Simulate two devices against one revision-checked server.
+{
+ const phone=device('https://pdk7101.github.io'),pc=device('https://jungho-v17-preview.pages.dev');
+ const pos='isa-private-positions-v1',kr='isa-kr-distribution-ledger-v1',us='isa-us-distributions-krw-v1';
+ const initial={...phone.blank,[pos]:'{"reit":{"qty":2,"avg":4000}}',[kr]:'[]',[us]:'[]'};
+ assert.equal(Object.keys(initial).length,18);
+ let state=initial,rev=10,writes=0;
+ const connect=(d,readOnly)=>d.setResponder(async(u,opt)=>{
+  assert.equal(u,url);
+  if(opt.method==='PUT'){
+   assert.equal(readOnly,false);
+   const p=JSON.parse(opt.body);assert.equal(p.revision,rev);
+   assert.deepEqual(Object.keys(p.data).sort(),Object.keys(initial).sort());
+   state=p.data;rev++;writes++;
+  }
+  return {revision:rev,data:state,...(readOnly?{readOnly:true}:{})};
+ });
+ phone.local(initial);phone.base(rev,initial);pc.local(initial);pc.base(rev,initial);
+ connect(phone,false);connect(pc,true);
+ await phone.sync();assert.equal(writes,0);
+ const edited={...initial,[pos]:'{"reit":{"qty":3,"avg":4100}}',[kr]:'[{"symbol":"kiwoom:reit","date":"2026-12-01","net":123}]',[us]:'[{"id":"cony","date":"2026-12-01","net":456}]'};
+ phone.local(edited);await phone.sync();assert.equal(writes,1);assert.equal(rev,11);
+ assert.deepEqual(JSON.parse(JSON.stringify(state)),edited);
+ await pc.sync();assert.equal(writes,1);assert.equal(pc.readBase().revision,11);
+ assert.deepEqual(JSON.parse(JSON.stringify(pc.snapshot())),edited);
+ // A preview-local edit never writes, even after the same-origin UI is upgraded.
+ pc.local({...edited,[pos]:'{"reit":{"qty":99}}'});await pc.sync();
+ assert.equal(writes,1);assert.equal(pc.el('portfolio-sync-choices').hidden,false);
+ assert.ok(pc.calls.every(method=>method==='GET'));
+ // Two production devices changed the same record: preserve both pending selection.
+ const other=device('https://pdk7101.github.io');other.local(initial);other.base(10,initial);connect(other,false);
+ other.local({...initial,[pos]:'{"reit":{"qty":8}}'});await other.sync();
+ assert.equal(writes,1);assert.match(other.el('portfolio-sync-status').textContent,/동시 수정 충돌/);
+ assert.equal(other.snapshot()[pos],'{"reit":{"qty":8}}');
+ assert.equal(state[pos],edited[pos]);
+}
+console.log('PASS: production origin V16/V17 record continuity, payouts, preview GET-only and conflict preservation');

@@ -272,3 +272,7 @@
 - 사용자 PC %USERPROFILE%\Jungho_Backup에 Jungho_Full_Backup_20261202.zip (501476 bytes, 15:13 생성) 및 Jungho_Full_Backup_20261202.sha256.txt 저장 확인. 15:25 tar 목록에서 국내/전체 투자기록 SQL 및 SHA256 파일, 미국 SQL 및 SHA256 파일, Source_Code_20261202.zip 총 5개 확인. 소스 ZIP 다운로드 기준 471bccdafe01b896301dccb548737233e1a4007e (사용자 안내 기준, 내부 커밋 내용 별도 검증 미실행).
 - 15:26 사용자 PowerShell 화면에서 ZIP 내 각 파일과 PC 원본의 SHA-256 비교 5개 PASS 및 ALL 5 FILES VERIFIED 확인. 양 DB는 이전에 각각 메모리 SQLite 복원/무결성 ok 확인(6개+9개 테이블). 압축 파일 자체의 원본 SQL과 일치 검증 완료. 운영 DB 직접 복원 및 행별 대조 미실행. 두 DB export 시각이 달라 동시 스냅샷 아님.
 - 통합 ZIP은 아직 암호화되지 않음. 독립 암호화 저장장치 사본 및 별도 소스 내부 검증 미완료. SQL, 실제 개인 기록, 비밀값, .wrangler는 GitHub에 저장하지 않음. 기존 로컬 원본과 이전 복구 기준 유지. 이후 새 투자 입력은 본 백업에 포함되지 않으므로 날짜별 새 백업 필요. 정기 자동 백업 미설정. 기존 운영 Worker 9e558d6c, DB, 비밀키, 예약, main 변경 없음.
+
+## 2026-12-02 15:28 KST V17 정식 운영 전환 준비 (개발 전용)
+- #460 (46824796738) 전체 성공 확인. main과 architecture-v17의 동기화 18개 KEYS 및 CONFIG/BASE/BACKUP/FIRST 상수 일치 확인. 실제 운영 전환은 기존 GitHub Pages origin을 유지하는 방식 우선, preview 읽기 전용 유지. 별도 토큰/권한 확대 및 기존 레코드 마이그레이션 불필요한 후보.
+- 개발 브랜치의 기존 Pages 배포 명시 목록에 누락된 국내 판단/일봉 모듈과 복구 페이지 의존 파일 추가. 기존 main, 일정, 실제 발행 작업 미변경. 검증 번들에서 production 자산 목록 누락 및 Worker 포함 차단 회귀 추가. 기존 동기화 코드 변경 없이 운영 origin 모의 18키 수량·평단·국내/미국 분배금 저장, PC preview GET-only 반영, 동시 수정 충돌 보존 테스트 추가. 새 CI/실제 정식 전환 미검증. 국내 18시와 미국 다음 오전 실측, 운영 전환 별도 승인 유지. 기존 통합 백업은 이전 시점 자료이며 후속 입력 덮어쓰기 금지.
