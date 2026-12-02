@@ -159,10 +159,10 @@ await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');
  for(const mode of ['502','success']){
   const order=[],writes=[],history=[],tasks=[],logs=[],original=console.log;
   const DB={prepare(sql){
-   assert.ok(sql.includes('market_valuation')||sql.includes('kr_dynamic_close_v17')||sql.includes('kr_daily_history_v17'));
-   return {async run(){},bind(...args){return {sql,args,async first(){return {slot:-1,payload:JSON.stringify(prior)}},async run(){if(sql.includes('INSERT INTO market_valuation')){order.push('valuation');writes.push(args)}}}}};
+   assert.ok(sql.includes('market_valuation')||sql.includes('kr_dynamic_close_v17')||sql.includes('kr_daily_history_v17')||sql.includes('kr_history_backfill_v17')||sql.includes('kr_history_attempt_v17'));
+   return {async run(){},bind(...args){return {sql,args,async first(){return {slot:-1,payload:JSON.stringify(prior)}},async all(){return {results:sql.includes('COUNT(*)')?['329200','0167B0','469070','0131V0','455030','278530'].map(symbol=>({symbol,n:40})):[]}},async run(){if(sql.includes('INSERT INTO market_valuation')){order.push('valuation');writes.push(args)}}}}};
   },async batch(items){history.push(...items)}};
-  const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',
+  const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_BACKFILL_AUTHORIZED:'true',
    KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),
    US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:'u'.repeat(40),
    US_SERVICE:{async fetch(){return Response.json({schema:'watchlist-v17',catalog:{[iid]:{market:'KR',venue:'KRX-ETF',symbol:'329200'}},holdings:{['kiwoom-isa|'+iid]:{instrumentId:iid,archived:false}}})}},

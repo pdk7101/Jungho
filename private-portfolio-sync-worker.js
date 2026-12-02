@@ -429,9 +429,10 @@ export default {async scheduled(event,env,ctx){
     const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
     console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
     console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
-    if(usedUnified){
-     // Keep recent history page 0 available even with the unified latest-only
-     // response; this is the same existing history request, after the close write.
+    if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'){
+     // Preserve the established single-call unified contract unless history
+     // backfill was independently authorized. Only then repair page 0 after
+     // committing verified valuation prices.
      const recent=await forwardQuote(req,env,'krx');
      if(!recent.ok){console.log('KR_HISTORY_PAGE0_FETCH',recent.status);return;}
      const page=await recent.json();
