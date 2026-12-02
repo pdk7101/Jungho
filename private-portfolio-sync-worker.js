@@ -381,11 +381,74 @@ function usValuationFailureCode(err){
  if(err?.name==='TimeoutError'||err?.name==='AbortError')return 'timeout';
  return 'network_or_storage';
 }
+// Reuse the already collected private /daily cache, never call the paid-data
+// provider here. Public path remains unchanged; separate opt-in for fallback.
+function privateUSItems(body,expected,before){
+ if(!expected||body?.schema!=='us-private-daily-v17'||body.cachedOnly!==true||body.expectedDate!==expected||
+    !body.bySymbol||typeof body.bySymbol!=='object'||Array.isArray(body.bySymbol))return [];
+ const out=[];
+ for(const [id,ticker] of Object.entries(US_CODES)){
+  const q=body.bySymbol[ticker];
+  if(q?.symbol!==ticker||q.currency!=='USD'||q.date!==expected||q.expectedDate!==expected||q.status!=='ready'||q.barCount!==40||
+     !validPositive(q.close)||!scheduledUSCalendar.consecutiveBars(q.bars)||q.bars.at(-1)?.date!==expected||
+     Math.abs(q.bars.at(-1).close-q.close)>0.000001||
+     (ticker==='SPCX'&&q.bars.some(b=>b.date<'20260612')))continue;
+  const raw=q.analysisVersion===2&&q.source==='Alpaca SIP raw daily'&&q.bars.at(-1).close===q.close;
+  const paired=q.analysisVersion===3&&q.source==='Alpaca SIP split daily'&&q.valuationSource==='Alpaca SIP raw daily';
+  if(!raw&&!paired)continue;
+  // Do not overwrite an already validated same-date dollar close in conflict.
+  if(before[id]?.date===isoDay(expected)&&validPositive(before[id].usd)&&Math.abs(before[id].usd-q.close)>0.000001)continue;
+  out.push({id,ticker,date:q.date,close:q.close,ok:true,currency:'USD'});
+ }
+ return out;
+}
+function privateUSFx(before,now){
+ const rates=Object.values(before||{}).filter(q=>q&&validPositive(q.fxRate)&&q.fxRate>=700&&q.fxRate<=3000&&
+   Number.isFinite(Date.parse(q.fxAt))&&Date.parse(q.fxAt)<=now&&now-Date.parse(q.fxAt)<=3*86400000);
+ if(!rates.length)return null;
+ rates.sort((a,b)=>Date.parse(b.fxAt)-Date.parse(a.fxAt));
+ const newest=rates[0];
+ if(rates.some(q=>Date.parse(q.fxAt)===Date.parse(newest.fxAt)&&q.fxRate!==newest.fxRate))return null;
+ return {ok:true,usdKrw:newest.fxRate,observedAt:newest.fxAt};
+}
+async function scheduledUSPrivateFallback(env,now){
+ const expected=scheduledUSCalendar.closeContext(new Date(now)).expected;
+ const cfg=quoteConfig(env,'daily');
+ if(!expected||cfg?.url!=='https://jungho-v17.pdk7101.workers.dev'||!cfg.service?.fetch)return false;
+ const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('us').first();
+ const slot=Math.floor(now/(5*60000));
+ if(old&&old.slot>=slot)return false;
+ const before=JSON.parse(old?.payload||'{}');
+ // Use only a previously stored, dated common FX; never use a screen value.
+ const fx=privateUSFx(before,now);
+ if(!fx){console.log('US_PRIVATE_VALUATION_UNAVAILABLE','fx',expected);return false;}
+ const res=await forwardQuote(new Request(ORIGIN+'/quote/daily'),env,'daily');
+ if(!res.ok){console.log('US_PRIVATE_VALUATION_UNAVAILABLE','cache_http',expected);return false;}
+ const items=privateUSItems(await res.json(),expected,before);
+ if(!items.length){console.log('US_PRIVATE_VALUATION_UNAVAILABLE','cache_validation',expected);return false;}
+ const data=usValuation({market:'US',currency:'USD',fx,items},JSON.parse(JSON.stringify(before)),now);
+ for(const q of items)if(data[q.id]?.date===isoDay(expected)&&data[q.id]?.usd===q.close&&data[q.id]?.fxAt===fx.observedAt)
+  data[q.id].source='미국 Alpaca 원시 확정 일봉 × 공통 참고환율';
+ if(JSON.stringify(data)===JSON.stringify(before))return false;
+ await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('us',slot,JSON.stringify(data),new Date(now).toISOString()).run();
+ console.log('US_PRIVATE_VALUATION_SCHEDULED',expected,items.length);
+ return true;
+}
+async function scheduledUSWithFallback(env,now=Date.now()){
+ try{await scheduledUSValuation(env,now);}
+ catch(err){
+  const reason=usValuationFailureCode(err);
+  if(env.US_PRIVATE_DAILY_VALUATION_AUTHORIZED==='true'&&['published_http','published_schema','published_date','published_fx','published_empty','timeout'].includes(reason)){
+   try{if(await scheduledUSPrivateFallback(env,now))return;}catch(_){console.log('US_PRIVATE_VALUATION_UNAVAILABLE','cache_or_storage',scheduledUSCalendar.closeContext(new Date(now)).expected||'unknown');}
+  }
+  throw err;
+ }
+}
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
  if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
- if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(err=>console.log('US_VALUATION_SCHEDULED_ERROR',usValuationFailureCode(err),scheduledUSCalendar.closeContext(new Date()).expected||'unknown')));
+ if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSWithFallback(env).catch(err=>console.log('US_VALUATION_SCHEDULED_ERROR',usValuationFailureCode(err),scheduledUSCalendar.closeContext(new Date()).expected||'unknown')));
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;
  const unified=env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true';
  if(!unified&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{

@@ -204,3 +204,7 @@
 - 사용자 제공 화면에서 프로덕션 일반 텍스트 KR_UNIFIED_SCHEDULED_AUTHORIZED=true 입력 확인 후 변수 추가 및 배포 진행, 신규 활성 f413ad7c 및 517행 코드, 편집기 오류/경고 0 확인. b2fb5b47은 활성화 전 코드 복구 기준, 7c337135는 이전 운영 코드 복구 기준. 다른 변수/비밀키/예약/데이터를 변경하도록 지시하지 않음. 실제 전체 변수·바인딩 재대조 및 예약 실행 미확인.
 - 다음 기존 18:00 KST 예약에서 KR_DYNAMIC_SCHEDULED, KR_SCHEDULED_DATE_CHECK, KR_SCHEDULED_FETCH, KR_HISTORY_LATEST_DIAG, KR_HISTORY_PAGE0_FETCH 및 존재 시 backfill 로그 확인. 12/2 저녁 목표 날짜는 20261202이나 제공 지연 시 전일 자료 실제 기준일 확인. 최신 종가 및 40거래일 미확인 시 투자판단 보류 유지.
 - 미국 private daily 20261201 5종목은 사용자 모바일 상세 화면에서 확인됨. 공통 평가 반영 미완료. 기존 캐시 재사용/검증 가능성 분석을 다음 개발 과제로 둔다. 운영 추가 변경은 별도 승인.
+
+## 2026-12-02 12:50 KST 미국 기존 일봉 재사용 개발 후보
+- f413ad7c 운영 활성 유지. 사용자 상세 화면의 미국 저장 일봉 20261201 5개는 가격 표시 증거이고 raw/split provenance 및 40거래일 완전성 증거는 아님. 기존 private /daily 계약 확인: analysisVersion 2 Alpaca SIP raw daily, 또는 3 split 분석 + valuationSource raw. 기존 공개 일봉 수집 함수 그대로 보존.
+- 개발 Worker에만 US_PRIVATE_DAILY_VALUATION_AUTHORIZED 별도 opt-in 후보 추가. 기존 공개 수집 실패 시 고정 US_SERVICE /daily GET 캐시 재사용. 동일 거래일, 40개 연속 일봉, 종목·통화·원시 종가 provenance, 기존 공통 평가에 저장된 3일 이내 환율 검증, 동일 거래일 종가 충돌 거부. 미검증/오래된 FX는 보류. 새로운 외부 시세 공급원 요청/예약/실제 투자기록 쓰기 없음. 기존 시장 평가 캐시만 사용. 기존 공개 수집 성공 시 fallback 미실행. 실제 FX/원시 종가 적격 여부 미확인, 새 CI 미확인. 실제 배포/플래그는 별도 승인, 현재 운영은 변경하지 않음.

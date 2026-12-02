@@ -204,3 +204,45 @@ await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');
  assert.equal(classify(new Error('synthetic private provider response')),'network_or_storage');
  console.log('PASS sanitized US scheduled error classifications without provider text');
 }
+
+ // The public source is preferred. Reuse only authorized private cache with
+ // independently validated raw valuation provenance and dated common FX.
+{
+ const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const api=new Function(src.replace('export default {','const worker={')+'\nreturn {scheduledUSWithFallback,privateUSItems,privateUSFx};')();
+ const now=Date.parse('2026-12-02T00:00:00Z'),expected='20261201',bars=[];
+ for(let d=Date.parse('2026-12-01');bars.length<40;d-=86400000){
+  const date=new Date(d).toISOString().slice(0,10).replaceAll('-','');
+  if(tradingDate(date))bars.unshift({date,open:10,high:11,low:9,close:10});
+ }
+ const q={symbol:'SCHD',currency:'USD',date:expected,expectedDate:expected,status:'ready',barCount:40,bars,close:10,analysisVersion:3,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily'};
+ const cache={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:expected,bySymbol:{SCHD:q}};
+ const fxAt='2026-11-30T12:00:00Z',prior={schd:{usd:9,date:'2026-11-30',amount:12600,fxRate:1400,fxAt,source:'미국 확정 일봉 × 공통 참고환율'},agnc:{usd:8,date:'2026-11-30',amount:11200,fxRate:1400,fxAt,source:'미국 확정 일봉 × 공통 참고환율'}};
+ assert.equal(api.privateUSItems(cache,expected,prior).length,1);
+ assert.equal(api.privateUSItems({...cache,bySymbol:{SCHD:{...q,analysisVersion:2,source:'Alpaca SIP raw daily'}}},expected,prior).length,1);
+ for(const patch of [{valuationSource:'unknown'},{source:'Yahoo Finance 비공식 일봉'},{date:'20261130'},{close:11},{barCount:39},{bars:bars.slice(1)},{symbol:'AGNC'},{currency:'KRW'},{status:'history_incomplete'}])
+  assert.equal(api.privateUSItems({...cache,bySymbol:{SCHD:{...q,...patch}}},expected,prior).length,0);
+ assert.equal(api.privateUSItems({...cache,cachedOnly:false},expected,prior).length,0);
+ assert.equal(api.privateUSItems(cache,expected,{schd:{date:'2026-12-01',usd:99}}).length,0);
+ assert.equal(api.privateUSFx({...prior,agnc:{...prior.agnc,fxRate:1500}},now),null);
+ const original=globalThis.fetch;
+ try{
+  for(const mode of ['success','disabled','stale-fx','wrong-cache','http-error','public-ready','newer-slot']){
+   const writes=[];let calls=0,published=0;
+   const data=mode==='stale-fx'?Object.fromEntries(Object.entries(prior).map(([k,v])=>[k,{...v,fxAt:'2026-11-20T00:00:00Z'}])):prior;
+   const DB={prepare(sql){assert.ok(sql.includes('market_valuation'));return {async run(){},bind(...args){assert.equal(args[0],'us');return {async first(){return {slot:mode==='newer-slot'?Math.floor(now/300000):-1,payload:JSON.stringify(data)}},async run(){writes.push(args)}}}}}};
+   globalThis.fetch=async(url,opts)=>{
+    published++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');assert.ok(!opts.headers.Authorization);
+    if(mode==='public-ready')return Response.json({market:'US',currency:'USD',isRealtime:false,fetchedAt:new Date(now).toISOString(),fx:{ok:true,usdKrw:1400,observedAt:fxAt},items:[{id:'schd',ticker:'SCHD',ok:true,currency:'USD',date:expected,close:10,bars}]});
+    return Response.json({market:'US',currency:'USD',isRealtime:false,fetchedAt:'2026-11-30T22:00:00Z',items:[]});
+   };
+   const env={DB,US_PRIVATE_DAILY_VALUATION_AUTHORIZED:mode==='disabled'?'false':'true',US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:'u'.repeat(40),US_SERVICE:{async fetch(req){calls++;assert.equal(req.method,'GET');assert.equal(new URL(req.url).pathname,'/daily');return mode==='http-error'?new Response('',{status:503}):Response.json(mode==='wrong-cache'?{...cache,expectedDate:'20261130'}:cache);}}};
+   if(['success','public-ready'].includes(mode))await api.scheduledUSWithFallback(env,now);
+   else await assert.rejects(api.scheduledUSWithFallback(env,now),/published_date/);
+   assert.equal(published,1);assert.equal(calls,['success','wrong-cache','http-error'].includes(mode)?1:0,mode);
+   assert.equal(writes.length,['success','public-ready'].includes(mode)?1:0,mode);
+   if(writes.length){const v=JSON.parse(writes[0][2]);assert.equal(v.schd.amount,14000);assert.equal(v.schd.date,'2026-12-01');assert.equal(v.agnc.date,'2026-11-30');if(mode==='success')assert.match(v.schd.source,/Alpaca 원시/);}
+  }
+ }finally{globalThis.fetch=original;}
+ console.log('PASS private US cache fallback: authorized, raw provenance, FX freshness, no extra provider calls, prior preservation');
+}
