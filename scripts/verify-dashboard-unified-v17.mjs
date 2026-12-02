@@ -378,3 +378,32 @@ import {diagnoseKRSettings} from '../dashboard-unified-v17.mjs';
  assert.ok(lines.some(s=>s.startsWith('200TR · 40/40 · 보류')));
  console.log('PASS all plan mismatch diagnostics and explicit fixed-rule test scenario, strict current gate preserved');
 }
+
+import {confirmedKRSignalSettings} from '../dashboard-unified-v17.mjs';
+{
+ const m=fixture(rules,{...order,robotDaily:0,spaceDaily:0,trQty:0});
+ const readConfig=()=>confirmedKRSignalSettings({getItem:k=>m.get(k)??null});
+ const c=readConfig();assert.equal(c.config.signalOnly,true);assert.equal(confirmedKRSettings({getItem:k=>m.get(k)??null}),null);
+ const base=JSON.parse(m.get('isa-portfolio-sync-base-v1'));delete base.data['isa-unattended-order-plan-v1'];m.set('isa-portfolio-sync-base-v1',JSON.stringify(base));assert.equal(readConfig().config.signalOnly,true);
+ m.set('isa-rules','{}');assert.equal(readConfig().config,null);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const input={now,history,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true};
+ const signal=dashboardKRPlan(input).plan;
+ assert.equal(signal.rows.reit.type,'buy');assert.equal(signal.rows.tr.type,'wait');assert.match(signal.rows.tr.reason,/감시가격 도달/);
+ assert.ok(Object.values(signal.rows).every(r=>!Object.hasOwn(r,'qty')));
+ assert.equal(signal.estimated,undefined);
+ assert.deepEqual(dashboardKRPlan({...input,trQty:99,settings:{...rules,dailyBudget:1}}).plan.rows,signal.rows);
+ assert.ok(Object.values(dashboardKRPlan({...input,settingsConfirmed:false}).plan.rows).every(r=>r.type==='wait'));
+ assert.equal(dashboardKRPlan({...input,quotes:{}}).plan.rows.reit.type,'wait');
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div');mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:c.config,settingsConfirmed:true});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('수량 직접 결정')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 ·')));
+ assert.ok(!lines.some(s=>s.startsWith('국내 모의 합계')));
+ console.log('PASS direction-only advisory independent of planned quantities, retains verified prices and legacy tests');
+}
