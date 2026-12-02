@@ -374,11 +374,18 @@ async function scheduledUSValuation(env,now=Date.now()){
  console.log('US_VALUATION_SCHEDULED',Object.keys(data).length);
 }
 // Explicit opt-in: scheduled refresh uses only market valuation storage.
+// Log only fixed categories, never arbitrary provider errors, credentials or payloads.
+function usValuationFailureCode(err){
+ const allowed=['published_http','published_schema','published_date','published_fx','published_empty'];
+ if(allowed.includes(err?.message))return err.message;
+ if(err?.name==='TimeoutError'||err?.name==='AbortError')return 'timeout';
+ return 'network_or_storage';
+}
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
  if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
- if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(()=>console.log('US_VALUATION_SCHEDULED_ERROR')));
+ if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(err=>console.log('US_VALUATION_SCHEDULED_ERROR',usValuationFailureCode(err),scheduledUSCalendar.closeContext(new Date()).expected||'unknown')));
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;
  const unified=env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true';
  if(!unified&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{

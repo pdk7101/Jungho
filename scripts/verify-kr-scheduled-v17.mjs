@@ -124,8 +124,17 @@ console.log('PASS backfill bounded requests, sufficient history stop and partial
      mode==='legacy-partial-schema'?{...legacyBody,calendarKnown:true,items:[legacyItem]}:
      mode==='future-publication'?{...usBody,fetchedAt:new Date(Date.now()+86400000).toISOString()}:usBody);
    };
-   await worker.scheduled({scheduledTime:Date.parse(mode==='evening'?'2026-11-30T09:00:00Z':'2026-11-30T22:00:00Z')},{DB:mockDB,US_VALUATION_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true'},{waitUntil(p){tasks.push(p)}});
-   await Promise.all(tasks);
+   const messages=[],originalLog=console.log;
+   try{
+    console.log=(...args)=>messages.push(args);
+    await worker.scheduled({scheduledTime:Date.parse(mode==='evening'?'2026-11-30T09:00:00Z':'2026-11-30T22:00:00Z')},{DB:mockDB,US_VALUATION_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true'},{waitUntil(p){tasks.push(p)}});
+    await Promise.all(tasks);
+   }finally{console.log=originalLog;}
+   if(file==='private-portfolio-sync-worker.js'){
+    const expectedErrors={'http-error':'published_http','bad-bars':'published_empty','duplicate-bars':'published_empty','stale-date':'published_schema','stale-fx':'published_fx','future-fx':'published_fx','duplicate-symbol':'published_empty','unknown-calendar':'published_schema','legacy-stale-publication':'published_date','legacy-stale-item':'published_empty','legacy-partial-schema':'published_schema','future-publication':'published_date'};
+    const errors=messages.filter(x=>x[0]==='US_VALUATION_SCHEDULED_ERROR');
+    assert.deepEqual(errors,expectedErrors[mode]?[['US_VALUATION_SCHEDULED_ERROR',expectedErrors[mode],usDate]]:[],mode);
+   }
    assert.equal(requests,['disabled','evening'].includes(mode)?0:1,mode);
    assert.equal(writes.length,['success','legacy-success'].includes(mode)?1:0,mode);
    if(['success','legacy-success'].includes(mode)){const data=JSON.parse(writes[0][2]);assert.equal(data.schd.date,usISO);assert.equal(data.schd.amount,14000);}
@@ -185,4 +194,13 @@ await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');
   assert.ok(logs.some(x=>x[0]==='KR_HISTORY_PAGE0_FETCH'&&x[1]===(mode==='502'?502:200)));
  }
  console.log('PASS unified latest valuation survives historical page HTTP 502 and preserves prior prices');
+}
+
+{
+ const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const classify=new Function(src.replace('export default {','const worker={')+'\nreturn usValuationFailureCode;')();
+ assert.equal(classify(new Error('published_date')),'published_date');
+ assert.equal(classify({name:'TimeoutError',message:'synthetic secret not logged'}),'timeout');
+ assert.equal(classify(new Error('synthetic private provider response')),'network_or_storage');
+ console.log('PASS sanitized US scheduled error classifications without provider text');
 }
