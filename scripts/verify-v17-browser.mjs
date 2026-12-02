@@ -33,6 +33,34 @@ const checks={
  if(!JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).some(x=>x.id==='cony'&&x.net===456))throw Error('US payout save lost');
  $('us-dist-net').value='456';$('us-dist-add').click();
  if(JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).filter(x=>x.id==='cony'&&x.date==='2026-01-02').length!==1)throw Error('duplicate US payout');
+
+ const common=$('v17-receipt-symbol'),result=$('v17-receipt-result'),current=$('v17-receipt-current');
+ if(!group.contains($('v17-receipt-entry'))||common.options.length!==19)throw Error('unified receipt entry missing account symbols');
+ const receipt=(symbol,date,net)=>{
+  common.value=symbol;common.dispatchEvent(new Event('change'));
+  $('v17-receipt-date').value=date;$('v17-receipt-net').value=String(net);$('v17-receipt-save').click();
+ };
+ const original=window.ISA_ACCOUNT_SUMMARY.getDividends().all;
+ receipt('kiwoom:reit','2026-01-03',77);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==200||!current.textContent.includes('200원'))throw Error('unified Kiwoom cumulative mismatch');
+ if(!document.querySelector('#funds [data-id="reit"] .kr-div-card-line')?.textContent.includes('200원'))throw Error('Kiwoom card not updated');
+ receipt('toss:treit','2026-01-03',321);
+ if(window.ISA_KR_DIVIDENDS.getNet('toss:treit').amount!==321||!document.querySelector('[data-toss-div-card="treit"] .kr-div-card-line')?.textContent.includes('321원'))throw Error('Toss domestic card not updated');
+ receipt('us:cony','2026-01-03',44);
+ if(window.ISA_US_KRW.netDividend('cony').amount!==500||!current.textContent.includes('500원'))throw Error('US cumulative mismatch');
+ if(![...document.querySelectorAll('#us-cards .us-card-dividend')].some(n=>n.textContent.includes('500원')))throw Error('US card not updated');
+ if(window.ISA_ACCOUNT_SUMMARY.getDividends().all!==original+442)throw Error('account total increment mismatch');
+ receipt('us:cony','2026-01-03',44);
+ if(!result.textContent.includes('중복')||window.ISA_US_KRW.netDividend('cony').amount!==500||window.ISA_ACCOUNT_SUMMARY.getDividends().all!==original+442)throw Error('unified duplicate not prevented');
+ receipt('kiwoom:reit','2026-01-03',88);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==200)throw Error('same date overwrite');
+ // An existing cumulative baseline includes the earlier receipt. The card
+ // must only add a later payment, even if historical rows are retained.
+ $('kr-div-symbol').value='kiwoom:reit';$('kr-div-symbol').dispatchEvent(new Event('change'));
+ $('kr-div-baseline').value='1000';$('kr-div-baseline-date').value='2026-01-03';$('kr-div-baseline-save').click();
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1000)throw Error('historical receipt double count');
+ receipt('kiwoom:reit','2026-01-04',50);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1050||!document.querySelector('#funds [data-id="reit"] .kr-div-card-line')?.textContent.includes('1,050원'))throw Error('opening balance plus new receipt card mismatch');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
  settings.open=false;
  if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');

@@ -84,6 +84,74 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
  return {...data,ambiguous,legacyRevision:legacy?.revision??null,registryConfirmed:ready,positionConfirmed};
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
+// Single daily receipt entry, routed to the established market-specific save
+// handlers. No new storage keys, migrations, account overrides or cloud writes.
+function mountReceiptEntry(doc,win,group,heading){
+ const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
+ if(!kr||!us||$('v17-receipt-entry'))return;
+ const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
+ box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. SPCX 및 신규 종목의 지급금은 별도 종목 관리 기능에서 확인해야 합니다.</p>'+
+ '<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
+ '<label>실제 지급일<input type="date" id="v17-receipt-date"></label>'+
+ '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label></div>'+
+ '<details><summary>세전·세금·재투자 (선택)</summary><div class="kr-div-form">'+
+ '<label>세전 지급금 (원)<input type="number" min="0" step="0.01" id="v17-receipt-gross"></label>'+
+ '<label>세금 (원)<input type="number" min="0" step="0.01" id="v17-receipt-tax"></label>'+
+ '<label>재투자액 (원)<input type="number" min="0" step="0.01" id="v17-receipt-reinvest"></label></div></details>'+
+ '<button type="button" id="v17-receipt-save">입금액 저장</button>'+
+ '<p class="sub" id="v17-receipt-current" aria-live="polite"></p><p class="sub" id="v17-receipt-result" role="status"></p>';
+ heading.after(box);
+ const picker=$('v17-receipt-symbol');
+ for(const child of kr.children)picker.append(child.cloneNode(true));
+ const options=doc.createElement('optgroup');options.label='토스 미국주식';
+ for(const old of us.options){const option=doc.createElement('option');option.value='us:'+old.value;option.textContent=old.textContent;options.append(option);}
+ picker.append(options);
+ const date=$('v17-receipt-date');date.value=($('kr-div-date')?.value||$('us-distribution-date')?.value||'');date.max=date.value;
+ const keys=['net','gross','tax','reinvest'];
+ const selected=()=>{const v=picker.value;return v.startsWith('us:')?{id:v.slice(3),market:'us',account:'us'}:{id:v,market:'kr',account:v.startsWith('kiwoom:')?'kiwoom':'domestic'};};
+ const amount=x=>x?.market==='us'?win.ISA_US_KRW?.netDividend?.(x.id):win.ISA_KR_DIVIDENDS?.getNet?.(x.id);
+ const syncPicker=()=>{const x=selected(),p=x.market==='us'?us:kr;p.value=x.id;p.dispatchEvent(new Event('change'));};
+ const money=n=>Number.isFinite(n)?won(n):'미입력';
+ function update(){
+  const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
+  $('v17-receipt-current').textContent='선택 종목 누적 세후 지급금 '+money(p?.amount)+' · 계좌 기록 합계 '+money(totals?.[x.account])+
+   (p?.unlinked?' · 기존 누적 기준 지급일 확인 필요':p?.kind==='ledger'?' · 날짜별 입력분 (과거 누락 가능)':'')+
+   (totals?.scope?.[x.account==='kiwoom'?'kiwoom-isa':'toss-kr']==='account-opening'&&x.market==='kr'?' · 계좌 기존 누적 기준일 이후 지급금만 추가':'');
+ }
+ picker.addEventListener('change',()=>{syncPicker();update();$('v17-receipt-result').textContent='';});
+ $('v17-receipt-save').addEventListener('click',()=>{
+  const x=selected(),result=$('v17-receipt-result'),v=Object.fromEntries(keys.map(k=>[k,$('v17-receipt-'+k).value.trim()]));
+  const net=Number(v.net);
+  if(!date.value||!date.checkValidity()||!v.net||!Number.isFinite(net)||net<=0||net>1e9||
+    keys.slice(1).some(k=>v[k]&&(!Number.isFinite(Number(v[k]))||Number(v[k])<0||Number(v[k])>1e9))||
+    (v.reinvest&&Number(v.reinvest)>net)||(v.gross&&v.tax&&(Number(v.tax)>Number(v.gross)||Math.abs(Number(v.gross)-Number(v.tax)-net)>2))){
+   result.textContent='지급일과 세후 실수령액 및 선택 금액을 확인하세요.';return;
+  }
+  const prefix=x.market==='us'?'us-dist-':'kr-div-',oldDate=$(x.market==='us'?'us-distribution-date':'kr-div-date');
+  const oldFields=keys.map(k=>$(prefix+k));
+  if(oldFields.some(f=>!f||f.value.trim()!=='')){result.textContent='기존 상세 입력창에 저장하지 않은 금액이 있습니다. 먼저 확인해 주세요.';return;}
+  const ledgerKey=x.market==='us'?'isa-us-distributions-krw-v1':'isa-kr-distribution-ledger-v1';
+  const before=win.localStorage.getItem(ledgerKey),previous=amount(x)?.amount;
+  syncPicker();oldDate.value=date.value;
+  oldFields.forEach((f,i)=>{f.value=v[keys[i]];});
+  $(x.market==='us'?'us-dist-add':'kr-div-save').click();
+  const after=win.localStorage.getItem(ledgerKey),current=amount(x)?.amount;
+  const msg=$(x.market==='us'?'us-dist-message':'kr-div-status')?.textContent||'기존 저장 결과 확인 필요';
+  oldFields.forEach(f=>{f.value='';});
+  if(before!==after){
+   let saved=false;try{saved=JSON.parse(after).some(row=>(x.market==='us'?row.id:row.symbol)===x.id&&row.date===date.value&&Number(row.net)===net);}catch(_){}
+   if(saved){
+    keys.forEach(k=>{$('v17-receipt-'+k).value='';});
+    result.textContent=msg+' · 카드 누적 '+money(current)+(Number.isFinite(previous)&&current===previous?' · 누적액 기준에 이미 포함되었거나 기준일 확인 필요':'')+' · 클라우드 반영은 연결 관리에서 확인';
+   }else result.textContent='저장 상태 확인 필요 · 기존 기록을 확인해 주세요.';
+  }else result.textContent=msg;
+  update();
+ });
+ $('v17-receipt-net').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('v17-receipt-save').click();}});
+ doc.addEventListener('isa-kr-dividends-updated',update);
+ win.addEventListener('isa-us-valuation-refreshed',update);
+ syncPicker();update();
+}
 // Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
 export function mountManagementLayout(doc,win){
  const $=id=>doc.getElementById(id);
@@ -108,6 +176,9 @@ export function mountManagementLayout(doc,win){
  const krTitle=kr.querySelector(':scope > summary');if(krTitle)krTitle.textContent='국내 · 키움 ISA / 토스';
  const usTitle=us?.querySelector(':scope > summary');if(usTitle)usTitle.textContent='미국 · 토스';
  const baseline=$('account-dividend-edit');if(baseline)group.append(baseline);
+ if(krTitle)krTitle.textContent='국내 기존 누적 기준·월별 지급내역 (상세)';
+ if(usTitle)usTitle.textContent='미국 기존 지급내역·복원 (상세)';
+ mountReceiptEntry(doc,win,group,groupTitle);
  const quick=(label,target)=>{
   const b=doc.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.setAttribute('aria-controls',target.id);
   b.addEventListener('click',()=>{settings.open=true;target.open=true;target.scrollIntoView?.({block:'nearest'});});actions.append(b);
