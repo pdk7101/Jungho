@@ -20,6 +20,15 @@ const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js',
  }
  for(const name of workers)if(productionAssets.has(name))throw Error('Private Worker in production Pages assets: '+name);
  console.log('PASS: future production Pages asset list includes validated dashboard dependencies');
+ // Pin the observed production scheduling contract and existing isolated page
+ // during release preparation. Update only with explicit authorization.
+ const currentProductionCron=['25 08 * * 1-5','15 09 * * 1-5','35 22 * * 1-5','15 23 * * 1-5','30 0 * * 2-6'];
+ const candidateCron=Array.from(productionWorkflow.matchAll(/^\s*- cron: '([^']+)'\s*$/gm),m=>m[1]);
+ if(JSON.stringify(candidateCron)!==JSON.stringify(currentProductionCron))throw Error('Production schedule differs from verified baseline');
+ if(!productionWorkflow.includes("if: github.ref == 'refs/heads/main'"))throw Error('Production deployment branch guard missing');
+ if(!productionWorkflow.includes('Prepare isolated read-only v17 preview')||!productionWorkflow.includes('968f3fbb70fc637d372957bb0a669628aad4fa21')||!productionWorkflow.includes('site/v17-test/index.html'))throw Error('Existing isolated preview deployment missing');
+ console.log('PASS: existing production schedule and isolated preview retained');
+
 
 await fs.rm(dest,{recursive:true,force:true});
 const manifest=[];

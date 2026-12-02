@@ -11,8 +11,6 @@ on:
     - cron: '15 09 * * 1-5'
     # KRX official completed daily bars are fetched on the existing 17:25 / 18:15 KST runs.
     # New York 16:00 close (both daylight saving and standard time): next day Korea morning.
-    # First post-close retry at 06:45 KST (after both US standard/DST closes).
-    - cron: '45 21 * * 1-5'
     - cron: '35 22 * * 1-5'
     - cron: '15 23 * * 1-5'
     # Extra 09:30 KST refresh (Tue-Sat) after the prior US regular session has ended.
@@ -66,6 +64,20 @@ jobs:
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
           node scripts/stamp-assets.js site/index.html
+      - name: Prepare isolated read-only v17 preview
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/v17-preview" 968f3fbb70fc637d372957bb0a669628aad4fa21 || {
+            git fetch origin architecture-v17
+            git worktree add --detach "$RUNNER_TEMP/v17-preview" 968f3fbb70fc637d372957bb0a669628aad4fa21
+          }
+          (cd "$RUNNER_TEMP/v17-preview" && GITHUB_SHA=968f3fbb70fc637d372957bb0a669628aad4fa21 node scripts/build-v17-validation-bundle.mjs)
+          mkdir -p site/v17-test
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"*.mjs site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/us-signals.js" site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/"{us-krw,kr-dividends,account-summary}.js site/v17-test/
+          cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
+          cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
+          cp site/us-quotes.json site/v17-test/us-quotes.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
