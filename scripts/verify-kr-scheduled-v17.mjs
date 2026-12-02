@@ -246,3 +246,15 @@ await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');
  }finally{globalThis.fetch=original;}
  console.log('PASS private US cache fallback: authorized, raw provenance, FX freshness, no extra provider calls, prior preservation');
 }
+
+// Unified fallback history must preserve earlier official bars without turning
+// them into current valuation prices or today's freshness proof.
+{
+ const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const api=new Function(src.replace('export default {','const worker={')+'\nreturn {unifiedKRHistory,krValuation};')();
+ const expected='20261202',prior='20261201',bar={id:'reit',code:'329200',date:prior,open:4000,high:4100,low:3900,close:4000,volume:100};
+ const b=api.unifiedKRHistory({asOfCandidate:expected,historyRows:[bar,{...bar,date:'20261203'},{...bar,id:'robot'}],byId:{'KR:KRX-ETF:329200':{id:'KR:KRX-ETF:329200',symbol:'329200',venue:'KRX-ETF',currency:'KRW',source:'KRX 공식 일별매매정보',date:prior,close:4000}}});
+ assert.deepEqual(b.rows,[bar]);assert.equal(b.extraQuotes.length,0);assert.equal(b.rows.filter(q=>q.date===expected).length,0);
+ assert.deepEqual(api.krValuation({...b,rows:b.rows.filter(q=>q.date===expected)},{},Date.parse('2026-12-02T12:00:00Z')),{});
+}
+console.log('PASS preserve dated fallback OHLCV without promoting stale prices');

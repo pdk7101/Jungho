@@ -124,3 +124,15 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
  }finally{console.log=savedLog;globalThis.fetch=realFetch;}
  assert.ok(!JSON.stringify(failureLogs).includes('synthetic-private'));
  console.log('PASS: sanitized upstream HTTP, timeout and malformed-response diagnostics');
+
+// When today's feed is empty, reuse the OHLCV from the already-required
+// fallback request. Its original source date remains unchanged.
+{
+ const days=[day,'20261126'],calls=[];
+ const r=await api.dynamicCloses({groups:[{venue:'KRX-ETF',codes:['329200']}],days,key:'synthetic',fetchImpl:async url=>{
+  const d=new URL(url).searchParams.get('basDd');calls.push(d);
+  return {ok:true,json:async()=>({OutBlock_1:d===day?[]:[{ISU_SRT_CD:'329200',BAS_DD:d,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10}]})};
+ }});
+ assert.deepEqual(calls,days);assert.equal(r.asOfCandidate,day);assert.equal(r.historyRows.length,1);assert.equal(r.historyRows[0].date,'20261126');assert.equal(r.byId['KR:KRX-ETF:329200'].date,'20261126');
+}
+console.log('PASS reuse actual prior-day ETF OHLCV without additional requests');

@@ -175,7 +175,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
      const matchingDate=sourceRows.filter(x=>String(x?.BAS_DD??'').replace(/-/g,'')===day).length;
      console.log('KRX_CANDIDATE_DIAGNOSTIC',group.venue,day,sourceRows.length,matchingDate,pending.size,rows.length);
     }
-    if(group.venue==='KRX-ETF'&&day===days[0])historyRows.push(...match(day,body));
+    if(group.venue==='KRX-ETF')historyRows.push(...match(day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(err){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'network_or_schema');errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
   }

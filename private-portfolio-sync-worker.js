@@ -130,7 +130,9 @@ function unifiedKRPlan(plan){
 }
 function unifiedKRHistory(p){
  if(!Array.isArray(p.historyRows))throw Error('unified_upstream_version_required');
- const rows=p.historyRows.filter(q=>q&&q.date===p.asOfCandidate&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validateKRBar(q,p.asOfCandidate));
+ // Keep prior-day OHLCV already returned by the same official request. Valuation
+ // and latest-date checks remain restricted to the actual candidate date.
+ const rows=p.historyRows.filter(q=>q&&q.date<=p.asOfCandidate&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validateKRBar(q,p.asOfCandidate));
  const extraQuotes=[];
  for(const [id,code] of Object.entries(KR_CODES)){
   const venue=id==='hongah'?'KOSPI':id==='sensor'?'KOSDAQ':'KRX-ETF';
@@ -484,8 +486,8 @@ export default {async scheduled(event,env,ctx){
    if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
    status=res.status;body=await res.json();
   }
-  const data=krValuation(body,before,now);
   const expected=body.latestExpected;
+  const data=krValuation(usedUnified?{...body,rows:body.rows.filter(q=>q.date===expected)}:body,before,now);
   const fresh=new Set([... (Array.isArray(body.rows)?body.rows:[]),...(Array.isArray(body.extraQuotes)?body.extraQuotes:[])].filter(q=>body.ok===true&&body.page===0&&date8(expected)&&q&&q.date===expected&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validPositive(q.close)&&within(isoDay(q.date),14*86400000,now)).map(q=>q.id));
   console.log('KR_SCHEDULED_DATE_CHECK',date8(expected)?expected:'unknown',fresh.size,Object.keys(KR_CODES).length);
   await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('kr',slot,JSON.stringify(data),new Date(now).toISOString()).run();
