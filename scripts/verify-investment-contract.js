@@ -1359,7 +1359,7 @@ const aggStore=storage({
   usDate:'2026-11-14',tdDate:'2026-11-14',
   tossTotal:{amount:2500,pnl:-500},tossTotalDate:'2026-11-12'
  },
- 'isa-us-holdings-v1':{schd:{krwNet:100},spym:{krwNet:200},cony:{krwNet:300},agnc:{krwNet:400}},
+ 'isa-us-holdings-v1':{schd:{krwNet:100},spym:{krwNet:200},cony:{krwNet:300},agnc:{krwNet:400},spacex:{krwNet:0}},
  'isa-account-dividend-totals-v1':{
   tossDomestic:{amount:500,date:'2026-11-14'},
   kiwoom:{amount:600,date:'2026-11-14'}}
@@ -1389,6 +1389,13 @@ equal(payoutData.toss,1500,'Toss domestic-only dividends are added once to the U
 equal(payoutData.all,2100,'Toss and Kiwoom actual after-tax dividends combine without duplicating US payouts');
 truth(payoutData.complete&&cards['account-dividend-total'].textContent.includes('2,100원'),
  'top account card displays a complete dividend sum from local records');
+const fivePayoutHoldings=aggStore.read('isa-us-holdings-v1');
+const {spacex:confirmedZero,...fourPayoutHoldings}=fivePayoutHoldings;
+aggStore.setItem('isa-us-holdings-v1',JSON.stringify(fourPayoutHoldings));
+const unknownSPCX=accountWindow.ISA_ACCOUNT_SUMMARY.getDividends();
+truth(!unknownSPCX.complete&&unknownSPCX.missing.includes('SPCX')&&unknownSPCX.all===2100,
+ 'unknown SPCX payout is not assumed zero or added to the recorded cash sum');
+aggStore.setItem('isa-us-holdings-v1',JSON.stringify(fivePayoutHoldings));
 equal(totalData.toss.value,3300,'newer 14-position Toss snapshot wins over older broker account record');
 equal(totalData.toss.invested,3490,'Toss total cost sums valuation less P/L across all 14 positions');
 equal(totalData.kiwoom.value,37400,'Kiwoom total comes from 6 domestic ETF calculations');

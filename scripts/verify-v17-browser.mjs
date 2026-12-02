@@ -38,7 +38,7 @@ const checks={
  // Clear these synthetic drafts before exercising the unified entry.
  $('kr-div-net').value='';$('us-dist-net').value='';
  const common=$('v17-receipt-symbol'),result=$('v17-receipt-result'),current=$('v17-receipt-current');
- if(!group.contains($('v17-receipt-entry'))||common.options.length!==19)throw Error('unified receipt entry missing account symbols');
+ if(!group.contains($('v17-receipt-entry'))||common.options.length!==20)throw Error('unified receipt entry missing account symbols');
  const receipt=(symbol,date,net)=>{
   common.value=symbol;common.dispatchEvent(new Event('change'));
   $('v17-receipt-date').value=date;$('v17-receipt-net').value=String(net);$('v17-receipt-save').click();
@@ -64,6 +64,14 @@ const checks={
  if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1000)throw Error('historical receipt double count');
  receipt('kiwoom:reit','2026-01-04',50);
  if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1050||!document.querySelector('#funds [data-id="reit"] .kr-div-card-line')?.textContent.includes('1,050원'))throw Error('opening balance plus new receipt card mismatch');
+
+ const preSPCX=window.ISA_ACCOUNT_SUMMARY.getDividends().all;
+ if(window.ISA_US_KRW.netDividend('spacex')!==null||!$('us-other-holding-card').textContent.includes('미입력'))throw Error('SPCX missing payout must not be assumed zero');
+ receipt('us:spacex','2026-01-04',99);
+ if(window.ISA_US_KRW.netDividend('spacex').amount!==99||!$('us-other-holding-card').querySelector('.us-card-dividend')?.textContent.includes('99원'))throw Error('SPCX receipt card mismatch');
+ if(window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX account payout mismatch');
+ receipt('us:spacex','2026-01-04',99);
+ if(!result.textContent.includes('중복')||window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX duplicate payout');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
  settings.open=false;
  if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');

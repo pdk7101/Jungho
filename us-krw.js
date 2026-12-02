@@ -63,10 +63,12 @@ function priceKrw(id,priceUsd){
  * The public price feed never claims to know actual after-tax Korean receipts. */
 const LEDGER_KEY='isa-us-distributions-krw-v1';
 let ledgerSelected='cony';
+// Preserve four strategy holdings; the fifth holding shares the existing receipt ledger only.
+const payoutSymbol=id=>ITEMS.includes(String(id||'').toUpperCase())||String(id||'').toLowerCase()==='spacex';
 function ledgerEntries(){
  const raw=storage(LEDGER_KEY);
  if(!Array.isArray(raw))return [];
- return raw.filter(r=>r&&ITEMS.includes(String(r.id||'').toUpperCase())&&
+ return raw.filter(r=>r&&payoutSymbol(r.id)&&
   /^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))&&
   Number.isFinite(Number(r.net))&&Number(r.net)>=0&&
   typeof r.key==='string').map(r=>({
@@ -310,11 +312,12 @@ function payoutDiagnosticText(id){
 function renderLedger(){
  const area=$('us-distribution-ledger'),select=$('us-distribution-ticker');if(!area||!select)return;
  const id=select.value||ledgerSelected;
+ const ticker=id==='spacex'?'SPCX':id.toUpperCase();
  const stats=distributionStats(id),net=netDividend(id);
  const diag=payoutStorageDiagnostic(id),latestLine=diag.latestDate?
   '마지막 '+clean(diag.latestDate)+' '+won(diag.latestNet):
   '이 브라우저에는 지급기록 없음';
- let html='<p><b>'+clean(id.toUpperCase())+(id==='cony'?' · 월별 세후 분배금':' · 날짜별 세후 분배금 내역')+'</b></p>'+
+ let html='<p><b>'+clean(ticker)+(id==='cony'?' · 월별 세후 분배금':' · 날짜별 세후 분배금 내역')+'</b></p>'+
   '<p class="us-small" role="status"><b>현재 브라우저 저장 확인:</b> 오늘 '+(diag.todayCount?
    won(diag.todayNet)+' · '+diag.todayCount+'건 저장됨':'지급기록 없음')+
    ' · '+latestLine+' · 손익 반영 '+(diag.calculated===null?'미확인':won(diag.calculated))+
@@ -425,7 +428,7 @@ function addDistribution(){
   message.setAttribute?.('role',success?'status':'alert');
   if(!success)message.scrollIntoView?.({block:'nearest'});
  };
- if(!ITEMS.includes(String(id||'').toUpperCase())){
+ if(!payoutSymbol(id)){
   report('저장 실패: 종목을 선택해 주세요.');return;
  }
  if(!validLedgerDate(date)){
@@ -486,7 +489,7 @@ function addDistribution(){
 function importDatedReceipts(){
  const area=$('us-dist-bulk-input'),message=$('us-dist-bulk-message');
  const id=$('us-distribution-ticker')?.value;
- if(!area||!message||!ITEMS.includes(String(id||'').toUpperCase()))return;
+ if(!area||!message||!payoutSymbol(id))return;
  const lines=area.value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!lines.length||lines.length>500){message.textContent='지급일과 세후 원화금액을 1~500줄 입력해 주세요.';return;}
  const input=[],dates=new Set();
@@ -674,7 +677,7 @@ function mount(){
  '<details id="us-distribution-details"><summary>세후 배당·분배금 원화 지급내역 상세 등록</summary>'+
  '<p class="us-small"><b>새 입금액은 이곳의 ‘세후 실수령액’에 입력하고 아래 저장 버튼을 눌러야 기록됩니다.</b> 숫자, 쉼표, 원 단위를 입력해도 됩니다. 세전·세금·재투자는 선택입니다. 기존 누적금액과 같은 입금을 중복 합산하지 않습니다.</p>'+
  '<div class="us-dist-form">'+
- '<label>종목<select id="us-distribution-ticker"><option value="schd">SCHD</option><option value="agnc">AGNC</option><option value="spym">SPYM</option><option value="cony" selected>CONY</option></select></label>'+
+ '<label>종목<select id="us-distribution-ticker"><option value="schd">SCHD</option><option value="agnc">AGNC</option><option value="spym">SPYM</option><option value="cony" selected>CONY</option><option value="spacex">SPCX</option></select></label>'+
  '<label>실제 지급일<input type="date" id="us-distribution-date" max="'+day()+'"></label>'+
  '<label>세후 실수령액 (원, 필수)<input type="text" inputmode="decimal" autocomplete="off" id="us-dist-net" placeholder="예: 16,681원"></label>'+
  '</div><details class="us-krw-optional"><summary>세전·세금·재투자 상세 입력 (선택)</summary><div class="us-dist-form">'+

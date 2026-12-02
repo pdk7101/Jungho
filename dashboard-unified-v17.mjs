@@ -90,7 +90,7 @@ function mountReceiptEntry(doc,win,group,heading){
  const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
  if(!kr||!us||$('v17-receipt-entry'))return;
  const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
- box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. SPCX 및 신규 종목의 지급금은 별도 종목 관리 기능에서 확인해야 합니다.</p>'+
+ box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. 신규 등록 종목의 지급금은 별도 종목 관리 기능에서 확인해야 합니다.</p>'+
  '<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
  '<label>실제 지급일<input type="date" id="v17-receipt-date"></label>'+
  '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label></div>'+
