@@ -36,3 +36,7 @@
 - 사용자 실제 터미널 화면에서 Wrangler 4.170.0 logout 'Successfully logged out.' 및 재실행 'Not logged in, exiting...' 확인. 로컬 CLI 로그인 종료 확인; Cloudflare Connected Applications 서버 측 권한 철회 여부는 별도 미확인. 기존 Worker 비밀키와 운영 예약 변경 없음.
 - 14:38 SQL export 및 14:42 메모리 복원/무결성 검사 결과는 RECOVERY_DATA_BACKUP_2026-12-02.json과 recovery/v17-2026-12-02-1444에 보존. 기존 기록 수정하지 않고 이 종료 증거 추가. 독립 암호화 사본, 별도 미국 Worker DB 백업, 책갈피 개인 저장 및 정기 자동 백업은 미확인. 실제 운영 DB 복원은 실행하지 않음.
 - 다음 단계는 오늘 18시 국내 자동 수집 검증 및 내일 오전 미국 자동 평가 실측. 기존 코드/데이터/설정 복구 기준을 먼저 활용. PC 상시 가동 또는 신규 예약 요구 없음.
+
+## 2026-12-02 15:03 KST 미국 DB 백업 및 통합 보존 방침
+- 실제 프로덕션 jungho-v17 Worker 바인딩 DB → D1 jungho-v17 확인. 사용자 터미널에서 15:00 remote SQL export 성공(jungho-v17-20261202.sql), 15:01 Node SQLite :memory: 복원 및 integrity_check ok, 9개 테이블(us_collect_registry_v17, us_collect_gate_v17, us_collect_quotes_v17, new_position_basis_v17, v17_test_registry, v17_test_basis, us_daily_v17, us_daily_gate_v17, us_split_upgrade_v17) 확인. 파일 크기 및 SHA-256 화면은 미확인. 15:03 Wrangler logout 성공 확인. 실제 운영 DB 복원/수정 없음.
+- 사용자 요청: 국내/전체 투자기록 및 미국 시세 DB를 독립 SQL 파일로 유지하되 날짜별 단일 통합 백업으로 묶는다. 이미 검증한 국내 SQL 및 해시 재사용. 고정 소스 아카이브, 복구 명세와 절차, 각 DB 해시, 독립 암호화 보관 포함. 두 DB export 시각이 달라 원자적 동시 스냅샷 아님. SQL 및 비밀값은 GitHub에 올리지 않는다. 통합 파일 생성/암호화 및 미국 SHA-256 재대조는 아직 미완료. 운영 9e558d6c/예약/main 유지. 이전 복구 브랜치 유지.
