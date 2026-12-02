@@ -321,3 +321,6 @@
 - 배포 후보 고정 SHA 87bf22bae2da97fd75a25979487c33abda45a45e: private-krx-etf-worker.js blob 269cfb4ff7e8e1558899c7f1ca888c4654cbb596 (266행), private-portfolio-sync-worker.js blob bf1e9279338e541c1c91293d64cb8e215e904b0b (625행). 기존 KRX 활성 19dfc338 (기존 소스 693b51dc48d18d7427e5599a6bd328cb07e50c20, blob a922c2acc84b8f630c470dcf31f9193bae0a9bcf); sync 활성 9e558d6c (09fea9341add8336aebface4ee1b33722823339c, blob 30839a65d976022dadb073b9e536433239cb8c09). 실제 전체 운영 소스 및 설정의 독립 해시 대조는 불가.
 - 별도 사용자 승인 후 순서: 1) my-private-krx 기존 코드만 후보로 적용, 활성 버전/오류 확인; 2) jungho-portfolio-sync 기존 코드만 후보 적용, 활성 버전/오류 확인. 기존 KRX_DYNAMIC_ENABLED 및 KR_UNIFIED/HISTORY/BACKFILL 승인 사용, 새 변수/비밀값/바인딩/DB/예약/main 변경 없음. KRX 먼저 적용 시 구 sync는 새 capability를 무시, sync 먼저 적용 시 구 KRX에는 기존 조회 경로 유지. 실패 시 sync 먼저 9e558d6c, 필요 시 KRX 19dfc338 복구 검토, 각각 사용자 승인 및 설정 보존 확인. DB 전체 복원 금지. 기존 백업 이후 입력 보존.
 - 다음 기존 예약 22:00 이후 TARGETED_PLAN/SAVED 로그(누락이 있으면), 12/3 08:30 이후 최신 날짜 및 240/240, 6/6 판단 실측. 최신 원본 미제공시 보류 유지. 후보는 기존 검토 달력 범위만 사용, 과거 누락 최대 2일, 반복 실패 날짜 우선순위 문제 및 달력 연장 남음. 실제 무료 한도/클라우드 응답 미검증. Cloudflare 직접 조작 도구 없음. 사용자 추가 조작은 승인 후 필요한 두 코드 배포만. 운영 변경 미실행.
+
+## 2026-12-02 21:16 KST KRX 코드 편집기 진단 수정
+- 사용자 붙여넣기 화면 265행(266행은 빈 줄), 기존 활성 19dfc338. 편집기 TS2362/TS2363 204행 Date 객체 산술 정적 검사 오류 확인. JS 실행 의미는 동일하나 명시적 getTime() 숫자 차로 변경. 운영 배포 미실행, 기존 설정 유지. 수정 후 CI 및 편집기 0 오류 확인 필요.

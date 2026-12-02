@@ -201,7 +201,7 @@ function repairDates(input,latest){
  const dates=input.split(','),parse=x=>new Date(x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6)+'T00:00:00Z');
  const end=parse(latest);
  if(new Set(dates).size!==dates.length||dates.some(x=>{
-  const d=parse(x);return !Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==x||[0,6].includes(d.getUTCDay())||d>=end||end-d>100*86400000;
+  const d=parse(x);return !Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==x||[0,6].includes(d.getUTCDay())||d>=end||end.getTime()-d.getTime()>100*86400000;
  }))return null;
  return dates;
 }
