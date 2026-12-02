@@ -28,6 +28,44 @@ async function backfillKRHistory(env,expected){
  console.log('KR_HISTORY_BACKFILL_DIAG',expected,page,Array.isArray(body.errors)?body.errors.length:-1,new Set(body.rows.filter(q=>q&&date8(q.date)).map(q=>q.date)).size);
 }
 
+// Mirror the existing reviewed calendar's date coverage, not a new holiday guess.
+const REPAIR_SYMBOLS=['329200','0167B0','469070','0131V0','455030','278530'];
+function repairSessions(expected){
+ if(!/^\d{8}$/.test(expected)||expected<'20260928'||expected>'20261231')return null;
+ const d=new Date(isoDay(expected)+'T00:00:00Z'),dates=[],closed=new Set(['20261005','20261009','20261225','20261231']);
+ if(!Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==expected||[0,6].includes(d.getUTCDay())||closed.has(expected))return null;
+ for(;dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const day=d.toISOString().slice(0,10).replaceAll('-','');
+  if(day<'20260928')return null;
+  if(![0,6].includes(d.getUTCDay())&&!closed.has(day))dates.unshift(day);
+ }
+ return dates;
+}
+function missingRepairDates(sessions,stored){
+ const known=new Set(stored.map(r=>r.symbol+':'+r.trade_date));
+ // Current candidate was already attempted in the unified request. Do not
+ // immediately repeat it; retain all missing dates in diagnostics.
+ const missing=sessions.filter(d=>REPAIR_SYMBOLS.some(s=>!known.has(s+':'+d)));
+ return {missing,request:missing.filter(d=>d!==sessions.at(-1)).reverse().slice(0,2)};
+}
+async function targetedKRHistory(env,expected,sessions){
+ const res=await env.DB.prepare('SELECT symbol,trade_date FROM kr_daily_history_v17 WHERE trade_date>=? AND trade_date<=?').bind(sessions[0],expected).all();
+ if(!Array.isArray(res?.results))throw Error('repair_inventory_unavailable');
+ const plan=missingRepairDates(sessions,res.results);
+ console.log('KR_HISTORY_TARGETED_PLAN',expected,plan.missing.length,plan.request.length);
+ if(!plan.request.length)return;
+ const cfg=quoteConfig(env,'krx');
+ if(!cfg?.service?.fetch)throw Error('repair_service_required');
+ const query=new URLSearchParams({dates:plan.request.join(',')});
+ const upstream=await cfg.service.fetch(new Request(cfg.url+'/api/krx-history-dates?'+query,{headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,Accept:'application/json'},redirect:'manual'}));
+ if(!upstream.ok){console.log('KR_HISTORY_TARGETED_HTTP',expected,upstream.status);return;}
+ const body=await upstream.json();
+ if(body?.schema!=='krx-history-dates-v17'||JSON.stringify(body.dates)!==JSON.stringify(plan.request)||!Array.isArray(body.rows)||!Array.isArray(body.errors)||body.rows.length>12){console.log('KR_HISTORY_TARGETED_INVALID',expected);return;}
+ const allowed=new Set(plan.request);
+ const rows=body.rows.filter(q=>q&&allowed.has(q.date)&&REPAIR_SYMBOLS.includes(q.code)&&KR_CODES[q.id]===q.code);
+ const saved=await storeKRHistory(env.DB,rows,expected);
+ console.log('KR_HISTORY_TARGETED_SAVED',expected,saved.accepted,saved.conflicts,body.errors.length);
+}
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 function validateKRBar(row,expected){
@@ -139,7 +177,7 @@ function unifiedKRHistory(p){
   const key='KR:'+venue+':'+code,q=p.byId?.[key];
   if(q?.id===key&&q.symbol===code&&q.venue===venue&&q.currency==='KRW'&&q.source==='KRX 공식 일별매매정보'&&q.date===p.asOfCandidate&&validPositive(q.close))extraQuotes.push({id,code,date:q.date,close:q.close});
  }
- return {ok:true,page:0,latestExpected:p.asOfCandidate,rows,extraQuotes,errors:p.errors};
+ return {ok:true,page:0,latestExpected:p.asOfCandidate,rows,extraQuotes,errors:p.errors,historyRepair:p.historyRepair};
 }
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
 async function forwardQuote(request,env,kind,{latestOnly=false}={}){
@@ -501,6 +539,10 @@ export default {async scheduled(event,env,ctx){
     const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
     console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
     console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
+    if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'&&body.historyRepair==='dates-v1'){
+     const sessions=repairSessions(body.latestExpected);
+     if(sessions){await targetedKRHistory(env,body.latestExpected,sessions);return;}
+    }
     if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'){
      // Preserve the established single-call unified contract unless history
      // backfill was independently authorized. Only then repair page 0 after

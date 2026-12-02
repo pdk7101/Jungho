@@ -181,7 +181,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }
- return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows};
+ return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows,historyRepair:'dates-v1'};
 }
 async function dynamicRequest(request,env,origin){
  if(env.KRX_DYNAMIC_ENABLED!=='true')return reply(503,{error:'dynamic_route_disabled'},origin);
@@ -195,6 +195,33 @@ async function dynamicRequest(request,env,origin){
  finally{await reader.cancel().catch(()=>{});}
  return reply(200,await dynamicCloses({groups,days:candidateDays(),key:String(env.KRX_AUTH_KEY)}),origin);
 }
+// Authenticated history repair: at most two exact prior dates per call.
+function repairDates(input,latest){
+ if(typeof input!=='string'||!/^\d{8}(,\d{8})?$/.test(input))return null;
+ const dates=input.split(','),parse=x=>new Date(x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6)+'T00:00:00Z');
+ const end=parse(latest);
+ if(new Set(dates).size!==dates.length||dates.some(x=>{
+  const d=parse(x);return !Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==x||[0,6].includes(d.getUTCDay())||d>=end||end-d>100*86400000;
+ }))return null;
+ return dates;
+}
+async function repairHistory(dates,key,load=daily){
+ const rows=[],errors=[];
+ for(const day of dates){
+  try{
+   const data=await load(day,key);
+   if(!Array.isArray(data))throw Error('invalid_response');
+   const dated=data.filter(q=>q?.date===day&&!EXTRA_IDS.has(q.id));
+   rows.push(...dated);
+   if(!dated.length)errors.push({day,reason:'empty'});
+  }catch(err){
+   const status=/^KRX HTTP (401|403|429)$/.exec(String(err?.message));
+   errors.push({day,reason:status?'http_'+status[1]:err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'unavailable'});
+   if(status)break;
+  }
+ }
+ return {schema:'krx-history-dates-v17',dates,rows,errors};
+}
 export default {
  async fetch(request,env){
   const origin=request.headers.get('Origin')||'';
@@ -202,13 +229,20 @@ export default {
   const u=new URL(request.url);
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:headers(origin)});
   const dynamic=u.pathname==='/api/krx-dynamic-close'&&request.method==='POST'&&!u.search;
-  if(!dynamic&&(request.method!=='GET'||u.pathname!=='/api/krx-history'))
+  const repair=u.pathname==='/api/krx-history-dates'&&request.method==='GET';
+  if(!dynamic&&!repair&&(request.method!=='GET'||u.pathname!=='/api/krx-history'))
    return reply(404,{error:'지원하지 않는 요청'},origin);
   const expected=String(env.KRX_VIEW_TOKEN||'');
   const given=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
   if(!tokenMatches(given,expected))return reply(401,{error:'개인 접근 토큰 확인 실패'},origin);
   if(!env.KRX_AUTH_KEY)return reply(503,{error:'KRX 인증키 Worker Secret 미설정'},origin);
   if(dynamic)return dynamicRequest(request,env,origin);
+  if(repair){
+   if(env.KRX_DYNAMIC_ENABLED!=='true')return reply(503,{error:'dynamic_route_disabled'},origin);
+   const dates=repairDates(u.searchParams.get('dates'),candidateDays()[0]);
+   if(!dates||[...u.searchParams.keys()].length!==1)return reply(400,{error:'invalid_dates'},origin);
+   return reply(200,await repairHistory(dates,String(env.KRX_AUTH_KEY)),origin);
+  }
   const page=int(u.searchParams.get('page'));
   if(page===null||page<0||page>4)return reply(400,{error:'조회 범위 오류'},origin);
   try{
