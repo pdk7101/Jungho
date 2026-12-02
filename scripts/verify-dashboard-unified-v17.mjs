@@ -197,5 +197,15 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
  assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
  assert.match(status(null),/조회 실패/);
+ const intraday=new Date('2026-12-02T05:09:00Z');
+ const during=(history=h,q=quotes)=>krHistoryStatus(history,{now:intraday,quotes:q});
+ assert.match(during(),/장중 또는 확정 종가 대기 · 투자 판단 보류 · 직전 완료 거래일 자료 점검 \(참고\) · 필요 종가 20261201/);
+ assert.match(during(),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ assert.match(during(broken),/필수 일봉 238\/240개/);
+ assert.match(during(null),/투자 판단 보류.*조회 실패/);
+ const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
+ assert.equal(guarded.calendar.confirmed,false);
+ assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
 }
 console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');

@@ -306,9 +306,20 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(docum
 
 export function krHistoryStatus(history,context=null){
  if(context){
-  const phase=krHistorySessions(context.now??new Date(),KR_REVIEWED_SCHEDULE_2026);
+  const now=context.now??new Date();
+  let phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),prefix='';
+  // Diagnostics only: during today's session, count the previous completed
+  // session's history without changing the decision calendar or its guard.
+  if(!phase.confirmed&&phase.reason==='장중 또는 확정 종가 대기'){
+   const day=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));
+   const prior=krHistorySessions(new Date(day.year+'-'+day.month+'-'+day.day+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+   if(prior.confirmed){
+    phase=prior;
+    prefix='장중 또는 확정 종가 대기 · 투자 판단 보류 · 직전 완료 거래일 자료 점검 (참고) · ';
+   }
+  }
   if(!phase.confirmed)return '국내 일봉 검증 대기 · '+phase.reason;
-  if(history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return '국내 일봉 조회 실패 또는 서버 미준비 · 필요 종가 '+phase.expected+' · 투자 판단 보류';
+  if(history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return prefix+'국내 일봉 조회 실패 또는 서버 미준비 · 필요 종가 '+phase.expected+' · 투자 판단 보류';
   const names={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
   const needed=new Set(phase.sessions);
   let total=0,ready=0,fresh=0;
@@ -331,7 +342,7 @@ export function krHistoryStatus(history,context=null){
    return name+' '+seen.size+'/40 · '+(!missing.length?'필수 일봉 확보':'누락 '+missing.length+'일 (최근 '+missing.at(-1)+')')+
     (conflicts.size?' · 충돌 '+conflicts.size+'일':'')+' · '+(!quoteOK?'필요 종가 미확인':match?'종가 일치':seen.has(phase.expected)?'종가 불일치':'최신 일봉 누락');
   });
-  return '필요 종가 '+phase.expected+' · 다음 거래일 '+phase.nextSession+' · 필수 일봉 '+total+'/240개 · 최신 종가 '+fresh+'/6종목 · 종가·일봉 일치 '+ready+'/6종목 · '+details.join(' / ');
+  return prefix+'필요 종가 '+phase.expected+' · 다음 거래일 '+phase.nextSession+' · 필수 일봉 '+total+'/240개 · 최신 종가 '+fresh+'/6종목 · 종가·일봉 일치 '+ready+'/6종목 · '+details.join(' / ');
  }
 
  const names={'329200':'리츠','0167B0':'SOL','469070':'로봇','0131V0':'우주항공','455030':'SOFR','278530':'200TR'};
