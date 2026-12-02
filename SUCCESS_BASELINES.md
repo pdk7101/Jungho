@@ -46,3 +46,10 @@
 
 ## 2026-12-01 종료 시점 확인
 - #438 전체 성공 및 검증용 artifact 생성 확인. 최신 확인된 개발 기준 b81ef8d. 실기기/가격 검증은 미완료. 12/2 재개 순서와 PC 401 복구 제한은 PROJECT_HANDOFF.md 마지막 절 참고. 기존 성공을 재사용하며 휴대폰 정상 연결 및 기존 데이터 보존.
+
+## 2026-12-02 11:56 KST 실제 오전 장애 및 개발 후보 개선
+- #439 completed/success 확인. 사용자 제공 sync 로그 07:00 KR_HISTORY_SCHEDULED 20261201 78 0, KR_HISTORY_LATEST_DIAG 20261201 0 0, KR_SCHEDULED_FETCH 200 10. 08:30 KR_SCHEDULED_FETCH 502 및 US_VALUATION_SCHEDULED_ERROR. 해당 미국 오류의 정확한 원인은 미확인(운영 #719 공개 일봉은 11/30 기준 확인).
+- my-private-krx 19dfc338 실제 GET /api/krx-history?page=0 HTTP 502, wallTimeMs 60000, KRX_HISTORY_UPSTREAM_FAILURE 20261112 timeout 직접 확인. KRX 과거 조회 시간 초과 확정; 다른 종목·일자의 원인은 별도. 추가 동일 화면 요구 불필요.
+- 기존 개발 private-portfolio-sync-worker.js의 통합 수집 기능(기본 비활성)을 재사용하고 최신 평가 쓰기를 과거 일봉/보충 작업보다 먼저 실행하도록 개선. 통합 모드에서도 기존 page0 일봉 수집 유지하되 최신 평가 저장 후 진행, 실패 상태 별도 기록. 과거 조회 502에도 검증된 가격 및 이전 캐시 보존하는 합성 회귀 추가. 실제 공급원 응답 성공 보장은 아님.
+- 941272f의 실제 운영 후보 파일 및 Cloudflare 7c337135, KRX 19dfc338 유지. 개발 CI 및 실제 운영 검증 미확인. 배포 및 플래그 활성화는 별도 승인. 기존 예약, 비밀키, 실제 투자기록, main 변경 없음.
+- 다음: 신규 CI 확인, 미국 공개 일봉 발행 및 실패 사유 별도 분석, 실제 배포 전 정상 읽기·동기화 계약 및 후보 파일 대조. PC 인증은 사무실 기존 자료에서 복구, preview 전용 인증과 운영 인증 혼동 방지.

@@ -145,3 +145,44 @@ console.log('PASS embedded US calendar parity including holidays, early closes, 
 }
 await verifySchedule('private-portfolio-sync-worker.js');
 await verifySchedule('private-portfolio-sync-us-only-candidate-v17.js');
+
+ // Regression from the actual 2026-12-02 08:30 upstream timeout.
+ // Existing unified opt-in must save verified latest closes BEFORE the recent
+ // history request. A failed page cannot discard those closes or the prior cache.
+{
+ const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+ let d=new Date(Date.now()-86400000);while([0,6].includes(d.getUTCDay()))d.setUTCDate(d.getUTCDate()-1);
+ const date=d.toISOString().slice(0,10).replaceAll('-','');
+ const iid='KR:KRX-ETF:329200',bar={id:'reit',code:'329200',date,open:4000,high:4100,low:3900,close:4000,volume:1000};
+ const prior={robot:{amount:9999,date:d.toISOString().slice(0,10),source:'KRX 공식 확정 종가'}};
+ for(const mode of ['502','success']){
+  const order=[],writes=[],history=[],tasks=[],logs=[],original=console.log;
+  const DB={prepare(sql){
+   assert.ok(sql.includes('market_valuation')||sql.includes('kr_dynamic_close_v17')||sql.includes('kr_daily_history_v17'));
+   return {async run(){},bind(...args){return {sql,args,async first(){return {slot:-1,payload:JSON.stringify(prior)}},async run(){if(sql.includes('INSERT INTO market_valuation')){order.push('valuation');writes.push(args)}}}}};
+  },async batch(items){history.push(...items)}};
+  const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',
+   KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),
+   US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:'u'.repeat(40),
+   US_SERVICE:{async fetch(){return Response.json({schema:'watchlist-v17',catalog:{[iid]:{market:'KR',venue:'KRX-ETF',symbol:'329200'}},holdings:{['kiwoom-isa|'+iid]:{instrumentId:iid,archived:false}}})}},
+   KRX_SERVICE:{async fetch(req){
+    const path=new URL(req.url).pathname;
+    if(path==='/api/krx-dynamic-close'){
+     order.push('dynamic');
+     const input=await req.json();assert.equal(input.instruments.length,10);
+     return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:date,errors:[],historyRows:[bar],byId:{[iid]:{id:iid,symbol:'329200',venue:'KRX-ETF',date,close:4000,currency:'KRW',source:'KRX 공식 일별매매정보'}}});
+    }
+    assert.equal(path,'/api/krx-history');order.push('history');
+    return mode==='502'?new Response('',{status:502}):Response.json({ok:true,page:0,latestExpected:date,rows:[bar],errors:[]});
+   }}};
+  try{console.log=(...x)=>logs.push(x);await worker.scheduled({scheduledTime:Date.parse('2026-11-30T23:30:00Z')},env,{waitUntil(p){tasks.push(p)}});await Promise.all(tasks);}
+  finally{console.log=original;}
+  assert.deepEqual(order,['dynamic','valuation','history'],mode);
+  assert.equal(writes.length,1);const saved=JSON.parse(writes[0][2]);
+  assert.equal(saved.reit.amount,4000);assert.deepEqual(saved.robot,prior.robot);
+  assert.equal(history.length,mode==='502'?1:2);
+  assert.ok(logs.some(x=>x[0]==='KR_HISTORY_PAGE0_FETCH'&&x[1]===(mode==='502'?502:200)));
+ }
+ console.log('PASS unified latest valuation survives historical page HTTP 502 and preserves prior prices');
+}

@@ -396,7 +396,7 @@ export default {async scheduled(event,env,ctx){
   const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first();
   let before={};try{before=JSON.parse(old?.payload||'{}')}catch(_){}
   const req=new Request(ORIGIN+'/quote/krx?page=0');
-  let body,status=200;
+  let body,status=200,usedUnified=false;
   if(unified){
    try{
    const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
@@ -405,7 +405,7 @@ export default {async scheduled(event,env,ctx){
    const result=await fetchDynamicKR(env,plan);
    const candidate=unifiedKRHistory(result);
    const saved=await storeDynamicKR(env,plan,result,now);
-   body=candidate;
+   body=candidate;usedUnified=true;
    console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
    }catch(_){console.log('KR_UNIFIED_FALLBACK');}
   }
@@ -414,21 +414,34 @@ export default {async scheduled(event,env,ctx){
    if(!res.ok){console.log('KR_SCHEDULED_FETCH',res.status);return;}
    status=res.status;body=await res.json();
   }
-  if(env.KR_HISTORY_SCHEDULED_AUTHORIZED==='true'&&body.ok===true&&body.page===0&&date8(body.latestExpected)&&Array.isArray(body.rows)){
-   try{
-    const rows=body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code);
-    const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
-    console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
-    console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
-    if(env.KR_HISTORY_BACKFILL_AUTHORIZED==='true')await backfillKRHistory(env,body.latestExpected);
-   }catch(_){console.log('KR_HISTORY_SCHEDULED_ERROR');}
-  }
   const data=krValuation(body,before,now);
   const expected=body.latestExpected;
   const fresh=new Set([... (Array.isArray(body.rows)?body.rows:[]),...(Array.isArray(body.extraQuotes)?body.extraQuotes:[])].filter(q=>body.ok===true&&body.page===0&&date8(expected)&&q&&q.date===expected&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code&&validPositive(q.close)&&within(isoDay(q.date),14*86400000,now)).map(q=>q.id));
   console.log('KR_SCHEDULED_DATE_CHECK',date8(expected)?expected:'unknown',fresh.size,Object.keys(KR_CODES).length);
   await env.DB.prepare('INSERT INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET slot=excluded.slot,payload=excluded.payload,updated_at=excluded.updated_at WHERE market_valuation.slot<excluded.slot').bind('kr',slot,JSON.stringify(data),new Date(now).toISOString()).run();
   console.log('KR_SCHEDULED_FETCH',status,Object.keys(data).length);
+  // Latest valuation is committed before optional history/backfill, so a slow
+  // historical page cannot suppress a previously validated close. The unified
+  // mode is still explicit opt-in; no new cron or provider authorization.
+  if(env.KR_HISTORY_SCHEDULED_AUTHORIZED==='true'&&body.ok===true&&body.page===0&&date8(body.latestExpected)&&Array.isArray(body.rows)){
+   try{
+    const rows=body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code);
+    const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
+    console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
+    console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
+    if(usedUnified){
+     // Keep recent history page 0 available even with the unified latest-only
+     // response; this is the same existing history request, after the close write.
+     const recent=await forwardQuote(req,env,'krx');
+     if(!recent.ok){console.log('KR_HISTORY_PAGE0_FETCH',recent.status);return;}
+     const page=await recent.json();
+     if(page?.ok!==true||page.page!==0||page.latestExpected!==body.latestExpected||!Array.isArray(page.rows)){console.log('KR_HISTORY_PAGE0_INVALID');return;}
+     const collected=await storeKRHistory(env.DB,page.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code),body.latestExpected);
+     console.log('KR_HISTORY_PAGE0_FETCH',recent.status,collected.accepted,collected.conflicts);
+    }
+    if(env.KR_HISTORY_BACKFILL_AUTHORIZED==='true')await backfillKRHistory(env,body.latestExpected);
+   }catch(_){console.log('KR_HISTORY_SCHEDULED_ERROR');}
+  }
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
  const previewOrigin='https://jungho-v17-preview.pages.dev';
