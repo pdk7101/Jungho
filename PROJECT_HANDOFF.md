@@ -199,3 +199,8 @@
 - 사용자 변수 화면에서 KR_DYNAMIC_SCHEDULED, KR_HISTORY_BACKFILL, KR_HISTORY_SCHEDULED, KR_SCHEDULED, US_VALUATION_SCHEDULED, V17_PREVIEW_READ 계열 일반 플래그 true 확인(이름 일부 잘림). KR_UNIFIED_SCHEDULED 및 KR_LATEST_ONLY 목록에 없음. 비밀값 미노출.
 - 배포 후 모바일 계좌 참고 평가 유지, 상세 화면에서 서버 등록/신규 기록/공통 평가/국내 종가/국내 일봉/미국 일봉 응답 확인. 미국 저장 일봉 20261201 5종목 표시, 참고환율 20261130. 전체 공통 평가 기준일은 이전 날짜 유지. 국내 저장 종가 10종목 모두 20261130. 실제 일봉 완전성/미국 가격 provenance 및 공통 평가 최신 반영 미확인. 최신 미국 자료가 private daily 경로에 존재하므로 기존 캐시 재사용 가능성 우선 검토. 실제 자동 수집 성공으로 간주하지 않는다.
 - 다음 사용자 조작: 기존 승인된 운영 Worker에 일반 텍스트 KR_UNIFIED_SCHEDULED_AUTHORIZED=true 단일 추가만 안내. 별도 KR_LATEST_ONLY 플래그는 추가하지 않음. 기존 backfill true 활용. 사용자 실제 변경 완료 화면 확인 후 기록. 기존 예약·비밀키·투자기록 변경 금지.
+
+## 2026-12-02 12:49 KST 국내 통합 수집 활성 배포
+- 사용자 제공 화면에서 프로덕션 일반 텍스트 KR_UNIFIED_SCHEDULED_AUTHORIZED=true 입력 확인 후 변수 추가 및 배포 진행, 신규 활성 f413ad7c 및 517행 코드, 편집기 오류/경고 0 확인. b2fb5b47은 활성화 전 코드 복구 기준, 7c337135는 이전 운영 코드 복구 기준. 다른 변수/비밀키/예약/데이터를 변경하도록 지시하지 않음. 실제 전체 변수·바인딩 재대조 및 예약 실행 미확인.
+- 다음 기존 18:00 KST 예약에서 KR_DYNAMIC_SCHEDULED, KR_SCHEDULED_DATE_CHECK, KR_SCHEDULED_FETCH, KR_HISTORY_LATEST_DIAG, KR_HISTORY_PAGE0_FETCH 및 존재 시 backfill 로그 확인. 12/2 저녁 목표 날짜는 20261202이나 제공 지연 시 전일 자료 실제 기준일 확인. 최신 종가 및 40거래일 미확인 시 투자판단 보류 유지.
+- 미국 private daily 20261201 5종목은 사용자 모바일 상세 화면에서 확인됨. 공통 평가 반영 미완료. 기존 캐시 재사용/검증 가능성 분석을 다음 개발 과제로 둔다. 운영 추가 변경은 별도 승인.
