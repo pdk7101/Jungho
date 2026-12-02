@@ -31,3 +31,8 @@
 - 사용자 PC에서 Wrangler 4.170.0, 제한 OAuth account:read user:read d1:write 인증으로 14:38 실제 remote D1 export 성공. 파일 %USERPROFILE%\Jungho_Backup\jungho-portfolio-sync-20261202.sql, 61,853 bytes. SHA-256 f81ff17608a5d27934db8c0152f9b0104d56eea0badcc547a266af60e16b2de1. 동일 해시가 별도 jungho-portfolio-sync-20261202.sha256.txt에 저장됨을 사용자 화면으로 확인. 실제 SQL 파일 및 다운로드 URL, DB ID, OAuth 관련 값은 저장소에 넣지 않음.
 - 14:42 사용자 PC의 Node 내장 SQLite :memory:에 SQL 실행 성공, PRAGMA integrity_check = ok, 테이블 6개(portfolio_sync, market_valuation, kr_daily_history_v17, kr_dynamic_close_v17, kr_history_backfill_v17, kr_history_attempt_v17) 확인. 행별 원본 대조 및 실제 Cloudflare 복원은 미실행. SQL 구조 및 로컬 복원 가능성 검증 완료, 독립 암호화 복사 및 Wrangler logout 결과 미확인.
 - 기존 recovery/v17-2026-12-02-1414 보존. 실제 백업 증거를 별도 RECOVERY_DATA_BACKUP_2026-12-02.json 및 새 recovery/v17-2026-12-02-1444 브랜치로 보존. 실제 투자기록, 비밀값, 임시 다운로드 링크 미포함. 다른 Worker(jungho-v17)의 별도 저장소 백업은 미확인. 운영 9e558d6c, 기존 예약, DB 및 main 변경 없음. 다음 사용자 조작은 Wrangler logout 결과 확인 및 개인 암호화 저장장치에 복사. 정기 자동 백업은 미설정. 18시 국내 실측 및 다음날 오전 미국 실측 유지.
+
+## 2026-12-02 14:48 KST 투자기록 백업 작업 인증 종료 확인
+- 사용자 실제 터미널 화면에서 Wrangler 4.170.0 logout 'Successfully logged out.' 및 재실행 'Not logged in, exiting...' 확인. 로컬 CLI 로그인 종료 확인; Cloudflare Connected Applications 서버 측 권한 철회 여부는 별도 미확인. 기존 Worker 비밀키와 운영 예약 변경 없음.
+- 14:38 SQL export 및 14:42 메모리 복원/무결성 검사 결과는 RECOVERY_DATA_BACKUP_2026-12-02.json과 recovery/v17-2026-12-02-1444에 보존. 기존 기록 수정하지 않고 이 종료 증거 추가. 독립 암호화 사본, 별도 미국 Worker DB 백업, 책갈피 개인 저장 및 정기 자동 백업은 미확인. 실제 운영 DB 복원은 실행하지 않음.
+- 다음 단계는 오늘 18시 국내 자동 수집 검증 및 내일 오전 미국 자동 평가 실측. 기존 코드/데이터/설정 복구 기준을 먼저 활용. PC 상시 가동 또는 신규 예약 요구 없음.
