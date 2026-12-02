@@ -434,7 +434,7 @@ export function mountUnified(doc,win){
  win.setInterval(auto,60000);win.addEventListener('pageshow',auto);doc.addEventListener('visibilitychange',auto);win.addEventListener('online',auto);
  if(confirmedLegacy(win.localStorage))load();
 }
-if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(document,window);
+
 
 export function krHistoryStatus(history,context=null){
  if(context){
@@ -685,3 +685,5 @@ export function paintKRSignalCards(doc,snapshot){
   }else if(prior)prior.remove();
  }
 }
+
+if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(document,window);
