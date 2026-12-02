@@ -351,3 +351,30 @@ import {diagnoseKRSettings} from '../dashboard-unified-v17.mjs';
  assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 검토')));
  console.log('PASS independent TR watch quantity isolation for reference replay only, all other gates and current decision unchanged');
 }
+
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ const partial=inspect(fixture(rules,{...order,robotDaily:0,spaceDaily:undefined,trQty:0,solMode:'exclusive'}));
+ assert.equal(partial.config,null);
+ assert.equal(partial.replayConfig,undefined);
+ assert.equal(partial.ruleReplayConfig.fixedRuleOnly,true);
+ assert.equal(partial.ruleReplayConfig.trQty,null);
+ for(const name of ['로봇','우주항공','SOL 대체매수','200TR'])assert.ok(partial.reason.includes(name));
+ assert.equal(inspect(fixture({...rules,dailyBudget:-1},{...order,robotDaily:0})).ruleReplayConfig,undefined);
+ const mismatch=fixture(rules,{...order,robotDaily:0});mismatch.set('isa-rules','{}');assert.equal(inspect(mismatch).ruleReplayConfig,undefined);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div');
+ mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:partial.ruleReplayConfig,settingsConfirmed:true});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('기존 고정 규칙 시험 (실제 적립 설정 아님)')));
+ assert.ok(lines.some(s=>s.includes('실제 판단 보류')));
+ assert.ok(lines.some(s=>s.includes('실제 정기매수 계획·주문 수량이 아닙니다')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 검토')));
+ assert.ok(lines.some(s=>s.startsWith('200TR · 40/40 · 보류')));
+ console.log('PASS all plan mismatch diagnostics and explicit fixed-rule test scenario, strict current gate preserved');
+}
