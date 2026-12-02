@@ -273,8 +273,12 @@ export function mountUnified(doc,win){
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
- let replayOpen=false,replayDetailOpen=false;
+ let replayOpen=false,replayDetailOpen=false,cardSignals=null;
+ const previewSignals=savedReplayVisible(doc,win);
+ const paintSignals=()=>{if(previewSignals)paintKRSignalCards(doc,cardSignals);};
+ if(previewSignals)doc.addEventListener('isa-rendered',paintSignals);
  const render=()=>{
+  cardSignals=null;paintSignals();
   const previousReplay=root.querySelector('#v17-saved-replay'),previousDetail=root.querySelector('#v17-saved-replay-detail');
   if(previousReplay)replayOpen=previousReplay.open;
   if(previousDetail)replayDetailOpen=previousDetail.open;
@@ -353,6 +357,11 @@ export function mountUnified(doc,win){
   root.append(historyPanel);
   const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   const expectedKR=calendar.expected;
+  if(signalOnly){
+   const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
+   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed});
+   paintSignals();
+  }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
   if(signalOnly){const note=doc.createElement('p');note.className='sub';note.textContent='현재 국내 투자판단 · 매수/중지/보류 · 수량·실제 투자금액은 직접 결정 · 예산 충족 여부 별도 확인';root.append(note);}
   for(const h of Object.values(model.state.holdings)){
@@ -629,4 +638,50 @@ export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,set
  detailLine('CONY 기존 자동매수 중지 유지 · SPCX 기존 전략 대상 외 · 과거 판단이나 이후 가격은 실제 주문에 연결하지 않습니다.');
  panel.append(detail);
  root.append(panel);
+}
+
+const cardSymbol={reit:'329200',sol:'0167B0',robot:'469070',space:'0131V0',sofr:'455030',tr:'278530'};
+const directionLabel=type=>type==='buy'?'매수':type==='stop'?'중지':'보류';
+// Separate today's independently verified direction from any prior-date replay.
+export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false}={}){
+ const rows={};
+ const dates=confirmed&&expected?[...new Set(Object.values(quotes||{}).map(q=>q?.date).filter(d=>/^\d{8}$/.test(d||'')&&d<expected))].sort().reverse():[];
+ const past=dates[0];
+ let historical=null;
+ if(past){
+  const at=new Date(past.slice(0,4)+'-'+past.slice(4,6)+'-'+past.slice(6,8)+'T18:00:00+09:00');
+  historical=dashboardKRPlan({now:at,history,quotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true}).plan;
+  if(historical.phase?.expected!==past)historical=null;
+ }
+ for(const [id,symbol] of Object.entries(cardSymbol)){
+  const r=current?.rows?.[id],q=quotes?.[symbol],p=historical?.rows?.[id];
+  const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
+  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&q?.date===past&&q.close===historical.analysis[id].close?{date:past,type:p.type,reason:p.reason}:null};
+ }
+ return {expected:expected||null,rows};
+}
+export function paintKRSignalCards(doc,snapshot){
+ const cards=doc.getElementById('funds'),plan=doc.getElementById('plan'),title=doc.getElementById('domestic-plan-title');
+ const rows=snapshot?.rows||{};
+ if(title)title.textContent='국내 ETF 투자판단 · 매수/중지/보류';
+ if(plan){
+  const values=Object.values(rows),count=t=>values.filter(r=>r.type===t).length;
+  plan.textContent='필요 확정 종가 '+(snapshot?.expected||'확인 대기')+' · 매수 '+count('buy')+' / 중지 '+count('stop')+' / 보류 '+(values.length?count('wait'):6)+' · 과거 종가 참고는 현재 신호와 별도 표시합니다. 수량·예산은 직접 결정.';
+ }
+ if(!cards)return;
+ for(const card of cards.querySelectorAll('.fund[data-id]')){
+  const r=rows[card.dataset.id]||{type:'wait',reason:'통합 판단 자료 확인 대기'},badge=card.querySelector('.status'),reason=card.querySelector('.eod-reason');
+  if(badge){
+   badge.textContent=directionLabel(r.type);
+   badge.classList.remove('state-buy','state-stop','state-wait');
+   badge.classList.add('state-'+r.type);
+   badge.dataset.reason=r.reason;badge.dataset.basis='현재 확정 일봉 판단 · 실제 주문 아님';
+  }
+  if(reason)reason.textContent=r.reason;
+  let prior=card.querySelector('.v17-prior-signal');
+  if(r.prior){
+   if(!prior){prior=doc.createElement('small');prior.className='v17-prior-signal';card.append(prior);}
+   prior.textContent=r.prior.date+' 종가 참고 · '+directionLabel(r.prior.type)+' · '+r.prior.reason+' · 현재 신호 아님';
+  }else if(prior)prior.remove();
+ }
 }

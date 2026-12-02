@@ -407,3 +407,23 @@ import {confirmedKRSignalSettings} from '../dashboard-unified-v17.mjs';
  assert.ok(!lines.some(s=>s.startsWith('국내 모의 합계')));
  console.log('PASS direction-only advisory independent of planned quantities, retains verified prices and legacy tests');
 }
+
+import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mjs';
+{
+ const now=new Date('2026-12-02T09:00:00Z'),old=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(old,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const opts={now,history,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true},current=dashboardKRPlan(opts).plan;
+ const snapshot=buildKRCardSignals({current,expected:'20261202',now,history,quotes,basis,config:{settings:rules},confirmed:true});
+ assert.equal(snapshot.rows.reit.type,'wait');assert.equal(snapshot.rows.reit.prior.type,'buy');assert.equal(snapshot.rows.reit.prior.date,'20261201');
+ assert.equal(buildKRCardSignals({current,expected:'20261202',now,history,quotes,basis,confirmed:false}).rows.reit.prior,null);
+ const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
+ const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
+ const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
+ paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'보류');assert.match(prior.textContent,/20261201 종가 참고 · 매수/);assert.match(prior.textContent,/현재 신호 아님/);
+ paintKRSignalCards(doc,null);assert.equal(badge.textContent,'보류');assert.equal(prior,null);
+ assert.match(plan.textContent,/수량·예산은 직접 결정/);
+ console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
+}
