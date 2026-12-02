@@ -304,3 +304,17 @@ import {savedReplayVisible,mountSavedReplay} from '../dashboard-unified-v17.mjs'
  assert.ok(blocked.children[0].children.some(n=>n.textContent.startsWith('로봇 · 40/40 · 보류')));
  console.log('PASS compact actual-cache replay summary, exact historical date, budget and safety labels, preserved detail');
 }
+
+import {diagnoseKRSettings} from '../dashboard-unified-v17.mjs';
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ assert.equal(inspect(fixture()).reason,'국내 투자 설정 동기화 확인');
+ const mismatch=fixture();mismatch.set('isa-rules','{}');assert.match(inspect(mismatch).reason,/기기와 서버 매수상한·예산 설정 불일치/);
+ const missing=fixture(),base=JSON.parse(missing.get('isa-portfolio-sync-base-v1'));base.data['isa-unattended-order-plan-v1']=null;missing.set('isa-portfolio-sync-base-v1',JSON.stringify(base));
+ assert.match(inspect(missing).reason,/서버 저장 정기매수 계획 없음/);
+ assert.match(inspect(fixture({...rules,dailyBudget:-1})).reason,/일 투자예산/);
+ assert.match(inspect(fixture(rules,{...order,robotDaily:2})).reason,/로봇 정기매수 계획 수량/);
+ assert.match(inspect(fixture(rules,{...order,solMode:'exclusive'})).reason,/SOL 대체매수 방식/);
+ assert.equal(inspect(fixture(rules,{...order,solMode:'exclusive'})).config,null);
+ console.log('PASS specific KR synchronization blocker diagnosis without weakening settings gates');
+}

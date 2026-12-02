@@ -32,18 +32,33 @@ export function cachedCommonFx(common,now=Date.now()){
  return validFx(fx,now)?fx:null;
 }
 export {confirmedLegacy};
-export function confirmedKRSettings(storage){
+// Expose only field names and validation states, never private setting values or credentials.
+export function diagnoseKRSettings(storage){
+ const fail=reason=>({config:null,reason});
  try{
   const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1'));
-  const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',keys=['isa-rules','isa-unattended-order-plan-v1'];
-  if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(b.revision)||b.revision<1||!keys.every(k=>typeof b.data?.[k]==='string'&&storage.getItem(k)===b.data[k]))return null;
+  const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',keys=['isa-rules','isa-unattended-order-plan-v1'],labels=['매수상한·예산 설정','정기매수 계획'];
+  if(c?.url!==url||b?.url!==url)return fail('기존 동기화 연결 기준 미확인');
+  if(!Number.isSafeInteger(b.revision)||b.revision<1)return fail('동기화 버전 미확인');
+  for(let i=0;i<keys.length;i++){
+   const k=keys[i];
+   if(typeof b.data?.[k]!=='string')return fail('서버 저장 '+labels[i]+' 없음 또는 형식 오류');
+   if(storage.getItem(k)!==b.data[k])return fail('기기와 서버 '+labels[i]+' 불일치');
+  }
   const settings=JSON.parse(b.data[keys[0]]),plan=JSON.parse(b.data[keys[1]]);
   const pos=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>0;
-  if(!['ma','manual','both'].includes(settings?.capMode)||!['robotCap','spaceCap','solCap','trBase'].every(k=>pos(settings[k]))||!Object.hasOwn(settings,'dailyBudget')||!(settings.dailyBudget===''||pos(settings.dailyBudget))||!pos(plan?.trQty)||!Number.isSafeInteger(Number(plan.trQty)))return null;
-  if(!['robotDaily','spaceDaily','solDaily','reitDaily','sofrWeekly'].every(k=>Number(plan[k])===1)||plan.solMode!=='standby')return null;
-  return {revision:b.revision,settings,trQty:Number(plan.trQty)};
- }catch(_){return null;}
+  if(!['ma','manual','both'].includes(settings?.capMode))return fail('매수상한 방식 확인 필요');
+  const fieldLabels={robotCap:'로봇 상한',spaceCap:'우주항공 상한',solCap:'SOL 상한',trBase:'200TR 감시 기준'};
+  for(const k of Object.keys(fieldLabels))if(!pos(settings[k]))return fail(fieldLabels[k]+' 누락 또는 형식 오류');
+  if(!Object.hasOwn(settings,'dailyBudget')||!(settings.dailyBudget===''||pos(settings.dailyBudget)))return fail('일 투자예산 항목 누락 또는 형식 오류');
+  if(!pos(plan?.trQty)||!Number.isSafeInteger(Number(plan.trQty)))return fail('200TR 감시 수량 확인 필요');
+  const qtyLabels={robotDaily:'로봇',spaceDaily:'우주항공',solDaily:'SOL',reitDaily:'리츠',sofrWeekly:'SOFR'};
+  for(const k of Object.keys(qtyLabels))if(Number(plan[k])!==1)return fail(qtyLabels[k]+' 정기매수 계획 수량이 기존 연동 규칙과 불일치 또는 누락');
+  if(plan.solMode!=='standby')return fail('SOL 대체매수 방식이 기존 연동 규칙과 불일치 또는 누락');
+  return {config:{revision:b.revision,settings,trQty:Number(plan.trQty)},reason:'국내 투자 설정 동기화 확인'};
+ }catch(_){return fail('투자 설정 읽기 또는 JSON 형식 오류');}
 }
+export function confirmedKRSettings(storage){return diagnoseKRSettings(storage).config;}
 
 export function commonKR(common,now=Date.now()){
  const byId={},today=day(now);let asOfCandidate=null;
@@ -293,7 +308,8 @@ export function mountUnified(doc,win){
    isaQuotes[i.symbol]=kr.byId[i.id];
   }
   // Published calendar and actual closes are separate; settings must match the saved revision.
-  const configKR=confirmedKRSettings(win.localStorage);
+  const krSettingsCheck=diagnoseKRSettings(win.localStorage),configKR=krSettingsCheck.config;
+  const krSettingsReason=!configKR?krSettingsCheck.reason:!legacyKR||configKR.revision!==legacyKR.revision?'보유기록과 투자 설정 동기화 버전 미일치':!registryConfirmed?'종목 등록 조회 확인 대기':result.ambiguous?'중복 종목 분류 확인 대기':krSettingsCheck.reason;
   const fundingLine=doc.createElement('p');fundingLine.className='sub';
   const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
   fundingLine.textContent='월 신규 투자예산 '+(fundingLimit===null?'설정 동기화 확인 대기':won(fundingLimit))+' · 실제 입금액 미확인 · 잔여 예산 산정 보류 · 분배금 및 계좌 이동 별도';
@@ -304,7 +320,7 @@ export function mountUnified(doc,win){
     const i=model.state.catalog[h.instrumentId];
     if(!h.archived&&h.account==='toss-us'&&i?.market==='US')usBasis[i.symbol]=legacyKR?.basis?.[h.id];
    }
-   mountSavedReplay(doc,root,{history,daily,quotes:isaQuotes,basis:isaBasis,config:configKR,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous,now:decisionNow,usBasis,usConfig:registryConfirmed&&!result.ambiguous?confirmedUSReplayConfig(win.localStorage,legacyKR?.revision):null,fx:reference?.fx,engine:win.ISA_US_SIGNAL,open:replayOpen,detailOpen:replayDetailOpen});
+   mountSavedReplay(doc,root,{history,daily,quotes:isaQuotes,basis:isaBasis,config:configKR,settingsReason:krSettingsReason,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous,now:decisionNow,usBasis,usConfig:registryConfirmed&&!result.ambiguous?confirmedUSReplayConfig(win.localStorage,legacyKR?.revision):null,fx:reference?.fx,engine:win.ISA_US_SIGNAL,open:replayOpen,detailOpen:replayDetailOpen});
   }
   const historyPanel=doc.createElement('section');
   historyPanel.setAttribute('aria-label','국내 일봉 수집 상태');
@@ -528,7 +544,7 @@ export function savedUSScenario({q,symbol,audit,basis,config,fx,engine,now=new D
 export function savedReplayVisible(doc,win){
  return win?.location?.origin==='https://jungho-v17-preview.pages.dev'||doc?.documentElement?.dataset?.v17Readonly==='true';
 }
-export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,now,usBasis,usConfig,fx,engine,open=false,detailOpen=false}){
+export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,settingsConfirmed,settingsReason=null,now,usBasis,usConfig,fx,engine,open=false,detailOpen=false}){
 
  const panel=doc.createElement('details'),title=doc.createElement('summary');
  panel.id='v17-saved-replay';panel.open=open;title.textContent='과거 실제 일봉 재현 검증 (참고 전용)';panel.append(title);
@@ -555,6 +571,7 @@ export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,set
  const best=plans[0];
  const heading=doc.createElement('h4');heading.textContent='검증 요약 · 현재 투자기준 적용 모의 재현';panel.append(heading);
  line('국내 '+(best?'저장 종가 '+best.date+' · 다음 거래일 '+(best.plan.phase?.nextSession||'미확인'):'독립 저장 종가 미확인')+' · 당시 투자기록 아님');
+ line('국내 투자 설정: '+(settingsConfirmed?'동기화 확인':settingsReason||'동기화 확인 대기')+' · 기존 설정 자동 변경 없음');
  for(const {symbol,name,rows} of krRows){
   const row=best&&rows.find(r=>r.date===best.date),r=best?.plan.rows?.[ids[symbol]];
   // Older cached closes may fall outside the three displayed dates; do not mislabel a different date.
