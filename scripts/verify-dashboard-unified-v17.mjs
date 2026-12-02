@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {initialPreview,previewAdd} from '../registry-ui-preview.mjs';
 import {aliases} from '../legacy-registry-preview.mjs';
 import {confirmedLegacy,commonKR,unifiedReference} from '../dashboard-unified-v17.mjs';
-import {closeContext} from './us-close-calendar.mjs';
+import {closeContext,tradingDate} from './us-close-calendar.mjs';
 const keys={'kiwoom-isa':'isa-private-positions-v1','toss-kr':'isa-private-toss-domestic-holdings-v1','toss-us':'isa-us-holdings-v1'};
 const sync='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',data={};
 for(const a of aliases){data[keys[a.account]]??={};data[keys[a.account]][a.legacyId]={qty:0};}
@@ -209,3 +209,28 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
 }
 console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
+
+import {replaySavedBars} from '../dashboard-unified-v17.mjs';
+{
+ const phase=krHistorySessions(new Date('2026-12-02T09:00:00Z'),KR_REVIEWED_SCHEDULE_2026);
+ const bars=phase.sessions.slice(0,-1).map((date,i)=>({code:'469070',date,open:9000+i,high:10000,low:8000,close:9000+i,volume:100+i}));
+ const expected=phase.expected,run=rows=>replaySavedBars({rows,market:'KR',symbol:'469070',expected});
+ const out=run(bars);
+ assert.equal(out[0].close,null);assert.equal(out[0].metrics,null);
+ assert.equal(out[1].count,39);assert.equal(out[1].complete,false);assert.ok(out[1].metrics);
+ assert.equal(out[1].metrics.ma5,9036);assert.equal(out[1].metrics.ma20,9028.5);
+ assert.deepEqual(run([...bars,{...bars.at(-1),date:'20261203',close:9999}]),out);
+ const conflict=run([...bars,{...bars.at(-1),close:9999}]);assert.equal(conflict[1].metrics,null);
+ const full=run([...bars,{...bars.at(-1),date:expected}]);assert.equal(full[0].complete,true);
+ assert.deepEqual(full[1].metrics,out[1].metrics);
+ assert.equal(full[1].nextCloseReturn,0);
+ const gap=run(bars.filter((_,i)=>i!==30));assert.equal(gap[1].metrics,null);
+ const usDates=[];for(let d=new Date('2026-12-01T00:00:00Z');usDates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))usDates.unshift(k);
+ }
+ const us=usDates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100}));
+ const u=replaySavedBars({rows:us,market:'US',symbol:'SCHD',expected:'20261201'});
+ assert.equal(u[0].complete,true);assert.equal(u[1].complete,false);assert.equal(u[0].metrics.ma5,137);assert.equal(u[0].metrics.ma20,129.5);
+ assert.equal(replaySavedBars({rows:us,market:'US',symbol:'SCHD',expected:'20261126'}).length,0);
+ console.log('PASS saved-history replay: missing/duplicate/future protection, 39-bar indicators, complete 40, US calendar and no look-ahead');
+}
