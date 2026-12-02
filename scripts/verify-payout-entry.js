@@ -65,4 +65,27 @@ assert.equal(app.ledgerEntries().length,2);
 assert.equal(fields['us-dist-message'].dataset.result,'error');
 assert.ok(src.includes('type="text" inputmode="decimal"'));
 assert.ok(src.includes('입금액 저장 · 전체 합계 재계산'));
-console.log('PASS: mobile after-tax payout save, won parsing, cumulative roll-forward and duplicate rejection');
+fields['us-distribution-ticker'].value='spacex';
+fields['us-dist-net'].value='99';
+assert.equal(app.netDividend('spacex'),null);
+app.addDistribution();
+assert.equal(app.netDividend('spacex').amount,99);
+assert.equal(app.netDividend('cony').amount,13500);
+assert.equal(app.ledgerEntries().length,3);
+fields['us-dist-net'].value='99';app.addDistribution();
+assert.equal(app.ledgerEntries().length,3);
+console.log('PASS: mobile after-tax payout save, won parsing, cumulative roll-forward and duplicate rejection, SPCX independent receipts');
+
+// A V17 receipt already exists when recovery starts. Saving another legacy
+// symbol must not drop, duplicate or migrate that row or the holding record.
+const priorSPCX=read(ledgerKey).find(r=>r.id==='spacex');
+const beforeRecoveryHold=localStorage.getItem(holdKey);
+fields['us-distribution-ticker'].value='schd';fields['us-dist-net'].value='17';
+app.addDistribution();
+assert.equal(fields['us-dist-message'].dataset.result,'success');
+assert.deepEqual(read(ledgerKey).find(r=>r.id==='spacex'),priorSPCX);
+assert.equal(app.netDividend('spacex').amount,99);
+assert.equal(app.netDividend('schd').amount,17);
+assert.equal(app.netDividend('cony').amount,13500);
+assert.equal(localStorage.getItem(holdKey),beforeRecoveryHold);
+console.log('PASS V17 receipt survives V16 recovery and another symbol write');

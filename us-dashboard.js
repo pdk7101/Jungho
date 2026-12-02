@@ -203,12 +203,15 @@ function holdingCard(id,usdPx){
 // locally stored valuation without guessing a symbol or inventing signals.
 function otherHoldingCard(){
  const r=window.ISA_PORTFOLIO_TOTALS?.row?.('us','spacex');
+ const receipt=window.ISA_US_KRW?.netDividend?.('spacex');
  const has=n=>n!==null&&n!==undefined&&Number.isFinite(Number(n));
  const price=valid(r?.unitPrice)?wonAmount(r.unitPrice):'가격 미확인';
  const qty=has(r?.qty)?fmtQty(r.qty):'미입력';
  const avg=valid(r?.avg)?wonAmount(r.avg,2):'미입력';
  const pnl=has(r?.profit)?Number(r.profit):null;
  const rate=pnl!==null&&Number(r.invested)>0?100*pnl/r.invested:null;
+ const net=has(receipt?.amount)&&Number(receipt.amount)>=0?Number(receipt.amount):null;
+ const inclusive=pnl===null||net===null?null:pnl+net;
  const rawDate=String(r?.priceDate||'');
  const stamp=Date.parse(rawDate);
  const label=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:
@@ -222,6 +225,8 @@ function otherHoldingCard(){
   '<div class="us-card-holding">보유 '+text(qty)+' · 평단 '+text(avg)+
   (has(r?.value)?'<div class="us-card-pnl">참고 평가금액 '+wonAmount(r.value)+'</div>':'')+
   (pnl!==null?'<div class="us-card-pnl '+(pnl>=0?'us-positive':'us-negative')+'">평가손익 '+signedWon(pnl)+(rate===null?'':' ('+pct(rate)+')')+'</div>':'')+
+  '<div class="us-card-dividend">누적 세후 배당·분배금 '+(net===null?'미입력':'<b>'+wonAmount(net)+'</b><small> · '+(receipt.unlinked?'기준 지급일 확인 필요':receipt.kind==='ledger'?'날짜별 입력 합계(과거 누락 가능)':'기존 누적 기준 및 이후 지급분')+'</small>')+'</div>'+
+  (inclusive===null?'':'<div class="us-card-inclusive '+(inclusive>=0?'us-positive':'us-negative')+'">분배금 포함 총손익 '+signedWon(inclusive)+(Number(r.invested)>0?' ('+pct(100*inclusive/r.invested)+')':'')+'</div>')+
   '<small>상단 계좌 합계에 이미 포함 · 중복 합산하지 않음</small></div></div>';
 }
 function cards(){

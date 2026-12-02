@@ -37,10 +37,10 @@ function usPayout(id){
 }
 function dividendTotals(){
  const missing=[],provisional=[];let us=0,usKnown=0;
- for(const id of PAYOUT_US){
-  const v=usPayout(id);
-  if(!v){missing.push(id.toUpperCase());continue;}
-  us+=v.amount;usKnown++;if(v.kind==='ledger'||v.unlinked)provisional.push(id.toUpperCase());
+ for(const id of US){
+  const v=usPayout(id),label=id==='spacex'?'SPCX':id.toUpperCase();
+  if(!v){missing.push(label);continue;}
+  us+=v.amount;usKnown++;if(v.kind==='ledger'||v.unlinked)provisional.push(label);
  }
  const stored=read(DIV),domesticBase=payoutEntry(stored.tossDomestic),kiwoomBase=payoutEntry(stored.kiwoom);
  // Account-wide Excel/photo totals are opening balances. Only receipts dated later
@@ -66,7 +66,7 @@ function renderDividends(){
  if(!label||!total||!breakdown||!note)return;
  label.textContent=x.complete?'기록된 누적 세후 배당·분배금':'기록된 누적 세후 배당·분배금 (일부 확인 필요)';
  total.textContent=money(x.all);
- breakdown.textContent='토스 미국 '+x.usKnown+'/4종목 '+money(x.us)+' · 토스 국내 '+
+ breakdown.textContent='토스 미국 '+x.usKnown+'/'+US.length+'종목 '+money(x.us)+' · 토스 국내 '+
   (x.domestic===null?'미입력':money(x.domestic))+' · 키움 ISA '+(x.kiwoom===null?'미입력':money(x.kiwoom));
  note.textContent=(x.missing.length?'미확인: '+x.missing.join(', ')+'. ':'')+
   (x.provisional.length?'누적 기준 지급일 미확인 또는 과거 기록 누락: '+x.provisional.join(', ')+' 확인 필요. ':'')+
