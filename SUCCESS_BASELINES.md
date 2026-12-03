@@ -276,3 +276,7 @@
 ## 2026-12-03 10:30 KST KRX 원본 부족 진단 조회
 - 사용자 my-private-krx 프로덕션 Observability 지난 6시간 KRX_CANDIDATE_DIAGNOSTIC 검색 결과 3건: 07:00:37 ETF, 07:00:41 KOSPI, 07:00:44 KOSDAQ. 메시지 뒷부분 잘려 원본행/날짜/추출수 미확인. 기존 dynamicCloses 코드에서 해당 로그는 정상 HTTP/JSON 이후 후보일 추출수가 요청수보다 부족한 경우에만 출력됨. 08:30 전후 동일 로그 검색 결과 없음.
 - 08:31 sync 정확일 0/10 기록과 결합해도 원본 부족/HTTP·timeout·schema 오류/통합 경로 fallback/로그 누락 중 정확한 원인은 확정 불가. 정상 조회 성공으로 해석 금지. 다음 우선 확인은 동일 my-private-krx 화면에서 KRX_UPSTREAM_FAILURE 검색(지난 6시간 유지), 08:30 전후 오류 여부; 없으면 sync KR_DYNAMIC_SCHEDULED 또는 KR_UNIFIED_FALLBACK 및 시간대 요청 이벤트 확인. 기존 날짜 검사 및 10:21 성공 원본 진단 반복 금지. 운영 코드/DB/키/예약/main 변경 없음.
+
+## 2026-12-03 10:32 KST 오전 KRX upstream 실패 실측 및 제한 재시도 개발
+- 사용자 my-private-krx Observability KRX_UPSTREAM_FAILURE 검색: 08:30:49.578 ETF, 08:30:59.578 KOSPI, 08:31:09.578 KOSDAQ. 10초 간격 및 기존 dynamicCloses AbortSignal.timeout(10000)과 일치, timeout 유력. 화면 메시지 뒷부분 잘려 정확 오류 유형은 상세 클릭 전 미확정. 08:31 sync 정확일 0/10과 시간 일치, 실제 10:21 원본 10/10 성공 보존.
+- 개발 후보: 기존 dynamic 경로에서 첫 후보일의 timeout/AbortError만 시장별 1회, 15초 제한으로 같은 날짜 재요청. 정상/빈 응답/HTTP 인증·호출제한/형식 오류의 기존 처리 유지. 재시도 시 로그 시장·일자·요청/추출 수만, 가격·키 미기록. 최대 시장별 1회 추가 요청, 최악 추가 대기 45초(3시장, 요청 타임아웃 기준), 기존 인증·날짜·OHLCV/저장 조건 유지. 합성 검사 추가, 실제 CI/Cloudflare 성능 및 제공 시점 미확인. 실제 운영 Worker, DB, 일정, 비밀키, main 변경 없음. 실제 재수집 성공/개장전 보장 아님. 다음 상세 오류 확인 및 검증 후 my-private-krx만 별도 승인 배포 검토.

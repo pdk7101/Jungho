@@ -160,13 +160,14 @@ function extractDynamic(group,day,body){
 async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
  const byId={},errors=[],historyRows=[];let requests=0,rateLimited=false;
  for(const group of groups){
-  const pending=new Set(group.codes);
-  for(const day of days){
+  const pending=new Set(group.codes);let retriedCandidate=false;
+  for(let index=0;index<days.length;index++){
+   const day=days[index];
    if(!pending.size||rateLimited)break;
    requests++;
    try{
     const url='https://data-dbg.krx.co.kr/svc/apis/'+MARKETS[group.venue]+'?basDd='+day;
-    const r=await fetchImpl(url,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
+    const r=await fetchImpl(url,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(index===0&&retriedCandidate?15000:10000)});
     if(!r.ok){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,'http',r.status);errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
     const body=await r.json();
     const rows=extractDynamic({...group,codes:[...pending]},day,body);
@@ -175,9 +176,16 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
      const matchingDate=sourceRows.filter(x=>String(x?.BAS_DD??'').replace(/-/g,'')===day).length;
      console.log('KRX_CANDIDATE_DIAGNOSTIC',group.venue,day,sourceRows.length,matchingDate,pending.size,rows.length);
     }
+    if(index===0&&retriedCandidate)console.log('KRX_CANDIDATE_RETRY_RESULT',group.venue,day,pending.size,rows.length);
     if(group.venue==='KRX-ETF')historyRows.push(...match(day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
-   }catch(err){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'network_or_schema');errors.push({venue:group.venue,date:day,status:'unavailable'});break;}
+   }catch(err){
+    const timeout=err?.name==='TimeoutError'||err?.name==='AbortError';
+    console.log('KRX_UPSTREAM_FAILURE',group.venue,day,timeout?'timeout':'network_or_schema');
+    // Retry the exact candidate once only on timeout, never on auth/rate limits or malformed data.
+    if(timeout&&index===0&&!retriedCandidate){retriedCandidate=true;console.log('KRX_CANDIDATE_RETRY',group.venue,day,15000);index--;continue;}
+    errors.push({venue:group.venue,date:day,status:'unavailable'});break;
+   }
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }

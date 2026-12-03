@@ -111,10 +111,11 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
   for(const [fetchImpl,expected,status] of cases){
    const start=failureLogs.length;
    const failure=await api.dynamicCloses({groups:[group],days:[day,'20261126'],key:'synthetic-private-key',fetchImpl});
-   assert.equal(failure.requests,1);
+   assert.equal(failure.requests,expected[0]==='timeout'?2:1);
    assert.equal(failure.errors[0].status,status);
    assert.equal(failure.byId['KR:KRX-ETF:123456'].error,'official_close_unconfirmed');
-   assert.deepEqual(failureLogs.slice(start),[['KRX_UPSTREAM_FAILURE','KRX-ETF',day,...expected]]);
+   const failed=['KRX_UPSTREAM_FAILURE','KRX-ETF',day,...expected];
+   assert.deepEqual(failureLogs.slice(start),expected[0]==='timeout'?[failed,['KRX_CANDIDATE_RETRY','KRX-ETF',day,15000],failed]:[failed]);
   }
   const start=failureLogs.length;
   globalThis.fetch=async()=>{throw new DOMException('synthetic-private-detail','TimeoutError')};
@@ -136,3 +137,25 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
  assert.deepEqual(calls,days);assert.equal(r.asOfCandidate,day);assert.equal(r.historyRows.length,1);assert.equal(r.historyRows[0].date,'20261126');assert.equal(r.byId['KR:KRX-ETF:329200'].date,'20261126');
 }
 console.log('PASS reuse actual prior-day ETF OHLCV without additional requests');
+
+ // Recovery from a transient timeout must preserve exact dates and full OHLCV.
+ {
+  const calls=[],logs=[],log=console.log;
+  try{
+   console.log=(...args)=>logs.push(args);
+   const groups=[{venue:'KRX-ETF',codes:['329200']},{venue:'KOSPI',codes:['003280']},{venue:'KOSDAQ',codes:['321370']}];
+   const seen=new Set();
+   const r=await api.dynamicCloses({groups,days:[day,'20261126'],key:'synthetic-private',fetchImpl:async url=>{
+    const u=new URL(url);calls.push([u.pathname,u.searchParams.get('basDd')]);
+    if(!seen.has(u.pathname)){seen.add(u.pathname);throw new DOMException('private','TimeoutError');}
+    const code=u.pathname.includes('etf_bydd_trd')?'329200':u.pathname.includes('ksq_bydd_trd')?'321370':'003280';
+    return {ok:true,json:async()=>({OutBlock_1:[{ISU_SRT_CD:code,BAS_DD:day,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10}]})};
+   }});
+   assert.equal(r.requests,6);assert.equal(calls.length,6);assert.ok(calls.every(x=>x[1]===day));
+   assert.equal(Object.values(r.byId).filter(q=>q.date===day).length,3);
+   assert.equal(r.errors.length,0);assert.equal(r.historyRows.length,1);
+   assert.equal(logs.filter(x=>x[0]==='KRX_CANDIDATE_RETRY_RESULT').length,3);
+   assert.ok(!JSON.stringify(logs).includes('synthetic-private'));
+  }finally{console.log=log;}
+ }
+ console.log('PASS bounded exact-date timeout recovery, no extra calls on normal responses and existing security gates');
