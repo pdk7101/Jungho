@@ -534,3 +534,7 @@
 
 ## 2026-12-03 12:59 KST 복구 POST 빈 스트림 대응 검사 완료
 - #525 (47031467478) verify job completed/success, 모든 개별 step 성공 확인. 고정 후보 SHA 9d469e5ea05c323dfedf31aac36266da81a1d4db, private-portfolio-sync-recovery-candidate-v17.js blob 4a61e49d0796f50d8531cd9dda3c78d79492ec4c, 737행. 빈 POST 스트림 및 실제 내용 거부, 인증/날짜 제한, 기존 회귀 검사, 브라우저 smoke 통과. 실제 405 원인이 빈 스트림인지 미확정, 운영 반영/재수집 미실행. 다음은 기존 jungho-portfolio-sync 임시 활성 7456a5f5만 검증 후보로 교체, 활성 버전과 오류/경고 0 확인. 기존 복구 기준 21854245 및 KRX 1c3020c7 유지. V16/V17 연결과 UI 유지, DB/키/환경변수/예약/main 변경 금지. 이후 기존 V16 복구 버튼 한 번 실행 및 실제 결과 확인, 실패 시 새 분기 진단 로그 확인. 16:30 KST 기한 유지. 이번 변경 문서만.
+
+## 2026-12-03 13:15 KST 빈 POST 대응 복구 Worker 활성 화면 확인
+- 사용자 jungho-portfolio-sync 편집기 신규 활성 버전 03f71365, 737행, 오류·경고 0건, emptyKRRecoveryBody 호출 및 KR_MANUAL_RECOVERY_ACCEPT 분기 표시. #525 고정 후보 9d469e5ea05c323dfedf31aac36266da81a1d4db와 화면상 해당 부분 일치. 전체 소스 해시 및 실제 요청 성공은 미확인. 루트 GET origin 오류는 기존 보안 차단. 기존 복구 기준 21854245, KRX 1c3020c7, V16 임시 복구 UI 유지.
+- 다음: 기존 V16에서 새로고침 후 12/2 복구 버튼 1회 실행, 결과 10/6/6 및 V17 일봉 240/240·일치 6/6 검증. 405 재발 시 KR_MANUAL_RECOVERY_REJECT, 수락 시 KR_MANUAL_RECOVERY_ACCEPT/RESULT 확인. 오늘 16:30 KST 기한 유지. 이번 assistant 작업은 기록만; 운영 코드/DB/키/예약/main 변경 없음. 장전 자동 수집 성공은 별도 미검증.
