@@ -19,7 +19,7 @@ jobs:
           const key=(process.env.KRX_AUTH_KEY||'').trim();
           if(!key){console.log('SKIP: repository KRX_AUTH_KEY unavailable. Existing Worker configuration not changed.');process.exit(0)}
           const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-          // One exact completed session for the December 3 evening readiness check.
+          // One exact completed session: 18:00 slot follow-up diagnostic, December 3 only.
           // No ongoing schedule, storage, market values, or additional credentials.
           const today=parts.year+parts.month+parts.day;
           const date='20261203';
