@@ -31,9 +31,9 @@ const validDeviceConfig=c=>deviceOrigin()&&c?.url===SYNC_URL&&typeof c.token==='
 function deviceStore(mode,value){
  if(!deviceOrigin()||typeof indexedDB==='undefined')return Promise.resolve({ok:false});
  return new Promise(resolve=>{
-  let db,finished=false;
+  let db,tx,finished=false;
   const done=r=>{if(finished)return;finished=true;clearTimeout(timer);try{db?.close()}catch(_){}resolve(r);};
-  const timer=setTimeout(()=>done({ok:false}),2500);
+  const timer=setTimeout(()=>{try{tx?.abort()}catch(_){}done({ok:false});},2500);
   try{
    const req=indexedDB.open('isa-sync-device-v1',1);
    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('connection'))req.result.createObjectStore('connection');};
@@ -41,7 +41,7 @@ function deviceStore(mode,value){
    req.onsuccess=()=>{
     db=req.result;if(finished){db.close();return;}
     try{
-     const tx=db.transaction('connection',mode==='read'?'readonly':'readwrite'),store=tx.objectStore('connection');
+     tx=db.transaction('connection',mode==='read'?'readonly':'readwrite');const store=tx.objectStore('connection');
      let result;const get=store.get('current');
      get.onsuccess=()=>{
       result=get.result;
@@ -75,9 +75,9 @@ async function restoreDeviceConnection(store=deviceStore){
  return {state:'restored'};
 }
 async function rememberDeviceConnection(config){
- if(!validDeviceConfig(config))return {ok:false};
- const result=await deviceStore('remember',config);
- try{if(navigator.storage?.persist)await navigator.storage.persist();}catch(_){}
+ if(!deviceOrigin())return {ok:false};
+ const result=await deviceStore(validDeviceConfig(config)?'remember':'disconnect',config);
+ try{if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>{});}catch(_){}
  return result;
 }
 let busy=false,conflict=false,lastSeen=null,lastEdit=0,checkingAt=0;
@@ -187,7 +187,7 @@ function apply(data,original,initial){
 function sameConnection(config){const c=read(CONFIG);return c?.url===config.url&&c?.token===config.token;}
 async function sync(choice=null){
  const config=read(CONFIG);
- if(!config||busy||document.visibilityState==='hidden'||editing())return;
+ if(read(DEVICE_KEY)===1||!config||busy||document.visibilityState==='hidden'||editing())return;
  if(conflict&&!choice){if(readOnlyConflict())void refreshValuation();return;}
  if(!endpoint(config.url)||typeof config.token!=='string'||config.token.length<32)return status('연결 설정을 확인하세요.');
  busy=true;checkingAt=Date.now();
@@ -268,7 +268,7 @@ function mount(){
   try{const prev=read(CONFIG);if(prev&&(prev.url!==url||prev.token!==token))localStorage.removeItem(BASE);save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);busy=true;try{await rememberDeviceConnection({url,token});}finally{busy=false;}sync();}
   catch(_){status('기기 저장 실패 · 기존 기록 유지');}
  };
- $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{localStorage.setItem(DEVICE_KEY,'1');await deviceStore('disconnect');}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
+ $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{localStorage.setItem(DEVICE_KEY,'1');const erased=await deviceStore('disconnect');if(deviceOrigin()&&typeof indexedDB!=='undefined'&&!erased.ok){status('별도 연결 저장소 해제 실패 · 다시 시도하세요. 자동 동기화 중단');return;}}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
  $('portfolio-sync-local').onclick=()=>sync('local');
  $('portfolio-sync-cloud').onclick=()=>sync('cloud');
  try{const y=sessionStorage.getItem('isa-portfolio-sync-scroll-v1');if(y!==null){sessionStorage.removeItem('isa-portfolio-sync-scroll-v1');window.addEventListener('load',()=>window.scrollTo(0,Number(y)||0),{once:true});}}catch(_){}
@@ -281,12 +281,12 @@ function mount(){
  },2000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
  window.addEventListener('online',()=>sync());
- if(c)sync();
- else if(deviceOrigin()){
+ if(c&&!deviceOrigin())sync();
+ if(deviceOrigin()){
   busy=true;
-  restoreDeviceConnection().then(r=>{if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
+  restoreDeviceConnection().then(r=>{if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
  }
- if(c&&deviceOrigin())restoreDeviceConnection().catch(()=>{});
+ 
 }
 mount();
 })();
