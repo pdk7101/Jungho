@@ -550,3 +550,34 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.ok(us.every(([id,ticker,a,b])=>updated[id].usd===b&&updated[id].date==='2026-12-02'));
  console.log('PASS recorded Dec 1/2 close transition: preserve prior, partial update, complete replacement, no date relabel, prior card removed; surrounding OHLCV/FX synthetic');
 }
+
+
+// End-to-end consolidated evaluation on the same day a confirmed KR close
+// replaces the previous reference. All quantities/payments are synthetic.
+{
+ const {unifiedPayouts}=await import('../payout-unified-v17.mjs');
+ const stamp=Date.parse('2026-12-03T11:30:00Z');
+ const earlier=Date.parse('2026-12-03T07:29:00Z');
+ const prior={version:1,kr:{reit:{amount:4000,date:'2026-12-02',source:'KRX 공식 확정 종가'}}};
+ const current={version:1,kr:{reit:{amount:5000,date:'2026-12-03',source:'KRX 공식 확정 종가'}}};
+ const fx={rate:1400,date:'20261203'},expectedDate=closeContext(new Date(stamp)).expected;
+ const daily={expectedDate,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expectedDate,close:10},QQQM:{symbol:'QQQM',currency:'USD',date:expectedDate,close:20}}};
+ const calc=(common,time=stamp)=>unifiedReference(model,{...opts,inputs:{now:time,kr:commonKR(common,time),daily,fx}});
+ const before=calc(prior),after=calc(current);
+ assert.equal(before.all.cost,42000);
+ assert.equal(before.all.value,64000);
+ assert.equal(after.all.cost,before.all.cost);
+ assert.equal(after.all.value,66000);
+ assert.equal(after.all.profit,24000);
+ assert.equal(after.all.returnPct,24000/42000*100);
+ assert.equal(after.accounts['kiwoom-isa'].value,10000);
+ assert.equal(after.accounts['toss-us'].value,before.accounts['toss-us'].value);
+ assert.equal(calc(current,earlier).accounts['kiwoom-isa'].value,null);
+ const payment=unifiedPayouts(model,{legacy:{kiwoom:200,domestic:0,us:300,all:500,complete:true,scope:{'toss-us':'legacy-symbols'}},records,registryConfirmed:true,positionConfirmed:true});
+ assert.equal(payment.complete,true);
+ assert.equal(payment.recorded,600);
+ assert.equal(before.all.profit+payment.recorded,22600);
+ assert.equal(after.all.profit+payment.recorded,24600);
+ assert.equal(after.all.newNetDistributionsKRW,before.all.newNetDistributionsKRW);
+ console.log('PASS same-day confirmed KR valuation replacement, consolidated return and unchanged net payout (synthetic holdings)');
+}
