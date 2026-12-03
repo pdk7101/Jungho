@@ -478,3 +478,7 @@
 - Actions #509 (47019872320), SHA 4e298d7913d72a1dacc0de3cc5003fb0a9c01125, verify job 및 전체 step completed/success. 기존 V16/V17, 국내 안전성, 신규 일회 복구 모의 DB/인증/preflight/충돌 보존/완료 중복 방지, 브라우저 및 artifact 검사 통과. #508의 모의 DB 어댑터 오류 해결. 실제 D1 쓰기/네트워크 미검증.
 - 사용자 jungho-portfolio-sync 개요 화면 최신 배포 21854245, 기존 12/2 21:23 활성 확인 기록과 일치, 트리거 2개, 최근 24시간 오류 0 표시. GitHub 운영 기준 private-portfolio-sync-worker.js blob bf1e9279338e541c1c91293d64cb8e215e904b0b(624행)가 어제 배포 후보와 동일. 실제 운영 전체 바이트/환경 해시 직접 확인 불가. 복구용 별도 후보 private-portfolio-sync-recovery-candidate-v17.js blob ee94ec3d4956edb135abb46fb434c678f5078068(714행), 복구 추가분 제거 시 기본 Worker 바이트 일치 검사 성공.
 - 다음 사용자 조작: sync Worker만 후보 코드로 교체, 오류 0과 신규 활성 버전 확인. KRX 활성 1c3020c7 유지. 복구 기준 sync 21854245 유지. 이후 기존 운영 인증으로 날짜 제한 복구 요청, 실제 캐시 검증 후 임시 경로 제거/기존 코드 복귀. 12/3 16:30 KST 이후 자동 차단. 기존 투자기록/비밀키/환경변수/예약/DB 전체복원/main 변경 금지. 현재 assistant 작업은 기록만, 운영 배포 및 최신 종가 복구 미실행.
+
+## 2026-12-03 12:11 KST 일회 복구용 sync Worker 활성 화면 확인
+- 사용자 편집기 화면 jungho-portfolio-sync 7456a5f5 활성 최신, 버전 저장됨, 714행, 오류/경고 0, 복구 POST 경로 및 인증 검사 표시. #509 검증 후보와 표시 범위 일치, 전체 배포 해시 직접 확인 불가. 기존 21854245 복구 기준 유지, KRX 1c3020c7 유지. 루트 GET origin 차단은 정상 보안 동작.
+- 다음은 기존 운영 페이지 origin https://pdk7101.github.io 에서 저장된 기존 운영 연결로 정확히 고정된 동일 sync Worker /maintenance/kr-close-recovery 에 POST 1회. 인증값은 화면/로그/채팅에 출력하지 않음. 연결 미설정/불일치 시 중단, preview 토큰 사용 금지. 응답 상태와 복구 카운트만 확인. 실제 복구 성공, 240/240, 다음 장전 자동화 미확인. 성공 후 임시 경로 제거 위해 21854245 코드 복귀 검토. 이번 assistant 작업은 기록만; 실제 POST/DB/환경변수/예약/main 변경 없음.
