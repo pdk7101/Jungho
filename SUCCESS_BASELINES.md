@@ -280,3 +280,7 @@
 ## 2026-12-03 10:32 KST 오전 KRX upstream 실패 실측 및 제한 재시도 개발
 - 사용자 my-private-krx Observability KRX_UPSTREAM_FAILURE 검색: 08:30:49.578 ETF, 08:30:59.578 KOSPI, 08:31:09.578 KOSDAQ. 10초 간격 및 기존 dynamicCloses AbortSignal.timeout(10000)과 일치, timeout 유력. 화면 메시지 뒷부분 잘려 정확 오류 유형은 상세 클릭 전 미확정. 08:31 sync 정확일 0/10과 시간 일치, 실제 10:21 원본 10/10 성공 보존.
 - 개발 후보: 기존 dynamic 경로에서 첫 후보일의 timeout/AbortError만 시장별 1회, 15초 제한으로 같은 날짜 재요청. 정상/빈 응답/HTTP 인증·호출제한/형식 오류의 기존 처리 유지. 재시도 시 로그 시장·일자·요청/추출 수만, 가격·키 미기록. 최대 시장별 1회 추가 요청, 최악 추가 대기 45초(3시장, 요청 타임아웃 기준), 기존 인증·날짜·OHLCV/저장 조건 유지. 합성 검사 추가, 실제 CI/Cloudflare 성능 및 제공 시점 미확인. 실제 운영 Worker, DB, 일정, 비밀키, main 변경 없음. 실제 재수집 성공/개장전 보장 아님. 다음 상세 오류 확인 및 검증 후 my-private-krx만 별도 승인 배포 검토.
+
+## 2026-12-03 10:35 KST 실제 ETF timeout 확정 및 제한 재시도 CI 성공
+- 사용자 my-private-krx 실제 상세 로그 08:30:49.578 KST: KRX_UPSTREAM_FAILURE KRX-ETF 20261202 timeout, POST /api/krx-dynamic-close. 당시 운영 scriptVersion f25cdfa2-224d-4341-b8ba-40acf860c6b3 확인. 다른 두 시장은 10초 간격 실패 로그 확인, 상세 오류 유형은 개별 미확인. 직접 실패 원인은 ETF 요청 timeout 확정, 근본 네트워크/공급원 지연 원인은 미확정. 계정/요청 식별자 및 비밀값 미기록.
+- [Actions #504](https://github.com/pdk7101/Jungho/actions/runs/47012630266), SHA 47c012a46057eae4d3bb176477f64282d784cc74: completed/success. 첫 후보일 timeout/AbortError 시에만 동일 일자 15초 제한 1회 재시도, 기존 10초 첫 요청 및 인증/날짜/보존/제한 조건 유지. 합성 테스트이며 실제 운영 성공 아님. 배포 후보는 고정 SHA의 private-krx-etf-worker.js만 사용, 별도 사용자 승인 및 현재 활성 버전 확인 후 적용, 복구 기준은 현재 운영 버전 보존. 기존 sync Worker/D1/키/예약/main 변경 없음. 배포 후 현재 데이터 재수집 및 다음 거래일 개장 전 자동 확보를 별개로 실측. 오전 8:30 공급 가능 여부, 지연이 25초 이상인 상황, 장전 완료 보장은 미확인. 동일 로그/과거 자료 재요청 금지.
