@@ -13,7 +13,7 @@ export function mountAuto(doc,win){
   $('v17-auto-kr').textContent='국내 · '+v.kr;
   $('v17-auto-us').textContent='미국 · '+v.us;
   $('v17-auto-repair').hidden=!v.repair;
-  const title=$('v17-status-fold')?.querySelector(':scope > summary');
+  const title=$('v17-status-fold')?.querySelector?.(':scope > summary');
   if(title)title.textContent=v.repair?'자동 조회·연결 상태 · 확인 필요':'자동 조회·연결 상태';
  };
  $('v17-auto-repair').addEventListener('click',()=>{
