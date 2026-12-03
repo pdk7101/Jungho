@@ -72,6 +72,24 @@ const checks={
  if(window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX account payout mismatch');
  receipt('us:spacex','2026-01-04',99);
  if(!result.textContent.includes('중복')||window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX duplicate payout');
+
+ // Invalid inputs and an unsaved detailed form must never mutate either ledger
+ // or the existing holding basis through the unified mobile entry.
+ const ledgerKeys=['isa-kr-distribution-ledger-v1','isa-us-distributions-krw-v1','isa-private-positions-v1','isa-us-holdings-v1'];
+ const snapshot=()=>JSON.stringify(ledgerKeys.map(k=>localStorage.getItem(k)));
+ const unchanged=snapshot();
+ receipt('us:cony','2026-01-05',-1);
+ if(snapshot()!==unchanged)throw Error('negative receipt mutated records');
+ receipt('kiwoom:reit','2099-01-01',100);
+ if(snapshot()!==unchanged)throw Error('future receipt mutated records');
+ $('kr-div-net').value='333';
+ receipt('kiwoom:reit','2026-01-05',100);
+ if(snapshot()!==unchanged||$('kr-div-net').value!=='333'||!result.textContent.includes('저장하지 않은'))throw Error('unsaved detail entry not protected');
+ $('kr-div-net').value='';
+ $('v17-receipt-reinvest').value='101';
+ receipt('kiwoom:reit','2026-01-05',100);
+ if(snapshot()!==unchanged)throw Error('invalid reinvestment mutated records');
+ $('v17-receipt-reinvest').value='';
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
  settings.open=false;
  if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');
