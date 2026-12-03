@@ -427,3 +427,67 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.match(plan.textContent,/수량·예산은 직접 결정/);
  console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
 }
+
+
+// Synthetic acceptance rehearsal for the next actual pre-open slot.
+// Never store, publish, or label these fixtures as real December 3 market data.
+{
+ const morning=new Date('2026-12-04T08:35:00+09:00');
+ const phase=krHistorySessions(morning,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(phase.confirmed,true);
+ assert.equal(phase.expected,'20261203');
+ assert.equal(phase.nextSession,'20261204');
+ assert.equal(phase.sessions.length,40);
+ const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+ const history={},quotes={},basis={},oldHistory={},oldQuotes={};
+ for(const symbol of symbols){
+  const close=symbol==='0131V0'?10000:9000;
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:close,high:10200,low:8500,close,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close};
+  basis[symbol]={qty:1,avgKRW:9500};
+  oldHistory[symbol]=history[symbol].slice(0,-1);
+  oldQuotes[symbol]={...quotes[symbol],date:phase.sessions.at(-2)};
+ }
+ const config={capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''};
+ const run=(h,q,extra={})=>dashboardKRPlan({now:morning,history:h,quotes:q,basis,settings:config,settingsConfirmed:true,signalOnly:true,...extra}).plan;
+ const status=(h,q)=>krHistoryStatus({schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:h},{now:morning,quotes:q});
+ const before=run(oldHistory,oldQuotes);
+ assert.ok(Object.values(before.rows).every(r=>r.type==='wait'));
+ assert.match(status(oldHistory,oldQuotes),/필수 일봉 234\/240개 · 최신 종가 0\/6종목 · 종가·일봉 일치 0\/6종목/);
+ const partial={...oldHistory,'469070':history['469070']},partialQuotes={...oldQuotes,'469070':quotes['469070']};
+ const partialPlan=run(partial,partialQuotes);
+ assert.equal(partialPlan.rows.space.type,'wait');
+ assert.equal(partialPlan.rows.reit.type,'wait');
+ assert.match(status(partial,partialQuotes),/필수 일봉 235\/240개 · 최신 종가 1\/6종목 · 종가·일봉 일치 1\/6종목/);
+ const full=run(history,quotes);
+ assert.match(status(history,quotes),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ assert.equal(full.rows.robot.type,'buy');
+ assert.equal(full.rows.space.type,'stop');
+ assert.equal(full.rows.reit.type,'buy');
+ assert.equal(full.rows.sofr.type,'wait');
+ assert.ok(Object.values(full.rows).every(r=>['buy','stop','wait'].includes(r.type)&&!Object.hasOwn(r,'qty')));
+ assert.equal(full.estimated,undefined);
+ const wrong={...quotes,'469070':{...quotes['469070'],close:9005}};
+ assert.equal(run(history,wrong).rows.robot.type,'wait');
+ assert.equal(run(history,wrong).rows.reit.type,'wait');
+ assert.match(status(history,wrong),/종가·일봉 일치 5\/6종목/);
+ assert.ok(Object.values(run(history,quotes,{settingsConfirmed:false}).rows).every(r=>r.type==='wait'));
+ assert.ok(Object.values(run(history,quotes,{now:new Date('2026-12-04T09:05:00+09:00')}).rows).every(r=>r.type==='wait'));
+ // US latest completed date must roll over to Dec 3, with 40 continuous
+ // synthetic bars per symbol and matching metrics. Older bars remain reference.
+ assert.equal(closeContext(morning).expected,'20261203');
+ const dates=[];
+ for(let d=new Date('2026-12-03T00:00:00Z');dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const date=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(date))dates.unshift(date);
+ }
+ const bars=dates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100+i}));
+ const tickers=['SCHD','AGNC','SPYM','CONY','SPCX'];
+ for(const symbol of tickers){
+  const q={symbol,date:'20261203',currency:'USD',close:139,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:90,high20:150,ma5:137,ma20:129.5,trend:{ma5:137,ma20:129.5,maRising:true,deadCross:false,volume:139,previousVolumeAverage:128.5}};
+  assert.equal(auditSavedUS(q,symbol,morning).ok,true,symbol);
+  assert.equal(auditSavedUS({...q,bars:bars.slice(0,-1)},symbol,morning).ok,false,symbol);
+ }
+ assert.equal(savedUSScenario({symbol:'CONY',now:morning}).type,'stop');
+ assert.equal(savedUSScenario({symbol:'SPCX',now:morning}).type,'wait');
+ console.log('PASS synthetic Dec 4 pre-open rehearsal: KR 234->235->240, quote mismatch, direction-only, intraday guard, US five-symbol exact-date 200-bar audit; no real market data');
+}
