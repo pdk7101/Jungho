@@ -408,6 +408,18 @@ details[open]>summary{margin-bottom:12px}
 #v17-payout-inputs>details{margin:8px 0;min-width:0;box-shadow:none}
 #v17-payout-inputs #us-distribution-details{border-top:0;padding:0}
 @media(max-width:350px){.v17-management-actions{grid-template-columns:1fr 1fr}.v17-management-actions>a{grid-column:1/-1}}
+
+/* Daily card presentation only. Expanded view restores every original line. */
+main.v17-compact-cards #funds .fund-ma20-detail:last-child,
+main.v17-compact-cards #funds .fund-ma20-detail:nth-last-child(2),
+main.v17-compact-cards #us-cards .us-ma-foot:last-child:not(:nth-child(2)),
+main.v17-compact-cards #us-cards .us-list-subtitle{display:none}
+main.v17-compact-cards #funds .fund-ma20,
+main.v17-compact-cards #us-panel .us-card-ma20{padding:8px;margin-top:6px}
+main.v17-compact-cards #us-panel .us-card-holding{margin-top:7px;padding-top:6px}
+main.v17-compact-cards #us-panel .us-card-signal{margin-top:6px;padding:6px 8px}
+main.v17-compact-cards #us-panel .us-ma-comparison{margin-top:4px}
+#v17-card-density{display:block;margin:6px 0 0 auto;min-height:36px;font-size:.77rem}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
 <header><div><small>내 투자 · 무료 대시보드 · 11/27 v17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>

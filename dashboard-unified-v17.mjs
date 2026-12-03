@@ -235,6 +235,20 @@ export function mountManagementLayout(doc,win){
  const statusFold=fold('v17-status-fold','자동 조회·연결 상태',auto,account);
  const unified=$('v17-unified-panel');if(unified)unified.open=false;
  fold('v17-reference-fold','추가 종목·상세 평가',extension,statusFold);
+ // One reversible display switch; no persisted settings or data changes.
+ const main=account.closest('main');
+ if(main){
+  main.classList.add('v17-compact-cards');
+  const toggle=doc.createElement('button');toggle.type='button';toggle.className='outline';toggle.id='v17-card-density';
+  toggle.textContent='카드 상세 설명 보기';toggle.setAttribute('aria-pressed','false');
+  toggle.addEventListener('click',()=>{
+   const compact=main.classList.toggle('v17-compact-cards');
+   toggle.textContent=compact?'카드 상세 설명 보기':'카드 상세 설명 접기';
+   toggle.setAttribute('aria-pressed',String(!compact));
+  });
+  const funds=$('funds');if(funds)funds.before(toggle);
+ }
+
 }
 
 export function mountUnified(doc,win){

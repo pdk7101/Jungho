@@ -25,6 +25,12 @@ const checks={
  statusFold.open=true;refFold.open=true;
  if(!$('v17-auto-repair')||!$('v17-unified-refresh'))throw Error('diagnostic controls removed');
  statusFold.open=false;refFold.open=false;
+ const density=$('v17-card-density'),main=$('account-summary').closest('main');
+ if(!density||!main.classList.contains('v17-compact-cards'))throw Error('compact card view missing');
+ density.click();if(main.classList.contains('v17-compact-cards')||density.getAttribute('aria-pressed')!=='true')throw Error('expand card details failed');
+ density.click();if(!main.classList.contains('v17-compact-cards')||density.getAttribute('aria-pressed')!=='false')throw Error('collapse card details failed');
+ checkDirections();
+
  if(!hub||!group||!hub.contains(settings)||!(hub.compareDocumentPosition($('account-summary'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('management hub not above account totals');
  for(const id of ['positions','toss-domestic-positions','us-krw-editor','toss-other-us-positions','kr-dividend-panel','us-distribution-details','account-dividend-edit','portfolio-sync-panel','account-edit']){
   if(document.querySelectorAll('#'+id).length!==1||!hub.contains($(id)))throw Error('editor not uniquely retained: '+id);
