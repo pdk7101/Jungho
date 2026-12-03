@@ -291,3 +291,8 @@
 
 ## 2026-12-03 11:11 KST 실제 활성 KRX 재시도 코드 확인
 - 사용자 my-private-krx 편집기 1c3020c7 (활성) 최신, KRX_CANDIDATE_RETRY 검색 2건, 실제 재시도 상태 변수 및 timeout catch/재요청 코드 표시, 오류·경고 0. #504 검증 후보의 화면상 재시도 코드 포함 확인. 전체 파일 해시 및 실제 KRX 재요청 실행/저장 성공 미확인. 기존 Origin 차단 정상 유지. 동일 화면 재요청 금지.
+
+## 2026-12-03 11:36 KST 임시 복구 후보 검사 성공 및 운영 복구 기준 확인
+- Actions #509 (47019872320), SHA 4e298d7913d72a1dacc0de3cc5003fb0a9c01125, verify job 및 전체 step completed/success. 기존 V16/V17, 국내 안전성, 신규 일회 복구 모의 DB/인증/preflight/충돌 보존/완료 중복 방지, 브라우저 및 artifact 검사 통과. #508의 모의 DB 어댑터 오류 해결. 실제 D1 쓰기/네트워크 미검증.
+- 사용자 jungho-portfolio-sync 개요 화면 최신 배포 21854245, 기존 12/2 21:23 활성 확인 기록과 일치, 트리거 2개, 최근 24시간 오류 0 표시. GitHub 운영 기준 private-portfolio-sync-worker.js blob bf1e9279338e541c1c91293d64cb8e215e904b0b(624행)가 어제 배포 후보와 동일. 실제 운영 전체 바이트/환경 해시 직접 확인 불가. 복구용 별도 후보 private-portfolio-sync-recovery-candidate-v17.js blob ee94ec3d4956edb135abb46fb434c678f5078068(714행), 복구 추가분 제거 시 기본 Worker 바이트 일치 검사 성공.
+- 다음 사용자 조작: sync Worker만 후보 코드로 교체, 오류 0과 신규 활성 버전 확인. KRX 활성 1c3020c7 유지. 복구 기준 sync 21854245 유지. 이후 기존 운영 인증으로 날짜 제한 복구 요청, 실제 캐시 검증 후 임시 경로 제거/기존 코드 복귀. 12/3 16:30 KST 이후 자동 차단. 기존 투자기록/비밀키/환경변수/예약/DB 전체복원/main 변경 금지. 현재 assistant 작업은 기록만, 운영 배포 및 최신 종가 복구 미실행.
