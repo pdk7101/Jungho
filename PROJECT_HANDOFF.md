@@ -531,3 +531,6 @@
 
 ## 2026-12-03 12:55 KST 실제 복구 UI 게시 성공 및 405 응답
 - #726 build/publish success, 사용자 V16 자동 동기화 완료 및 공통 평가 국내10/10 미국5/5, 신규 복구 버튼 실제 실행 후 HTTP405 unconfirmed. 복구 성공 아님. 현재 임시 Worker 코드의 인증 후 method/query/body 검사에서 body!==null 조건이 빈 POST 스트림도 거부할 수 있음. 실제 요청 형태/상세 로그 미확인으로 원인 가설. 임시 후보만 수정: POST/쿼리 없음/기존 운영 인증 유지, Content-Length 비영 및 실제 nonempty 스트림 거부, 최대 4회 read 및 2초 제한, 빈 스트림 허용. 입력 값 저장/로그 금지. 분기 진단 로그만 추가. Node 합성에서 빈 stream/빈 문자열/실제 내용/위조 길이/미인증 검사 추가. 기본 Worker 바이트 동일 유지. 새 CI 및 운영 배포 미확인. main/UI/DB/키/예약 변경 없음. 이전 버튼 재실행 금지, 실제 적용 및 결과 확인 후 재시도 검토.
+
+## 2026-12-03 12:59 KST 복구 POST 빈 스트림 대응 검사 완료
+- #525 (47031467478) verify job completed/success, 모든 개별 step 성공 확인. 고정 후보 SHA 9d469e5ea05c323dfedf31aac36266da81a1d4db, private-portfolio-sync-recovery-candidate-v17.js blob 4a61e49d0796f50d8531cd9dda3c78d79492ec4c, 737행. 빈 POST 스트림 및 실제 내용 거부, 인증/날짜 제한, 기존 회귀 검사, 브라우저 smoke 통과. 실제 405 원인이 빈 스트림인지 미확정, 운영 반영/재수집 미실행. 다음은 기존 jungho-portfolio-sync 임시 활성 7456a5f5만 검증 후보로 교체, 활성 버전과 오류/경고 0 확인. 기존 복구 기준 21854245 및 KRX 1c3020c7 유지. V16/V17 연결과 UI 유지, DB/키/환경변수/예약/main 변경 금지. 이후 기존 V16 복구 버튼 한 번 실행 및 실제 결과 확인, 실패 시 새 분기 진단 로그 확인. 16:30 KST 기한 유지. 이번 변경 문서만.
