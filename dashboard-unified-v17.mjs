@@ -222,6 +222,19 @@ export function mountManagementLayout(doc,win){
  // Secondary settings stay available, but do not interrupt daily input.
  const sub=settings.querySelector(':scope > p.sub');if(sub)sub.hidden=true;
  settings.open=false;holdings.open=false;group.open=false;kr.open=false;if(us)us.open=false;
+ // Compact daily view: preserve actual nodes, event handlers and error recovery.
+ // Diagnostics and secondary reference calculations remain accessible on demand.
+ if(win.location?.origin!=='https://jungho-v17-preview.pages.dev')note.hidden=true;
+ const fold=(id,label,node,after)=>{
+  if(!node)return after;
+  const d=doc.createElement('details');d.className='panel';d.id=id;
+  const s=doc.createElement('summary');s.textContent=label;d.append(s);
+  after.after(d);d.append(node);d.open=false;return d;
+ };
+ const auto=$('v17-auto-status');
+ const statusFold=fold('v17-status-fold','자동 조회·연결 상태',auto,account);
+ const unified=$('v17-unified-panel');if(unified)unified.open=false;
+ fold('v17-reference-fold','추가 종목·상세 평가',extension,statusFold);
 }
 
 export function mountUnified(doc,win){

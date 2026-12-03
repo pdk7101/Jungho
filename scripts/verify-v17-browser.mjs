@@ -20,6 +20,11 @@ const checks={
  window.ISA_KR_APP.renderCards();
  checkDirections();
  const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
+ const statusFold=$('v17-status-fold'),refFold=$('v17-reference-fold');
+ if(!statusFold||!refFold||statusFold.open||refFold.open||!statusFold.contains($('v17-auto-status'))||!refFold.contains($('v17-extension'))||$('v17-unified-panel').open)throw Error('compact daily layout missing or diagnostics expanded');
+ statusFold.open=true;refFold.open=true;
+ if(!$('v17-auto-repair')||!$('v17-unified-refresh'))throw Error('diagnostic controls removed');
+ statusFold.open=false;refFold.open=false;
  if(!hub||!group||!hub.contains(settings)||!(hub.compareDocumentPosition($('account-summary'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('management hub not above account totals');
  for(const id of ['positions','toss-domestic-positions','us-krw-editor','toss-other-us-positions','kr-dividend-panel','us-distribution-details','account-dividend-edit','portfolio-sync-panel','account-edit']){
   if(document.querySelectorAll('#'+id).length!==1||!hub.contains($(id)))throw Error('editor not uniquely retained: '+id);
