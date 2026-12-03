@@ -1,5 +1,5 @@
 // Isolated v17 new-position valuation. No legacy storage, broker orders or network.
-import {closeContext} from './scripts/us-close-calendar.mjs';
+import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const nonnegative=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 const day=s=>typeof s==='string'&&/^\d{8}$/.test(s)&&(()=>{const d=new Date(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10).replaceAll('-','')===s})();
@@ -21,7 +21,7 @@ export function validFx(fx,now=Date.now()){
  const epoch=s=>Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z');
  return epoch(date)-epoch(fx.date)<=3*86400000;
 }
-export function chooseValuationQuote(i,{live,daily,kr,fx,now=Date.now()}={}){
+export function chooseValuationQuote(i,{live,daily,kr,fx,common,now=Date.now()}={}){
  if(i.market==='KR'){
   const q=kr?.byId?.[i.id],today=dateKey(now,'Asia/Seoul');
   // Match the dashboard's confirmed-close gate: same-day official closes
@@ -42,6 +42,14 @@ export function chooseValuationQuote(i,{live,daily,kr,fx,now=Date.now()}={}){
  const d=daily?.bySymbol?.[i.symbol],expected=closeContext(new Date(now)).expected;
  if(d?.symbol===i.symbol&&d.currency==='USD'&&positive(d.close)&&day(d.date)&&expected&&d.date===expected&&daily.expectedDate===expected)
   return {amountKRW:d.close*fx.rate,usd:d.close,fxRate:fx.rate,source:d.valuationSource??d.source??null,date:d.date,kind:'us-daily-reference-fx',fxDate:fx.date,reference:true};
+ // The existing official common cache is valuation-only. Preserve its real
+ // trade date and never synthesize a daily analysis bar from this price.
+ const ids={SCHD:'schd',AGNC:'agnc',SPYM:'spym',CONY:'cony',SPCX:'spacex'};
+ const cached=common?.version===1&&Object.hasOwn(ids,i.symbol)?common.us?.[ids[i.symbol]]:null;
+ const date=typeof cached?.date==='string'?cached.date.replaceAll('-',''):null;
+ const stamp=Date.parse(cached?.date||'');
+ if(expected&&day(date)&&tradingDate(date)&&date<=expected&&Number.isFinite(stamp)&&stamp<=now&&now-stamp<=10*86400000&&positive(cached.usd)&&cached.source==='미국 확정 일봉 × 공통 참고환율'&&(i.symbol!=='SPCX'||date>='20260612'))
+  return {amountKRW:cached.usd*fx.rate,usd:cached.usd,fxRate:fx.rate,source:cached.source,date,kind:'us-cached-close-reference-fx',fxDate:fx.date,reference:true,stale:date!==expected};
  return null;
 }
 export function valueNewPosition(model,records,id,inputs){
