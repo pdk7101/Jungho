@@ -581,3 +581,29 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(after.all.newNetDistributionsKRW,before.all.newNetDistributionsKRW);
  console.log('PASS same-day confirmed KR valuation replacement, consolidated return and unchanged net payout (synthetic holdings)');
 }
+
+
+// US cached reference is used only for evaluation, never as a fresh analysis bar.
+{
+ const stamp=Date.parse('2026-12-04T00:00:00Z');
+ const expectedDate=closeContext(new Date(stamp)).expected;
+ assert.equal(expectedDate,'20261203');
+ const fx={rate:1400,date:'20261204'};
+ const kr=commonKR({version:1,kr:{reit:{amount:5000,date:'2026-12-03',source:'KRX 공식 확정 종가'}}},stamp);
+ const common={version:1,us:{schd:{usd:10,date:'2026-12-02',source:'미국 확정 일봉 × 공통 참고환율'}}};
+ const qqqm={symbol:'QQQM',currency:'USD',date:expectedDate,close:20};
+ const calc=(q,cache=common)=>unifiedReference(model,{...opts,inputs:{now:stamp,kr,fx,common:cache,daily:{expectedDate,bySymbol:{QQQM:qqqm,...q}}}});
+ const before=calc({}),after=calc({SCHD:{symbol:'SCHD',currency:'USD',date:expectedDate,close:11}});
+ const row=result=>result.rows.find(x=>x.id==='toss-us|US:US:SCHD');
+ assert.equal(row(before).quote.date,'20261202');
+ assert.equal(row(before).quote.stale,true);
+ assert.equal(row(before).value,28000);
+ assert.equal(row(after).quote.date,expectedDate);
+ assert.equal(row(after).value,30800);
+ assert.equal(after.all.value-before.all.value,2800);
+ assert.equal(after.all.cost,before.all.cost);
+ assert.equal(after.all.newNetDistributionsKRW,before.all.newNetDistributionsKRW);
+ assert.equal(calc({}, {version:1,us:{schd:{...common.us.schd,date:'2026-12-04'}}}).all.value,null);
+ assert.equal(calc({}, {version:1,us:{schd:{...common.us.schd,source:'unverified'}}}).all.value,null);
+ console.log('PASS US previous confirmed valuation reference and fresh close replacement, unchanged cost and payouts');
+}
