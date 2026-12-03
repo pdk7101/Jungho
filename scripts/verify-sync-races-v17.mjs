@@ -41,16 +41,18 @@ console.log('PASS: first cloud restore without overwrite, delayed credential cha
  for(const mode of ['restore','disconnect','missing','foreign','race','migration']){
   const x=device(mode==='foreign'?'https://other.invalid':origin),before=x.snapshot();
   if(mode!=='migration')x.storage.removeItem(CONFIG);
+  x.base(7,remote);
   if(mode==='disconnect')x.storage.setItem('isa-portfolio-sync-disconnected-v1','1');
   const calls=[];
   const r=await x.restoreDeviceConnection(async(op,value)=>{calls.push(op);if(mode==='race')x.storage.setItem(CONFIG,JSON.stringify({url,token:token+'new'}));return {ok:true,value:['missing','migration'].includes(mode)?undefined:cfg};});
   assert.equal(r.state,{restore:'restored',disconnect:'disconnected',missing:'missing',foreign:'unsupported',race:'changed',migration:'existing'}[mode]);
   assert.deepEqual(x.snapshot(),before);
   assert.equal(x.calls.length,0);
-  if(mode==='restore')assert.deepEqual(JSON.parse(x.storage.getItem(CONFIG)),cfg);
+  if(mode==='restore'){assert.deepEqual(JSON.parse(x.storage.getItem(CONFIG)),cfg);assert.equal(x.storage.getItem(BASE),null);}
   if(mode==='race')assert.equal(JSON.parse(x.storage.getItem(CONFIG)).token,token+'new');
   if(mode==='migration')assert.deepEqual(calls,['read','migrate']);
  }
+ const safe=device(origin);safe.base(7,remote);safe.storage.removeItem(CONFIG);await safe.restoreDeviceConnection(async()=>({ok:true,value:cfg}));safe.setResponder(async()=>({revision:7,data:remote}));await safe.sync();assert.deepEqual(safe.calls,['GET']);assert.equal(safe.snapshot()[key],null);assert.equal(safe.el('portfolio-sync-choices').hidden,false);
  const x=device('https://jungho-v17-preview.pages.dev');x.storage.removeItem(CONFIG);
  assert.equal((await x.restoreDeviceConnection(async()=>({ok:true,value:{disconnected:true}}))).state,'disconnected');
  assert.equal(x.storage.getItem(CONFIG),null);
