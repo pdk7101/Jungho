@@ -369,7 +369,8 @@ export function mountUnified(doc,win){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
    const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
-   const advice=planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   const cardRow=h.account==='kiwoom-isa'?cardSignals?.rows?.[isaIds[i.symbol]]:null;
+   const advice=cardRow?.prior?{label:directionLabel(cardRow.prior.type)+' (전일 기준)',reason:cardRow.prior.reason+' · 최신 확정 종가 대기'}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
@@ -648,8 +649,9 @@ const directionLabel=type=>type==='buy'?'매수':type==='stop'?'중지':'보류'
 // Separate today's independently verified direction from any prior-date replay.
 export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false}={}){
  const rows={};
- const dates=confirmed&&expected?[...new Set(Object.values(quotes||{}).map(q=>q?.date).filter(d=>/^\d{8}$/.test(d||'')&&d<expected))].sort().reverse():[];
- const past=dates[0];
+ const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
+ // Only the immediately preceding official session may serve as temporary advice.
+ const past=confirmed&&phase.confirmed&&phase.expected===expected?phase.sessions.at(-2):null;
  let historical=null;
  if(past){
   const at=new Date(past.slice(0,4)+'-'+past.slice(4,6)+'-'+past.slice(6,8)+'T18:00:00+09:00');
@@ -668,23 +670,24 @@ export function paintKRSignalCards(doc,snapshot){
  const rows=snapshot?.rows||{};
  if(title)title.textContent='국내 ETF 투자판단 · 매수/중지/보류';
  if(plan){
-  const values=Object.values(rows),count=t=>values.filter(r=>r.type===t).length;
-  plan.textContent='필요 확정 종가 '+(snapshot?.expected||'확인 대기')+' · 매수 '+count('buy')+' / 중지 '+count('stop')+' / 보류 '+(values.length?count('wait'):6)+' · 과거 종가 참고는 현재 신호와 별도 표시합니다. 수량·예산은 직접 결정.';
+  const values=Object.values(rows),count=t=>values.filter(r=>(r.prior?.type??r.type)===t).length,temporary=values.filter(r=>r.prior).length;
+  plan.textContent='필요 확정 종가 '+(snapshot?.expected||'확인 대기')+' · 매수 '+count('buy')+' / 중지 '+count('stop')+' / 보류 '+(values.length?count('wait'):6)+' · 직전 종가 임시 판단 '+temporary+'종목 · 수량·예산은 직접 결정.';
  }
  if(!cards)return;
  for(const card of cards.querySelectorAll('.fund[data-id]')){
   const r=rows[card.dataset.id]||{type:'wait',reason:'통합 판단 자료 확인 대기'},badge=card.querySelector('.status'),reason=card.querySelector('.eod-reason');
   if(badge){
-   badge.textContent=directionLabel(r.type);
+   const type=r.prior?.type??r.type;
+   badge.textContent=directionLabel(type)+(r.prior?' (전일 기준)':'');
    badge.classList.remove('state-buy','state-stop','state-wait');
-   badge.classList.add('state-'+r.type);
-   badge.dataset.reason=r.reason;badge.dataset.basis='현재 확정 일봉 판단 · 실제 주문 아님';
+   badge.classList.add('state-'+type);
+   badge.dataset.reason=r.prior?.reason??r.reason;badge.dataset.basis=r.prior?'직전 확정 일봉 임시 판단 · 실제 주문 아님':'현재 확정 일봉 판단 · 실제 주문 아님';
   }
-  if(reason)reason.textContent=r.reason;
+  if(reason)reason.textContent=r.prior?'최신 확정 종가 대기 · '+(snapshot?.expected||'미확인'):r.reason;
   let prior=card.querySelector('.v17-prior-signal');
   if(r.prior){
    if(!prior){prior=doc.createElement('small');prior.className='v17-prior-signal';card.append(prior);}
-   prior.textContent=r.prior.date+' 종가 참고 · '+directionLabel(r.prior.type)+' · '+r.prior.reason+' · 현재 신호 아님';
+   prior.textContent=r.prior.date+' 확정 종가 기준 임시 판단 · '+r.prior.reason+' · 최신 확정 자료 수신 시 교체';
   }else if(prior)prior.remove();
  }
 }
