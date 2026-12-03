@@ -223,11 +223,51 @@ async function sync(choice=null){
  finally{busy=false;}
 }
 function sameConnection(config){const c=read(CONFIG);return read(DEVICE_KEY)!==1&&c?.url===config.url&&c?.token===config.token;}
+// Temporary owner-only recovery UI, expires with the existing server route.
+const KR_RECOVERY_START=Date.parse('2026-12-02T15:00:00Z');
+const KR_RECOVERY_END=Date.parse('2026-12-03T07:30:00Z');
+const krRecoveryAvailable=now=>location.origin==='https://pdk7101.github.io'&&now>=KR_RECOVERY_START&&now<KR_RECOVERY_END;
+let krRecoveryBusy=false;
+async function requestKRRecovery(now=Date.now(),fetchImpl=fetch){
+ if(!krRecoveryAvailable(now))return {state:'closed'};
+ if(krRecoveryBusy||busy||conflict)return {state:'busy'};
+ const config=read(CONFIG),b=read(BASE);
+ if(!validDeviceConfig(config)||!sameConnection(config)||b?.url!==SYNC_URL||!Number.isSafeInteger(b.revision)||b.revision<1||!valid(b.data))return {state:'connection'};
+ krRecoveryBusy=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+ try{
+  const response=await fetchImpl('https://jungho-portfolio-sync.pdk7101.workers.dev/maintenance/kr-close-recovery',{method:'POST',headers:{Authorization:'Bearer '+config.token},cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+  const result=await response.json();
+  if(!sameConnection(config))return {state:'uncertain'};
+  if(response.status===200&&response.ok&&result?.ok===true&&result.date==='20261202'&&result.closes===10&&result.history===6&&result.matched===6)return {state:'complete',alreadyComplete:result.alreadyComplete===true};
+  const safeErrors=['recovery_window_closed','existing_collection_authorization_required','newer_cache_preserved','exact_close_or_ohlcv_incomplete','existing_close_conflict','existing_history_conflict','cache_verification_incomplete','recovery_unavailable'];
+  return {state:'failed',status:Number.isInteger(response.status)?response.status:0,error:safeErrors.includes(result?.error)?result.error:'unconfirmed'};
+ }catch(_){return {state:'uncertain'};}
+ finally{clearTimeout(timer);krRecoveryBusy=false;}
+}
+function mountKRRecovery(panel){
+ if(!krRecoveryAvailable(Date.now()))return;
+ const section=document.createElement('div');section.className='panel';
+ const button=document.createElement('button');button.type='button';button.textContent='12월 2일 국내 일봉 복구 (1회)';
+ const label=document.createElement('p');label.className='sub';label.setAttribute('role','status');label.textContent='V17 저장용 종가 10종목·일봉 6종목 복구 전용. 투자기록·주문 변경 없음. 오늘 16:30까지.';
+ section.appendChild(button);section.appendChild(label);panel.appendChild(section);
+ button.onclick=async()=>{
+  if(!window.confirm('12월 2일 공식 종가·일봉을 검증하여 V17 저장 자료를 복구할까요? 투자기록이나 주문은 변경하지 않습니다.'))return;
+  button.disabled=true;label.textContent='복구 요청 실행 중 · 같은 요청을 반복하지 마세요.';
+  const r=await requestKRRecovery();
+  if(r.state==='complete')label.textContent=(r.alreadyComplete?'기존 저장 완료 확인':'복구 완료')+' · 20261202 · 종가 10/10 · 일봉 6/6 · 일치 6/6';
+  else if(r.state==='closed')label.textContent='복구 가능 시간이 종료되었습니다.';
+  else if(r.state==='connection'||r.state==='busy'){label.textContent='기존 운영 연결 및 동기화 완료 확인 후 실행하세요.';button.disabled=false;}
+  else if(r.state==='failed')label.textContent='복구 미확인 · HTTP '+r.status+' · '+r.error+' · 결과 확인 전 반복 실행 금지';
+  else label.textContent='응답 확인 불가 · 저장 여부 확인 전 반복 실행 금지';
+ };
+}
+
 function mount(){
  const root=$('dashboard-settings');if(!root)return;
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
  panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
- root.appendChild(panel);
+ root.appendChild(panel);mountKRRecovery(panel);
  let c=read(CONFIG);$('portfolio-sync-url').value=c?.url||(deviceOrigin()?SYNC_URL:'');if(c){$('portfolio-sync-token').value=c.token;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
