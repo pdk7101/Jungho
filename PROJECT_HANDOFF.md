@@ -448,3 +448,7 @@
 - 사용자 Cloudflare jungho-portfolio-sync 프로덕션 Observability 지난 3시간 검색 화면: 2026-12-03 08:31:09.831 GMT+9 KR_SCHEDULED_DATE_CHECK 20261202 0 10, 1 Success/0 Errors. 지난 1시간 검색 0건은 08:30이 범위 밖이므로 정상. 실제 08:30 슬롯의 코드 실행과 요청 대상 거래일 20261202 확인 성공, 정확일 유효 종가 0/10으로 개장 전 자동 확보 목표 실패. Success는 로그 이벤트 성공 상태이지 시세 확보 성공 아님.
 - 기존 소스의 fresh 집합 계산과 대조: 정확 거래일, 등록 코드, 양수 종가, 날짜 검증 통과 수가 0. 이 로그는 valuation 쓰기 전 발생하므로 이후 DB commit 성공 여부는 미확인. 10:21 GitHub KRX 원본 정확일 10/10 성공과 구분. 08:30 당시 원본 빈 응답/네트워크/날짜·종목 검증/경로 문제 중 어느 것인지 아직 확정 못함.
 - 다음 확인 한 건: my-private-krx Observability 지난 3시간에서 KRX_CANDIDATE_DIAGNOSTIC 검색, 08:30~08:32 KRX-ETF 20261202 원본행·날짜일치·요청·추출 수 확인. 해당 로그가 없으면 KRX_UPSTREAM_FAILURE 또는 해당 시각 요청 상세 확인. 동일 sync 날짜 로그 및 원본 10:21 검사 재요청 금지. 정상 예약 및 기존 데이터 보존. 수집 재시도/예약 변경은 실제 원인 확인 후 별도 판단. 운영 Worker/DB/키/예약/main 변경 없음. 개인 정보 및 화면 원본 미기록.
+
+## 2026-12-03 10:30 KST KRX 원본 부족 진단 조회
+- 사용자 my-private-krx 프로덕션 Observability 지난 6시간 KRX_CANDIDATE_DIAGNOSTIC 검색 결과 3건: 07:00:37 ETF, 07:00:41 KOSPI, 07:00:44 KOSDAQ. 메시지 뒷부분 잘려 원본행/날짜/추출수 미확인. 기존 dynamicCloses 코드에서 해당 로그는 정상 HTTP/JSON 이후 후보일 추출수가 요청수보다 부족한 경우에만 출력됨. 08:30 전후 동일 로그 검색 결과 없음.
+- 08:31 sync 정확일 0/10 기록과 결합해도 원본 부족/HTTP·timeout·schema 오류/통합 경로 fallback/로그 누락 중 정확한 원인은 확정 불가. 정상 조회 성공으로 해석 금지. 다음 우선 확인은 동일 my-private-krx 화면에서 KRX_UPSTREAM_FAILURE 검색(지난 6시간 유지), 08:30 전후 오류 여부; 없으면 sync KR_DYNAMIC_SCHEDULED 또는 KR_UNIFIED_FALLBACK 및 시간대 요청 이벤트 확인. 기존 날짜 검사 및 10:21 성공 원본 진단 반복 금지. 운영 코드/DB/키/예약/main 변경 없음.
