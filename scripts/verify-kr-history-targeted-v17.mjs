@@ -55,7 +55,7 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  {
  const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
  const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
- const withoutRecovery=source.replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
+ const withoutRecovery=source.replace("\n if(request.method==='OPTIONS'&&path==='/maintenance/kr-close-recovery')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'0','Vary':'Origin'}});",'').replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
  assert.equal(withoutRecovery,original,'temporary candidate preserves base worker byte-for-byte outside recovery addition');
  const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES};')();
  const now=Date.parse('2026-12-03T02:10:00Z'),day='20261202',plan=x.unifiedKRPlan({instruments:[]});
@@ -70,13 +70,13 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  assert.equal(x.exactKRRecoveryData({...provider,historyRows:[...provider.historyRows,{...provider.historyRows[0],volume:2}]},plan,day),null);
  for(const mode of ['success','partial','conflict','disabled','expired']){
   let calls=0,batches=0,market={slot:1,payload:JSON.stringify({reit:{date:'2026-12-01',amount:90}})},dynamic=[],history=mode==='conflict'?[{symbol:'329200',date:day,open:100,high:110,low:90,close:100,volume:2}]:[];
-  const DB={prepare(sql){assert.ok(!sql.includes('portfolio_sync'));return {bind(...args){return {sql,args,async first(){return market},async all(){return {results:sql.includes('kr_dynamic_close_v17')?dynamic:history}}}}}},async batch(items){
+  const DB={prepare(sql){assert.ok(!sql.includes('portfolio_sync'));return {async all(){assert.ok(sql.includes('kr_dynamic_close_v17'));return {results:dynamic}},bind(...args){return {sql,args,async first(){return market},async all(){return {results:sql.includes('kr_dynamic_close_v17')?dynamic:history}}}}}},async batch(items){
    batches++;assert.equal(items.length,17);
    for(const {sql,args} of items){if(sql.startsWith('INSERT INTO kr_dynamic'))dynamic.push({id:args[0],trade_date:args[1],close:args[2]});else if(sql.startsWith('INSERT INTO kr_daily'))history.push({symbol:args[0],date:args[1],open:args[2],high:args[3],low:args[4],close:args[5],volume:args[6]});else market={slot:args[0],payload:args[1]};}
   }};
   const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true',KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;assert.deepEqual(await req.json(),plan);return Response.json(mode==='partial'?{...provider,historyRows:provider.historyRows.slice(1)}:provider);}}};
   const result=await x.recoverKRCloseOnce(env,mode==='expired'?Date.parse('2026-12-04T02:00:00Z'):now);
-  assert.equal(result.body.ok,mode==='success',mode);assert.equal(batches,mode==='success'?1:0);
+  assert.equal(result.body.ok,mode==='success',mode+' '+JSON.stringify(result.body));assert.equal(batches,mode==='success'?1:0);
   assert.equal(calls,['disabled','expired'].includes(mode)?0:1);
   if(mode==='success'){
    assert.deepEqual([result.body.closes,result.body.history,result.body.matched],[10,6,6]);
@@ -88,5 +88,9 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  assert.equal((await x.worker.fetch(req('https://pdk7101.github.io','bad'),env)).status,401);
  assert.equal((await x.worker.fetch(req('https://jungho-v17-preview.pages.dev','y'.repeat(40)),env)).status,404);
  assert.equal((await x.worker.fetch(req('https://pdk7101.github.io','x'.repeat(40),'GET'),env)).status,405);
+ const preflight=await x.worker.fetch(new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'OPTIONS',headers:{Origin:'https://pdk7101.github.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization'}}),env);
+ assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Methods'),'POST, OPTIONS');
+ assert.equal((await x.worker.fetch(req('https://wrong.invalid','x'.repeat(40)),env)).status,403);
+ assert.equal((await x.worker.fetch(new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+'x'.repeat(40)},body:'{}'}),env)).status,405);
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
  }
