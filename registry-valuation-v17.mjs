@@ -24,7 +24,11 @@ export function validFx(fx,now=Date.now()){
 export function chooseValuationQuote(i,{live,daily,kr,fx,now=Date.now()}={}){
  if(i.market==='KR'){
   const q=kr?.byId?.[i.id],today=dateKey(now,'Asia/Seoul');
-  return q?.id===i.id&&q.symbol===i.symbol&&q.venue===i.venue&&q.currency==='KRW'&&positive(q.close)&&day(q.date)&&day(kr.asOfCandidate)&&q.date<=kr.asOfCandidate&&kr.asOfCandidate<today
+  // Match the dashboard's confirmed-close gate: same-day official closes
+  // become eligible from 16:30 KST, not only after midnight.
+  const clock=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+  const afterClose=Number(clock.hour)*60+Number(clock.minute)>=990;
+  return q?.id===i.id&&q.symbol===i.symbol&&q.venue===i.venue&&q.currency==='KRW'&&positive(q.close)&&day(q.date)&&day(kr.asOfCandidate)&&q.date<=kr.asOfCandidate&&(kr.asOfCandidate<today||kr.asOfCandidate===today&&afterClose)
    ?{amountKRW:q.close,date:q.date,kind:'krx-dated-close',reference:true}:null;
  }
  if(!validFx(fx,now))return null;
