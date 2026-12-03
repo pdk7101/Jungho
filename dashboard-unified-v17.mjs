@@ -274,9 +274,10 @@ export function mountUnified(doc,win){
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
  let replayOpen=false,replayDetailOpen=false,cardSignals=null;
- const previewSignals=savedReplayVisible(doc,win);
- const paintSignals=()=>{if(previewSignals)paintKRSignalCards(doc,cardSignals);};
- if(previewSignals)doc.addEventListener('isa-rendered',paintSignals);
+ // Direction-only decisions apply to the full V17 dashboard, including production.
+ // Keep replay visibility separate from live card safety and never change write permissions.
+ const paintSignals=()=>paintKRSignalCards(doc,cardSignals);
+ doc.addEventListener('isa-rendered',paintSignals);
  const render=()=>{
   cardSignals=null;paintSignals();
   const previousReplay=root.querySelector('#v17-saved-replay'),previousDetail=root.querySelector('#v17-saved-replay-detail');
@@ -329,7 +330,7 @@ export function mountUnified(doc,win){
    isaQuotes[i.symbol]=kr.byId[i.id];
   }
   // Published calendar and actual closes are separate; settings must match the saved revision.
-  const signalOnly=savedReplayVisible(doc,win);
+  const signalOnly=true;
   const krSettingsCheck=signalOnly?confirmedKRSignalSettings(win.localStorage):diagnoseKRSettings(win.localStorage),configKR=krSettingsCheck.config;
   const krSettingsReason=!configKR?krSettingsCheck.reason:!legacyKR||configKR.revision!==legacyKR.revision?'보유기록과 투자 설정 동기화 버전 미일치':!registryConfirmed?'종목 등록 조회 확인 대기':result.ambiguous?'중복 종목 분류 확인 대기':krSettingsCheck.reason;
   const fundingLine=doc.createElement('p');fundingLine.className='sub';
