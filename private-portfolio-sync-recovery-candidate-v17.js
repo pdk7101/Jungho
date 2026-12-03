@@ -487,6 +487,27 @@ async function scheduledUSWithFallback(env,now=Date.now()){
 // One-day owner-only recovery of the missed 2026-12-02 close.
 // No arbitrary dates, new credentials, portfolio writes, orders or recurring schedule.
 const KR_RECOVERY_DATE='20261202';
+// Workers can expose a zero-byte POST as a stream rather than null.
+// Accept only an actually empty body; never parse or retain user input.
+async function emptyKRRecoveryBody(request){
+ const length=request.headers.get('Content-Length');
+ if(length!==null&&!/^0+$/.test(length))return false;
+ if(request.body===null)return true;
+ let reader,timer;
+ try{
+  reader=request.body.getReader();
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2000);});
+  for(let i=0;i<4;i++){
+   const r=await Promise.race([reader.read(),timeout]);
+   if(!r)return false;
+   if(r.done)return true;
+   if(!r.value||r.value.byteLength!==0)return false;
+  }
+  return false;
+ }catch(_){return false;}
+ finally{clearTimeout(timer);if(reader){try{void reader.cancel().catch(()=>{});}catch(_){}}}
+}
+
 function krRecoveryWindow(now){
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
  return p.year+p.month+p.day==='20261203'&&Number(p.hour)*60+Number(p.minute)<990;
@@ -688,7 +709,9 @@ export default {async scheduled(event,env,ctx){
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
  if(!await authorized(request,env))return response(401,{error:'authorization'});
  if(path==='/maintenance/kr-close-recovery'){
-  if(request.method!=='POST'||new URL(request.url).search||request.body!==null)return response(405,{error:'method'});
+  if(request.method!=='POST'||new URL(request.url).search){console.log('KR_MANUAL_RECOVERY_REJECT','method_or_query');return response(405,{error:'method'});}
+  if(!await emptyKRRecoveryBody(request)){console.log('KR_MANUAL_RECOVERY_REJECT','nonempty_or_unreadable_body');return response(405,{error:'method'});}
+  console.log('KR_MANUAL_RECOVERY_ACCEPT',KR_RECOVERY_DATE);
   const result=await recoverKRCloseOnce(env);return response(result.status,result.body);
  }
  if(['/quote/kr-history','/quote/kr-dynamic'].includes(path))return readKRCache(path,request,env,response);

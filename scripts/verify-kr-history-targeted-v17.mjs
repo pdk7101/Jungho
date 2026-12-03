@@ -57,7 +57,7 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
  const withoutRecovery=source.replace("\n if(request.method==='OPTIONS'&&path==='/maintenance/kr-close-recovery')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'0','Vary':'Origin'}});",'').replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
  assert.equal(withoutRecovery,original,'temporary candidate preserves base worker byte-for-byte outside recovery addition');
- const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES};')();
+ const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES,emptyKRRecoveryBody};')();
  const now=Date.parse('2026-12-03T02:10:00Z'),day='20261202',plan=x.unifiedKRPlan({instruments:[]});
  assert.equal(x.krRecoveryWindow(now),true);
  assert.equal(x.krRecoveryWindow(Date.parse('2026-12-03T07:30:00Z')),false);
@@ -92,5 +92,20 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Methods'),'POST, OPTIONS');
  assert.equal((await x.worker.fetch(req('https://wrong.invalid','x'.repeat(40)),env)).status,403);
  assert.equal((await x.worker.fetch(new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+'x'.repeat(40)},body:'{}'}),env)).status,405);
+ const makeBody=(body,headers={})=>new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+'x'.repeat(40),...headers},body,duplex:'half'});
+ const stream=(...chunks)=>new ReadableStream({start(c){for(const a of chunks)c.enqueue(new Uint8Array(a));c.close();}});
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(null)),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody('',{'Content-Length':'0'})),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream())),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([]))),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([1]),{'Content-Length':'0'})),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([],[1]))),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([],[],[],[],[]))),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody('',{'Content-Length':'1'})),false);
+ const accepted=await x.worker.fetch(makeBody(stream()),env);
+ assert.ok([410,503].includes(accepted.status),'empty stream reaches dated recovery gate');
+ assert.equal((await x.worker.fetch(makeBody(stream([1])),env)).status,405);
+ assert.equal((await x.worker.fetch(makeBody(stream(),{Authorization:'Bearer invalid'}),env)).status,401);
+ console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
  }
