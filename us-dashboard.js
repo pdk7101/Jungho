@@ -176,7 +176,7 @@ function holdingCard(id,usdPx){
    '<div class="us-card-pnl '+(pnl>=0?'us-positive':'us-negative')+'">평가손익 '+signedWon(pnl)+(rate===null?'':' ('+pct(rate)+')')+'</div>'+
    receiptLine+
    (inclusive===null?'':'<div class="us-card-inclusive '+(inclusive>=0?'us-positive':'us-negative')+'">분배금 포함 총손익 '+signedWon(inclusive)+(row.invested>0?' ('+pct(100*inclusive/row.invested)+')':'')+'</div>')+
-   '<small>'+(row.official?(row.cachedHolding?'저장된 토스 보유자료 · 새 매매 미반영':'토스 공식 보유자료'):(row.priceSource||'공통 평가')+' · '+(row.priceDate||'기준일 미확인'))+' · 원화 환산 참고</small></div>';
+   '<small'+(!row.official&&window.ISA_SHARED_QUOTES?.valuationEnabled?.()&&row.priceSource&&row.priceDate?' class="v17-duplicate-basis"':'')+'>'+(row.official?(row.cachedHolding?'저장된 토스 보유자료 · 새 매매 미반영':'토스 공식 보유자료'):(row.priceSource||'공통 평가')+' · '+(row.priceDate||'기준일 미확인'))+' · 원화 환산 참고</small></div>';
  }
  const holdings='보유 '+(qty===null?'미입력':fmtQty(qty))+
   ' · 평단 '+(avg===null?'미입력':wonAmount(avg,2));
