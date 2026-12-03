@@ -433,3 +433,8 @@
 - 사용자 요청: 화면 수정보다 전일 종가 개장 전 자동 확보 문제 우선. 기존 무료/PC OFF/신규 계좌·서버 없음 조건, 수량 직접 판단 유지. 12/2 야간 원본 0행 및 234/240 실측 기록 재사용.
 - [#498](https://github.com/pdk7101/Jungho/actions/runs/46921645238) 메인 국내 카드 연결 개발 및 초기화 순서 수정 SHA dfd411965eb350bc4093c7788338792a22c97b7c completed/success 확인. 실제 모바일 반영 및 최신 수집 성공 아님. main [#724](https://github.com/pdk7101/Jungho/actions/runs/46979902787) 06:57경 KST Pages workflow 성공은 Cloudflare 07:00/08:30 실제 수집 증거가 아님.
 - 기존 KRX exact-date probe를 12/3 하루 동안 12/2 날짜만 조회하는 독립 진단으로 수정. 기존 GitHub KRX 인증 사용, 시장별 최대 3회 요청, 401/403/429 중단, 날짜/종목/종가 유효 개수만 기록, 시세·인증정보 공개/저장 없음. 예약 추가 없음. 12/3 현재 KRX 원본 확인과 실제 운영 Worker의 08:30 수집 및 D1 상태 비교 필요. 실제 원본 결과 및 Worker 로그 미확인. 기존 운영 Worker/DB/키/예약/main 변경 없음.
+
+## 2026-12-03 10:21 KST KRX 12/2 정확일 원본 응답 실측 성공
+- [KRX 원본 진단 #2](https://github.com/pdk7101/Jungho/actions/runs/47010916014), SHA aaf19cdd1f8a7d9db2ff585f60c3af755a6665ec, workflow completed/success 및 실제 job log 확인. 10:21:50~55 KST 요청일 20261202: ETF HTTP 200, 원본 1194행, 정확 날짜 유효 종가 8/8; KOSPI HTTP 200, 935행, 1/1; KOSDAQ HTTP 200, 1836행, 1/1. 총 10/10. 기존 KRX 인증 사용 및 클라우드 독립 조회 성공, 시세/인증정보/응답 원문 로그 및 저장 없음.
+- 확정 범위: 10:21 현재 GitHub runner에서 공식 원본 정확일 종가 조회 가능. 08:30 당시 공급 여부, Cloudflare 실행/응답, 실제 D1 저장, OHLCV 일치 및 V17 최신 판단은 이 검사로 입증되지 않음. 20시 원본 0행 기록과 구별. 추가 가입/비용/서버/PC 상시 실행/신규 예약 없음.
+- 다음은 V17 최신 화면의 필요일 20261202, 국내 종가 6/6, 일봉 240/240, 일치 6/6 및 미국 일봉 20261202 실제 확인. 누락이면 기존 Cloudflare 07:00/08:30 로그 KR_DYNAMIC_SCHEDULED, KR_SCHEDULED_DATE_CHECK, KR_SCHEDULED_FETCH 및 오류/원본 진단을 비교해 정확한 병목 확인. 원본 조회 가능 시점만으로 자동 수집 성공 또는 실패 원인 확정 금지. 사용자에게 동일 과거 화면 재요청 금지. 운영 Worker/DB/키/예약/main 변경 없음.
