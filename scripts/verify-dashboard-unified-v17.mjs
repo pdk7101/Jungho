@@ -491,3 +491,62 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(savedUSScenario({symbol:'SPCX',now:morning}).type,'wait');
  console.log('PASS synthetic Dec 4 pre-open rehearsal: KR 234->235->240, quote mismatch, direction-only, intraday guard, US five-symbol exact-date 200-bar audit; no real market data');
 }
+
+
+// Actual close values transcribed from the user's Dec 2/3 verification screens.
+// Historical OHLCV and account/settings inputs below are SYNTHETIC test fixtures,
+// not a reproduction of the private 40-bar history or actual investment advice.
+{
+ const actual=[
+ ['reit','329200',3605,3610],['sol','0167B0',8635,8765],
+ ['robot','469070',10335,10185],['space','0131V0',8870,8960],
+ ['sofr','455030',11345,11350],['tr','278530',30150,30525]];
+ const morning=new Date('2026-12-03T08:35:00+09:00');
+ const previous=krHistorySessions(new Date('2026-12-01T18:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+ const phase=krHistorySessions(morning,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(previous.expected,'20261201');assert.equal(phase.expected,'20261202');
+ const history={},newHistory={},basis={},prior={},today={};
+ for(const [id,symbol,a,b] of actual){
+  const bar=(date,close)=>({code:symbol,date,open:close,high:close+500,low:close-500,close,volume:100});
+  history[symbol]=previous.sessions.map(date=>bar(date,a));
+  newHistory[symbol]=[...history[symbol],bar(phase.expected,b)];
+  basis[symbol]={qty:1,avgKRW:a+100};
+  prior[id]={amount:a,date:'2026-12-01',source:'KRX 공식 확정 종가'};
+  today[id]={amount:b,date:'2026-12-02',source:'KRX 공식 확정 종가'};
+ }
+ const workerSource=read('private-portfolio-sync-worker.js');
+ const {krValuation,usValuation}=new Function(workerSource.replace('export default {','const worker={')+'\\nreturn {krValuation,usValuation};'.replace('\\n','\n'))();
+ const response=rows=>({ok:true,page:0,latestExpected:phase.expected,rows});
+ const rawRows=actual.map(([id,code,a,close])=>({id,code,date:phase.expected,close}));
+ const missing=krValuation(response([]),prior,morning.getTime());
+ assert.deepEqual(missing,prior);
+ const partial=krValuation(response(rawRows.slice(0,1)),missing,morning.getTime());
+ assert.deepEqual(partial.reit,today.reit);assert.deepEqual(partial.sol,prior.sol);
+ const full=krValuation(response(rawRows),partial,morning.getTime());
+ assert.deepEqual(full,today);
+ assert.deepEqual(krValuation(response([{...rawRows[0],date:previous.expected,close:1}]),full,morning.getTime()),today);
+ const config={settings:{capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''}};
+ const cards=(values,h)=>{
+  const cached=commonKR({version:1,kr:values},morning.getTime());
+  const quotes=Object.fromEntries(actual.map(([id,symbol])=>[symbol,cached.byId['KR:KRX-ETF:'+symbol]]));
+  const current=dashboardKRPlan({now:morning,history:h,quotes,basis,settings:config.settings,settingsConfirmed:true,signalOnly:true}).plan;
+  return buildKRCardSignals({current,expected:phase.expected,now:morning,history:h,quotes,basis,config,confirmed:true});
+ };
+ const before=cards(missing,history);
+ assert.ok(Object.values(before.rows).every(r=>r.type==='wait'&&r.prior?.date==='20261201'));
+ const after=cards(full,newHistory);
+ assert.ok(Object.values(after.rows).every(r=>r.prior===null));
+ assert.equal(after.rows.robot.type,'stop');
+ assert.equal(after.rows.sofr.type,'wait');
+ assert.equal(after.expected,'20261202');
+ // US raw closes recorded on the same screens; test cache replacement with a synthetic FX.
+ const us=[['schd','SCHD',35.33,35.6],['agnc','AGNC',7.92,7.86],['spym','SPYM',87,86.97],['cony','CONY',11.36,11.21],['spacex','SPCX',137.5,139.87]];
+ const fx={ok:true,usdKrw:1400,observedAt:'2026-12-02T22:00:00Z'};
+ const oldUS=Object.fromEntries(us.map(([id,ticker,a])=>[id,{usd:a,date:'2026-12-01'}]));
+ const data=items=>({market:'US',currency:'USD',fx,items});
+ const pending=usValuation(data([]),oldUS,morning.getTime());
+ assert.ok(us.every(([id,ticker,a])=>pending[id].usd===a&&pending[id].date==='2026-12-01'));
+ const updated=usValuation(data(us.map(([id,ticker,a,close])=>({id,ticker,ok:true,date:'20261202',close}))),pending,morning.getTime());
+ assert.ok(us.every(([id,ticker,a,b])=>updated[id].usd===b&&updated[id].date==='2026-12-02'));
+ console.log('PASS recorded Dec 1/2 close transition: preserve prior, partial update, complete replacement, no date relabel, prior card removed; surrounding OHLCV/FX synthetic');
+}
