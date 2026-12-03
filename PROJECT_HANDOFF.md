@@ -609,3 +609,7 @@
 
 ## 2026-12-03 18:26 KST 18시 자동 실행 실제 로그 확인
 - 사용자 jungho-portfolio-sync 관찰 가능성 지난 1시간 화면: 18:00:53.573 KST KR_SCHEDULED_DATE_CHECK 20261203 0 10, 로그 이벤트 1 Success/0 Errors. 예약 실행 및 정확 대상 날짜 확인 성공, 최신 종가 0/10으로 실제 수집 실패. 이벤트 성공을 수집 성공으로 해석 금지. 독립 KRX 16:28 및 18:20 HTTP200/원본0행, V17 18:25 234/240 및 0/6과 대조. 실제 18시 upstream timeout 또는 빈 응답 여부 미확인. 다음은 my-private-krx 18시 KRX_CANDIDATE_DIAGNOSTIC 및 필요 시 KRX_UPSTREAM_FAILURE 확인, 기존 20/22시 예약 활용. 기존 데이터 보호 및 수동 복구/운영 수정 금지. 이번 변경은 문서 기록만, 운영 코드/DB/키/예약/main 미변경.
+
+## 2026-12-03 18:30 KST 실제 KRX 원본 응답 진단 이벤트 확인
+- 사용자 my-private-krx 관찰 가능성 지난 1시간: KRX_CANDIDATE_DIAGNOSTIC ETF 18:00:37.404, KOSPI 18:00:38.441, KOSDAQ 18:00:45.664 KST 총 3건, KRX_UPSTREAM_FAILURE 검색 결과 0건. private-krx-etf-worker.js dynamicCloses 소스와 대조: HTTP 성공 및 JSON 처리 후 후보일 추출 행이 부족할 때 해당 진단(venue/day/sourceRows.length/matchingDate/pending.size/rows.length) 발생. 화면 메시지 말미 잘림으로 실제 원본행·날짜일치·추출 수 미확인. 16:28/18:20 독립 원본 0행·0/10 및 18:00 sync 0/10과 부합, 공급 지연 유력. 오전 timeout 사례와 구별, 모든 upstream 오류 부재의 절대 증거 아님.
+- 다음은 18:00:37 ETF 진단 이벤트 상세 message 한 줄만 확인, 다른 전체 화면 재요청 금지. 원본 0행이면 기존 20/22시 자동 재시도 유지. 기존 DB/키/운영 코드/예약/main 미변경. 이번 변경은 기록만.
