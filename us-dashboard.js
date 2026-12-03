@@ -152,7 +152,7 @@ function holdingCard(id,usdPx){
    (diag.unrecognized?' · 일부 지급기록 인식 불가':'')+'</small>':'';
  const receiptLine=receipt&&Number.isFinite(Number(receipt.amount))&&Number(receipt.amount)>=0?
    '<div class="us-card-dividend">누적 세후 배당·분배금 <b>'+wonAmount(receipt.amount)+'</b>'+
-   '<small> · '+(receipt.kind==='ledger'?'날짜별 입력 합계(과거 누락 가능)':
+   '<small'+(!receipt.unlinked&&receipt.kind!=='ledger'?' class="v17-routine-payout"':'')+'> · '+(receipt.kind==='ledger'?'날짜별 입력 합계(과거 누락 가능)':
     receipt.kind==='cumulative-extended'?'기존 누적액 + 기준일 이후 주별 지급분':
     receipt.unlinked?'기존 누적 기준 지급일 확인 필요':'기준일까지 직접 입력 누적액')+'</small>'+
     latestPayment+'</div>':
