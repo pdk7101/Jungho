@@ -420,9 +420,24 @@ main.v17-compact-cards #us-panel .us-card-holding{margin-top:7px;padding-top:6px
 main.v17-compact-cards #us-panel .us-card-signal{margin-top:6px;padding:6px 8px}
 main.v17-compact-cards #us-panel .us-ma-comparison{margin-top:4px}
 #v17-card-density{display:block;margin:6px 0 0 auto;min-height:36px;font-size:.77rem}
+
+/* Compact view only: show direction directly beneath name/price; retain source discrepancies. */
+main.v17-compact-cards #funds .fund{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:11px}
+main.v17-compact-cards #funds .fund>.title{order:-4}
+main.v17-compact-cards #funds .fund>.v17-fund-price{order:-3;margin:2px 0}
+main.v17-compact-cards #funds .fund>.status{order:-2;align-self:flex-start;margin:2px 0}
+main.v17-compact-cards #funds .fund>.v17-fund-code,
+main.v17-compact-cards #funds .fund>.v17-duplicate-basis{display:none}
+main.v17-compact-cards #funds .fund-ma20-main{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+main.v17-compact-cards #funds .fund-ma20-main strong{display:inline;margin:0}
+main.v17-compact-cards #funds .kr-div-card-info{padding:7px;margin:3px 0}
+main.v17-compact-cards #funds .kr-div-card-line small,
+main.v17-compact-cards #us-cards .us-card-dividend small{display:none}
+main.v17-compact-cards #us-cards .us-card-holding>small.v17-duplicate-basis{display:none}
+main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
-<header><div><small>내 투자 · 무료 대시보드 · 11/27 v17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
+<header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
 <section class="panel account-summary" id="account-summary" aria-labelledby="account-summary-title">
  <div class="account-head"><h2 id="account-summary-title">전체 계좌 현황</h2><button type="button" id="account-summary-recalc" title="자동 조회 외 필요할 때만 사용">↻ 전체 최신정보 조회</button></div>
  <p id="account-live-state" role="status">토스·KRX·미국 시세 자동 확인 중…</p>
@@ -1425,12 +1440,12 @@ function render(){
   h=p?holding(f.id,p):null,b=hasBars(x)&&p?band(x,p):null;
   var tag=b?'<span class="band-tag '+(b.name==='하단 20%'?'band20':'')+'">'+b.name+'</span>':'';
   var avgText=renderHoldingInCard(f.id,p);
-  return '<div role="button" tabindex="0" class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="title">'+safe(f.name)+'</div><small>'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong>'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
+  return '<div role="button" tabindex="0" class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="title">'+safe(f.name)+'</div><small class="v17-fund-code">'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong class="v17-fund-price">'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
    isReference?'직전 확정 종가 참고 (오늘 종가 미확인) · '+
     (hasBars(x)?day(x.date):'확인 불가'):
    (prepared?'주문준비 참고 종가 · ':'KRX 확정 종가 · ')+(hasBars(x)?day(x.date):'확인 불가')))+'</small>':'')+
-  (outside?.source?.includes('공통 평가')?'<small>평가가격 기준 '+safe(String(outside.date||'미확인').slice(0,10))+' · 매매 판단 일봉 '+(hasBars(x)?day(x.date):'미확인')+'</small>':'')+
-  (['robot','space','sol'].includes(f.id)?'<small>매수 적용상한 '+(valid(effectiveCap(f.id).value)?money(effectiveCap(f.id).value):'확인 대기')+' · '+safe(effectiveCap(f.id).reason)+'</small>':'')+avgText+renderMa20InCard(f.id)+tag+(window.ISA_KR_DIVIDENDS?.cardLine?.(f.id,p)||'')+
+  (outside?.source?.includes('공통 평가')?'<small class="'+(!live&&!broker&&hasBars(x)&&String(outside.date||'').replaceAll('-','').slice(0,8)===String(x.date||'').replaceAll('-','').slice(0,8)&&outside.price===Number(x.close)?'v17-duplicate-basis':'v17-distinct-basis')+'">평가가격 기준 '+safe(String(outside.date||'미확인').slice(0,10))+' · 매매 판단 일봉 '+(hasBars(x)?day(x.date):'미확인')+'</small>':'')+
+  (['robot','space','sol'].includes(f.id)?'<small class="v17-fund-cap">매수 적용상한 '+(valid(effectiveCap(f.id).value)?money(effectiveCap(f.id).value):'확인 대기')+' · '+safe(effectiveCap(f.id).reason)+'</small>':'')+avgText+renderMa20InCard(f.id)+tag+(window.ISA_KR_DIVIDENDS?.cardLine?.(f.id,p)||'')+
   '<div class="status state-'+v.type+'" data-reason="'+safe(v.info)+'" data-basis="'+safe(z.basis)+'">'+safe(cardDecisionLabel(z))+'</div>'+
   '<small class="eod-reason">'+safe(z.reference?z.basis+' · '+v.title:v.title)+'</small></div>';
  }).join('');
