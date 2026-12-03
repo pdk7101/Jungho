@@ -35,6 +35,25 @@ d.setResponder(async(u,opt)=>{if(opt.method==='GET')return {revision:1,data:remo
 await d.sync();assert.equal(d.readBase().revision,1);assert.equal(d.snapshot()[key],changed[key]);assert.deepEqual(d.calls,['GET','PUT']);
 console.log('PASS: first cloud restore without overwrite, delayed credential change, newer tab base, and disconnect during upload');
 
+ // Production device-disconnect flag may be set before credentials are removed.
+ // A delayed read or upload response must not update local records or revision.
+ for(const stage of ['GET','PUT']){
+  const x=device();x.local(remote);x.base(1,remote);
+  if(stage==='PUT')x.local(changed);
+  const before=JSON.stringify(x.snapshot());
+  x.setResponder(async(u,opt)=>{
+   if(opt.method===stage)x.storage.setItem('isa-portfolio-sync-disconnected-v1','1');
+   return opt.method==='GET'?{revision:stage==='GET'?2:1,data:remote}:{revision:2,data:changed};
+  });
+  await x.sync();
+  assert.equal(x.readBase().revision,1);
+  assert.equal(JSON.stringify(x.snapshot()),before);
+  assert.equal(x.reloads(),0);
+  assert.deepEqual(x.calls,stage==='GET'?['GET']:['GET','PUT']);
+ }
+ console.log('PASS production disconnect tombstone blocks delayed GET and PUT response application');
+
+
 
 {
  const origin='https://pdk7101.github.io',cfg={url,token};
