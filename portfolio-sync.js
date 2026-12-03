@@ -186,7 +186,7 @@ function apply(data,original,initial){
  }
  return true;
 }
-function sameConnection(config){const c=read(CONFIG);return c?.url===config.url&&c?.token===config.token;}
+function sameConnection(config){const c=read(CONFIG);return read(DEVICE_KEY)!==1&&c?.url===config.url&&c?.token===config.token;}
 async function sync(choice=null){
  const config=read(CONFIG);
  if(read(DEVICE_KEY)===1||!config||busy||document.visibilityState==='hidden'||editing())return;
