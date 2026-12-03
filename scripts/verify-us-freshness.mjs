@@ -35,3 +35,17 @@ assert.equal(result.fx.usdKrw,1400);
 assert.equal(merge(previous,{items:[bar('schd','SCHD','20261126',36)]},now.getTime()).items[0].close,36);
 assert.equal(merge(null,{items:[bar('schd','WRONG','20261126',36)]},now.getTime()).items[0].ok,false);
 console.log('PASS: US session trade guard, stale fallback, after-close planning, partial response and FX preservation');
+
+ // Presentation contract: exact three direction labels, preserve the underlying sell-risk explanation.
+ const render=new Function('decision','NAMES','esc',signals.slice(signals.indexOf('function displayDirection('),signals.indexOf('function cardLine('))+'\nreturn {displayDirection,displayLabel,cardStatus};');
+ for(const [type,label,style] of [['buy','매수','buy'],['stop','중지','stop'],['wait','보류','wait'],['sell','중지','stop']]){
+  const title=type==='sell'?'매도 검토 · 하락 위험 확대':'기존 판단 근거';
+  const ui=render(()=>({type,title,session:{open:false}}),{schd:'SCHD'},String);
+  assert.equal(ui.displayLabel(type),label);assert.equal(ui.displayDirection(type),style);
+  const html=ui.cardStatus('schd');
+  assert.ok(html.includes('us-card-signal-action">'+label+'</strong>'));
+  assert.ok(html.includes('state-'+style));assert.ok(html.includes(title));assert.ok(html.includes('확정 종가 기준'));
+ }
+ const cony=render(()=>({type:'stop',title:'CONY 자동매수 일시중단 유지'}),{cony:'CONY'},String);
+ assert.ok(cony.cardStatus('cony').includes('기존 CONY 자동매수 중단 계획 유지'));
+ console.log('PASS US three direction labels; existing sell-risk explanation and CONY stop preserved');
