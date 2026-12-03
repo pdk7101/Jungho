@@ -27,7 +27,11 @@ const checks={
  statusFold.open=false;refFold.open=false;
  const density=$('v17-card-density'),main=$('account-summary').closest('main');
  if(!density||!main.classList.contains('v17-compact-cards'))throw Error('compact card view missing');
+ const card=$('funds').querySelector('.fund');
+ const code=card.querySelector('.v17-fund-code'),price=card.querySelector('.v17-fund-price'),badge=card.querySelector('.status');
+ if(!code||!price||!badge||getComputedStyle(code).display!=='none'||Number(getComputedStyle(badge).order)>=0)throw Error('compact card direction or code layout failed');
  density.click();if(main.classList.contains('v17-compact-cards')||density.getAttribute('aria-pressed')!=='true')throw Error('expand card details failed');
+ if(getComputedStyle(code).display==='none'||Number(getComputedStyle(badge).order)!==0)throw Error('full card detail not restored');
  density.click();if(!main.classList.contains('v17-compact-cards')||density.getAttribute('aria-pressed')!=='false')throw Error('collapse card details failed');
  checkDirections();
 
