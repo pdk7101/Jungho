@@ -235,10 +235,13 @@ function decision(id){
  const q=quote(id),cap=getLimit(id);
  return evaluate(id,q,cap);
 }
+// Presentation only: keep the existing sell-risk assessment in the reason.
+function displayDirection(type){return type==='buy'?'buy':type==='stop'||type==='sell'?'stop':'wait';}
+function displayLabel(type){const kind=displayDirection(type);return kind==='buy'?'매수':kind==='stop'?'중지':'보류';}
 function cardStatus(id){
  const v=decision(id);
- const kind=['buy','wait','stop','sell'].includes(v.type)?v.type:'wait';
- const label=kind==='buy'?'매수 검토':kind==='stop'?'중지':kind==='sell'?'매도 검토':'보류';
+ const kind=displayDirection(v.type);
+ const label=displayLabel(v.type);
  const note=id==='cony'&&kind==='stop'&&v.title==='CONY 자동매수 일시중단 유지'?
   '기존 CONY 자동매수 중단 계획 유지':v.title;
  return '<div class="us-card-signal state-'+kind+'" aria-label="'+
@@ -250,7 +253,7 @@ function cardStatus(id){
 function cardLine(id){
  const v=decision(id),daily=dailyAmount(id);
  return '<div class="us-trade-status state-'+v.type+'"><span class="us-signal-dot"></span>'+
-  esc(v.title)+'</div>'+
+  displayLabel(v.type)+' · '+esc(v.title)+'</div>'+
   '<span class="us-small">토스 매일 주식모으기 설정 기준: <b>'+krw(daily)+'</b> · 소수점 적립 (실제 활성·중지 상태 별도 확인)</span>'+
   '<span class="us-small">기술적 판단: <b>'+
  (v.type==='sell'?'매도 여부 검토 · 자동 주문 아님':v.type==='buy'?'정액 적립 유지 검토':
@@ -260,7 +263,7 @@ function detailLine(id){
  const v=decision(id);
  let html='<div class="us-decision-block us-decision-'+v.type+'">'+
   '<div class="us-decision-head"><b>'+esc(NAMES[id])+' · 기술적 참고: '+esc(v.title)+'</b>'+
-  '<span class="us-decision-kind">'+(v.type==='buy'?'기술상 매수 검토':v.type==='stop'?'기술상 추가매수 중지':v.type==='sell'?'매도 검토 · 실제 주문 아님':'추세 확인 보류')+'</span></div>'+
+  '<span class="us-decision-kind">'+displayLabel(v.type)+'</span></div>'+
   '<p>'+esc(v.reason)+'</p>';
  if(v.notes?.length)html+='<p class="us-small">'+v.notes.map(esc).join(' · ')+'</p>';
  html+='<p class="us-small">토스 매일 주식모으기 기준 <b>'+krw(dailyAmount(id))+' 원화 정액 소수점 매수</b> · 프로그램 판단: <b>'+(v.type==='sell'?'매도 여부 검토':v.type==='buy'?'정액매수 유지 검토':id==='cony'?'기존 매수 일시중지 유지':'보류·중지 검토')+'</b>'+
@@ -298,11 +301,9 @@ function render(){
 function refreshSummary(){
  const panel=$('us-signal-summary');if(!panel)return;
  const vals=Object.keys(NAMES).map(id=>decision(id));
- const counts={buy:vals.filter(d=>d.type==='buy').length,stop:vals.filter(d=>d.type==='stop').length,
-  sell:vals.filter(d=>d.type==='sell').length,wait:vals.filter(d=>d.type==='wait').length};
- panel.innerHTML='<div class="us-signal-counts"><div><b class="state-buy">매수 검토 '+counts.buy+'</b></div>'+
- '<div><b class="state-stop">추가매수 중지 '+counts.stop+'</b></div>'+
- '<div><b class="state-wait">매도 검토 '+counts.sell+'</b></div>'+
+ const counts={buy:vals.filter(d=>displayDirection(d.type)==='buy').length,stop:vals.filter(d=>displayDirection(d.type)==='stop').length,wait:vals.filter(d=>displayDirection(d.type)==='wait').length};
+ panel.innerHTML='<div class="us-signal-counts"><div><b class="state-buy">매수 '+counts.buy+'</b></div>'+
+ '<div><b class="state-stop">중지 '+counts.stop+'</b></div>'+
  '<div><b class="state-wait">보류 '+counts.wait+'</b></div></div>'+
  '<p class="us-small">'+(usSession().open?'미국 정규장 · 최근 가격 참고':'다음 미국 거래 준비 · 최신 확정 종가 기준')+' · 실제 주문 상태와 별도입니다.</p>';
 }
