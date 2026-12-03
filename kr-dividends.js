@@ -95,7 +95,7 @@ function status(symbol){
  const x=netFor(symbol);
  if(!x)return '<div class="kr-div-card-line">누적 세후 배당·분배금 <b>미입력</b></div>';
  return '<div class="kr-div-card-line">누적 세후 배당·분배금 <b>'+money(x.amount)+'</b>'+
-  '<small>'+(x.kind==='baseline'?'입력한 기존 누적금 + 기준일 이후 지급금':
+  '<small'+(x.kind==='baseline'?' class="v17-routine-payout"':'')+'>'+(x.kind==='baseline'?'입력한 기존 누적금 + 기준일 이후 지급금':
     '날짜별 입력 합계 · 이전 기록 누락 가능')+'</small></div>';
 }
 function cardLine(id,price){
