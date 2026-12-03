@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import path from 'node:path';
+const root=path.resolve('v17-validation-bundle/preview');
+const checks={
+ 'index.html':`const $=id=>document.getElementById(id);
+ if(!$('v17-auto-status')||!$('v17-unified-panel')||!$('v17-unified-payout'))throw Error('integrated dashboard missing');
+ if(!$('portfolio-sync-panel')||$('dashboard-settings').open)throw Error('sync or collapsed settings missing');
+ if(!window.ISA_ACCOUNT_SUMMARY||!window.ISA_SHARED_QUOTES)throw Error('existing modules not initialized');
+ const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
+ if(!hub||!group||!hub.contains(settings)||!(hub.compareDocumentPosition($('account-summary'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('management hub not above account totals');
+ for(const id of ['positions','toss-domestic-positions','us-krw-editor','toss-other-us-positions','kr-dividend-panel','us-distribution-details','account-dividend-edit','portfolio-sync-panel','account-edit']){
+  if(document.querySelectorAll('#'+id).length!==1||!hub.contains($(id)))throw Error('editor not uniquely retained: '+id);
+ }
+ if(!group.contains($('kr-dividend-panel'))||!group.contains($('us-distribution-details'))||!group.contains($('account-dividend-edit')))throw Error('payout editors not grouped');
+ if(hub.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1||document.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1)throw Error('registry link duplicated');
+ hub.querySelector('button[aria-controls="holdings-settings"]').click();
+ if(!settings.open||!$('holdings-settings').open)throw Error('holding shortcut failed');
+ const qty=$('positions').querySelector('input[data-pos="reit"][data-kind="qty"]');
+ const avg=$('positions').querySelector('input[data-pos="reit"][data-kind="avg"]');
+ qty.value='2';qty.dispatchEvent(new Event('change'));avg.value='4000';avg.dispatchEvent(new Event('change'));
+ const holding=JSON.parse(localStorage.getItem('isa-private-positions-v1')).reit;
+ if(holding.qty!==2||holding.avg!==4000)throw Error('existing quantity and average save lost');
+ hub.querySelector('button[aria-controls="v17-payout-inputs"]').click();
+ if(!group.open)throw Error('payout shortcut failed');
+ $('kr-dividend-panel').open=true;$('kr-div-symbol').value='kiwoom:reit';$('kr-div-date').value='2026-01-02';$('kr-div-net').value='123';$('kr-div-save').click();
+ if(!JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).some(x=>x.symbol==='kiwoom:reit'&&x.net===123))throw Error('Korean payout save lost');
+ $('kr-div-net').value='123';$('kr-div-save').click();
+ if(JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).filter(x=>x.symbol==='kiwoom:reit'&&x.date==='2026-01-02').length!==1)throw Error('duplicate Korean payout');
+ $('us-distribution-details').open=true;$('us-distribution-ticker').value='cony';$('us-distribution-date').value='2026-01-02';$('us-dist-net').value='456';$('us-dist-add').click();
+ if(!JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).some(x=>x.id==='cony'&&x.net===456))throw Error('US payout save lost');
+ $('us-dist-net').value='456';$('us-dist-add').click();
+ if(JSON.parse(localStorage.getItem('isa-us-distributions-krw-v1')).filter(x=>x.id==='cony'&&x.date==='2026-01-02').length!==1)throw Error('duplicate US payout');
+
+ // Rejected duplicate entries intentionally remain in legacy input fields.
+ // Clear these synthetic drafts before exercising the unified entry.
+ $('kr-div-net').value='';$('us-dist-net').value='';
+ const common=$('v17-receipt-symbol'),result=$('v17-receipt-result'),current=$('v17-receipt-current');
+ if(!group.contains($('v17-receipt-entry'))||common.options.length!==20)throw Error('unified receipt entry missing account symbols');
+ const receipt=(symbol,date,net)=>{
+  common.value=symbol;common.dispatchEvent(new Event('change'));
+  $('v17-receipt-date').value=date;$('v17-receipt-net').value=String(net);$('v17-receipt-save').click();
+ };
+ const original=window.ISA_ACCOUNT_SUMMARY.getDividends().all;
+ receipt('kiwoom:reit','2026-01-03',77);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==200||!current.textContent.includes('200원'))throw Error('unified Kiwoom cumulative mismatch');
+ if(!document.querySelector('#funds [data-id="reit"] .kr-div-card-line')?.textContent.includes('200원'))throw Error('Kiwoom card not updated');
+ receipt('toss:treit','2026-01-03',321);
+ if(window.ISA_KR_DIVIDENDS.getNet('toss:treit').amount!==321||!document.querySelector('[data-toss-div-card="treit"] .kr-div-card-line')?.textContent.includes('321원'))throw Error('Toss domestic card not updated');
+ receipt('us:cony','2026-01-03',44);
+ if(window.ISA_US_KRW.netDividend('cony').amount!==500||!current.textContent.includes('500원'))throw Error('US cumulative mismatch');
+ if(![...document.querySelectorAll('#us-cards .us-card-dividend')].some(n=>n.textContent.includes('500원')))throw Error('US card not updated');
+ if(window.ISA_ACCOUNT_SUMMARY.getDividends().all!==original+442)throw Error('account total increment mismatch');
+ receipt('us:cony','2026-01-03',44);
+ if(!result.textContent.includes('중복')||window.ISA_US_KRW.netDividend('cony').amount!==500||window.ISA_ACCOUNT_SUMMARY.getDividends().all!==original+442)throw Error('unified duplicate not prevented');
+ receipt('kiwoom:reit','2026-01-03',88);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==200)throw Error('same date overwrite');
+ // An existing cumulative baseline includes the earlier receipt. The card
+ // must only add a later payment, even if historical rows are retained.
+ $('kr-div-symbol').value='kiwoom:reit';$('kr-div-symbol').dispatchEvent(new Event('change'));
+ $('kr-div-baseline').value='1000';$('kr-div-baseline-date').value='2026-01-03';$('kr-div-baseline-save').click();
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1000)throw Error('historical receipt double count');
+ receipt('kiwoom:reit','2026-01-04',50);
+ if(window.ISA_KR_DIVIDENDS.getNet('kiwoom:reit').amount!==1050||!document.querySelector('#funds [data-id="reit"] .kr-div-card-line')?.textContent.includes('1,050원'))throw Error('opening balance plus new receipt card mismatch');
+
+ const preSPCX=window.ISA_ACCOUNT_SUMMARY.getDividends().all;
+ if(window.ISA_US_KRW.netDividend('spacex')!==null||!$('us-other-holding-card').textContent.includes('미입력'))throw Error('SPCX missing payout must not be assumed zero');
+ receipt('us:spacex','2026-01-04',99);
+ if(window.ISA_US_KRW.netDividend('spacex').amount!==99||!$('us-other-holding-card').querySelector('.us-card-dividend')?.textContent.includes('99원'))throw Error('SPCX receipt card mismatch');
+ if(window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX account payout mismatch');
+ receipt('us:spacex','2026-01-04',99);
+ if(!result.textContent.includes('중복')||window.ISA_ACCOUNT_SUMMARY.getDividends().all!==preSPCX+99)throw Error('SPCX duplicate payout');
+
+ // Invalid inputs and an unsaved detailed form must never mutate either ledger
+ // or the existing holding basis through the unified mobile entry.
+ const ledgerKeys=['isa-kr-distribution-ledger-v1','isa-us-distributions-krw-v1','isa-private-positions-v1','isa-us-holdings-v1'];
+ const snapshot=()=>JSON.stringify(ledgerKeys.map(k=>localStorage.getItem(k)));
+ const unchanged=snapshot();
+ receipt('us:cony','2026-01-05',-1);
+ if(snapshot()!==unchanged)throw Error('negative receipt mutated records');
+ receipt('kiwoom:reit','2099-01-01',100);
+ if(snapshot()!==unchanged)throw Error('future receipt mutated records');
+ $('kr-div-net').value='333';
+ receipt('kiwoom:reit','2026-01-05',100);
+ if(snapshot()!==unchanged||$('kr-div-net').value!=='333'||!result.textContent.includes('저장하지 않은'))throw Error('unsaved detail entry not protected');
+ $('kr-div-net').value='';
+ $('v17-receipt-reinvest').value='101';
+ receipt('kiwoom:reit','2026-01-05',100);
+ if(snapshot()!==unchanged)throw Error('invalid reinvestment mutated records');
+ $('v17-receipt-reinvest').value='';
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
+ settings.open=false;
+ if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`,
+ 'registry-preview-v17.html':`const $=id=>document.getElementById(id);
+ if(!$('kr-file-date').value||!$('kr-file-status').textContent.includes('참고용')||$('kr-file-form').closest('details').open)throw Error('CSV optional preview missing');
+ if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
+ $('account').value='toss-us';$('account').dispatchEvent(new Event('change'));
+ $('symbol').value='QQQM';$('name').value='Synthetic test';
+ $('registration').requestSubmit();
+ if(!$('counts').textContent.includes('16/100'))throw Error('registration');
+ const card=[...document.querySelectorAll('article')].find(x=>x.textContent.includes('QQQM'));
+ if(!card)throw Error('new card missing');
+ const fields=card.querySelectorAll('form input');
+ fields[0].value='1.5';fields[1].value='10000';fields[2].value='200';
+ card.querySelector('form').requestSubmit();
+ if(!$('new-totals').textContent.includes('15,000원'))throw Error('basis total');
+ if(!$('combined-totals').textContent.includes('전체 합산 보류'))throw Error('unconfirmed totals');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`,
+ 'portfolio-recovery-preview-v17.html':`const $=id=>document.getElementById(id);
+ if($('read').disabled)throw Error('backup page not initialized');
+ $('read').click();
+ if(!$('local-status').textContent.includes('0/18'))throw Error('empty isolated records');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`
+};
+const server=createServer(async(req,res)=>{
+ try{
+  const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
+  const file=path.resolve(root,name);
+  if(!file.startsWith(root+path.sep))throw Error('path');
+  let body=await fs.readFile(file,'utf8');
+  const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
+  if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
+  res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
+ }catch(_){res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+try{
+ for(const file of Object.keys(checks)){
+  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size=390,844','--virtual-time-budget=6000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'+file],{stdio:['ignore','pipe','ignore']});
+  let html='';chrome.stdout.on('data',b=>html+=b.toString());
+  const timeout=setTimeout(()=>chrome.kill('SIGKILL'),30000);
+  const exit=await new Promise((resolve,reject)=>{chrome.on('error',reject);chrome.on('close',resolve)}).finally(()=>clearTimeout(timeout));
+  assert.equal(exit,0,file+' chrome exit');
+  assert.ok(html.includes('data-smoke="PASS"'),file+' '+(html.match(/data-smoke="[^"]+"/)?.[0]||'no smoke result'));
+  console.log('PASS: mobile-sized browser',file);
+ }
+}finally{server.close();}

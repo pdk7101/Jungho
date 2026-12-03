@@ -298,5 +298,5 @@ function mount(){
  refresh();
 }
 window.ISA_KR_DIVIDENDS={getNet:netFor,cardLine,accountTotal,refresh,monthly,ledger};
-mount();
+if(document.documentElement?.dataset?.v17Readonly!=='true')mount();
 })();

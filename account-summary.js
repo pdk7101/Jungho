@@ -37,10 +37,10 @@ function usPayout(id){
 }
 function dividendTotals(){
  const missing=[],provisional=[];let us=0,usKnown=0;
- for(const id of PAYOUT_US){
+ for(const id of US){
   const v=usPayout(id);
-  if(!v){missing.push(id.toUpperCase());continue;}
-  us+=v.amount;usKnown++;if(v.kind==='ledger'||v.unlinked)provisional.push(id.toUpperCase());
+  if(!v){missing.push(id==='spacex'?'SPCX':id.toUpperCase());continue;}
+  us+=v.amount;usKnown++;if(v.kind==='ledger'||v.unlinked)provisional.push(id==='spacex'?'SPCX':id.toUpperCase());
  }
  const stored=read(DIV),domesticBase=payoutEntry(stored.tossDomestic),kiwoomBase=payoutEntry(stored.kiwoom);
  // Account-wide Excel/photo totals are opening balances. Only receipts dated later
@@ -57,6 +57,7 @@ function dividendTotals(){
  return {us,usKnown,domestic:domestic?.amount??null,kiwoom:kiwoom?.amount??null,
   toss:us+(domestic?.amount||0),all:us+(domestic?.amount||0)+(kiwoom?.amount||0),
   complete:!missing.length&&!provisional.length,missing,provisional,
+  scope:{'toss-us':'legacy-symbols','toss-kr':domesticBase&&domesticBase.amount>0?'account-opening':domesticItem?.kind==='partial'||domesticItem?.kind==='account-baseline'&&domesticBase?.amount===0?'legacy-symbols':'unknown','kiwoom-isa':kiwoomBase&&kiwoomBase.amount>0?'account-opening':kiwoomItem?.kind==='partial'||kiwoomItem?.kind==='account-baseline'&&kiwoomBase?.amount===0?'legacy-symbols':'unknown'},
   dates:[domestic?.date,kiwoom?.date].filter(Boolean),
   afterBase:[domesticItem?.added||0,kiwoomItem?.added||0]};
 }
@@ -66,7 +67,7 @@ function renderDividends(){
  if(!label||!total||!breakdown||!note)return;
  label.textContent=x.complete?'기록된 누적 세후 배당·분배금':'기록된 누적 세후 배당·분배금 (일부 확인 필요)';
  total.textContent=money(x.all);
- breakdown.textContent='토스 미국 '+x.usKnown+'/4종목 '+money(x.us)+' · 토스 국내 '+
+ breakdown.textContent='토스 미국 '+x.usKnown+'/'+US.length+'종목 '+money(x.us)+' · 토스 국내 '+
   (x.domestic===null?'미입력':money(x.domestic))+' · 키움 ISA '+(x.kiwoom===null?'미입력':money(x.kiwoom));
  note.textContent=(x.missing.length?'미확인: '+x.missing.join(', ')+'. ':'')+
   (x.provisional.length?'누적 기준 지급일 미확인 또는 과거 기록 누락: '+x.provisional.join(', ')+' 확인 필요. ':'')+
@@ -342,8 +343,30 @@ function displayAccount(id,data){
   (data.locked?' · 이전 정상값':'');
  source.textContent=sourceText;
 }
+// The last confirmed total is a separate, tab-memory-only historical reference.
+// Never substitute it for current records, current totals or decision inputs.
+let lastConfirmedAccount=null;
+function showConfirmedAccount(x){
+ const el=$('account-last-confirmed');if(!el)return;
+ const quotes=window.ISA_SHARED_QUOTES,scope=quotes?.readOnlyReferenceScope?.();
+ if(lastConfirmedAccount?.scope!==scope)lastConfirmedAccount=null;
+ const t=x.toss,k=x.kiwoom;
+ if(scope&&quotes?.readOnlyBasisConfirmed?.()&&[t,k].every(v=>v?.complete&&v.estimated&&!v.brokerApi&&!v.locked&&finite(v.invested)&&finite(v.value)&&v.date)){
+  const cost=Math.round(Number(t.invested))+Math.round(Number(k.invested));
+  const value=Math.round(Number(t.value))+Math.round(Number(k.value));
+  const d=dividendTotals();
+  lastConfirmedAccount={scope,cost,value,tossDate:t.priceRange||t.date,kiwoomDate:k.date,recorded:d.all,complete:d.complete};
+ }
+ el.hidden=true;el.textContent='';
+ if(!scope||!quotes?.readOnlyConflict?.())return;
+ el.hidden=false;
+ if(!lastConfirmedAccount){el.textContent='기록 선택 대기 · 이 탭에서 확인한 이전 정상 계좌 합계 없음. 현재 표시값은 기기 기록 기준입니다.';return;}
+ const s=lastConfirmedAccount;
+ el.textContent='이 탭의 마지막 정상 참고평가 (현재 잔고 아님) · 총투자금 '+money(s.cost)+' · 평가금액 '+money(s.value)+' · 기록된 세후 분배금 '+money(s.recorded)+(s.complete?'':' (일부 확인 필요)')+' · 토스 가격 '+s.tossDate+' / 키움 가격 '+s.kiwoomDate+' · 현재 합계와 별도, 투자 판단에 사용하지 않음';
+}
 function render(){
  const x=viewTotals();
+ showConfirmedAccount(x);
  displayAccount('toss',x.toss);displayAccount('kiwoom',x.kiwoom);
  renderDividends();
  const notice=$('account-live-state'),connect=$('account-connect-broker');
@@ -361,6 +384,7 @@ function render(){
    own?.loading?'보유정보·시세 확인 중':'토스 실계좌 미연결 · 참고 평가 확인 필요';
   if(!actual&&ready&&x.toss?.estimated)notice.textContent+=' · 새 매매 미반영';
   if(window.ISA_PORTFOLIO_TOTALS?.sharedBasis?.())notice.textContent=window.ISA_SHARED_QUOTES?.valuationEnabled?.()?'공통 보유기록·평가가격 기준 · 새 매매 자동 반영 아님':'공통 보유기록 기준 · 참고 평가 · 새 매매 자동 반영 아님';
+   if(window.ISA_SHARED_QUOTES?.readOnlyConflict?.())notice.textContent='기기·클라우드 기록 불일치 · 현재 기기 기록 기준 참고평가 · 연결 관리에서 확인 필요';
  const diagnostic=$('account-connection-detail');
   if(diagnostic)diagnostic.textContent=(own?.diagnosis?'토스 연결: '+own.diagnosis:
    connected?'토스 연결 설정 저장됨':'토스 연결 설정 없음')+
@@ -424,7 +448,7 @@ function render(){
    const profitText=(profit>0?'+':'')+money(profit);
    const rateText=cost>0?' ('+(profit>=0?'+':'')+(100*profit/cost).toFixed(2)+'%)':' (수익률 계산 불가)';
    const difference=!(t.date&&k.date&&t.date===k.date);
-   combined.textContent=(!t.brokerApi?'과거 참고 합계 (토스 실계좌 미연결)':
+   combined.textContent=(!t.brokerApi?'전체 평가 합계':
     difference?'참고 합계 (계좌별 기준일 다름)':'두 계좌 합계')+
     ' · 총투자금 '+money(cost)+' · 평가금액 '+money(value)+
     ' · 평가손익 '+profitText+rateText;
@@ -539,7 +563,9 @@ function mount(){
   const preOpen=!['Sat','Sun'].includes(clock.weekday)&&Number(clock.hour)===8;
   if(now-lastAuto>=(preOpen?60000:5*60000))refreshAll().catch(()=>{});
  };
- lastAuto=Date.now();
+ lastAuto=0;
+ // Initial foreground refresh; the existing guarded refresh owns all provider requests.
+ if(typeof setTimeout==='function')setTimeout(auto,1000);
  if(typeof setInterval==='function')setInterval(auto,60000);
  document.addEventListener('visibilitychange',auto);
  window.addEventListener('pageshow',auto);
@@ -554,5 +580,5 @@ function mount(){
  render();
 }
 window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals};
-mount();
+if(document.documentElement?.dataset?.v17Readonly!=='true')mount();
 })();

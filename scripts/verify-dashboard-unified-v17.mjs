@@ -1,0 +1,609 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {initialPreview,previewAdd} from '../registry-ui-preview.mjs';
+import {aliases} from '../legacy-registry-preview.mjs';
+import {confirmedLegacy,commonKR,unifiedReference} from '../dashboard-unified-v17.mjs';
+import {closeContext,tradingDate} from './us-close-calendar.mjs';
+const keys={'kiwoom-isa':'isa-private-positions-v1','toss-kr':'isa-private-toss-domestic-holdings-v1','toss-us':'isa-us-holdings-v1'};
+const sync='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',data={};
+for(const a of aliases){data[keys[a.account]]??={};data[keys[a.account]][a.legacyId]={qty:0};}
+data[keys['kiwoom-isa']].reit={qty:2,avg:4000};
+data[keys['toss-us']].schd={qty:2,krwAvg:12000};
+const raw=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,JSON.stringify(v)]));
+const store=new Map(Object.entries(raw));store.set('isa-portfolio-sync-config-v1',JSON.stringify({url:sync}));store.set('isa-portfolio-sync-base-v1',JSON.stringify({url:sync,revision:3,data:raw}));
+const storage={getItem:k=>store.get(k)??null};
+const legacy=confirmedLegacy(storage);assert.equal(legacy.revision,3);
+store.set(keys['toss-us'],'{}');assert.equal(confirmedLegacy(storage),null);store.set(keys['toss-us'],raw[keys['toss-us']]);
+const now=Date.parse('2026-11-27T09:00:00Z');
+const kr=commonKR({version:1,kr:{reit:{amount:5000,date:'2026-11-26',source:'KRX 공식 확정 종가'},sol:{amount:10000,date:'2026-11-26',source:'manual'},robot:{amount:1000,date:'2026-11-01',source:'KRX 공식 확정 종가'}}},now);
+assert.equal(kr.byId['KR:KRX-ETF:329200'].close,5000);assert.equal(Object.keys(kr.byId).length,1);
+const expected=closeContext(new Date(now)).expected;
+const inputs={now,kr,fx:{rate:1400,date:'20261127'},daily:{expectedDate:expected,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expected,close:10},QQQM:{symbol:'QQQM',currency:'USD',date:expected,close:20}}}};
+let model=initialPreview();
+const q=previewAdd(model,{account:'toss-us',symbol:'QQQM',name:'QQQM'});model=q.model;
+const records={[q.id]:{qty:1,avgKRW:10000,netDistributionsKRW:100}};
+const opts={legacy,records,registryConfirmed:true,positionConfirmed:true,inputs};
+const r=unifiedReference(model,opts);assert.equal(r.all.count,21);assert.equal(r.all.cost,42000);assert.equal(r.all.value,66000);assert.equal(r.all.profit,24000);assert.equal(r.all.newNetDistributionsKRW,100);assert.equal(r.all.combinedNetDistributionsKRW,null);
+assert.equal(r.accounts['kiwoom-isa'].cost,8000);assert.equal(r.accounts['toss-us'].cost,34000);
+assert.equal(unifiedReference(model,{...opts,positionConfirmed:false}).all.cost,null);
+assert.equal(unifiedReference(model,{...opts,legacy:null}).all.value,null);
+assert.equal(unifiedReference(model,{...opts,registryConfirmed:false}).all.cost,null);
+assert.equal(unifiedReference(model,{...opts,inputs:{...inputs,fx:null}}).all.value,null);
+const d=previewAdd(model,{account:'kiwoom-isa',venue:'KOSPI',symbol:'329200',name:'wrong venue'}).model;
+assert.equal(unifiedReference(d,opts).ambiguous,true);assert.equal(unifiedReference(d,opts).all.cost,null);
+const distinct=previewAdd(model,{account:'toss-kr',venue:'KRX-ETF',symbol:'0167B0',name:'SOL'}).model;assert.equal(unifiedReference(distinct,opts).ambiguous,false);
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs"/);
+assert.match(read('.github/workflows/pages.yml'),/dashboard-unified-v17\.mjs/);
+console.log('PASS: confirmed shared records, common KRX prices, integrated valuation, unknown data, duplicate venue protection and no dividend double count');
+
+import {confirmedKRSettings} from '../dashboard-unified-v17.mjs';
+const rules={capMode:'ma',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''};
+const order={robotDaily:1,spaceDaily:1,solDaily:1,reitDaily:1,sofrWeekly:1,solMode:'standby',trQty:1};
+function fixture(a=rules,p=order){const data={'isa-rules':JSON.stringify(a),'isa-unattended-order-plan-v1':JSON.stringify(p)};const m=new Map(Object.entries(data));m.set('isa-portfolio-sync-config-v1',JSON.stringify({url:sync}));m.set('isa-portfolio-sync-base-v1',JSON.stringify({url:sync,revision:3,data}));return m;}
+const m=fixture(),s={getItem:k=>m.get(k)??null};
+assert.equal(confirmedKRSettings(s).settings.robotCap,9500);
+m.set('isa-rules',JSON.stringify({...rules,robotCap:9600}));assert.equal(confirmedKRSettings(s),null);
+for(const [a,p] of [[{...rules,capMode:'bad'},order],[{...rules,dailyBudget:-1},order],[{...rules,trBase:null},order],[rules,{...order,trQty:0}],[rules,{...order,reitDaily:3}],[rules,{...order,solMode:'exclusive'}]]){const f=fixture(a,p);assert.equal(confirmedKRSettings({getItem:k=>f.get(k)??null}),null);}
+console.log('PASS synchronized ISA settings mismatch and unsupported quantity gates');
+
+import {krHistoryStatus} from '../dashboard-unified-v17.mjs';
+assert.match(krHistoryStatus(null),/조회 실패/);
+const cache={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{'329200':[{code:'329200',date:'20261127',close:4000},{code:'329200',date:'20261127',close:4000},{code:'wrong',date:'20261126',close:4000},{code:'329200',date:'20261125',close:-1}]}};
+assert.match(krHistoryStatus(cache),/리츠 1개 \(목표 40개\) · 최근 20261127/);
+assert.match(krHistoryStatus(cache),/SOL 0개 \(목표 40개\) · 최근 없음/);
+assert.match(krHistoryStatus(cache),/거래일 미검증/);
+console.log('PASS Korean history display missing cache, duplicate and invalid rows');
+
+import {monthlyFunding} from '../monthly-funding-v17.mjs';
+const funding={limit:1000000,contributed:650000,planned:300000,confirmed:true};
+assert.equal(monthlyFunding(funding).status,'within');
+assert.equal(monthlyFunding(funding).projected,950000);
+assert.equal(monthlyFunding(funding).remaining,350000);
+assert.equal(monthlyFunding({...funding,planned:350000}).status,'within');
+assert.equal(monthlyFunding({...funding,planned:350001}).status,'stop');
+for(const patch of [{confirmed:false},{contributed:null},{planned:-1},{limit:0},{planned:NaN},{contributed:'650000'},{limit:Number.MAX_SAFE_INTEGER,contributed:Number.MAX_SAFE_INTEGER,planned:1}])assert.equal(monthlyFunding({...funding,...patch}).status,'wait');
+console.log('PASS monthly funding limit, exact boundary and unknown input safety');
+
+assert.match(krHistoryStatus(cache),/40개 이상 확보 0\/6종목/);
+assert.match(krHistoryStatus(cache),/국내 일봉 수집 \d+\/240개/);
+
+import {verifiedUSSplit} from '../dashboard-unified-v17.mjs';
+const splitQuote={source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3};
+assert.equal(verifiedUSSplit(splitQuote),true);
+for(const patch of [{source:'Alpaca SIP raw daily'},{valuationSource:null},{analysisVersion:2},{status:'stale'},{status:'history_incomplete'}])assert.equal(verifiedUSSplit({...splitQuote,...patch}),false);
+assert.equal(verifiedUSSplit(null),false);
+console.log('PASS US split decision provenance gate');
+
+const auditInputs={...inputs,daily:{...inputs.daily,bySymbol:{...inputs.daily.bySymbol,SCHD:{...inputs.daily.bySymbol.SCHD,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',analysisVersion:3}}}};
+const auditResult=unifiedReference(model,{...opts,inputs:auditInputs});
+const auditRow=auditResult.rows.find(x=>x.account==='toss-us'&&x.qty===2);
+assert.equal(auditRow.quote.usd,10);
+assert.equal(auditRow.quote.fxRate,1400);
+assert.equal(auditRow.quote.source,'Alpaca SIP raw daily');
+assert.equal(auditRow.value,28000);
+assert.equal(auditResult.all.value,r.all.value);
+assert.equal(auditResult.all.cost,r.all.cost);
+assert.match(read('dashboard-unified-v17.mjs'),/미국 평가금액 산출 근거/);
+console.log('PASS valuation audit provenance and unchanged portfolio totals');
+
+// Exercise the actual dashboard entry point, not only the isolated plan engine.
+import {dashboardKRPlan} from '../dashboard-unified-v17.mjs';
+import {KR_REVIEWED_SCHEDULE_2026,krHistorySessions} from '../kr-calendar-v17.mjs';
+const decisionNow=new Date('2026-12-01T23:30:00Z'),phase=krHistorySessions(decisionNow,KR_REVIEWED_SCHEDULE_2026);
+const h40={},q40={},b40={};
+for(const symbol of ['469070','0131V0','0167B0','329200','455030','278530']){
+ h40[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+ q40[symbol]={symbol,date:phase.expected,close:9000};b40[symbol]={qty:1,avgKRW:9500};
+}
+const decisionInput={now:decisionNow,history:h40,quotes:q40,basis:b40,settings:{capMode:'manual',robotCap:9500,spaceCap:9500,solCap:9500,trBase:10000,dailyBudget:40000},settingsConfirmed:true,trQty:1};
+const decision=dashboardKRPlan(decisionInput);
+assert.equal(decision.calendar.expected,'20261201');
+assert.equal(decision.plan.phase.nextSession,'20261202');
+assert.deepEqual(['robot','space','sol','reit','sofr','tr'].map(id=>decision.plan.rows[id].type),['buy','buy','stop','buy','wait','wait']);
+assert.deepEqual(['robot','space','sol','reit'].map(id=>decision.plan.rows[id].qty),[1,1,0,1]);
+assert.equal(dashboardKRPlan({...decisionInput,settings:{...decisionInput.settings,robotCap:8999}}).plan.rows.robot.type,'stop');
+for(const patch of [{history:null},{quotes:null},{settingsConfirmed:false},{now:new Date('2027-01-04T00:00:00Z')}])assert.ok(Object.values(dashboardKRPlan({...decisionInput,...patch}).plan.rows).every(x=>x.type==='wait'));
+assert.equal(dashboardKRPlan({...decisionInput,quotes:{...q40,'469070':{...q40['469070'],date:'20261130'}}}).plan.rows.robot.type,'wait');
+assert.equal(dashboardKRPlan({...decisionInput,history:{...h40,'469070':h40['469070'].slice(1)}}).plan.rows.robot.type,'wait');
+assert.match(read('dashboard-unified-v17.mjs'),/\{calendar,plan:isaPlan\}=dashboardKRPlan\(/);
+assert.doesNotMatch(read('dashboard-unified-v17.mjs'),/resolveKRCalendar\(new Date\(\),null\)|krUnifiedClosePlan\(\{calendar:null/);
+console.log('PASS actual dashboard KR entry: same baseline decision pattern, stale/missing history and unverified settings wait');
+
+ // Compare the running legacy engine (same source as main 4ca7d37) with the V17 dashboard entry.
+ // Independent summaries of the same synthetic daily bars, not live exchange data.
+{
+ const html=read('index.html'),source=html.slice(html.indexOf('var FUNDS='),html.indexOf('function chart(bars){'));
+ const symbols={robot:'469070',space:'0131V0',sol:'0167B0',reit:'329200',sofr:'455030',tr:'278530'};
+ const ids=Object.keys(symbols),states=['buy','stop','wait'];
+ const shape=rows=>ids.map(id=>[rows[id].type,rows[id].qty]);
+ const mean=(rows,key)=>rows.reduce((s,b)=>s+b[key],0)/rows.length;
+ function compare(now,choices,mode,budget,variant='normal'){
+  const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+  assert.ok(phase.confirmed);
+  const Fixed=class extends Date{constructor(...args){super(...(args.length?args:[now.toISOString()]));}static now(){return +now;}};
+  const old=new Function('window','localStorage','document','Date',source+
+   '\nreturn {settings,positions,byId,nextSessionPlan,setCollectedAt:v=>loadTime=v};')(
+   {ISA_livePriceFetch:{active:()=>false}},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},{getElementById:()=>null},Fixed);
+  const history={},quotes={},basis={},settings={capMode:mode,robotCap:9500,spaceCap:9500,solCap:9500,trBase:10000,dailyBudget:budget};
+  for(const [id,symbol] of Object.entries(symbols)){
+   const state=choices[id]||'buy';
+   const bars=phase.sessions.map((date,i)=>{
+    const price=variant==='rising'?8800+i*10:9000;
+    return {code:symbol,date,open:price,high:10200,low:8500,close:price,volume:variant==='noVolume'?0:100};
+   });
+   // In all three cap modes, stop is produced by a high-price band / no average reduction
+   // rather than by a manual cap that MA-only ignores.
+   if(state==='stop'){
+    for(const b of bars){b.open=10000;b.close=10000;}
+    settings[id+'Cap']=9500;
+   }
+   const qty=1,avg=state==='stop'?9000:9500;
+   basis[symbol]={qty,avgKRW:avg};old.positions[id]={qty,avg};
+   if(state==='wait')continue;
+   history[symbol]=bars;
+   const close=bars.at(-1).close;
+   quotes[symbol]={symbol,date:phase.expected,close};
+   const ma5=mean(bars.slice(-5),'close'),ma20=mean(bars.slice(-20),'close'),previousMa20=mean(bars.slice(-21,-1),'close');
+   old.byId[id]={id,ok:true,date:phase.expected,close,bars,low20:Math.min(...bars.slice(-20).map(b=>b.low)),high20:Math.max(...bars.slice(-20).map(b=>b.high)),
+    trend:{ma5,ma20,previousMa5:mean(bars.slice(-6,-1),'close'),previousMa20,ma5Above20:ma5>ma20,maRising:ma20>previousMa20,volumeToday:bars.at(-1).volume,avgVolume20:mean(bars.slice(-21,-1),'volume')}};
+  }
+  Object.assign(old.settings,settings);
+  old.setCollectedAt(now.toISOString());
+  if(variant==='missingBasis'){delete basis[symbols.robot];delete old.positions.robot;}
+  const legacy=old.nextSessionPlan(now),modern=dashboardKRPlan({now,history,quotes,basis,settings,settingsConfirmed:true,trQty:1}).plan;
+  assert.ok(legacy);
+  if(variant==='noVolume'||variant==='missingBasis'){
+   assert.equal(legacy.rows.robot.type,'buy');
+   assert.equal(modern.rows.robot.type,'wait');
+   assert.equal(modern.rows.reit.type,'wait');
+   return;
+  }
+  assert.deepEqual(shape(modern.rows),shape(legacy.rows),JSON.stringify({now,choices,mode,budget,variant}));
+  assert.equal(modern.estimated,legacy.estimated);
+  assert.equal(modern.overBudget,legacy.overBudget);
+  assert.equal(modern.rows.tr.watch.target,legacy.rows.tr.cap);
+  assert.equal(modern.rows.tr.watch.reached,legacy.rows.tr.close<=legacy.rows.tr.cap);
+ }
+ let comparisons=0;
+ for(const now of [new Date('2026-11-29T11:00:00Z'),new Date('2026-12-01T23:30:00Z')])
+  for(const mode of ['ma','manual','both'])for(const robot of states)for(const space of states)for(const sol of states)
+   for(const budget of ['',18000,100000]){
+    compare(now,{robot,space,sol},mode,budget);comparisons++;
+   }
+ const now=new Date('2026-12-01T23:30:00Z');
+ compare(now,{},'ma','','rising');comparisons++;
+ compare(now,{},'manual','','noVolume');
+ compare(now,{},'manual','','missingBasis');
+ console.log('PASS '+comparisons+' legacy/V17 same-input comparisons and two stricter safety differences');
+}
+
+ // Diagnostics count only independently validated required dates, never arbitrary stored bars.
+{
+ const now=new Date('2026-12-01T23:30:00Z'),p=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ const rows={},quotes={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  rows[symbol]=p.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:p.expected,close:9000};
+ }
+ const h={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:rows};
+ const status=(history=h,q=quotes)=>krHistoryStatus(history,{now,quotes:q});
+ assert.match(status(),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ const robot=rows['469070'];
+ const broken={...h,bySymbol:{...rows,'469070':[...robot.slice(0,-1),robot[0],{...robot[1],close:9100},{...robot.at(-1),date:'20261202'}]}};
+ assert.match(status(broken),/필수 일봉 238\/240개/);
+ assert.match(status(broken),/로봇 38\/40 · 누락 2일 \(최근 20261201\) · 충돌 1일 · 최신 일봉 누락/);
+ assert.match(status(h,{...quotes,'469070':{...quotes['469070'],close:9001}}),/종가·일봉 일치 5\/6종목/);
+ assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
+ assert.match(status(null),/조회 실패/);
+ const intraday=new Date('2026-12-02T05:09:00Z');
+ const during=(history=h,q=quotes)=>krHistoryStatus(history,{now:intraday,quotes:q});
+ assert.match(during(),/장중 또는 확정 종가 대기 · 투자 판단 보류 · 직전 완료 거래일 자료 점검 \(참고\) · 필요 종가 20261201/);
+ assert.match(during(),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ assert.match(during(broken),/필수 일봉 238\/240개/);
+ assert.match(during(null),/투자 판단 보류.*조회 실패/);
+ const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
+ assert.equal(guarded.calendar.confirmed,false);
+ assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
+}
+console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
+
+import {replaySavedBars} from '../dashboard-unified-v17.mjs';
+{
+ const phase=krHistorySessions(new Date('2026-12-02T09:00:00Z'),KR_REVIEWED_SCHEDULE_2026);
+ const bars=phase.sessions.slice(0,-1).map((date,i)=>({code:'469070',date,open:9000+i,high:10000,low:8000,close:9000+i,volume:100+i}));
+ const expected=phase.expected,run=rows=>replaySavedBars({rows,market:'KR',symbol:'469070',expected});
+ const out=run(bars);
+ assert.equal(out[0].close,null);assert.equal(out[0].metrics,null);
+ assert.equal(out[1].count,39);assert.equal(out[1].complete,false);assert.ok(out[1].metrics);
+ assert.equal(out[1].metrics.ma5,9036);assert.equal(out[1].metrics.ma20,9028.5);
+ assert.deepEqual(run([...bars,{...bars.at(-1),date:'20261203',close:9999}]),out);
+ const conflict=run([...bars,{...bars.at(-1),close:9999}]);assert.equal(conflict[1].metrics,null);
+ const full=run([...bars,{...bars.at(-1),date:expected}]);assert.equal(full[0].complete,true);
+ assert.deepEqual(full[1].metrics,out[1].metrics);
+ assert.equal(full[1].nextCloseReturn,0);
+ const gap=run(bars.filter((_,i)=>i!==30));assert.equal(gap[1].metrics,null);
+ const usDates=[];for(let d=new Date('2026-12-01T00:00:00Z');usDates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))usDates.unshift(k);
+ }
+ const us=usDates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100}));
+ const u=replaySavedBars({rows:us,market:'US',symbol:'SCHD',expected:'20261201'});
+ assert.equal(u[0].complete,true);assert.equal(u[1].complete,false);assert.equal(u[0].metrics.ma5,137);assert.equal(u[0].metrics.ma20,129.5);
+ assert.equal(replaySavedBars({rows:us,market:'US',symbol:'SCHD',expected:'20261126'}).length,0);
+ console.log('PASS saved-history replay: missing/duplicate/future protection, 39-bar indicators, complete 40, US calendar and no look-ahead');
+}
+
+import {auditSavedUS,savedUSScenario,confirmedUSReplayConfig} from '../dashboard-unified-v17.mjs';
+{
+ const now=new Date('2026-12-02T14:00:00Z'),dates=[];
+ for(let d=new Date('2026-12-01T00:00:00Z');dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))dates.unshift(k);
+ }
+ const bars=dates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100+i}));
+ const q={symbol:'SCHD',date:'20261201',currency:'USD',close:139,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:90,high20:150,ma5:137,ma20:129.5,trend:{ma5:137,ma20:129.5,maRising:true,deadCross:false,volume:139,previousVolumeAverage:128.5}};
+ const audit=auditSavedUS(q,'SCHD',now);
+ assert.equal(audit.ok,true);assert.equal(audit.rows.length,3);
+ assert.equal(auditSavedUS({...q,trend:{...q.trend,ma20:130}},'SCHD',now).ok,false);
+ assert.equal(auditSavedUS({...q,bars:[...bars.slice(0,-2),bars.at(-1),bars.at(-1)]},'SCHD',now).ok,false);
+ assert.equal(auditSavedUS({...q,valuationSource:'other'},'SCHD',now).ok,false);
+ const fx={rate:1400,date:'20261202',observedAt:'2026-12-02T08:00:00Z',source:'reference'},config={caps:{schd:200000}},basis={qty:1,avgKRW:200000};let calls=0;
+ const engine={evaluate(id,source,cap){calls++;assert.equal(id,'schd');assert.equal(source.session.expected,q.date);assert.equal(source.session.open,false);assert.equal(source.krw.amount,194600);assert.equal(cap,200000);return {type:'buy',title:'fixture'};}};
+ const input={q,symbol:'SCHD',audit,basis,config,fx,engine,now};
+ assert.equal(savedUSScenario(input).type,'buy');assert.equal(calls,1);
+ for(const changes of [{audit:{ok:false}},{basis:null},{config:null},{fx:{...fx,observedAt:'2026-12-03T00:00:00Z'}},{symbol:'SPCX'}])assert.equal(savedUSScenario({...input,...changes}).evaluated,false);
+ assert.equal(savedUSScenario({...input,symbol:'CONY'}).type,'stop');assert.equal(calls,1);
+ const key='isa-us-signal-limits-v1',saved=JSON.stringify(config.caps),data={[key]:saved};
+ const map=new Map([[key,saved],['isa-portfolio-sync-config-v1',JSON.stringify({url:sync})],['isa-portfolio-sync-base-v1',JSON.stringify({url:sync,revision:3,data})]]);
+ const storage={getItem:k=>map.get(k)??null};
+ assert.deepEqual(confirmedUSReplayConfig(storage,3),config);
+ map.set(key,'{}');assert.equal(confirmedUSReplayConfig(storage,3),null);
+ console.log('PASS independent US saved-indicator reconciliation and reference-only current-settings scenario gates');
+}
+
+import {savedReplayVisible,mountSavedReplay} from '../dashboard-unified-v17.mjs';
+{
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const preview={location:{origin:'https://jungho-v17-preview.pages.dev'}};
+ assert.equal(savedReplayVisible(doc,preview),true,'actual preview index has no readonly dataset');
+ assert.equal(savedReplayVisible(doc,{location:{origin:'https://pdk7101.github.io'}}),false,'production index stays unchanged');
+ assert.equal(savedReplayVisible({documentElement:{dataset:{v17Readonly:'true'}}},{location:{origin:'http://localhost'}}),true,'isolated readonly page');
+ assert.equal(savedReplayVisible(doc,{location:{origin:'https://jungho-v17-preview.pages.dev.example.org'}}),false);
+ const root=doc.createElement('div');
+ mountSavedReplay(doc,root,{now:new Date('2026-12-02T14:00:00Z'),history:null,daily:null,quotes:{},basis:{},config:null,settingsConfirmed:false,usBasis:{},usConfig:null,fx:null,engine:null});
+ assert.equal(root.children.length,1);
+ assert.equal(root.children[0].id,'v17-saved-replay');
+ assert.match(root.children[0].children[0].textContent,/과거 실제 일봉 재현 검증/);
+ assert.ok(root.children[0].children.some(n=>n.textContent.includes('CONY')&&n.textContent.includes('중지')));
+ assert.match(read('dashboard-unified-v17.mjs'),/if\(savedReplayVisible\(doc,win\)\)\{/);
+ console.log('PASS actual preview origin visibility, isolated readonly fallback, production exclusion and empty-cache render');
+}
+
+{
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const now=new Date('2026-12-02T09:00:00Z'),date='20261201',at=new Date('2026-12-01T09:00:00Z'),p=krHistorySessions(at,KR_REVIEWED_SCHEDULE_2026);
+ const history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=p.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const settings={capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:100000};
+ const root=doc.createElement('div');
+ const input={history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:{settings,trQty:1},settingsConfirmed:true,now,open:true,detailOpen:false};
+ mountSavedReplay(doc,root,input);
+ const panel=root.children[0],lines=panel.children.map(n=>n.textContent),detail=panel.children.find(n=>n.id==='v17-saved-replay-detail');
+ assert.equal(panel.open,true);assert.equal(detail.open,false);
+ assert.ok(lines.some(s=>s.includes('국내 저장 종가 20261201')&&s.includes('다음 거래일 20261202')));
+ for(const name of ['리츠','SOL','로봇','우주항공','SOFR','200TR'])assert.ok(lines.some(s=>s.startsWith(name+' · 40/40')));
+ assert.ok(lines.some(s=>s.startsWith('국내 모의 합계')&&s.includes('최종 예상')));
+ assert.ok(lines.some(s=>s.startsWith('CONY')&&s.includes('중지')));
+ assert.ok(lines.some(s=>s.startsWith('SPCX')&&s.includes('기존 전략 대상 외')));
+ assert.ok(detail.children.some(n=>n.textContent.includes('5일선')));
+ const blocked=doc.createElement('div');mountSavedReplay(doc,blocked,{...input,settingsConfirmed:false});
+ assert.ok(blocked.children[0].children.some(n=>n.textContent.startsWith('로봇 · 40/40 · 보류')));
+ console.log('PASS compact actual-cache replay summary, exact historical date, budget and safety labels, preserved detail');
+}
+
+import {diagnoseKRSettings} from '../dashboard-unified-v17.mjs';
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ assert.equal(inspect(fixture()).reason,'국내 투자 설정 동기화 확인');
+ const mismatch=fixture();mismatch.set('isa-rules','{}');assert.match(inspect(mismatch).reason,/기기와 서버 매수상한·예산 설정 불일치/);
+ const missing=fixture(),base=JSON.parse(missing.get('isa-portfolio-sync-base-v1'));base.data['isa-unattended-order-plan-v1']=null;missing.set('isa-portfolio-sync-base-v1',JSON.stringify(base));
+ assert.match(inspect(missing).reason,/서버 저장 정기매수 계획 없음/);
+ assert.match(inspect(fixture({...rules,dailyBudget:-1})).reason,/일 투자예산/);
+ assert.match(inspect(fixture(rules,{...order,robotDaily:2})).reason,/로봇 정기매수 계획 수량/);
+ assert.match(inspect(fixture(rules,{...order,solMode:'exclusive'})).reason,/SOL 대체매수 방식/);
+ assert.equal(inspect(fixture(rules,{...order,solMode:'exclusive'})).config,null);
+ console.log('PASS specific KR synchronization blocker diagnosis without weakening settings gates');
+}
+
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ for(const trQty of [0,null,undefined,-1,1.5,'','bad']){
+  const x=inspect(fixture(rules,{...order,trQty}));
+  assert.equal(x.config,null,'current decision gate unchanged');
+  assert.equal(x.replayConfig.trQty,null,'never substitute a quantity');
+  assert.equal(x.replayConfig.trQtyUnconfirmed,true);
+  assert.equal(x.replayConfig.revision,3);
+ }
+ assert.equal(inspect(fixture(rules,{...order,trQty:0,reitDaily:3})).replayConfig,undefined);
+ assert.equal(inspect(fixture({...rules,dailyBudget:-1},{...order,trQty:0})).replayConfig,undefined);
+ const mismatch=fixture(rules,{...order,trQty:0});mismatch.set('isa-rules','{}');assert.equal(inspect(mismatch).replayConfig,undefined);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const opts={now,history,quotes,basis,settings:rules,settingsConfirmed:true};
+ const ordinary=dashboardKRPlan({...opts,trQty:1}).plan,isolated=dashboardKRPlan({...opts,trQty:null}).plan;
+ for(const id of ['robot','space','sol','reit','sofr'])assert.deepEqual(isolated.rows[id],ordinary.rows[id]);
+ assert.equal(isolated.estimated,ordinary.estimated);
+ assert.equal(isolated.rows.tr.type,'wait');assert.equal(isolated.rows.tr.qty,0);assert.equal(isolated.rows.tr.watch.target,null);
+ assert.ok(Object.values(dashboardKRPlan({...opts,settingsConfirmed:false,trQty:null}).plan.rows).every(r=>r.type==='wait'));
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div'),config=inspect(fixture(rules,{...order,trQty:0})).replayConfig;
+ mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config,settingsConfirmed:true,settingsReason:'200TR 감시 수량 확인 필요'});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('다른 5종목 모의 재현만 허용')));
+ assert.ok(lines.some(s=>s.startsWith('200TR · 40/40 · 보류')&&s.includes('감시 수량 미확인')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 검토')));
+ console.log('PASS independent TR watch quantity isolation for reference replay only, all other gates and current decision unchanged');
+}
+
+{
+ const inspect=m=>diagnoseKRSettings({getItem:k=>m.get(k)??null});
+ const partial=inspect(fixture(rules,{...order,robotDaily:0,spaceDaily:undefined,trQty:0,solMode:'exclusive'}));
+ assert.equal(partial.config,null);
+ assert.equal(partial.replayConfig,undefined);
+ assert.equal(partial.ruleReplayConfig.fixedRuleOnly,true);
+ assert.equal(partial.ruleReplayConfig.trQty,null);
+ for(const name of ['로봇','우주항공','SOL 대체매수','200TR'])assert.ok(partial.reason.includes(name));
+ assert.equal(inspect(fixture({...rules,dailyBudget:-1},{...order,robotDaily:0})).ruleReplayConfig,undefined);
+ const mismatch=fixture(rules,{...order,robotDaily:0});mismatch.set('isa-rules','{}');assert.equal(inspect(mismatch).ruleReplayConfig,undefined);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div');
+ mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:partial.ruleReplayConfig,settingsConfirmed:true});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('기존 고정 규칙 시험 (실제 적립 설정 아님)')));
+ assert.ok(lines.some(s=>s.includes('실제 판단 보류')));
+ assert.ok(lines.some(s=>s.includes('실제 정기매수 계획·주문 수량이 아닙니다')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 검토')));
+ assert.ok(lines.some(s=>s.startsWith('200TR · 40/40 · 보류')));
+ console.log('PASS all plan mismatch diagnostics and explicit fixed-rule test scenario, strict current gate preserved');
+}
+
+import {confirmedKRSignalSettings} from '../dashboard-unified-v17.mjs';
+{
+ const m=fixture(rules,{...order,robotDaily:0,spaceDaily:0,trQty:0});
+ const readConfig=()=>confirmedKRSignalSettings({getItem:k=>m.get(k)??null});
+ const c=readConfig();assert.equal(c.config.signalOnly,true);assert.equal(confirmedKRSettings({getItem:k=>m.get(k)??null}),null);
+ const base=JSON.parse(m.get('isa-portfolio-sync-base-v1'));delete base.data['isa-unattended-order-plan-v1'];m.set('isa-portfolio-sync-base-v1',JSON.stringify(base));assert.equal(readConfig().config.signalOnly,true);
+ m.set('isa-rules','{}');assert.equal(readConfig().config,null);
+ const now=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const input={now,history,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true};
+ const signal=dashboardKRPlan(input).plan;
+ assert.equal(signal.rows.reit.type,'buy');assert.equal(signal.rows.tr.type,'wait');assert.match(signal.rows.tr.reason,/감시가격 도달/);
+ assert.ok(Object.values(signal.rows).every(r=>!Object.hasOwn(r,'qty')));
+ assert.equal(signal.estimated,undefined);
+ assert.deepEqual(dashboardKRPlan({...input,trQty:99,settings:{...rules,dailyBudget:1}}).plan.rows,signal.rows);
+ assert.ok(Object.values(dashboardKRPlan({...input,settingsConfirmed:false}).plan.rows).every(r=>r.type==='wait'));
+ assert.equal(dashboardKRPlan({...input,quotes:{}}).plan.rows.reit.type,'wait');
+ const doc={documentElement:{dataset:{}},createElement(tag){return {tag,children:[],textContent:'',append(...children){this.children.push(...children);}};}};
+ const root=doc.createElement('div');mountSavedReplay(doc,root,{now,history:{schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:history},quotes,basis,config:c.config,settingsConfirmed:true});
+ const lines=root.children[0].children.map(n=>n.textContent);
+ assert.ok(lines.some(s=>s.includes('수량 직접 결정')));
+ assert.ok(lines.some(s=>s.startsWith('리츠 · 40/40 · 매수 ·')));
+ assert.ok(!lines.some(s=>s.startsWith('국내 모의 합계')));
+ console.log('PASS direction-only advisory independent of planned quantities, retains verified prices and legacy tests');
+}
+
+import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mjs';
+{
+ const now=new Date('2026-12-02T09:00:00Z'),old=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(old,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const opts={now,history,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true},current=dashboardKRPlan(opts).plan;
+ const snapshot=buildKRCardSignals({current,expected:'20261202',now,history,quotes,basis,config:{settings:rules},confirmed:true});
+ assert.equal(snapshot.rows.reit.type,'wait');assert.equal(snapshot.rows.reit.prior.type,'buy');assert.equal(snapshot.rows.reit.prior.date,'20261201');
+ assert.equal(buildKRCardSignals({current,expected:'20261202',now,history,quotes,basis,confirmed:false}).rows.reit.prior,null);
+ const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
+ const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
+ const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
+ paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'보류');assert.match(prior.textContent,/20261201 종가 참고 · 매수/);assert.match(prior.textContent,/현재 신호 아님/);
+ paintKRSignalCards(doc,null);assert.equal(badge.textContent,'보류');assert.equal(prior,null);
+ assert.match(plan.textContent,/수량·예산은 직접 결정/);
+ console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
+}
+
+
+// Synthetic acceptance rehearsal for the next actual pre-open slot.
+// Never store, publish, or label these fixtures as real December 3 market data.
+{
+ const morning=new Date('2026-12-04T08:35:00+09:00');
+ const phase=krHistorySessions(morning,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(phase.confirmed,true);
+ assert.equal(phase.expected,'20261203');
+ assert.equal(phase.nextSession,'20261204');
+ assert.equal(phase.sessions.length,40);
+ const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+ const history={},quotes={},basis={},oldHistory={},oldQuotes={};
+ for(const symbol of symbols){
+  const close=symbol==='0131V0'?10000:9000;
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:close,high:10200,low:8500,close,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close};
+  basis[symbol]={qty:1,avgKRW:9500};
+  oldHistory[symbol]=history[symbol].slice(0,-1);
+  oldQuotes[symbol]={...quotes[symbol],date:phase.sessions.at(-2)};
+ }
+ const config={capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''};
+ const run=(h,q,extra={})=>dashboardKRPlan({now:morning,history:h,quotes:q,basis,settings:config,settingsConfirmed:true,signalOnly:true,...extra}).plan;
+ const status=(h,q)=>krHistoryStatus({schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:h},{now:morning,quotes:q});
+ const before=run(oldHistory,oldQuotes);
+ assert.ok(Object.values(before.rows).every(r=>r.type==='wait'));
+ assert.match(status(oldHistory,oldQuotes),/필수 일봉 234\/240개 · 최신 종가 0\/6종목 · 종가·일봉 일치 0\/6종목/);
+ const partial={...oldHistory,'469070':history['469070']},partialQuotes={...oldQuotes,'469070':quotes['469070']};
+ const partialPlan=run(partial,partialQuotes);
+ assert.equal(partialPlan.rows.space.type,'wait');
+ assert.equal(partialPlan.rows.reit.type,'wait');
+ assert.match(status(partial,partialQuotes),/필수 일봉 235\/240개 · 최신 종가 1\/6종목 · 종가·일봉 일치 1\/6종목/);
+ const full=run(history,quotes);
+ assert.match(status(history,quotes),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
+ assert.equal(full.rows.robot.type,'buy');
+ assert.equal(full.rows.space.type,'stop');
+ assert.equal(full.rows.reit.type,'buy');
+ assert.equal(full.rows.sofr.type,'wait');
+ assert.ok(Object.values(full.rows).every(r=>['buy','stop','wait'].includes(r.type)&&!Object.hasOwn(r,'qty')));
+ assert.equal(full.estimated,undefined);
+ const wrong={...quotes,'469070':{...quotes['469070'],close:9005}};
+ assert.equal(run(history,wrong).rows.robot.type,'wait');
+ assert.equal(run(history,wrong).rows.reit.type,'wait');
+ assert.match(status(history,wrong),/종가·일봉 일치 5\/6종목/);
+ assert.ok(Object.values(run(history,quotes,{settingsConfirmed:false}).rows).every(r=>r.type==='wait'));
+ assert.ok(Object.values(run(history,quotes,{now:new Date('2026-12-04T09:05:00+09:00')}).rows).every(r=>r.type==='wait'));
+ // US latest completed date must roll over to Dec 3, with 40 continuous
+ // synthetic bars per symbol and matching metrics. Older bars remain reference.
+ assert.equal(closeContext(morning).expected,'20261203');
+ const dates=[];
+ for(let d=new Date('2026-12-03T00:00:00Z');dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const date=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(date))dates.unshift(date);
+ }
+ const bars=dates.map((date,i)=>({date,open:100+i,high:150,low:90,close:100+i,volume:100+i}));
+ const tickers=['SCHD','AGNC','SPYM','CONY','SPCX'];
+ for(const symbol of tickers){
+  const q={symbol,date:'20261203',currency:'USD',close:139,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:90,high20:150,ma5:137,ma20:129.5,trend:{ma5:137,ma20:129.5,maRising:true,deadCross:false,volume:139,previousVolumeAverage:128.5}};
+  assert.equal(auditSavedUS(q,symbol,morning).ok,true,symbol);
+  assert.equal(auditSavedUS({...q,bars:bars.slice(0,-1)},symbol,morning).ok,false,symbol);
+ }
+ assert.equal(savedUSScenario({symbol:'CONY',now:morning}).type,'stop');
+ assert.equal(savedUSScenario({symbol:'SPCX',now:morning}).type,'wait');
+ console.log('PASS synthetic Dec 4 pre-open rehearsal: KR 234->235->240, quote mismatch, direction-only, intraday guard, US five-symbol exact-date 200-bar audit; no real market data');
+}
+
+
+// Actual close values transcribed from the user's Dec 2/3 verification screens.
+// Historical OHLCV and account/settings inputs below are SYNTHETIC test fixtures,
+// not a reproduction of the private 40-bar history or actual investment advice.
+{
+ const actual=[
+ ['reit','329200',3605,3610],['sol','0167B0',8635,8765],
+ ['robot','469070',10335,10185],['space','0131V0',8870,8960],
+ ['sofr','455030',11345,11350],['tr','278530',30150,30525]];
+ const morning=new Date('2026-12-03T08:35:00+09:00');
+ const previous=krHistorySessions(new Date('2026-12-01T18:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+ const phase=krHistorySessions(morning,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(previous.expected,'20261201');assert.equal(phase.expected,'20261202');
+ const history={},newHistory={},basis={},prior={},today={};
+ for(const [id,symbol,a,b] of actual){
+  const bar=(date,close)=>({code:symbol,date,open:close,high:close+500,low:close-500,close,volume:100});
+  history[symbol]=previous.sessions.map(date=>bar(date,a));
+  newHistory[symbol]=[...history[symbol],bar(phase.expected,b)];
+  basis[symbol]={qty:1,avgKRW:a+100};
+  prior[id]={amount:a,date:'2026-12-01',source:'KRX 공식 확정 종가'};
+  today[id]={amount:b,date:'2026-12-02',source:'KRX 공식 확정 종가'};
+ }
+ const workerSource=read('private-portfolio-sync-worker.js');
+ const {krValuation,usValuation}=new Function(workerSource.replace('export default {','const worker={')+'\\nreturn {krValuation,usValuation};'.replace('\\n','\n'))();
+ const response=rows=>({ok:true,page:0,latestExpected:phase.expected,rows});
+ const rawRows=actual.map(([id,code,a,close])=>({id,code,date:phase.expected,close}));
+ const missing=krValuation(response([]),prior,morning.getTime());
+ assert.deepEqual(missing,prior);
+ const partial=krValuation(response(rawRows.slice(0,1)),missing,morning.getTime());
+ assert.deepEqual(partial.reit,today.reit);assert.deepEqual(partial.sol,prior.sol);
+ const full=krValuation(response(rawRows),partial,morning.getTime());
+ assert.deepEqual(full,today);
+ assert.deepEqual(krValuation(response([{...rawRows[0],date:previous.expected,close:1}]),full,morning.getTime()),today);
+ const config={settings:{capMode:'manual',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''}};
+ const cards=(values,h)=>{
+  const cached=commonKR({version:1,kr:values},morning.getTime());
+  const quotes=Object.fromEntries(actual.map(([id,symbol])=>[symbol,cached.byId['KR:KRX-ETF:'+symbol]]));
+  const current=dashboardKRPlan({now:morning,history:h,quotes,basis,settings:config.settings,settingsConfirmed:true,signalOnly:true}).plan;
+  return buildKRCardSignals({current,expected:phase.expected,now:morning,history:h,quotes,basis,config,confirmed:true});
+ };
+ const before=cards(missing,history);
+ assert.ok(Object.values(before.rows).every(r=>r.type==='wait'&&r.prior?.date==='20261201'));
+ const after=cards(full,newHistory);
+ assert.ok(Object.values(after.rows).every(r=>r.prior===null));
+ assert.equal(after.rows.robot.type,'stop');
+ assert.equal(after.rows.sofr.type,'wait');
+ assert.equal(after.expected,'20261202');
+ // US raw closes recorded on the same screens; test cache replacement with a synthetic FX.
+ const us=[['schd','SCHD',35.33,35.6],['agnc','AGNC',7.92,7.86],['spym','SPYM',87,86.97],['cony','CONY',11.36,11.21],['spacex','SPCX',137.5,139.87]];
+ const fx={ok:true,usdKrw:1400,observedAt:'2026-12-02T22:00:00Z'};
+ const oldUS=Object.fromEntries(us.map(([id,ticker,a])=>[id,{usd:a,date:'2026-12-01'}]));
+ const data=items=>({market:'US',currency:'USD',fx,items});
+ const pending=usValuation(data([]),oldUS,morning.getTime());
+ assert.ok(us.every(([id,ticker,a])=>pending[id].usd===a&&pending[id].date==='2026-12-01'));
+ const updated=usValuation(data(us.map(([id,ticker,a,close])=>({id,ticker,ok:true,date:'20261202',close}))),pending,morning.getTime());
+ assert.ok(us.every(([id,ticker,a,b])=>updated[id].usd===b&&updated[id].date==='2026-12-02'));
+ console.log('PASS recorded Dec 1/2 close transition: preserve prior, partial update, complete replacement, no date relabel, prior card removed; surrounding OHLCV/FX synthetic');
+}
+
+
+// End-to-end consolidated evaluation on the same day a confirmed KR close
+// replaces the previous reference. All quantities/payments are synthetic.
+{
+ const {unifiedPayouts}=await import('../payout-unified-v17.mjs');
+ const stamp=Date.parse('2026-12-03T11:30:00Z');
+ const earlier=Date.parse('2026-12-03T07:29:00Z');
+ const prior={version:1,kr:{reit:{amount:4000,date:'2026-12-02',source:'KRX 공식 확정 종가'}}};
+ const current={version:1,kr:{reit:{amount:5000,date:'2026-12-03',source:'KRX 공식 확정 종가'}}};
+ const fx={rate:1400,date:'20261203'},expectedDate=closeContext(new Date(stamp)).expected;
+ const daily={expectedDate,bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:expectedDate,close:10},QQQM:{symbol:'QQQM',currency:'USD',date:expectedDate,close:20}}};
+ const calc=(common,time=stamp)=>unifiedReference(model,{...opts,inputs:{now:time,kr:commonKR(common,time),daily,fx}});
+ const before=calc(prior),after=calc(current);
+ assert.equal(before.all.cost,42000);
+ assert.equal(before.all.value,64000);
+ assert.equal(after.all.cost,before.all.cost);
+ assert.equal(after.all.value,66000);
+ assert.equal(after.all.profit,24000);
+ assert.equal(after.all.returnPct,24000/42000*100);
+ assert.equal(after.accounts['kiwoom-isa'].value,10000);
+ assert.equal(after.accounts['toss-us'].value,before.accounts['toss-us'].value);
+ assert.equal(calc(current,earlier).accounts['kiwoom-isa'].value,null);
+ const payment=unifiedPayouts(model,{legacy:{kiwoom:200,domestic:0,us:300,all:500,complete:true,scope:{'toss-us':'legacy-symbols'}},records,registryConfirmed:true,positionConfirmed:true});
+ assert.equal(payment.complete,true);
+ assert.equal(payment.recorded,600);
+ assert.equal(before.all.profit+payment.recorded,22600);
+ assert.equal(after.all.profit+payment.recorded,24600);
+ assert.equal(after.all.newNetDistributionsKRW,before.all.newNetDistributionsKRW);
+ console.log('PASS same-day confirmed KR valuation replacement, consolidated return and unchanged net payout (synthetic holdings)');
+}
+
+
+// US cached reference is used only for evaluation, never as a fresh analysis bar.
+{
+ const stamp=Date.parse('2026-12-04T00:00:00Z');
+ const expectedDate=closeContext(new Date(stamp)).expected;
+ assert.equal(expectedDate,'20261203');
+ const fx={rate:1400,date:'20261204'};
+ const kr=commonKR({version:1,kr:{reit:{amount:5000,date:'2026-12-03',source:'KRX 공식 확정 종가'}}},stamp);
+ const common={version:1,us:{schd:{usd:10,date:'2026-12-02',source:'미국 확정 일봉 × 공통 참고환율'}}};
+ const qqqm={symbol:'QQQM',currency:'USD',date:expectedDate,close:20};
+ const calc=(q,cache=common)=>unifiedReference(model,{...opts,inputs:{now:stamp,kr,fx,common:cache,daily:{expectedDate,bySymbol:{QQQM:qqqm,...q}}}});
+ const before=calc({}),after=calc({SCHD:{symbol:'SCHD',currency:'USD',date:expectedDate,close:11}});
+ const row=result=>result.rows.find(x=>x.id==='toss-us|US:US:SCHD');
+ assert.equal(row(before).quote.date,'20261202');
+ assert.equal(row(before).quote.stale,true);
+ assert.equal(row(before).value,28000);
+ assert.equal(row(after).quote.date,expectedDate);
+ assert.equal(row(after).value,30800);
+ assert.equal(after.all.value-before.all.value,2800);
+ assert.equal(after.all.cost,before.all.cost);
+ assert.equal(after.all.newNetDistributionsKRW,before.all.newNetDistributionsKRW);
+ assert.equal(calc({}, {version:1,us:{schd:{...common.us.schd,date:'2026-12-04'}}}).all.value,null);
+ assert.equal(calc({}, {version:1,us:{schd:{...common.us.schd,source:'unverified'}}}).all.value,null);
+ console.log('PASS US previous confirmed valuation reference and fresh close replacement, unchanged cost and payouts');
+}

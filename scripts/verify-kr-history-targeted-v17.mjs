@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {KR_REVIEWED_SCHEDULE_2026} from '../kr-calendar-v17.mjs';
+const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+const api=new Function(src.replace('export default {','const worker={')+'\nreturn {worker,repairSessions,missingRepairDates,targetedKRHistory};')();
+const upstream=await fs.readFile(new URL('../private-krx-etf-worker.js',import.meta.url),'utf8');
+const krx=new Function(upstream.replace('export default {','const worker={')+'\nreturn {worker,repairDates,repairHistory,candidateDays};')();
+const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+const expected='20261202',sessions=api.repairSessions(expected);
+for(const day of Object.keys(KR_REVIEWED_SCHEDULE_2026.sessions)){
+ const a=Object.entries(KR_REVIEWED_SCHEDULE_2026.sessions).filter(([d,v])=>d<=day&&v).map(([d])=>d).slice(-40);
+ assert.deepEqual(api.repairSessions(day),a.length===40&&a.at(-1)===day?a:null,day);
+}
+assert.equal(api.repairSessions('20270104'),null);
+const full=sessions.flatMap(trade_date=>symbols.map(symbol=>({symbol,trade_date})));
+assert.deepEqual(api.missingRepairDates(sessions,full),{missing:[],request:[]});
+const last=sessions.at(-2),older=sessions.at(-3);
+const stored=full.filter(x=>!(x.symbol==='329200'&&[expected,last,older].includes(x.trade_date)));
+assert.deepEqual(api.missingRepairDates(sessions,stored),{missing:[older,last,expected],request:[last,older]});
+assert.deepEqual(api.missingRepairDates(sessions,full.filter(x=>x.trade_date!==expected)).request,[]);
+assert.deepEqual(krx.repairDates(last+','+older,expected),[last,older]);
+for(const bad of [expected,last+','+last,'20261129','20260230','20260801',last+','+older+',20261127'])assert.equal(krx.repairDates(bad,expected),null);
+const row=date=>({id:'reit',code:'329200',date,open:100,high:110,low:90,close:105,volume:10});
+const partial=await krx.repairHistory([last,older],'synthetic',async d=>{if(d===older)throw new DOMException('private','TimeoutError');return [row(d)];});
+assert.deepEqual(partial.rows,[row(last)]);
+assert.deepEqual(partial.errors,[{day:older,reason:'timeout'}]);
+let attempts=0;
+await krx.repairHistory([last,older],'synthetic',async()=>{attempts++;throw Error('KRX HTTP 429');});
+assert.equal(attempts,1);
+const authEnv={KRX_VIEW_TOKEN:'synthetic-test-token-long',KRX_AUTH_KEY:'synthetic',KRX_DYNAMIC_ENABLED:'true'};
+const req=(q,token=authEnv.KRX_VIEW_TOKEN)=>new Request('https://test.invalid/api/krx-history-dates?'+q,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token}});
+assert.equal((await krx.worker.fetch(req('dates='+last,'bad'),authEnv)).status,401);
+assert.equal((await krx.worker.fetch(req('dates='+last+'&dates='+older),authEnv)).status,400);
+assert.equal((await krx.worker.fetch(req('dates='+last),{...authEnv,KRX_DYNAMIC_ENABLED:'false'})).status,503);
+// Actual route handler with synthetic provider response, no real network.
+const orig=globalThis.fetch;
+try{
+ const day=krx.candidateDays()[1];let calls=0;
+ globalThis.fetch=async url=>{calls++;assert.equal(new URL(url).searchParams.get('basDd'),day);return Response.json({OutBlock_1:[{ISU_SRT_CD:'329200',BAS_DD:day,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10}]});};
+ const result=await krx.worker.fetch(req('dates='+day),authEnv);
+ assert.equal(result.status,200);assert.equal((await result.json()).rows.length,1);assert.equal(calls,1);
+}finally{globalThis.fetch=orig;}
+// D1 and service binding mocks: no requests for complete history, save only
+// requested dated rows after partial provider failure, never mutate portfolios.
+for(const mode of ['complete','only-current','partial']){
+ let calls=0;const writes=[];
+ const DB={prepare(sql){assert.match(sql,/kr_daily_history_v17/);return {async run(){},bind(...args){return {sql,args,async all(){return {results:mode==='complete'?full:mode==='only-current'?full.filter(x=>x.trade_date!==expected):stored}}}}};},async batch(items){writes.push(...items);}};
+ await api.targetedKRHistory({DB,KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;assert.equal(new URL(req.url).pathname,'/api/krx-history-dates');assert.equal(new URL(req.url).searchParams.get('dates'),last+','+older);return Response.json({...partial,rows:[...partial.rows,row(expected),{...row(last),id:'robot'}]});}}},expected,sessions);
+ assert.equal(calls,mode==='partial'?1:0);assert.equal(writes.length,mode==='partial'?1:0);
+ if(writes.length)assert.deepEqual(writes[0].args,['329200',last,100,110,90,105,10]);
+}
+console.log('PASS reviewed calendar parity, exact missing-date repair, partial preservation, current-day guard, auth and rate-limit stop');
+
+ // One-day recovery is private, exact-date, no orders, no portfolio writes.
+ {
+ const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
+ const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const withoutRecovery=source.replace("\n if(request.method==='OPTIONS'&&path==='/maintenance/kr-close-recovery')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'0','Vary':'Origin'}});",'').replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
+ assert.equal(withoutRecovery,original,'temporary candidate preserves base worker byte-for-byte outside recovery addition');
+ const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES,emptyKRRecoveryBody};')();
+ const now=Date.parse('2026-12-03T02:10:00Z'),day='20261202',plan=x.unifiedKRPlan({instruments:[]});
+ assert.equal(x.krRecoveryWindow(now),true);
+ assert.equal(x.krRecoveryWindow(Date.parse('2026-12-03T07:30:00Z')),false);
+ assert.equal(x.krRecoveryWindow(Date.parse('2026-12-04T02:10:00Z')),false);
+ const byId=Object.fromEntries(plan.instruments.map(i=>{const id='KR:'+i.venue+':'+i.symbol;return [id,{id,...i,date:day,close:100,currency:'KRW',source:'KRX 공식 일별매매정보'}];}));
+ const provider={schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:day,byId,errors:[],historyRows:symbols.map(code=>({id:Object.keys(x.KR_CODES).find(k=>x.KR_CODES[k]===code),code,date:day,open:100,high:110,low:90,close:100,volume:1}))};
+ assert.equal(x.exactKRRecoveryData(provider,plan,day).bars.length,6);
+ assert.equal(x.exactKRRecoveryData({...provider,asOfCandidate:'20261201'},plan,day),null);
+ assert.equal(x.exactKRRecoveryData({...provider,historyRows:provider.historyRows.slice(1)},plan,day),null);
+ assert.equal(x.exactKRRecoveryData({...provider,historyRows:[...provider.historyRows,{...provider.historyRows[0],volume:2}]},plan,day),null);
+ for(const mode of ['success','partial','conflict','disabled','expired']){
+  let calls=0,batches=0,market={slot:1,payload:JSON.stringify({reit:{date:'2026-12-01',amount:90}})},dynamic=[],history=mode==='conflict'?[{symbol:'329200',date:day,open:100,high:110,low:90,close:100,volume:2}]:[];
+  const DB={prepare(sql){assert.ok(!sql.includes('portfolio_sync'));return {async all(){assert.ok(sql.includes('kr_dynamic_close_v17'));return {results:dynamic}},bind(...args){return {sql,args,async first(){return market},async all(){return {results:sql.includes('kr_dynamic_close_v17')?dynamic:history}}}}}},async batch(items){
+   batches++;assert.equal(items.length,17);
+   for(const {sql,args} of items){if(sql.startsWith('INSERT INTO kr_dynamic'))dynamic.push({id:args[0],trade_date:args[1],close:args[2]});else if(sql.startsWith('INSERT INTO kr_daily'))history.push({symbol:args[0],date:args[1],open:args[2],high:args[3],low:args[4],close:args[5],volume:args[6]});else market={slot:args[0],payload:args[1]};}
+  }};
+  const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:mode==='disabled'?'false':'true',KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;assert.deepEqual(await req.json(),plan);return Response.json(mode==='partial'?{...provider,historyRows:provider.historyRows.slice(1)}:provider);}}};
+  const result=await x.recoverKRCloseOnce(env,mode==='expired'?Date.parse('2026-12-04T02:00:00Z'):now);
+  assert.equal(result.body.ok,mode==='success',mode+' '+JSON.stringify(result.body));assert.equal(batches,mode==='success'?1:0);
+  assert.equal(calls,['disabled','expired'].includes(mode)?0:1);
+  if(mode==='success'){
+   assert.deepEqual([result.body.closes,result.body.history,result.body.matched],[10,6,6]);
+   assert.equal((await x.recoverKRCloseOnce(env,now)).body.alreadyComplete,true);assert.equal(calls,1);assert.equal(batches,1);
+  }
+ }
+ const req=(origin,token,method='POST')=>new Request('https://test.invalid/maintenance/kr-close-recovery',{method,headers:{Origin:origin,Authorization:'Bearer '+token}});
+ const env={PORTFOLIO_SYNC_TOKEN:'x'.repeat(40),V17_PREVIEW_READ_TOKEN:'y'.repeat(40),V17_PREVIEW_READ_ENABLED:'true'};
+ assert.equal((await x.worker.fetch(req('https://pdk7101.github.io','bad'),env)).status,401);
+ assert.equal((await x.worker.fetch(req('https://jungho-v17-preview.pages.dev','y'.repeat(40)),env)).status,404);
+ assert.equal((await x.worker.fetch(req('https://pdk7101.github.io','x'.repeat(40),'GET'),env)).status,405);
+ const preflight=await x.worker.fetch(new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'OPTIONS',headers:{Origin:'https://pdk7101.github.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization'}}),env);
+ assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Methods'),'POST, OPTIONS');
+ assert.equal((await x.worker.fetch(req('https://wrong.invalid','x'.repeat(40)),env)).status,403);
+ assert.equal((await x.worker.fetch(new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+'x'.repeat(40)},body:'{}'}),env)).status,405);
+ const makeBody=(body,headers={})=>new Request('https://test.invalid/maintenance/kr-close-recovery',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+'x'.repeat(40),...headers},body,duplex:'half'});
+ const stream=(...chunks)=>new ReadableStream({start(c){for(const a of chunks)c.enqueue(new Uint8Array(a));c.close();}});
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(null)),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody('',{'Content-Length':'0'})),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream())),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([]))),true);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([1]),{'Content-Length':'0'})),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([],[1]))),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody(stream([],[],[],[],[]))),false);
+ assert.equal(await x.emptyKRRecoveryBody(makeBody('',{'Content-Length':'1'})),false);
+ const accepted=await x.worker.fetch(makeBody(stream()),env);
+ assert.ok([410,503].includes(accepted.status),'empty stream reaches dated recovery gate');
+ assert.equal((await x.worker.fetch(makeBody(stream([1])),env)).status,405);
+ assert.equal((await x.worker.fetch(makeBody(stream(),{Authorization:'Bearer invalid'}),env)).status,401);
+ console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
+ console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
+ }

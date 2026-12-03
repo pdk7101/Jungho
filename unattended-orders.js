@@ -3,6 +3,7 @@
  * This static page NEVER authenticates with brokers, places, pauses or cancels orders. */
 (function(){
 'use strict';
+const READ_ONLY=typeof document!=='undefined'&&document.documentElement?.dataset?.v17Readonly==='true';
 const PLAN='isa-unattended-order-plan-v1',STATE='isa-unattended-order-status-v1';
 const DEFAULT={monthlyMax:1000000,tradingDays:21,conyCashDaily:15000,conyCashDays:10,
  reitDaily:1,robotDaily:1,spaceDaily:1,sofrWeekly:1,solDaily:1,trQty:1,
@@ -21,7 +22,7 @@ const dateK=()=>{
  return p.year+'-'+p.month+'-'+p.day;
 };
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
+const save=(k,v)=>{if(READ_ONLY)return false;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
 const pos=n=>Number.isFinite(Number(n))&&Number(n)>0&&n!==null&&n!==''&&n!==undefined;
 const plan={...DEFAULT},saved=read(PLAN);
 for(const key of Object.keys(DEFAULT)){
@@ -38,7 +39,7 @@ for(const key of Object.keys(DEFAULT)){
  * One-time on-device migration corrects those placeholder values without
  * replacing a later user adjustment, including an explicit future zero. */
 const MIGRATION='isa-toss-daily-amounts-2026-11-02-v1';
-if(!read(MIGRATION)){
+if(!READ_ONLY&&!read(MIGRATION)){
  const restored={schd:4000,agnc:3000,spym:3000};
  for(const [id,amount] of Object.entries(restored)){
   const field='us'+id[0].toUpperCase()+id.slice(1)+'Daily';
@@ -51,6 +52,7 @@ let records=read(STATE)||{};
 /* User-confirmed Toss states are imported into this browser only from the
  * one-time private URL fragment. Never publish personal account status in source. */
 function importTossConfirmation(){
+ if(READ_ONLY)return null;
  const hash=String(window.location?.hash||'');
  if(!hash.startsWith('#toss-collection='))return null;
  let message='';

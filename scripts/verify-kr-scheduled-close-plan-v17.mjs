@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {krScheduledClosePlan as plan} from '../kr-scheduled-close-plan-v17.mjs';
+const base={nextSession:'20261130',calendarConfirmed:true,sofr:{confirmed:true,close:11000},tr:{confirmed:true,close:28000},trBase:30000,trQty:1};
+assert.equal(plan(base).sofr.qty,1);
+assert.equal(plan(base).tr.type,'wait');
+assert.equal(plan(base).tr.watch.target,28500);
+assert.equal(plan(base).tr.watch.reached,true);
+assert.equal(plan({...base,nextSession:'20261201'}).sofr.qty,0);
+for(const p of [{calendarConfirmed:false},{nextSession:'20261129'},{nextSession:'20261131'},{sofr:null}])assert.equal(plan({...base,...p}).sofr.type,'wait');
+assert.equal(plan({...base,tr:null}).tr.watch,undefined);
+console.log('PASS SOFR weekly schedule and TR watch gates');
