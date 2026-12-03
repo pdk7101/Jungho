@@ -469,3 +469,5 @@
 - 사용자 my-private-krx 편집기 1c3020c7 (활성) 최신, KRX_CANDIDATE_RETRY 검색 2건, 실제 재시도 상태 변수 및 timeout catch/재요청 코드 표시, 오류·경고 0. #504 검증 후보의 화면상 재시도 코드 포함 확인. 전체 파일 해시 및 실제 KRX 재요청 실행/저장 성공 미확인. 기존 Origin 차단 정상 유지. 동일 화면 재요청 금지.
 
 - 현재 정해진 예약 전 즉시 복구를 위한 sync Worker 개발 후보: 기존 운영 Origin 및 기존 운영 인증 토큰의 POST /maintenance/kr-close-recovery, 12/3 16:30 KST 전까지만 12/2 10종목 종가/6종목 OHLCV 복구. 사용자 입력 날짜/가격/수량 없음. 기존 수집 승인 및 내부 service binding 사용, 10/10 및 6/6 일치 확인 전 쓰기 금지. 이전/동일 날짜 충돌 보존, 기존 세 캐시 테이블만 batch 기록, valuation compare-and-swap, 저장 재조회 검증 10/6/6. 완료 캐시 중복 호출 생략. 미리보기 제외, 신규 예약/키/포트폴리오/주문 변경 없음. 실제 배포 전 CI 및 현재 운영 sync 버전 대조, 별도 사용자 적용 필요. 기한 지나면 닫힘; 실제 데이터 회복/다음 장전 자동화 검증 미완료. 기존 운영 환경은 변경하지 않음.
+
+- 11:14 #507 첫 검사 실패: verify-sync-races-v17의 US-only 후보와 운영 기본 Worker fetch handler 바이트 동일성 검사에서 신규 임시 경로가 충돌. 기존 기본 Worker를 원래 소스 그대로 복원하고 일회 복구용 후보를 별도 파일 private-portfolio-sync-recovery-candidate-v17.js로 분리. 기존 바이트 동일성 검사는 변경하지 않음. 신규 후보는 복구 추가분 제거 시 기본 Worker와 완전히 일치하는 검사 추가. 기존 완료 캐시의 양수 종가 및 유효 OHLCV 조건 강화. 후속 CI/실제 배포 미확인.

@@ -484,91 +484,6 @@ async function scheduledUSWithFallback(env,now=Date.now()){
   throw err;
  }
 }
-// One-day owner-only recovery of the missed 2026-12-02 close.
-// No arbitrary dates, new credentials, portfolio writes, orders or recurring schedule.
-const KR_RECOVERY_DATE='20261202';
-function krRecoveryWindow(now){
- const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
- return p.year+p.month+p.day==='20261203'&&Number(p.hour)*60+Number(p.minute)<990;
-}
-function exactKRRecoveryData(p,plan,expected){
- if(p?.asOfCandidate!==expected||!Array.isArray(p.historyRows)||!Array.isArray(p.errors)||p.errors.length)return null;
- const candidate=unifiedKRHistory(p);
- const quotes=candidate.extraQuotes;
- if(quotes.length!==plan.instruments.length||quotes.length!==Object.keys(KR_CODES).length)return null;
- const bars=new Map();
- for(const r of p.historyRows){
-  if(r?.date!==expected||!REPAIR_SYMBOLS.includes(r.code))continue;
-  if(KR_CODES[r.id]!==r.code)return null;
-  const v=validateKRBar(r,expected);
-  if(!v||quotes.find(q=>q.code===v.symbol)?.close!==v.close)return null;
-  if(bars.has(v.symbol)&&JSON.stringify(bars.get(v.symbol))!==JSON.stringify(v))return null;
-  bars.set(v.symbol,v);
- }
- if(bars.size!==REPAIR_SYMBOLS.length)return null;
- return {quotes,bars:[...bars.values()],candidate:{...candidate,rows:candidate.rows.filter(r=>r.date===expected)}};
-}
-async function recoverKRCloseOnce(env,now=Date.now()){
- const date=KR_RECOVERY_DATE,fail=(error,status=409)=>({status,body:{ok:false,date,error}});
- if(!krRecoveryWindow(now))return fail('recovery_window_closed',410);
- if(!env.DB||['KR_SCHEDULED_AUTHORIZED','KR_DYNAMIC_SCHEDULED_AUTHORIZED','KR_UNIFIED_SCHEDULED_AUTHORIZED','KR_HISTORY_SCHEDULED_AUTHORIZED'].some(k=>env[k]!=='true'))return fail('existing_collection_authorization_required',503);
- const db=env.DB,plan=unifiedKRPlan({instruments:[]}),slot=Math.floor(now/(30*60000)),iso=isoDay(date);
- const read=async()=>{
-  const [market,dynamic,history]=await Promise.all([
-   db.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first(),
-   db.prepare('SELECT id,trade_date,close FROM kr_dynamic_close_v17 ORDER BY id LIMIT 100').all(),
-   db.prepare('SELECT symbol,trade_date AS date,open,high,low,close,volume FROM kr_daily_history_v17 WHERE trade_date=?').bind(date).all()
-  ]);
-  const previous=JSON.parse(market?.payload||'{}');
-  if(!previous||typeof previous!=='object'||Array.isArray(previous)||!Array.isArray(dynamic?.results)||!Array.isArray(history?.results))throw Error('cache_invalid');
-  return {market,previous,dynamic:dynamic.results,history:history.results};
- };
- const same=(a,b)=>['open','high','low','close','volume'].every(k=>a?.[k]===b?.[k]);
- const counts=(state,verified)=>{
-  let closes=0,history=0,matched=0;
-  for(const q of verified.quotes){
-   const venue=q.id==='hongah'?'KOSPI':q.id==='sensor'?'KOSDAQ':'KRX-ETF',id='KR:'+venue+':'+q.code;
-   if(state.dynamic.some(r=>r.id===id&&r.trade_date===date&&r.close===q.close)&&state.previous[q.id]?.date===iso&&state.previous[q.id]?.amount===q.close)closes++;
-  }
-  for(const b of verified.bars){
-   if(state.history.some(r=>r.symbol===b.symbol&&r.date===date&&same(r,b))){history++;if(state.dynamic.some(r=>r.id==='KR:KRX-ETF:'+b.symbol&&r.trade_date===date&&r.close===b.close))matched++;}
-  }
-  return {closes,history,matched};
- };
- try{
-  const before=await read();
-  // Only a real missing-date recovery may call KRX. Existing complete caches need no request.
-  const existingQuotes=Object.entries(KR_CODES).map(([id,code])=>({id,code,close:before.previous[id]?.amount}));
-  const existingBars=REPAIR_SYMBOLS.map(symbol=>before.history.find(r=>r.symbol===symbol&&r.date===date)).filter(Boolean);
-  const existing=counts(before,{quotes:existingQuotes,bars:existingBars});
-  if(existing.closes===10&&existing.history===6&&existing.matched===6)return {status:200,body:{ok:true,date,...existing,alreadyComplete:true}};
-  if(before.market?.slot>slot||Object.values(before.previous).some(q=>q?.date>iso)||before.dynamic.some(q=>plan.instruments.some(i=>q.id==='KR:'+i.venue+':'+i.symbol)&&q.trade_date>date))return fail('newer_cache_preserved');
-  const p=await fetchDynamicKR(env,plan),v=exactKRRecoveryData(p,plan,date);
-  if(!v)return fail('exact_close_or_ohlcv_incomplete');
-  // Re-read after network. No overwrite of conflicting existing prices or OHLCV.
-  const state=await read();
-  if(state.market?.slot>slot||Object.values(state.previous).some(q=>q?.date>iso))return fail('newer_cache_preserved');
-  for(const q of v.quotes){
-   const venue=q.id==='hongah'?'KOSPI':q.id==='sensor'?'KOSDAQ':'KRX-ETF',id='KR:'+venue+':'+q.code,old=state.dynamic.find(r=>r.id===id),market=state.previous[q.id];
-   if(old&&(old.trade_date>date||old.trade_date===date&&old.close!==q.close)||market?.date===iso&&market.amount!==q.close)return fail('existing_close_conflict');
-  }
-  for(const b of v.bars){const old=state.history.find(r=>r.symbol===b.symbol&&r.date===date);if(old&&!same(old,b))return fail('existing_history_conflict');}
-  const stamp=new Date(now).toISOString(),data=krValuation(v.candidate,state.previous,now);
-  const writes=v.quotes.map(q=>{
-   const venue=q.id==='hongah'?'KOSPI':q.id==='sensor'?'KOSDAQ':'KRX-ETF';
-   return db.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<excluded.trade_date').bind('KR:'+venue+':'+q.code,date,q.close,stamp);
-  });
-  for(const b of v.bars)writes.push(db.prepare('INSERT INTO kr_daily_history_v17(symbol,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(b.symbol,date,b.open,b.high,b.low,b.close,b.volume));
-  // Compare-and-swap protects concurrent common valuation changes, including same-slot reads.
-  if(state.market)writes.push(db.prepare('UPDATE market_valuation SET slot=?,payload=?,updated_at=? WHERE id=? AND slot=? AND payload=?').bind(slot,JSON.stringify(data),stamp,'kr',state.market.slot,state.market.payload));
-  else writes.push(db.prepare('INSERT OR IGNORE INTO market_valuation(id,slot,payload,updated_at) VALUES(?,?,?,?)').bind('kr',slot,JSON.stringify(data),stamp));
-  await db.batch(writes);
-  const actual=counts(await read(),v),ok=actual.closes===10&&actual.history===6&&actual.matched===6;
-  console.log('KR_MANUAL_RECOVERY_RESULT',date,actual.closes,actual.history,actual.matched);
-  return {status:ok?200:409,body:{ok,date,...actual,...(ok?{}:{error:'cache_verification_incomplete'})}};
- }catch(_){return fail('recovery_unavailable',503);}
-}
-
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
@@ -683,13 +598,9 @@ export default {async scheduled(event,env,ctx){
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
- if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/kr-history','/quote/watchlist','/quote/daily','/quote/positions','/maintenance/kr-close-recovery'].includes(path))return response(404,{error:'path'});
+ if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/kr-history','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
  if(!await authorized(request,env))return response(401,{error:'authorization'});
- if(path==='/maintenance/kr-close-recovery'){
-  if(request.method!=='POST'||new URL(request.url).search||request.body!==null)return response(405,{error:'method'});
-  const result=await recoverKRCloseOnce(env);return response(result.status,result.body);
- }
  if(['/quote/kr-history','/quote/kr-dynamic'].includes(path))return readKRCache(path,request,env,response);
  if(path==='/quote/valuation')return sharedValuation(request,env);
  if(path!=='/sync')return forwardQuote(request,env,path==='/quote/krx'?'krx':path==='/quote/watchlist'?'watchlist':path==='/quote/daily'?'daily':path==='/quote/positions'?'positions':'us');

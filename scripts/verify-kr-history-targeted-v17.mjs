@@ -53,7 +53,10 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
 
  // One-day recovery is private, exact-date, no orders, no portfolio writes.
  {
- const source=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
+ const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const withoutRecovery=source.replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
+ assert.equal(withoutRecovery,original,'temporary candidate preserves base worker byte-for-byte outside recovery addition');
  const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES};')();
  const now=Date.parse('2026-12-03T02:10:00Z'),day='20261202',plan=x.unifiedKRPlan({instruments:[]});
  assert.equal(x.krRecoveryWindow(now),true);
