@@ -9,6 +9,16 @@ const checks={
  if(!$('v17-auto-status')||!$('v17-unified-panel')||!$('v17-unified-payout'))throw Error('integrated dashboard missing');
  if(!$('portfolio-sync-panel')||$('dashboard-settings').open)throw Error('sync or collapsed settings missing');
  if(!window.ISA_ACCOUNT_SUMMARY||!window.ISA_SHARED_QUOTES)throw Error('existing modules not initialized');
+ // Full dashboard (not the readonly preview) uses direction-only badges,
+ // including after legacy cards are rendered again. No verified data => wait.
+ const checkDirections=()=>{
+  const badges=[...document.querySelectorAll('#funds .fund[data-id] .status')];
+  if(badges.length!==6||badges.some(b=>b.textContent.trim()!=='보류'))throw Error('production direction-only fail-closed badges');
+  if(!$('plan').textContent.includes('수량·예산은 직접 결정'))throw Error('production direction-only plan missing');
+ };
+ checkDirections();
+ window.ISA_KR_APP.renderCards();
+ checkDirections();
  const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
  if(!hub||!group||!hub.contains(settings)||!(hub.compareDocumentPosition($('account-summary'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('management hub not above account totals');
  for(const id of ['positions','toss-domestic-positions','us-krw-editor','toss-other-us-positions','kr-dividend-panel','us-distribution-details','account-dividend-edit','portfolio-sync-panel','account-edit']){
