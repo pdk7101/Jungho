@@ -19,15 +19,18 @@ jobs:
           const key=(process.env.KRX_AUTH_KEY||'').trim();
           if(!key){console.log('SKIP: repository KRX_AUTH_KEY unavailable. Existing Worker configuration not changed.');process.exit(0)}
           const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-          const date=parts.year+parts.month+parts.day;
-          const weekday=new Date(parts.year+'-'+parts.month+'-'+parts.day+'T12:00:00Z').getUTCDay();
-          if([0,6].includes(weekday)||Number(parts.hour)*60+Number(parts.minute)<990){console.log('SKIP: outside weekday post-close probe window');process.exit(0)}
+          // One exact prior session for the December 3 morning investigation.
+          // No ongoing schedule, storage, market values, or additional credentials.
+          const today=parts.year+parts.month+parts.day;
+          const date='20261202';
+          if(today!=='20261203'){console.log('SKIP: one-day diagnostic window expired');process.exit(0)}
+          console.log('KST probe time '+today+' '+parts.hour+':'+parts.minute+' | exact requested date '+date);
           const groups=[['ETF','etp/etf_bydd_trd',['329200','0167B0','469070','0131V0','455030','278530','0229F0','228810']],['KOSPI','sto/stk_bydd_trd',['003280']],['KOSDAQ','sto/ksq_bydd_trd',['321370']]];
           let total=0;
           for(const [label,path,symbols] of groups){
             try{
               const r=await fetch('https://data-dbg.krx.co.kr/svc/apis/'+path+'?basDd='+date,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
-              if(!r.ok){console.log(label+' '+date+' HTTP '+r.status+' (no market values logged)');if(r.status===429)break;continue}
+              if(!r.ok){console.log(label+' '+date+' HTTP '+r.status+' (no market values logged)');if([401,403,429].includes(r.status))break;continue}
               const p=await r.json();
               if(!Array.isArray(p?.OutBlock_1)){console.log(label+' '+date+' unexpected response schema');continue}
               const found=new Set();
