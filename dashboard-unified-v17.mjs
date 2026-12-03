@@ -433,6 +433,8 @@ export function mountUnified(doc,win){
  const auto=()=>{render();if(!doc.hidden&&!busy&&Date.now()-lastLoad>=300000&&confirmedLegacy(win.localStorage))load();};
  win.addEventListener('isa-us-valuation-refreshed',render);doc.addEventListener('isa-kr-dividends-updated',render);
  win.setInterval(auto,60000);win.addEventListener('pageshow',auto);doc.addEventListener('visibilitychange',auto);win.addEventListener('online',auto);
+ // Render fail-closed direction badges even before a first confirmed sync.
+ paintSignals();
  if(confirmedLegacy(win.localStorage))load();
 }
 
