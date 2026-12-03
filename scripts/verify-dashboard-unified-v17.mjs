@@ -422,7 +422,14 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
  const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
  const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
- paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'보류');assert.match(prior.textContent,/20261201 종가 참고 · 매수/);assert.match(prior.textContent,/현재 신호 아님/);
+ paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수 (전일 기준)');assert.match(prior.textContent,/20261201 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
+ const latest=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),newHistory={},newQuotes={};
+ for(const symbol of Object.keys(history)){newHistory[symbol]=[...history[symbol],{...history[symbol].at(-1),date:latest.expected}];newQuotes[symbol]={...quotes[symbol],date:latest.expected};}
+ const newCurrent=dashboardKRPlan({...opts,history:newHistory,quotes:newQuotes}).plan;
+ const fresh=buildKRCardSignals({current:newCurrent,expected:latest.expected,now,history:newHistory,quotes:newQuotes,basis,config:{settings:rules},confirmed:true});
+ paintKRSignalCards(doc,fresh);assert.equal(badge.textContent,'매수');assert.equal(prior,null);assert.match(plan.textContent,/직전 종가 임시 판단 0종목/);
+ const tooOld=new Date('2026-12-03T09:00:00Z');
+ assert.equal(buildKRCardSignals({current,expected:'20261203',now:tooOld,history,quotes,basis,config:{settings:rules},confirmed:true}).rows.reit.prior,null);
  paintKRSignalCards(doc,null);assert.equal(badge.textContent,'보류');assert.equal(prior,null);
  assert.match(plan.textContent,/수량·예산은 직접 결정/);
  console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
