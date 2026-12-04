@@ -478,7 +478,7 @@ export function krHistoryStatus(history,context=null){
    const prior=krHistorySessions(new Date(day.year+'-'+day.month+'-'+day.day+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
    if(prior.confirmed){
     phase=prior;
-    prefix='장중 또는 확정 종가 대기 · 투자 판단 보류 · 직전 완료 거래일 자료 점검 (참고) · ';
+    prefix='장중 또는 확정 종가 대기 · 직전 확정 일봉 기준 임시 판단 가능 · 직전 완료 거래일 자료 점검 (참고) · ';
    }
   }
   if(!phase.confirmed)return '국내 일봉 검증 대기 · '+phase.reason;
@@ -678,7 +678,13 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
  const rows={};
  const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
  // Only the immediately preceding official session may serve as temporary advice.
- const past=confirmed&&phase.confirmed&&phase.expected===expected?phase.sessions.at(-2):null;
+ // Intraday: use the last completed session, not the day before that session.
+ // The strict close engine still refuses today's unconfirmed daily bar.
+ const during=!phase.confirmed&&phase.reason==='장중 또는 확정 종가 대기';
+ const clock=day(now??new Date());
+ const previous=during?krHistorySessions(new Date(clock.slice(0,4)+'-'+clock.slice(4,6)+'-'+clock.slice(6,8)+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026):null;
+ const past=confirmed?(during&&previous?.confirmed?previous.expected:phase.confirmed&&phase.expected===expected?phase.sessions.at(-2):null):null;
+ const needed=during?clock:expected;
  let historical=null;
  if(past){
   const at=new Date(past.slice(0,4)+'-'+past.slice(4,6)+'-'+past.slice(6,8)+'T18:00:00+09:00');
@@ -690,7 +696,7 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
   const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
   rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&q?.date===past&&q.close===historical.analysis[id].close?{date:past,type:p.type,reason:p.reason}:null};
  }
- return {expected:expected||null,rows};
+ return {expected:needed||null,rows};
 }
 export function paintKRSignalCards(doc,snapshot){
  const cards=doc.getElementById('funds'),plan=doc.getElementById('plan'),title=doc.getElementById('domestic-plan-title');
@@ -705,7 +711,7 @@ export function paintKRSignalCards(doc,snapshot){
   const r=rows[card.dataset.id]||{type:'wait',reason:'통합 판단 자료 확인 대기'},badge=card.querySelector('.status'),reason=card.querySelector('.eod-reason');
   if(badge){
    const type=r.prior?.type??r.type;
-   badge.textContent=directionLabel(type)+(r.prior?' (전일 기준)':'');
+   badge.textContent=directionLabel(type);
    badge.classList.remove('state-buy','state-stop','state-wait');
    badge.classList.add('state-'+type);
    badge.dataset.reason=r.prior?.reason??r.reason;badge.dataset.basis=r.prior?'직전 확정 일봉 임시 판단 · 실제 주문 아님':'현재 확정 일봉 판단 · 실제 주문 아님';

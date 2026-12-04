@@ -252,6 +252,14 @@ function cards(){
 
    '</div>';
  }).join('')+otherHoldingCard();
+ // Move the existing direction badge (not a second calculation) beside each ticker.
+ host.querySelectorAll('.us-card').forEach(card=>{
+  const ticker=card.querySelector('.us-list-ticker'),signal=card.querySelector('.us-card-signal'),action=signal?.querySelector('.us-card-signal-action');
+  if(!ticker||!action)return;
+  const title=document.createElement('span');title.className='v17-us-title';ticker.before(title);title.append(ticker,action);
+  const state=['buy','stop','wait'].find(type=>signal.classList.contains('state-'+type))||'wait';
+  action.classList.add('state-'+state);if(action.textContent==='대기')action.textContent='보류';
+ });
  host.querySelectorAll('[data-us]').forEach(btn=>{
   const select=()=>{selected=btn.dataset.us;render();const detail=$('us-chart-panel');if(detail)detail.open=true;};
   btn.addEventListener('click',select);
