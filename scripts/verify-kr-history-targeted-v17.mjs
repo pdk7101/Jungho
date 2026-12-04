@@ -16,10 +16,12 @@ const full=sessions.flatMap(trade_date=>symbols.map(symbol=>({symbol,trade_date}
 assert.deepEqual(api.missingRepairDates(sessions,full),{missing:[],request:[]});
 const last=sessions.at(-2),older=sessions.at(-3);
 const stored=full.filter(x=>!(x.symbol==='329200'&&[expected,last,older].includes(x.trade_date)));
-assert.deepEqual(api.missingRepairDates(sessions,stored),{missing:[older,last,expected],request:[last,older]});
-assert.deepEqual(api.missingRepairDates(sessions,full.filter(x=>x.trade_date!==expected)).request,[]);
+assert.deepEqual(api.missingRepairDates(sessions,stored),{missing:[older,last,expected],request:[expected,last]});
+assert.deepEqual(api.missingRepairDates(sessions,full.filter(x=>x.trade_date!==expected)).request,[expected]);
 assert.deepEqual(krx.repairDates(last+','+older,expected),[last,older]);
-for(const bad of [expected,last+','+last,'20261129','20260230','20260801',last+','+older+',20261127'])assert.equal(krx.repairDates(bad,expected),null);
+assert.deepEqual(krx.repairDates(expected+','+last,expected),[expected,last]);
+assert.equal(krx.repairDates('20261203',expected),null);
+for(const bad of [last+','+last,'20261129','20260230','20260801',last+','+older+',20261127'])assert.equal(krx.repairDates(bad,expected),null);
 const row=date=>({id:'reit',code:'329200',date,open:100,high:110,low:90,close:105,volume:10});
 const partial=await krx.repairHistory([last,older],'synthetic',async d=>{if(d===older)throw new DOMException('private','TimeoutError');return [row(d)];});
 assert.deepEqual(partial.rows,[row(last)]);
@@ -35,7 +37,7 @@ assert.equal((await krx.worker.fetch(req('dates='+last),{...authEnv,KRX_DYNAMIC_
 // Actual route handler with synthetic provider response, no real network.
 const orig=globalThis.fetch;
 try{
- const day=krx.candidateDays()[1];let calls=0;
+ const day=krx.candidateDays()[0];let calls=0;
  globalThis.fetch=async url=>{calls++;assert.equal(new URL(url).searchParams.get('basDd'),day);return Response.json({OutBlock_1:[{ISU_SRT_CD:'329200',BAS_DD:day,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10}]});};
  const result=await krx.worker.fetch(req('dates='+day),authEnv);
  assert.equal(result.status,200);assert.equal((await result.json()).rows.length,1);assert.equal(calls,1);
@@ -45,9 +47,9 @@ try{
 for(const mode of ['complete','only-current','partial']){
  let calls=0;const writes=[];
  const DB={prepare(sql){assert.match(sql,/kr_daily_history_v17/);return {async run(){},bind(...args){return {sql,args,async all(){return {results:mode==='complete'?full:mode==='only-current'?full.filter(x=>x.trade_date!==expected):stored}}}}};},async batch(items){writes.push(...items);}};
- await api.targetedKRHistory({DB,KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;assert.equal(new URL(req.url).pathname,'/api/krx-history-dates');assert.equal(new URL(req.url).searchParams.get('dates'),last+','+older);return Response.json({...partial,rows:[...partial.rows,row(expected),{...row(last),id:'robot'}]});}}},expected,sessions);
- assert.equal(calls,mode==='partial'?1:0);assert.equal(writes.length,mode==='partial'?1:0);
- if(writes.length)assert.deepEqual(writes[0].args,['329200',last,100,110,90,105,10]);
+ await api.targetedKRHistory({DB,KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;assert.equal(new URL(req.url).pathname,'/api/krx-history-dates');const dates=mode==='only-current'?[expected]:[expected,last];assert.equal(new URL(req.url).searchParams.get('dates'),dates.join(','));return Response.json({schema:'krx-history-dates-v17',dates,rows:[row(expected),row(older),{...row(last),id:'robot'}],errors:[]});}}},expected,sessions);
+ assert.equal(calls,mode==='complete'?0:1);assert.equal(writes.length,mode==='complete'?0:1);
+ if(writes.length)assert.deepEqual(writes[0].args,['329200',expected,100,110,90,105,10]);
 }
 console.log('PASS reviewed calendar parity, exact missing-date repair, partial preservation, current-day guard, auth and rate-limit stop');
 
