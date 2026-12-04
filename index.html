@@ -423,9 +423,16 @@ main.v17-compact-cards #us-panel .us-ma-comparison{margin-top:4px}
 
 /* Compact view only: show direction directly beneath name/price; retain source discrepancies. */
 main.v17-compact-cards #funds .fund{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:11px}
-main.v17-compact-cards #funds .fund>.title{order:-4}
+main.v17-compact-cards #funds .fund>.v17-fund-heading{order:-4}
 main.v17-compact-cards #funds .fund>.v17-fund-price{order:-3;margin:2px 0}
-main.v17-compact-cards #funds .fund>.status{order:-2;align-self:flex-start;margin:2px 0}
+ .v17-fund-heading{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap}
+.v17-fund-heading .title{min-width:0;overflow-wrap:anywhere}
+.v17-fund-heading .status{margin:0;padding:2px 7px;white-space:nowrap;font-size:.78rem}
+#us-panel .v17-us-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+#us-panel .v17-us-title .us-card-signal-action{margin:0;padding:2px 7px;white-space:nowrap}
+#us-panel .v17-us-title .state-buy{color:#9fd8ff}
+#us-panel .v17-us-title .state-stop{color:#ffaab9}
+#us-panel .v17-us-title .state-wait{color:#d5deea}
 main.v17-compact-cards #funds .fund>.v17-fund-code,
 main.v17-compact-cards #funds .fund>.v17-duplicate-basis{display:none}
 main.v17-compact-cards #funds .fund-ma20-main{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
@@ -1440,13 +1447,12 @@ function render(){
   h=p?holding(f.id,p):null,b=hasBars(x)&&p?band(x,p):null;
   var tag=b?'<span class="band-tag '+(b.name==='하단 20%'?'band20':'')+'">'+b.name+'</span>':'';
   var avgText=renderHoldingInCard(f.id,p);
-  return '<div role="button" tabindex="0" class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="title">'+safe(f.name)+'</div><small class="v17-fund-code">'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong class="v17-fund-price">'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
+  return '<div role="button" tabindex="0" class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="v17-fund-heading"><div class="title">'+safe(f.name)+'</div>'+ '<div class="status state-'+v.type+'" data-reason="'+safe(v.info)+'" data-basis="'+safe(z.basis)+'">'+safe(cardDecisionLabel(z))+'</div>'+'</div><small class="v17-fund-code">'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong class="v17-fund-price">'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
    isReference?'직전 확정 종가 참고 (오늘 종가 미확인) · '+
     (hasBars(x)?day(x.date):'확인 불가'):
    (prepared?'주문준비 참고 종가 · ':'KRX 확정 종가 · ')+(hasBars(x)?day(x.date):'확인 불가')))+'</small>':'')+
   (outside?.source?.includes('공통 평가')?'<small class="'+(!live&&!broker&&hasBars(x)&&String(outside.date||'').replaceAll('-','').slice(0,8)===String(x.date||'').replaceAll('-','').slice(0,8)&&outside.price===Number(x.close)?'v17-duplicate-basis':'v17-distinct-basis')+'">평가가격 기준 '+safe(String(outside.date||'미확인').slice(0,10))+' · 매매 판단 일봉 '+(hasBars(x)?day(x.date):'미확인')+'</small>':'')+
   (['robot','space','sol'].includes(f.id)?'<small class="v17-fund-cap">매수 적용상한 '+(valid(effectiveCap(f.id).value)?money(effectiveCap(f.id).value):'확인 대기')+' · '+safe(effectiveCap(f.id).reason)+'</small>':'')+avgText+renderMa20InCard(f.id)+tag+(window.ISA_KR_DIVIDENDS?.cardLine?.(f.id,p)||'')+
-  '<div class="status state-'+v.type+'" data-reason="'+safe(v.info)+'" data-basis="'+safe(z.basis)+'">'+safe(cardDecisionLabel(z))+'</div>'+
   '<small class="eod-reason">'+safe(z.reference?z.basis+' · '+v.title:v.title)+'</small></div>';
  }).join('');
  document.dispatchEvent(new Event('isa-rendered'));
