@@ -43,10 +43,9 @@ function repairSessions(expected){
 }
 function missingRepairDates(sessions,stored){
  const known=new Set(stored.map(r=>r.symbol+':'+r.trade_date));
- // Current candidate was already attempted in the unified request. Do not
- // immediately repeat it; retain all missing dates in diagnostics.
+ // Latest missing official session first; bounded to two exact dates.
  const missing=sessions.filter(d=>REPAIR_SYMBOLS.some(s=>!known.has(s+':'+d)));
- return {missing,request:missing.filter(d=>d!==sessions.at(-1)).reverse().slice(0,2)};
+ return {missing,request:missing.slice().reverse().slice(0,2)};
 }
 async function targetedKRHistory(env,expected,sessions){
  const res=await env.DB.prepare('SELECT symbol,trade_date FROM kr_daily_history_v17 WHERE trade_date>=? AND trade_date<=?').bind(sessions[0],expected).all();
@@ -541,7 +540,14 @@ export default {async scheduled(event,env,ctx){
     console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
     if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'&&body.historyRepair==='dates-v1'){
      const sessions=repairSessions(body.latestExpected);
-     if(sessions){await targetedKRHistory(env,body.latestExpected,sessions);return;}
+     if(sessions){
+      // Respect upstream rate limits and ETF authentication failures; retry
+      // missing OHLCV independently of stock-market timeouts.
+      const blocked=Array.isArray(body.errors)&&body.errors.some(e=>e?.status===429||e?.venue==='KRX-ETF'&&[401,403].includes(e.status));
+      if(blocked)console.log('KR_HISTORY_TARGETED_DEFER',body.latestExpected);
+      else await targetedKRHistory(env,body.latestExpected,sessions);
+      return;
+     }
     }
     if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'){
      // Preserve the established single-call unified contract unless history
