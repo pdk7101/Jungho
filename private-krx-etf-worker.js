@@ -203,13 +203,14 @@ async function dynamicRequest(request,env,origin){
  finally{await reader.cancel().catch(()=>{});}
  return reply(200,await dynamicCloses({groups,days:candidateDays(),key:String(env.KRX_AUTH_KEY)}),origin);
 }
-// Authenticated history repair: at most two exact prior dates per call.
+// Authenticated history repair: at most two exact completed candidate dates per call.
+// candidateDays excludes today's date before the conservative close gate.
 function repairDates(input,latest){
  if(typeof input!=='string'||!/^\d{8}(,\d{8})?$/.test(input))return null;
  const dates=input.split(','),parse=x=>new Date(x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6)+'T00:00:00Z');
  const end=parse(latest);
  if(new Set(dates).size!==dates.length||dates.some(x=>{
-  const d=parse(x);return !Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==x||[0,6].includes(d.getUTCDay())||d>=end||end.getTime()-d.getTime()>100*86400000;
+  const d=parse(x);return !Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==x||[0,6].includes(d.getUTCDay())||d>end||end.getTime()-d.getTime()>100*86400000;
  }))return null;
  return dates;
 }
