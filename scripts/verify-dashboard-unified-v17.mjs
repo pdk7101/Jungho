@@ -202,7 +202,7 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(during(),/장중 또는 확정 종가 대기 · 직전 확정 일봉 기준 임시 판단 가능 · 직전 완료 거래일 자료 점검 \(참고\) · 필요 종가 20261201/);
  assert.match(during(),/필수 일봉 240\/240개 · 최신 종가 6\/6종목 · 종가·일봉 일치 6\/6종목/);
  assert.match(during(broken),/필수 일봉 238\/240개/);
- assert.match(during(null),/투자 판단 보류.*조회 실패/);
+ assert.match(during(null),/직전 확정 일봉 기준 임시 판단 가능.*조회 실패.*투자 판단 보류/);
  const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
  assert.equal(guarded.calendar.confirmed,false);
  assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
@@ -422,7 +422,7 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
  const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
  const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
- paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수 (전일 기준)');assert.match(prior.textContent,/20261201 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
+ paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수');assert.match(prior.textContent,/20261201 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
  const latest=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),newHistory={},newQuotes={};
  for(const symbol of Object.keys(history)){newHistory[symbol]=[...history[symbol],{...history[symbol].at(-1),date:latest.expected}];newQuotes[symbol]={...quotes[symbol],date:latest.expected};}
  const newCurrent=dashboardKRPlan({...opts,history:newHistory,quotes:newQuotes}).plan;
