@@ -711,7 +711,7 @@ export function paintKRSignalCards(doc,snapshot){
   const r=rows[card.dataset.id]||{type:'wait',reason:'통합 판단 자료 확인 대기'},badge=card.querySelector('.status'),reason=card.querySelector('.eod-reason');
   if(badge){
    const type=r.prior?.type??r.type;
-   badge.textContent=directionLabel(type)+(r.prior?' (전일 기준)':'');
+   badge.textContent=directionLabel(type);
    badge.classList.remove('state-buy','state-stop','state-wait');
    badge.classList.add('state-'+type);
    badge.dataset.reason=r.prior?.reason??r.reason;badge.dataset.basis=r.prior?'직전 확정 일봉 임시 판단 · 실제 주문 아님':'현재 확정 일봉 판단 · 실제 주문 아님';
