@@ -75,6 +75,19 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
   assert.equal(writes.length,mode==='missing'?1:0,mode);
   if(mode==='empty'||mode==='rate-limit')assert.ok(logs.some(x=>x[0]==='KR_HISTORY_TARGETED_REASON'&&x[1]===day&&x[2]===(mode==='empty'?'empty':'http_429')));
  }
+ // Independently exercise the Saturday US refresh gate; failing upstream
+ // must not cause any portfolio or valuation write.
+ const oldFetch=globalThis.fetch,oldLog=console.log;
+ try{
+  for(const [slot,expectedCalls] of [['2026-12-05T07:00:00+09:00',1],['2026-12-05T08:30:00+09:00',1],['2026-12-05T18:00:00+09:00',0],['2026-12-06T07:00:00+09:00',0]]){
+   let calls=0;const tasks=[];
+   globalThis.fetch=async url=>{calls++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');return new Response('',{status:503});};
+   console.log=()=>{};
+   await weekend.worker.scheduled({scheduledTime:Date.parse(slot)},{DB:{prepare(){throw Error('unexpected DB write')}},US_VALUATION_SCHEDULED_AUTHORIZED:'true'},{waitUntil(p){tasks.push(p)}});
+   await Promise.all(tasks);
+   assert.equal(calls,expectedCalls,slot);
+  }
+ }finally{globalThis.fetch=oldFetch;console.log=oldLog;}
  console.log('PASS weekend bounded missing-only official history repair, holiday/date/authorization gates and sanitized failure reasons');
 }
  
