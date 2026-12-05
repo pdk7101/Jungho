@@ -387,7 +387,7 @@ export function mountUnified(doc,win){
   const expectedKR=calendar.expected;
   if(signalOnly){
    const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
-   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed});
+   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true});
    paintSignals();
   }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
@@ -397,7 +397,7 @@ export function mountUnified(doc,win){
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
    const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
    const cardRow=h.account==='kiwoom-isa'?cardSignals?.rows?.[isaIds[i.symbol]]:null;
-   const advice=cardRow?.prior?{label:directionLabel(cardRow.prior.type)+' (전일 기준)',reason:cardRow.prior.reason+' · 최신 확정 종가 대기'}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   const advice=cardRow?.prior?{label:directionLabel(cardRow.prior.type)+' ('+cardRow.prior.date+' 기준)',reason:cardRow.prior.reason+' · 최신 확정 일봉 대기'+(cardRow.prior.historyOnly?' · 저장 공식 일봉 참고':'')}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
@@ -674,7 +674,7 @@ export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,set
 const cardSymbol={reit:'329200',sol:'0167B0',robot:'469070',space:'0131V0',sofr:'455030',tr:'278530'};
 const directionLabel=type=>type==='buy'?'매수':type==='stop'?'중지':'보류';
 // Separate today's independently verified direction from any prior-date replay.
-export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false}={}){
+export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false,officialHistory=false}={}){
  const rows={};
  const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
  // Only the immediately preceding official session may serve as temporary advice.
@@ -688,13 +688,21 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
  let historical=null;
  if(past){
   const at=new Date(past.slice(0,4)+'-'+past.slice(4,6)+'-'+past.slice(6,8)+'T18:00:00+09:00');
-  historical=dashboardKRPlan({now:at,history,quotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true}).plan;
+  historical=dashboardKRPlan({now:at,history,quotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true,historicalReference:officialHistory&&phase.confirmed}).plan;
   if(historical.phase?.expected!==past)historical=null;
  }
+ // A fully verified current session can legitimately decide to wait
+ // (e.g. a scheduled purchase day or watch price). Never replace that wait.
+ const currentReady=id=>{
+  const symbol=cardSymbol[id],a=current?.analysis?.[id],q=quotes?.[symbol],b=basis?.[symbol];
+  return a?.ok&&q?.symbol===symbol&&q.date===phase.expected&&q.close===a.close&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW));
+ };
  for(const [id,symbol] of Object.entries(cardSymbol)){
   const r=current?.rows?.[id],q=quotes?.[symbol],p=historical?.rows?.[id];
+  const dependent=id==='reit'?['reit','robot','space','sol']:id==='sol'?['sol','robot','space']:[id];
+  const needsReference=!dependent.every(currentReady);
   const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
-  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&q?.date===past&&q.close===historical.analysis[id].close?{date:past,type:p.type,reason:p.reason}:null};
+  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&needsReference&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&(q?.date===past&&q.close===historical.analysis[id].close||officialHistory&&phase.confirmed&&q?.symbol===symbol&&q.date===phase.expected&&q.date>past&&positive(q.close))?{date:past,type:p.type,reason:p.reason,historyOnly:q.date!==past}:null};
  }
  return {expected:needed||null,rows};
 }
@@ -720,7 +728,7 @@ export function paintKRSignalCards(doc,snapshot){
   let prior=card.querySelector('.v17-prior-signal');
   if(r.prior){
    if(!prior){prior=doc.createElement('small');prior.className='v17-prior-signal';card.append(prior);}
-   prior.textContent=r.prior.date+' 확정 종가 기준 임시 판단 · '+r.prior.reason+' · 최신 확정 자료 수신 시 교체';
+   prior.textContent=r.prior.date+(r.prior.historyOnly?' 저장 공식 일봉 기준 참고 판단 (최신 종가와 별개)':' 확정 종가 기준 임시 판단')+' · '+r.prior.reason+' · 최신 확정 자료 수신 시 교체';
   }else if(prior)prior.remove();
  }
 }

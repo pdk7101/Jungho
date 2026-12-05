@@ -504,6 +504,25 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const fresh=cardsAt('2026-12-04T16:31:00+09:00',newHistory,newQuotes);
  assert.equal(fresh.rows.robot.type,'stop');assert.equal(fresh.rows.robot.prior,null);
  assert.equal(fresh.rows.reit.prior,null);
+ // Friday close-only publication and weekend: keep the explicitly dated
+ // prior official history advisory; do not synthesize an independent quote.
+ for(const when of ['2026-12-04T18:00:00+09:00','2026-12-05T12:57:00+09:00','2026-12-07T08:00:00+09:00']){
+  const now=new Date(when),current=run(history,newQuotes,{now});
+  assert.ok(Object.values(current.rows).every(r=>r.type==='wait'));
+  const input={current,expected:current.phase.expected,now,history,quotes:newQuotes,basis,config:{settings:config},confirmed:true};
+  const prior=buildKRCardSignals({...input,officialHistory:true});
+  assert.equal(prior.rows.robot.prior.type,'buy');
+  assert.equal(prior.rows.space.prior.type,'stop');
+  assert.equal(prior.rows.reit.prior.type,'buy');
+  assert.equal(prior.rows.reit.prior.date,'20261203');
+  assert.equal(prior.rows.reit.prior.historyOnly,true);
+  assert.equal(buildKRCardSignals(input).rows.reit.prior,null);
+  assert.equal(buildKRCardSignals({...input,officialHistory:true,confirmed:false}).rows.reit.prior,null);
+  assert.equal(buildKRCardSignals({...input,officialHistory:true,history:oldHistory}).rows.reit.prior,null);
+  const finished=buildKRCardSignals({...input,officialHistory:true,history:newHistory,current:run(newHistory,newQuotes,{now})});
+  assert.equal(finished.rows.robot.type,'stop');assert.equal(finished.rows.robot.prior,null);
+  assert.equal(finished.rows.reit.prior,null);
+ }
  // New quote/bar arriving before the established close gate must not become a confirmed signal.
  const early=cardsAt('2026-12-04T15:45:00+09:00',newHistory,newQuotes);
  assert.ok(Object.values(early.rows).every(r=>r.type==='wait'&&r.prior===null));
