@@ -691,10 +691,18 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
   historical=dashboardKRPlan({now:at,history,quotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true,historicalReference:officialHistory&&phase.confirmed}).plan;
   if(historical.phase?.expected!==past)historical=null;
  }
+ // A fully verified current session can legitimately decide to wait
+ // (e.g. a scheduled purchase day or watch price). Never replace that wait.
+ const currentReady=id=>{
+  const symbol=cardSymbol[id],a=current?.analysis?.[id],q=quotes?.[symbol],b=basis?.[symbol];
+  return a?.ok&&q?.symbol===symbol&&q.date===phase.expected&&q.close===a.close&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW));
+ };
  for(const [id,symbol] of Object.entries(cardSymbol)){
   const r=current?.rows?.[id],q=quotes?.[symbol],p=historical?.rows?.[id];
+  const dependent=id==='reit'?['reit','robot','space','sol']:id==='sol'?['sol','robot','space']:[id];
+  const needsReference=!dependent.every(currentReady);
   const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
-  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&(q?.date===past&&q.close===historical.analysis[id].close||officialHistory&&phase.confirmed&&q?.symbol===symbol&&q.date===phase.expected&&q.date>past&&positive(q.close))?{date:past,type:p.type,reason:p.reason,historyOnly:q.date!==past}:null};
+  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&needsReference&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&(q?.date===past&&q.close===historical.analysis[id].close||officialHistory&&phase.confirmed&&q?.symbol===symbol&&q.date===phase.expected&&q.date>past&&positive(q.close))?{date:past,type:p.type,reason:p.reason,historyOnly:q.date!==past}:null};
  }
  return {expected:needed||null,rows};
 }
