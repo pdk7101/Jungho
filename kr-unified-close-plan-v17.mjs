@@ -5,7 +5,7 @@ import {krLinkedClosePlan} from './kr-linked-close-plan-v17.mjs';
 import {krScheduledClosePlan} from './kr-scheduled-close-plan-v17.mjs';
 import {krCloseBudget} from './kr-close-budget-v17.mjs';
 const codes={robot:'469070',space:'0131V0',sol:'0167B0',reit:'329200',sofr:'455030',tr:'278530'};
-export function krUnifiedClosePlan({now=new Date(),calendar,history,quotes,basis,settings,settingsConfirmed=false,trQty,signalOnly=false}={}){
+export function krUnifiedClosePlan({now=new Date(),calendar,history,quotes,basis,settings,settingsConfirmed=false,trQty,signalOnly=false,historicalReference=false}={}){
  const phase=krHistorySessions(now,calendar);
  const wait=reason=>({phase,rows:Object.fromEntries(Object.keys(codes).map(id=>[id,signalOnly?{type:'wait',reason}:{type:'wait',qty:0,reason}]))});
  if(!phase.confirmed)return wait(phase.reason);
@@ -14,7 +14,12 @@ export function krUnifiedClosePlan({now=new Date(),calendar,history,quotes,basis
  for(const [id,symbol] of Object.entries(codes)){
   const a=analyzeKRHistory({symbol,rows:history?.[symbol],expected:phase.expected,sessions:phase.sessions,calendarConfirmed:true});
   const q=quotes?.[symbol],b=basis?.[symbol];
-  ready[id]=a.ok&&q?.symbol===symbol&&q.date===phase.expected&&q.close===a.close&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||Number.isFinite(b.avgKRW)&&b.avgKRW>0);
+  // Historical advisory may use a complete official stored OHLCV series
+  // when an independently stored old quote has been superseded. This never
+  // promotes a historical close into today's independently verified quote.
+  const matching=q?.symbol===symbol&&q.date===phase.expected&&q.close===a.close;
+  const superseded=historicalReference===true&&signalOnly===true&&q?.symbol===symbol&&/^\d{8}$/.test(q.date)&&q.date>phase.expected&&Number.isFinite(q.close)&&q.close>0;
+  ready[id]=a.ok&&(matching||superseded)&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||Number.isFinite(b.avgKRW)&&b.avgKRW>0);
   byId[id]=a;if(ready[id])closes[id]=a.close;
  }
  const cap=createKRCapEngine({settings,byId,verified:id=>!!ready[id]});
