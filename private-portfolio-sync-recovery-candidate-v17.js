@@ -41,6 +41,19 @@ function repairSessions(expected){
  }
  return dates;
 }
+// Use the reviewed KR session calendar for weekend recovery only.
+function weekendKRRepairSession(scheduledTime){
+ const t=new Date(scheduledTime+9*3600000);
+ if(!Number.isFinite(+t)||![0,6].includes(t.getUTCDay()))return null;
+ const day=()=>t.toISOString().slice(0,10).replaceAll('-','');
+ if(day()<'20260928'||day()>'20261231')return null;
+ for(let i=0;i<7;i++){
+  t.setUTCDate(t.getUTCDate()-1);
+  const expected=day(),sessions=repairSessions(expected);
+  if(sessions)return {expected,sessions};
+ }
+ return null;
+}
 function missingRepairDates(sessions,stored){
  const known=new Set(stored.map(r=>r.symbol+':'+r.trade_date));
  // Latest missing official session first; bounded to two exact dates.
@@ -64,6 +77,11 @@ async function targetedKRHistory(env,expected,sessions){
  const rows=body.rows.filter(q=>q&&allowed.has(q.date)&&REPAIR_SYMBOLS.includes(q.code)&&KR_CODES[q.id]===q.code);
  const saved=await storeKRHistory(env.DB,rows,expected);
  console.log('KR_HISTORY_TARGETED_SAVED',expected,saved.accepted,saved.conflicts,body.errors.length);
+ // Record bounded, sanitized provider outcomes, never prices or credentials.
+ for(const e of body.errors.slice(0,2)){
+  const reason=['empty','timeout','http_401','http_403','http_429','unavailable'].includes(e?.reason)?e.reason:'unknown';
+  console.log('KR_HISTORY_TARGETED_REASON',allowed.has(e?.day)?e.day:'unknown',reason);
+ }
 }
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
@@ -592,9 +610,19 @@ async function recoverKRCloseOnce(env,now=Date.now()){
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
- if(['Sat','Sun'].includes(p.weekday)||!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
- if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSWithFallback(env).catch(err=>console.log('US_VALUATION_SCHEDULED_ERROR',usValuationFailureCode(err),scheduledUSCalendar.closeContext(new Date()).expected||'unknown')));
+ if(!((['07','18','20','22'].includes(p.hour)&&p.minute==='00')||(p.hour==='08'&&p.minute==='30')))return;
+ // Friday US session ends on Saturday KST. Sunday has no new US close.
+ if(p.weekday!=='Sun'&&env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSWithFallback(env).catch(err=>console.log('US_VALUATION_SCHEDULED_ERROR',usValuationFailureCode(err),scheduledUSCalendar.closeContext(new Date()).expected||'unknown')));
  if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;
+ if(['Sat','Sun'].includes(p.weekday)){
+  // Reuse existing cron slots, no new weekend live-market collection.
+  // The exact-date repair checks D1 inventory before any provider call.
+  if(env.KR_HISTORY_SCHEDULED_AUTHORIZED==='true'&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true'&&env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'){
+   const repair=weekendKRRepairSession(event.scheduledTime);
+   if(repair)ctx.waitUntil(targetedKRHistory(env,repair.expected,repair.sessions).catch(()=>console.log('KR_HISTORY_WEEKEND_ERROR',repair.expected)));
+  }
+  return;
+ }
  const unified=env.KR_UNIFIED_SCHEDULED_AUTHORIZED==='true'&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true';
  if(!unified&&env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil((async()=>{
   const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
