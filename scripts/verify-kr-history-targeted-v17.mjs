@@ -53,6 +53,44 @@ for(const mode of ['complete','only-current','partial']){
 }
 console.log('PASS reviewed calendar parity, exact missing-date repair, partial preservation, current-day guard, auth and rate-limit stop');
 
+ // Actual weekend scheduled handler: only missing verified dates, no
+// portfolio writes or provider calls once the 40-session inventory is full.
+{
+ const weekend=new Function(src.replace('export default {','const worker={')+'\nreturn {worker,weekendKRRepairSession};')();
+ const day='20261204',dates=api.repairSessions(day),all=dates.flatMap(trade_date=>symbols.map(symbol=>({symbol,trade_date})));
+ for(const slot of ['2026-12-05T07:00:00+09:00','2026-12-05T08:30:00+09:00','2026-12-05T18:00:00+09:00','2026-12-06T07:00:00+09:00','2026-12-06T22:00:00+09:00']){
+  assert.deepEqual(weekend.weekendKRRepairSession(Date.parse(slot)),{expected:day,sessions:dates});
+ }
+ assert.equal(weekend.weekendKRRepairSession(Date.parse('2026-12-26T08:30:00+09:00')).expected,'20261224');
+ assert.equal(weekend.weekendKRRepairSession(Date.parse('2027-01-02T08:30:00+09:00')),null);
+ assert.equal(weekend.weekendKRRepairSession(Date.parse('2026-12-07T08:30:00+09:00')),null);
+ for(const mode of ['missing','complete','disabled','wrong-slot','empty','rate-limit']){
+  let calls=0,reads=0;const writes=[],tasks=[],logs=[],oldLog=console.log;
+  const DB={prepare(sql){assert.match(sql,/kr_daily_history_v17/);return {async run(){},bind(...args){return {sql,args,async all(){reads++;return {results:mode==='complete'?all:all.filter(x=>x.trade_date!==day)}}}}};},async batch(items){writes.push(...items);}};
+  const env={DB,KR_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KR_HISTORY_BACKFILL_AUTHORIZED:mode==='disabled'?'false':'true',KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIFIED_SCHEDULED_AUTHORIZED:'true',KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){calls++;const url=new URL(req.url);assert.equal(url.pathname,'/api/krx-history-dates');assert.equal(url.searchParams.get('dates'),day);return Response.json({schema:'krx-history-dates-v17',dates:[day],rows:mode==='missing'?[row(day)]:[],errors:mode==='empty'?[{day,reason:'empty'}]:mode==='rate-limit'?[{day,reason:'http_429'}]:[]});}}};
+  try{console.log=(...x)=>logs.push(x);await weekend.worker.scheduled({scheduledTime:Date.parse(mode==='wrong-slot'?'2026-12-05T08:31:00+09:00':'2026-12-05T08:30:00+09:00')},env,{waitUntil(p){tasks.push(p)}});await Promise.all(tasks);}
+  finally{console.log=oldLog;}
+  assert.equal(reads,['disabled','wrong-slot'].includes(mode)?0:1,mode);
+  assert.equal(calls,['missing','empty','rate-limit'].includes(mode)?1:0,mode);
+  assert.equal(writes.length,mode==='missing'?1:0,mode);
+  if(mode==='empty'||mode==='rate-limit')assert.ok(logs.some(x=>x[0]==='KR_HISTORY_TARGETED_REASON'&&x[1]===day&&x[2]===(mode==='empty'?'empty':'http_429')));
+ }
+ // Independently exercise the Saturday US refresh gate; failing upstream
+ // must not cause any portfolio or valuation write.
+ const oldFetch=globalThis.fetch,oldLog=console.log;
+ try{
+  for(const [slot,expectedCalls] of [['2026-12-05T07:00:00+09:00',1],['2026-12-05T08:30:00+09:00',1],['2026-12-05T18:00:00+09:00',0],['2026-12-06T07:00:00+09:00',0]]){
+   let calls=0;const tasks=[];
+   globalThis.fetch=async url=>{calls++;assert.equal(url,'https://pdk7101.github.io/Jungho/us-quotes.json');return new Response('',{status:503});};
+   console.log=()=>{};
+   await weekend.worker.scheduled({scheduledTime:Date.parse(slot)},{DB:{prepare(){throw Error('unexpected DB write')}},US_VALUATION_SCHEDULED_AUTHORIZED:'true'},{waitUntil(p){tasks.push(p)}});
+   await Promise.all(tasks);
+   assert.equal(calls,expectedCalls,slot);
+  }
+ }finally{globalThis.fetch=oldFetch;console.log=oldLog;}
+ console.log('PASS weekend bounded missing-only official history repair, holiday/date/authorization gates and sanitized failure reasons');
+}
+ 
  // One-day recovery is private, exact-date, no orders, no portfolio writes.
  {
  const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
