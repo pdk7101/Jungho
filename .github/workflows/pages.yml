@@ -67,7 +67,7 @@ jobs:
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
-          "$RUNNER_TEMP/icon-venv/bin/python" -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v5-192.png')"
+          "$RUNNER_TEMP/icon-venv/bin/python" -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v6-192.png')"
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
         run: |
