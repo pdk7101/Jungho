@@ -54,6 +54,10 @@ jobs:
             git commit -m "data: refresh verified KRX ETF trading history"
             git push origin HEAD:main || echo "Warning: historic metric snapshot push failed; retry on next run"
           fi
+      - name: Install image resize dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/icon-venv"
+          "$RUNNER_TEMP/icon-venv/bin/pip" install Pillow
       - name: Prepare static site
         run: |
           mkdir -p site
@@ -63,7 +67,7 @@ jobs:
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
-          python3 -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v5-192.png')"
+          "$RUNNER_TEMP/icon-venv/bin/python" -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v5-192.png')"
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
         run: |
