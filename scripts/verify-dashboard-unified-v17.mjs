@@ -393,7 +393,26 @@ import {confirmedKRSignalSettings} from '../dashboard-unified-v17.mjs';
  }
  const input={now,history,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true};
  const signal=dashboardKRPlan(input).plan;
- assert.equal(signal.rows.reit.type,'buy');assert.equal(signal.rows.tr.type,'wait');assert.match(signal.rows.tr.reason,/감시가격 도달/);
+ assert.equal(signal.rows.reit.type,'buy');assert.equal(signal.rows.sol.type,'buy');assert.equal(signal.rows.tr.type,'buy');assert.match(signal.rows.tr.reason,/감시가격 도달/);
+ // All three states of the other two ETFs must leave independent SOL/TR unchanged.
+ for(const robot of ['buy','stop','wait'])for(const space of ['buy','stop','wait']){
+  const h={...history},q={...quotes},s={...rules,capMode:'manual',solCap:10000};
+  for(const [state,symbol,key] of [[robot,'469070','robotCap'],[space,'0131V0','spaceCap']]){
+   s[key]=state==='stop'?8995:10000;
+   if(state==='wait')delete h[symbol];
+  }
+  const result=dashboardKRPlan({...input,history:h,quotes:q,settings:s}).plan;
+  assert.equal(result.rows.robot.type,robot);assert.equal(result.rows.space.type,space);
+  assert.equal(result.rows.sol.type,'buy');assert.equal(result.rows.tr.type,'buy');
+ }
+ assert.equal(dashboardKRPlan({...input,settings:{...rules,capMode:'manual',solCap:8995}}).plan.rows.sol.type,'stop');
+ assert.equal(dashboardKRPlan({...input,settings:{...rules,trBase:9000}}).plan.rows.tr.type,'wait');
+ for(const [id,symbol] of [['sol','0167B0'],['tr','278530']]){
+  const h={...history};delete h[symbol];
+  assert.equal(dashboardKRPlan({...input,history:h}).plan.rows[id].type,'wait');
+  const q={...quotes,[symbol]:{...quotes[symbol],close:9005}};
+  assert.equal(dashboardKRPlan({...input,quotes:q}).plan.rows[id].type,'wait');
+ }
  assert.ok(Object.values(signal.rows).every(r=>!Object.hasOwn(r,'qty')));
  assert.equal(signal.estimated,undefined);
  assert.deepEqual(dashboardKRPlan({...input,trQty:99,settings:{...rules,dailyBudget:1}}).plan.rows,signal.rows);
