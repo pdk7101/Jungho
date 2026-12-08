@@ -45,21 +45,3 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
-
-# TEMPORARY_READONLY_PAGES_PREFLIGHT_20261208
-  readonly-pages-preflight:
-    name: Current Pages serves known main UI assets (read-only)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 43beccc78cabece1ad4de340aa7820926f76b242
-      - name: Confirm deployed public UI module matches untouched main
-        run: |
-          test "$(git rev-parse HEAD)" = "43beccc78cabece1ad4de340aa7820926f76b242"
-          curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 30 \
-            -H 'Cache-Control: no-cache' 'https://pdk7101.github.io/Jungho/dashboard-unified-v17.mjs' -o "$RUNNER_TEMP/public-dashboard.mjs"
-          test -s "$RUNNER_TEMP/public-dashboard.mjs"
-          sha256sum dashboard-unified-v17.mjs "$RUNNER_TEMP/public-dashboard.mjs"
-          cmp dashboard-unified-v17.mjs "$RUNNER_TEMP/public-dashboard.mjs"
-          echo 'PASS production Pages UI module equals current main; no deployment or authenticated APIs used'
