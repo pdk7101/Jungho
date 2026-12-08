@@ -45,23 +45,3 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
-
-# TEMPORARY_PR18_KRX_REPAIR_TIMING_DIAGNOSTIC_20261208
-  verify-repair-timing-isolated:
-    name: PR18 exact KRX timeout duration diagnostic at immutable revision
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 83e537dc5fccb024507e04a1425796309a5e652d
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test read-only KRX timeout diagnostics
-        run: |
-          test "$(git rev-parse HEAD)" = "83e537dc5fccb024507e04a1425796309a5e652d"
-          node --check private-krx-etf-worker.js
-          node scripts/verify-krx-official.js
-          node scripts/verify-krx-private.js
-          node scripts/verify-krx-dynamic-v17.mjs
-          node scripts/verify-kr-history-targeted-v17.mjs
