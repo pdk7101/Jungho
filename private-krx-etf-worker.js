@@ -177,7 +177,24 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
      console.log('KRX_CANDIDATE_DIAGNOSTIC',group.venue,day,sourceRows.length,matchingDate,pending.size,rows.length);
     }
     if(index===0&&retriedCandidate)console.log('KRX_CANDIDATE_RETRY_RESULT',group.venue,day,pending.size,rows.length);
-    if(group.venue==='KRX-ETF')historyRows.push(...match(day,body));
+    if(group.venue==='KRX-ETF'){
+     // The same verified KRX response can contain a valid close but lack a
+     // complete OHLCV row. Count outcomes without logging prices or payloads.
+     const bars=match(day,body);
+     historyRows.push(...bars);
+     if(index===0){
+      const wanted=new Set(group.codes);
+      const accepted=bars.filter(q=>wanted.has(q.code)).length;
+      const sameDayWithCode=body.OutBlock_1.filter(r=>{
+       if(String(r?.BAS_DD??'').replace(/-/g,'')!==day)return false;
+       const code=[r.ISU_SRT_CD,r.ISU_CD,r.ISU_SHORT_CD,r.SRT_CD]
+        .map(x=>String(x??'').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,''))
+        .find(x=>wanted.has(x));
+       return !!code;
+      }).length;
+      console.log('KRX_OHLCV_EXTRACT_DIAG',day,sameDayWithCode,rows.length,accepted);
+     }
+    }
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(err){
     const timeout=err?.name==='TimeoutError'||err?.name==='AbortError';
