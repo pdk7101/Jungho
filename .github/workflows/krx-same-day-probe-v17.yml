@@ -19,33 +19,30 @@ jobs:
           const key=(process.env.KRX_AUTH_KEY||'').trim();
           if(!key){console.log('SKIP: repository KRX_AUTH_KEY unavailable. Existing Worker configuration not changed.');process.exit(0)}
           const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-          // One-off KRX 20261207 ETF OHLCV availability check on 20261208 KST only.
-          // Only one pre-authorized ETF request; no market values, credentials or payloads retained.
+          // One exact completed session: 20:00 slot follow-up diagnostic, December 3 only.
+          // No ongoing schedule, storage, market values, or additional credentials.
           const today=parts.year+parts.month+parts.day;
-          const date='20261207';
-          if(today!=='20261208'||Number(parts.hour)*60+Number(parts.minute)<13*60){console.log('SKIP: one-day diagnostic window expired');process.exit(0)}
+          const date='20261203';
+          if(today!=='20261203'||Number(parts.hour)*60+Number(parts.minute)<16*60){console.log('SKIP: one-day diagnostic window expired');process.exit(0)}
           console.log('KST probe time '+today+' '+parts.hour+':'+parts.minute+' | exact requested date '+date);
-          const groups=[['ETF','etp/etf_bydd_trd',['329200','0167B0','469070','0131V0','455030','278530']]];
-          let total=0,totalBars=0;
+          const groups=[['ETF','etp/etf_bydd_trd',['329200','0167B0','469070','0131V0','455030','278530','0229F0','228810']],['KOSPI','sto/stk_bydd_trd',['003280']],['KOSDAQ','sto/ksq_bydd_trd',['321370']]];
+          let total=0;
           for(const [label,path,symbols] of groups){
             try{
               const r=await fetch('https://data-dbg.krx.co.kr/svc/apis/'+path+'?basDd='+date,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
               if(!r.ok){console.log(label+' '+date+' HTTP '+r.status+' (no market values logged)');if([401,403,429].includes(r.status))break;continue}
               const p=await r.json();
               if(!Array.isArray(p?.OutBlock_1)){console.log(label+' '+date+' unexpected response schema');continue}
-              const found=new Set(),validBars=new Set();
+              const found=new Set();
               for(const row of p.OutBlock_1){
                 if(String(row.BAS_DD??'').replaceAll('-','')!==date)continue;
                 const symbol=[row.ISU_SRT_CD,row.ISU_CD,row.ISU_SHORT_CD,row.SRT_CD].map(x=>String(x??'').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,'')).find(x=>symbols.includes(x));
                 const close=String(row.TDD_CLSPRC??'').replaceAll(',','').trim();
                 if(symbol&&/^\d+(?:\.\d+)?$/.test(close)&&Number(close)>0)found.add(symbol);
-                const num=x=>x===null||x===undefined||String(x).trim()===''?null:Number(String(x).replaceAll(',',''));
-                const [open,high,low,end,volume]=[row.TDD_OPNPRC,row.TDD_HGPRC,row.TDD_LWPRC,row.TDD_CLSPRC,row.ACC_TRDVOL].map(num);
-                if(symbol&&[open,high,low,end,volume].every(Number.isFinite)&&open>0&&high>0&&low>0&&end>0&&volume>=0&&high>=Math.max(open,end)&&low<=Math.min(open,end)&&low<=high)validBars.add(symbol);
               }
-              total+=found.size;totalBars+=validBars.size;
-              console.log(label+' '+date+' HTTP 200 | returned rows '+p.OutBlock_1.length+' | exact-date valid closes '+found.size+'/'+symbols.length+' | valid OHLCV '+validBars.size+'/'+symbols.length);
+              total+=found.size;
+              console.log(label+' '+date+' HTTP 200 | returned rows '+p.OutBlock_1.length+' | exact-date valid symbol count '+found.size+'/'+symbols.length);
             }catch{console.log(label+' '+date+' request or response unavailable')}
           }
-          console.log('Exact-date valid ETF closes '+total+'/6, OHLCV '+totalBars+'/6. No prices, credentials, or payloads logged or stored.');
+          console.log('Exact-date valid matches: '+total+'/10. No prices, credentials, or payloads logged or stored.');
           JS
