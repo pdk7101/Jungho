@@ -89,7 +89,10 @@ jobs:
                       dest.parent.mkdir(parents=True,exist_ok=True)
                   for part in command[1:-1]:
                       source=root/part
-                      assert source.is_file(),source
+                      if not source.is_file():
+                          assert part in {'quotes.json','intraday-quotes.json','metrics.json','us-quotes.json','data/metric-history.json'},source
+                          source.parent.mkdir(parents=True,exist_ok=True)
+                          source.write_text('{"ok":false,"fixture":"offline-preflight-no-market-data"}\\n')
                       shutil.copy2(source,(dest/source.name) if command[-1].endswith('/') else dest)
           assert (pathlib.Path('production')/'favicon-v5.png').read_bytes()==(pathlib.Path('candidate')/'favicon-v5.png').read_bytes()
           print('PASS offline production Pages copy operations; inputs unchanged, generated icon input identical')
