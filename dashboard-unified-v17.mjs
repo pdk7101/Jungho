@@ -398,7 +398,9 @@ export function mountUnified(doc,win){
    const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
    const cardRow=h.account==='kiwoom-isa'?cardSignals?.rows?.[isaIds[i.symbol]]:null;
    const cardView=cardRow?krCardPresentation(cardRow,cardSignals?.fallbackDate):null;
-   const advice=cardView&&cardView.temporary||cardView&&cardView.historical?{label:cardView.label+(cardView.historical?' (과거 참고)':''),reason:cardView.reason}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   // Direction-only summary must match the card that passed the same
+   // session/history gate; never independently promote a stale planned BUY.
+   const advice=krUnifiedAdvice({signalOnly,cardView,planRow,fallback:v});
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
   for(const h of Object.values(model.state.holdings)){
@@ -694,6 +696,18 @@ export function krCardPresentation(row,fallbackDate=null){
  };
 }
 // Separate today's independently verified direction from any prior-date replay.
+// Keep the domestic account summary and the six V17 status badges consistent.
+export function krUnifiedAdvice({signalOnly=false,cardView=null,planRow=null,fallback=null}={}){
+ if(signalOnly&&cardView)return {
+  label:cardView.label+(cardView.historical?' (과거 참고)':''),
+  reason:cardView.reason
+ };
+ if(planRow)return {
+  label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',
+  reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')
+ };
+ return fallback||{label:'보류',reason:'확정 자료 확인 대기'};
+}
 export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false,officialHistory=false}={}){
  const rows={};
  const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
