@@ -441,7 +441,7 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
  const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
  const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
- paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수');assert.match(prior.textContent,/20261201 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
+ paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수 · 12/01 임시');assert.match(prior.textContent,/20261201 직전 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
  const latest=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),newHistory={},newQuotes={};
  for(const symbol of Object.keys(history)){newHistory[symbol]=[...history[symbol],{...history[symbol].at(-1),date:latest.expected}];newQuotes[symbol]={...quotes[symbol],date:latest.expected};}
  const newCurrent=dashboardKRPlan({...opts,history:newHistory,quotes:newQuotes}).plan;
@@ -575,10 +575,38 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
    assert.ok(Object.values(at(when,fh,mq,{confirmed:false}).rows).every(r=>!r.prior));
    assert.ok(Object.values(at(when,fh,mq,{officialHistory:false}).rows).every(r=>!r.prior));
   }
+  // All six cards: Dec 4 is an older reference, not the prior session (Dec 7).
+  // It must never be promoted to an actionable current-direction badge.
+  const oldState=at('2026-12-08T10:30:00+09:00',fh,mq);
+  assert.equal(oldState.fallbackDate,'20261207');
+  const badges={},reasons={},notes={},summary={textContent:''};
+  const cards=symbols.map(symbol=>{
+   const id=({'329200':'reit','0167B0':'sol','469070':'robot','0131V0':'space','455030':'sofr','278530':'tr'})[symbol];
+   const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={textContent:''};
+   const card={dataset:{id},querySelector(selector){return selector==='.status'?badge:selector==='.eod-reason'?reason:notes[id]||null;},
+    append(n){notes[id]=n;}};
+   badges[id]=badge;reasons[id]=reason;return card;
+  });
+  const fakeDoc={getElementById:id=>id==='funds'?{querySelectorAll:()=>cards}:id==='plan'?summary:{textContent:''},
+    createElement:()=>({textContent:'',remove(){}})};
+  paintKRSignalCards(fakeDoc,oldState);
+  for(const id of ['reit','sol','robot','space','sofr','tr']){
+   assert.equal(badges[id].textContent,'보류',id);
+   assert.match(badges[id].dataset.basis,/과거 공식 일봉 참고 전용/);
+   assert.match(reasons[id].textContent,/현재 주문 신호 아님/);
+   assert.match(notes[id].textContent,/20261204 저장 공식 일봉 과거 참고 판단/);
+  }
+  assert.match(summary.textContent,/매수 0 \/ 중지 0 \/ 보류 6/);
+  assert.match(summary.textContent,/오래된 참고 판단 6종목/);
   const repaired=at('2026-12-08T10:30:00+09:00',mh,mq);
   assert.ok(Object.values(repaired.rows).every(r=>r.prior?.date==='20261207'));
   assert.equal(repaired.rows.robot.prior.type,'stop');
   assert.equal(repaired.rows.sofr.prior.type,'wait');
+  paintKRSignalCards(fakeDoc,repaired);
+  assert.equal(badges.robot.textContent,'중지 · 12/07 임시');
+  assert.equal(badges.space.textContent,'중지 · 12/07 임시');
+  assert.equal(badges.sofr.textContent,'보류 · 12/07 임시');
+  assert.match(summary.textContent,/직전 종가 임시 판단 6종목 · 오래된 참고 판단 0종목/);
   const legit=at('2026-12-07T18:00:00+09:00',mh,mq);
   assert.equal(legit.rows.sofr.type,'wait');assert.equal(legit.rows.sofr.prior,null);
   const invalid={...fh,'0167B0':fh['0167B0'].slice(1)};
