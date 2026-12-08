@@ -45,3 +45,41 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
+
+# TEMPORARY_ISOLATED_PR_VERIFY_20261208
+  verify-isolated-ui:
+    name: Independent UI-only PR 17 regression (immutable SHA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e272a119a1f3d978ce62a5fe9f793de9873be246
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm isolated UI revision and run synthetic regressions
+        run: |
+          test "$(git rev-parse HEAD)" = "e272a119a1f3d978ce62a5fe9f793de9873be246"
+          node scripts/verify-investment-contract.js
+          node scripts/verify-dashboard-unified-v17.mjs
+          node scripts/verify-dashboard-auto-v17.mjs
+          node --check dashboard-unified-v17.mjs
+          node scripts/verify-v17-browser.mjs
+  verify-isolated-krx:
+    name: Independent KRX-only PR 18 regression (immutable SHA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2628f7a904bace8224339979e6a07e964115133c
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm isolated KRX revision and run synthetic regressions
+        run: |
+          test "$(git rev-parse HEAD)" = "2628f7a904bace8224339979e6a07e964115133c"
+          node scripts/verify-krx-private.js
+          node scripts/verify-krx-official.js
+          node scripts/verify-krx-dynamic-v17.mjs
+          node scripts/verify-kr-history-targeted-v17.mjs
+          node scripts/verify-dashboard-unified-v17.mjs
