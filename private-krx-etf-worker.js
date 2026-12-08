@@ -234,17 +234,28 @@ function repairDates(input,latest){
 async function repairHistory(dates,key,load=daily){
  const rows=[],errors=[];let retryUsed=false;
  for(const day of dates){
-  let attempts=0,retriedThisDay=false;
+  let attempts=0,retriedThisDay=false,firstMs=-1,retryMs=-1;
+  // Duration only, with no market values, request URL, credentials or payload.
+  // A rapid "timeout" versus a 12s/25s abort is a different failure mode.
+  const timedLoad=async timeoutMs=>{
+   const begin=performance.now();
+   attempts++;
+   try{return await load(day,key,timeoutMs);}
+   finally{
+    const elapsed=Math.max(0,Math.round(performance.now()-begin));
+    if(timeoutMs===12000)firstMs=elapsed;
+    else retryMs=elapsed;
+   }
+  };
   try{
    let data;
-   try{attempts++;data=await load(day,key,12000);}
+   try{data=await timedLoad(12000);}
    catch(err){
     if(retryUsed||!['TimeoutError','AbortError'].includes(err?.name))throw err;
     retryUsed=true;
     retriedThisDay=true;
     console.log('KRX_HISTORY_REPAIR_RETRY',day,25000);
-    attempts++;
-    data=await load(day,key,25000);
+    data=await timedLoad(25000);
    }
    if(!Array.isArray(data))throw Error('invalid_response');
    const dated=data.filter(q=>q?.date===day&&!EXTRA_IDS.has(q.id));
@@ -258,6 +269,8 @@ async function repairHistory(dates,key,load=daily){
    errors.push({day,reason});
    console.log('KRX_HISTORY_REPAIR_OUTCOME',day,attempts,retriedThisDay?1:0,0,reason);
    if(status)break;
+  }finally{
+   console.log('KRX_HISTORY_REPAIR_TIMING',day,firstMs,retryMs);
   }
  }
  return {schema:'krx-history-dates-v17',dates,rows,errors};
