@@ -70,10 +70,10 @@ function tokenMatches(given,expected){
  for(let i=0;i<given.length;i++)d|=given.charCodeAt(i)^expected.charCodeAt(i);
  return d===0;
 }
-async function daily(day,key){
+async function daily(day,key,timeoutMs=12000){
  const response=await fetch(KRX_ENDPOINT+'?basDd='+day,{
   headers:{AUTH_KEY:key,Accept:'application/json'},
-  signal:AbortSignal.timeout(12000)
+  signal:AbortSignal.timeout(timeoutMs)
  });
  if(!response.ok)throw Error('KRX HTTP '+response.status);
  return match(day,await response.json());
@@ -215,10 +215,17 @@ function repairDates(input,latest){
  return dates;
 }
 async function repairHistory(dates,key,load=daily){
- const rows=[],errors=[];
+ const rows=[],errors=[];let retryUsed=false;
  for(const day of dates){
   try{
-   const data=await load(day,key);
+   let data;
+   try{data=await load(day,key,12000);}
+   catch(err){
+    if(retryUsed||!['TimeoutError','AbortError'].includes(err?.name))throw err;
+    retryUsed=true;
+    console.log('KRX_HISTORY_REPAIR_RETRY',day,25000);
+    data=await load(day,key,25000);
+   }
    if(!Array.isArray(data))throw Error('invalid_response');
    const dated=data.filter(q=>q?.date===day&&!EXTRA_IDS.has(q.id));
    rows.push(...dated);
