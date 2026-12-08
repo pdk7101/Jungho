@@ -677,32 +677,45 @@ const directionLabel=type=>type==='buy'?'매수':type==='stop'?'중지':'보류'
 export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false,officialHistory=false}={}){
  const rows={};
  const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
- // Only the immediately preceding official session may serve as temporary advice.
- // Intraday: use the last completed session, not the day before that session.
- // The strict close engine still refuses today's unconfirmed daily bar.
+ // Replay only reviewed, completed sessions, never today's unconfirmed bar.
  const during=!phase.confirmed&&phase.reason==='장중 또는 확정 종가 대기';
  const clock=day(now??new Date());
  const previous=during?krHistorySessions(new Date(clock.slice(0,4)+'-'+clock.slice(4,6)+'-'+clock.slice(6,8)+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026):null;
- const past=confirmed?(during&&previous?.confirmed?previous.expected:phase.confirmed&&phase.expected===expected?phase.sessions.at(-2):null):null;
+ const completed=during?previous:phase;
  const needed=during?clock:expected;
- let historical=null;
- if(past){
-  const at=new Date(past.slice(0,4)+'-'+past.slice(4,6)+'-'+past.slice(6,8)+'T18:00:00+09:00');
-  historical=dashboardKRPlan({now:at,history,quotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true,historicalReference:officialHistory&&phase.confirmed}).plan;
-  if(historical.phase?.expected!==past)historical=null;
- }
- // A fully verified current session can legitimately decide to wait
- // (e.g. a scheduled purchase day or watch price). Never replace that wait.
- const currentReady=id=>{
-  const symbol=cardSymbol[id],a=current?.analysis?.[id],q=quotes?.[symbol],b=basis?.[symbol];
-  return a?.ok&&q?.symbol===symbol&&q.date===phase.expected&&q.close===a.close&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW));
+ const latest=completed?.confirmed?completed.expected:null;
+ const dates=confirmed&&latest&&(during||phase.expected===expected)?
+  (during?completed.sessions:completed.sessions.slice(0,-1)).slice(officialHistory?-20:-1).reverse():[];
+ // Older reference is allowed only from the authenticated official history
+ // cache. Keep exact-date quote matching for ordinary reference inputs.
+ const safeQuotes=Object.fromEntries(Object.entries(quotes||{}).filter(([symbol,q])=>q?.symbol===symbol&&/^\d{8}$/.test(q.date)&&q.date<=latest&&positive(q.close)));
+ const depend=id=>id==='reit'?['reit','robot','space','sol']:[id];
+ const ready=(plan,id,date,reference=false)=>{
+  const symbol=cardSymbol[id],a=plan?.analysis?.[id],q=safeQuotes[symbol],b=basis?.[symbol];
+  return a?.ok&&q&&((q.date===date&&q.close===a.close)||(reference&&officialHistory&&q.date>date))&&b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW));
+ };
+ const historical=new Map();
+ const replay=date=>{
+  if(!historical.has(date)){
+   const at=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T18:00:00+09:00');
+   historical.set(date,dashboardKRPlan({now:at,history,quotes:safeQuotes,basis,settings:config?.settings,settingsConfirmed:true,signalOnly:true,historicalReference:officialHistory}).plan);
+  }
+  return historical.get(date);
  };
  for(const [id,symbol] of Object.entries(cardSymbol)){
-  const r=current?.rows?.[id],q=quotes?.[symbol],p=historical?.rows?.[id];
-  const dependent=id==='reit'?['reit','robot','space','sol']:[id];
-  const needsReference=!dependent.every(currentReady);
+  const r=current?.rows?.[id],q=quotes?.[symbol],dependencies=depend(id);
   const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
-  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior:type==='wait'&&confirmed&&needsReference&&p&&['buy','stop','wait'].includes(p.type)&&historical.analysis?.[id]?.ok&&(q?.date===past&&q.close===historical.analysis[id].close||officialHistory&&phase.confirmed&&q?.symbol===symbol&&q.date===phase.expected&&q.date>past&&positive(q.close))?{date:past,type:p.type,reason:p.reason,historyOnly:q.date!==past}:null};
+  let prior=null;
+  // A legitimate current wait is not a data failure. Preserve it.
+  if(type==='wait'&&confirmed&&!dependencies.every(d=>ready(current,d,phase.expected))){
+   for(const date of dates){
+    const h=replay(date),p=h?.rows?.[id];
+    if(h?.phase?.expected!==date||!['buy','stop','wait'].includes(p?.type)||!dependencies.every(d=>ready(h,d,date,true)))continue;
+    prior={date,type:p.type,reason:p.reason,historyOnly:dependencies.some(d=>safeQuotes[cardSymbol[d]].date!==date)};
+    break;
+   }
+  }
+  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior};
  }
  return {expected:needed||null,rows};
 }

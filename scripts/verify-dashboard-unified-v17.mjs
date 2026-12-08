@@ -546,6 +546,49 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const early=cardsAt('2026-12-04T15:45:00+09:00',newHistory,newQuotes);
  assert.ok(Object.values(early.rows).every(r=>r.type==='wait'&&r.prior===null));
 
+ // Reproduce Dec 8 intraday: Dec 7 close is present but all 6 bars
+ // are absent. A complete Dec 4 official series must remain advisory.
+ {
+  const friday=krHistorySessions(new Date('2026-12-04T18:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+  const monday=krHistorySessions(new Date('2026-12-07T18:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+  const fh={},fq={},mq={},mh={};
+  for(const symbol of symbols){
+   const close=symbol==='0131V0'?10000:9000;
+   fh[symbol]=friday.sessions.map(date=>({code:symbol,date,open:close,high:10200,low:8500,close,volume:100}));
+   fq[symbol]={symbol,date:friday.expected,close};
+   mq[symbol]={symbol,date:monday.expected,close:10000};
+   mh[symbol]=[...fh[symbol],{...fh[symbol].at(-1),date:monday.expected,open:10000,close:10000}];
+  }
+  const at=(when,h,q,extra={})=>{
+   const now=new Date(when),current=run(h,q,{now});
+   return buildKRCardSignals({current,expected:current.phase.expected,now,history:h,quotes:q,basis,config:{settings:config},confirmed:true,officialHistory:true,...extra});
+  };
+  for(const when of ['2026-12-07T18:00:00+09:00','2026-12-08T08:00:00+09:00','2026-12-08T10:30:00+09:00','2026-12-08T15:45:00+09:00','2026-12-08T18:00:00+09:00']){
+   const old=at(when,fh,mq);
+   assert.ok(Object.values(old.rows).every(r=>r.prior?.date==='20261204'),when);
+   assert.equal(old.rows.robot.prior.type,'buy');
+   assert.equal(old.rows.sol.prior.type,'buy');
+   assert.equal(old.rows.space.prior.type,'stop');
+   assert.equal(old.rows.reit.prior.type,'buy');
+   assert.equal(old.rows.sofr.prior.type,'buy');
+   assert.equal(old.rows.sol.prior.historyOnly,true);
+   assert.ok(Object.values(at(when,fh,mq,{confirmed:false}).rows).every(r=>!r.prior));
+   assert.ok(Object.values(at(when,fh,mq,{officialHistory:false}).rows).every(r=>!r.prior));
+  }
+  const repaired=at('2026-12-08T10:30:00+09:00',mh,mq);
+  assert.ok(Object.values(repaired.rows).every(r=>r.prior?.date==='20261207'));
+  assert.equal(repaired.rows.robot.prior.type,'stop');
+  assert.equal(repaired.rows.sofr.prior.type,'wait');
+  const legit=at('2026-12-07T18:00:00+09:00',mh,mq);
+  assert.equal(legit.rows.sofr.type,'wait');assert.equal(legit.rows.sofr.prior,null);
+  const invalid={...fh,'0167B0':fh['0167B0'].slice(1)};
+  const isolated=at('2026-12-08T10:30:00+09:00',invalid,mq);
+  assert.equal(isolated.rows.sol.prior,null);assert.equal(isolated.rows.reit.prior,null);assert.equal(isolated.rows.robot.prior.date,'20261204');
+  const future=Object.fromEntries(Object.entries(mq).map(([s,q])=>[s,{...q,date:'20261208'}]));
+  assert.ok(Object.values(at('2026-12-08T10:30:00+09:00',fh,future).rows).every(r=>!r.prior));
+  console.log('PASS Dec 8 missing Monday history: dated Friday fallback, repair promotion, independent SOL, legitimate wait and invalid/future rejection');
+ }
+ 
  // US latest completed date must roll over to Dec 3, with 40 continuous
  // synthetic bars per symbol and matching metrics. Older bars remain reference.
  assert.equal(closeContext(morning).expected,'20261203');
