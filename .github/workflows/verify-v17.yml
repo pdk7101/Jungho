@@ -45,22 +45,3 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
-
-# TEMP_PR18_SIX_ETF_REPAIR_VERIFY
-  verify-exact-date-six-etfs:
-    name: Verify PR18 six-ETF Dec 7 source mapping by immutable commit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 028d179ac74ff39940e7f513212d5751d90755c5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Six synthetic ETF daily bars and KRX retry safety
-        run: |
-          test "$(git rev-parse HEAD)" = "028d179ac74ff39940e7f513212d5751d90755c5"
-          node scripts/verify-kr-history-targeted-v17.mjs
-          node scripts/verify-krx-dynamic-v17.mjs
-          node scripts/verify-krx-private.js
-          node --check private-krx-etf-worker.js
