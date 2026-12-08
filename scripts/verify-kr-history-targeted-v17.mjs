@@ -109,6 +109,43 @@ assert.equal(attempts,1);
  }finally{console.log=oldLog;}
  console.log('PASS one official KRX fetch: valid close independent of OHLCV; diagnostic counts with no extra fetch');
 }
+// End-to-end KRX source mapping at the actual missing date (synthetic only).
+// One official response supplies six dated quotes and potentially six OHLCV bars.
+{
+ const tradeDay='20261207',expectedIds={'329200':'reit','0167B0':'sol','469070':'robot','0131V0':'space','455030':'sofr','278530':'tr'};
+ const oldLog=console.log,logs=[];
+ try{
+  console.log=(...args)=>logs.push(args);
+  for(const fieldsComplete of [true,false]){
+   logs.length=0;
+   let requests=0;
+   const result=await krx.dynamicCloses({
+    groups:[{venue:'KRX-ETF',codes:symbols}],days:[tradeDay],key:'synthetic',
+    fetchImpl:async()=>{
+     requests++;
+     return Response.json({OutBlock_1:symbols.map((code,i)=>({
+      ISU_SRT_CD:code,BAS_DD:tradeDay,TDD_OPNPRC:100+i,TDD_HGPRC:fieldsComplete?120+i:null,
+      TDD_LWPRC:90+i,TDD_CLSPRC:110+i,ACC_TRDVOL:1000+i
+     }))});
+    }
+   });
+   assert.equal(requests,1,'no extra KRX requests');
+   for(const code of symbols){
+    assert.equal(result.byId['KR:KRX-ETF:'+code].symbol,code);
+    if(fieldsComplete){
+     const bar=result.historyRows.find(r=>r.code===code);
+     assert.equal(bar?.id,expectedIds[code],code+' maps to expected cached identity');
+     assert.equal(bar.date,tradeDay);
+    }
+   }
+   assert.equal(result.historyRows.length,fieldsComplete?6:0);
+   assert.deepEqual(logs.filter(x=>x[0]==='KRX_OHLCV_EXTRACT_DIAG'),[
+    ['KRX_OHLCV_EXTRACT_DIAG',tradeDay,6,6,fieldsComplete?6:0]
+   ]);
+  }
+ }finally{console.log=oldLog;}
+ console.log('PASS Dec 7 six-ETF authentic code IDs: six official dated closes versus 6/0 complete OHLCV bars, one request, no data persisted');
+}
 const authEnv={KRX_VIEW_TOKEN:'synthetic-test-token-long',KRX_AUTH_KEY:'synthetic',KRX_DYNAMIC_ENABLED:'true'};
 const req=(q,token=authEnv.KRX_VIEW_TOKEN)=>new Request('https://test.invalid/api/krx-history-dates?'+q,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token}});
 assert.equal((await krx.worker.fetch(req('dates='+last,'bad'),authEnv)).status,401);
