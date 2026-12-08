@@ -29,6 +29,28 @@ assert.deepEqual(partial.errors,[{day:older,reason:'timeout'}]);
 let attempts=0;
 await krx.repairHistory([last,older],'synthetic',async()=>{attempts++;throw Error('KRX HTTP 429');});
 assert.equal(attempts,1);
+// Timeout-only retry, one additional call maximum across the two-date request.
+{
+ const calls=[];
+ const got=await krx.repairHistory([expected,last],'synthetic',async(d,key,ms)=>{
+  calls.push([d,ms]);
+  if(calls.length===1)throw new DOMException('private','TimeoutError');
+  if(d===last)throw new DOMException('private','TimeoutError');
+  return [row(d)];
+ });
+ assert.deepEqual(calls,[[expected,12000],[expected,25000],[last,12000]]);
+ assert.deepEqual(got.rows,[row(expected)]);
+ assert.deepEqual(got.errors,[{day:last,reason:'timeout'}]);
+ for(const [failure,reason] of [[Error('KRX HTTP 401'),'http_401'],[Error('KRX HTTP 403'),'http_403'],[Error('KRX HTTP 429'),'http_429'],[Error('schema'),'unavailable']]){
+  let n=0;const failed=await krx.repairHistory([expected],'synthetic',async()=>{n++;throw failure});
+  assert.equal(n,1);assert.equal(failed.errors[0].reason,reason);
+ }
+ let n=0;const empty=await krx.repairHistory([expected],'synthetic',async()=>{n++;return []});
+ assert.equal(n,1);assert.equal(empty.errors[0].reason,'empty');
+ n=0;const exhausted=await krx.repairHistory([expected],'synthetic',async()=>{n++;throw new DOMException('private','TimeoutError')});
+ assert.equal(n,2);assert.deepEqual(exhausted.rows,[]);assert.equal(exhausted.errors[0].reason,'timeout');
+ console.log('PASS bounded exact-date timeout retry, no extra requests on empty/auth/rate-limit/schema failure');
+}
 const authEnv={KRX_VIEW_TOKEN:'synthetic-test-token-long',KRX_AUTH_KEY:'synthetic',KRX_DYNAMIC_ENABLED:'true'};
 const req=(q,token=authEnv.KRX_VIEW_TOKEN)=>new Request('https://test.invalid/api/krx-history-dates?'+q,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token}});
 assert.equal((await krx.worker.fetch(req('dates='+last,'bad'),authEnv)).status,401);
