@@ -4,7 +4,7 @@ import {KR_REVIEWED_SCHEDULE_2026} from '../kr-calendar-v17.mjs';
 const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
 const api=new Function(src.replace('export default {','const worker={')+'\nreturn {worker,repairSessions,missingRepairDates,targetedKRHistory};')();
 const upstream=await fs.readFile(new URL('../private-krx-etf-worker.js',import.meta.url),'utf8');
-const krx=new Function(upstream.replace('export default {','const worker={')+'\nreturn {worker,repairDates,repairHistory,candidateDays};')();
+const krx=new Function(upstream.replace('export default {','const worker={')+'\nreturn {worker,repairDates,repairHistory,candidateDays,dynamicCloses};')();
 const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
 const expected='20261202',sessions=api.repairSessions(expected);
 for(const day of Object.keys(KR_REVIEWED_SCHEDULE_2026.sessions)){
@@ -50,6 +50,64 @@ assert.equal(attempts,1);
  n=0;const exhausted=await krx.repairHistory([expected],'synthetic',async()=>{n++;throw new DOMException('private','TimeoutError')});
  assert.equal(n,2);assert.deepEqual(exhausted.rows,[]);assert.equal(exhausted.errors[0].reason,'timeout');
  console.log('PASS bounded exact-date timeout retry, no extra requests on empty/auth/rate-limit/schema failure');
+}
+// Reproduce the observed Dec 7 timeout with synthetic provider responses only.
+// Diagnostic must report precise per-day attempt count even when an upstream call fails.
+{
+ const oldLog=console.log,seen=[],attempts=[];
+ try{
+  console.log=(...args)=>seen.push(args);
+  for(const [mode,expectedCalls,retryFlag,count,reason] of [
+   ['double-timeout',[12000,25000],1,0,'timeout'],
+   ['retry-success',[12000,25000],1,1,'ok'],
+   ['normal-success',[12000],0,1,'ok'],
+   ['rate-limit',[12000],0,0,'http_429']
+  ]){
+   const logsAt=seen.length,calls=[];
+   const mock=async(d,key,ms)=>{
+    calls.push(ms);
+    if(mode==='normal-success')return [row(d)];
+    if(mode==='rate-limit')throw Error('KRX HTTP 429');
+    if(mode==='retry-success'&&calls.length===2)return [row(d)];
+    throw new DOMException('synthetic failure','TimeoutError');
+   };
+   const result=await krx.repairHistory([expected],'synthetic',mock);
+   assert.deepEqual(calls,expectedCalls,mode);
+   assert.deepEqual(seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_OUTCOME'),[
+    ['KRX_HISTORY_REPAIR_OUTCOME',expected,expectedCalls.length,retryFlag,count,reason]
+   ],mode);
+   assert.equal(seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_RETRY').length,retryFlag,mode);
+   assert.equal(result.rows.length,count,mode);
+   assert.equal(result.errors.length,reason==='ok'?0:1,mode);
+  }
+ }finally{console.log=oldLog;}
+ console.log('PASS KRX repair outcome diagnostics: single/retried, success/timeout/rate limit, no payload or credential logging');
+}
+// Verify the exact incident class: one genuine official response yields a
+// valid dated close, while OHLCV is accepted only if full fields validate.
+{
+ const oldLog=console.log,captured=[];
+ try{
+  console.log=(...args)=>captured.push(args);
+  const tradeDay='20261207';
+  const bar={ISU_SRT_CD:'329200',BAS_DD:tradeDay,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10};
+  for(const valid of [true,false]){
+   captured.length=0;
+   let calls=0;
+   const body={OutBlock_1:[valid?bar:{...bar,TDD_HGPRC:null}]};
+   const result=await krx.dynamicCloses({
+    groups:[{venue:'KRX-ETF',codes:['329200']}],days:[tradeDay],key:'synthetic',
+    fetchImpl:async()=>{calls++;return Response.json(body);}
+   });
+   assert.equal(calls,1);
+   assert.equal(result.byId['KR:KRX-ETF:329200'].close,105);
+   assert.equal(result.historyRows.length,valid?1:0);
+   const diag=captured.filter(x=>x[0]==='KRX_OHLCV_EXTRACT_DIAG');
+   assert.deepEqual(diag,[['KRX_OHLCV_EXTRACT_DIAG',tradeDay,1,1,valid?1:0]]);
+   assert.ok(!diag.some(x=>x.includes(105)),'never log prices');
+  }
+ }finally{console.log=oldLog;}
+ console.log('PASS one official KRX fetch: valid close independent of OHLCV; diagnostic counts with no extra fetch');
 }
 const authEnv={KRX_VIEW_TOKEN:'synthetic-test-token-long',KRX_AUTH_KEY:'synthetic',KRX_DYNAMIC_ENABLED:'true'};
 const req=(q,token=authEnv.KRX_VIEW_TOKEN)=>new Request('https://test.invalid/api/krx-history-dates?'+q,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token}});
