@@ -217,22 +217,29 @@ function repairDates(input,latest){
 async function repairHistory(dates,key,load=daily){
  const rows=[],errors=[];let retryUsed=false;
  for(const day of dates){
+  let attempts=0,retriedThisDay=false;
   try{
    let data;
-   try{data=await load(day,key,12000);}
+   try{attempts++;data=await load(day,key,12000);}
    catch(err){
     if(retryUsed||!['TimeoutError','AbortError'].includes(err?.name))throw err;
     retryUsed=true;
+    retriedThisDay=true;
     console.log('KRX_HISTORY_REPAIR_RETRY',day,25000);
+    attempts++;
     data=await load(day,key,25000);
    }
    if(!Array.isArray(data))throw Error('invalid_response');
    const dated=data.filter(q=>q?.date===day&&!EXTRA_IDS.has(q.id));
    rows.push(...dated);
    if(!dated.length)errors.push({day,reason:'empty'});
+   // Diagnostic only: never log prices, credentials or upstream payloads.
+   console.log('KRX_HISTORY_REPAIR_OUTCOME',day,attempts,retriedThisDay?1:0,dated.length,dated.length?'ok':'empty');
   }catch(err){
    const status=/^KRX HTTP (401|403|429)$/.exec(String(err?.message));
-   errors.push({day,reason:status?'http_'+status[1]:err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'unavailable'});
+   const reason=status?'http_'+status[1]:err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'unavailable';
+   errors.push({day,reason});
+   console.log('KRX_HISTORY_REPAIR_OUTCOME',day,attempts,retriedThisDay?1:0,0,reason);
    if(status)break;
   }
  }
