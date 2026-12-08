@@ -77,6 +77,11 @@ assert.equal(attempts,1);
     ['KRX_HISTORY_REPAIR_OUTCOME',expected,expectedCalls.length,retryFlag,count,reason]
    ],mode);
    assert.equal(seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_RETRY').length,retryFlag,mode);
+   const timing=seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_TIMING');
+   assert.equal(timing.length,1,mode+' exactly one timing result');
+   assert.equal(timing[0][1],expected);
+   assert.ok(Number.isInteger(timing[0][2])&&timing[0][2]>=0,mode+' first request duration');
+   assert.ok(retryFlag?Number.isInteger(timing[0][3])&&timing[0][3]>=0:timing[0][3]===-1,mode+' no phantom retry duration');
    assert.equal(result.rows.length,count,mode);
    assert.equal(result.errors.length,reason==='ok'?0:1,mode);
   }
