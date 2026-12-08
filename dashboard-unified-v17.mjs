@@ -685,7 +685,7 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
  const needed=during?clock:expected;
  const latest=completed?.confirmed?completed.expected:null;
  const dates=confirmed&&latest&&(during||phase.expected===expected)?
-  (during?completed.sessions:completed.sessions.slice(0,-1)).slice(-20).reverse():[];
+  (during?completed.sessions:completed.sessions.slice(0,-1)).slice(officialHistory?-20:-1).reverse():[];
  // Older reference is allowed only from the authenticated official history
  // cache. Keep exact-date quote matching for ordinary reference inputs.
  const safeQuotes=Object.fromEntries(Object.entries(quotes||{}).filter(([symbol,q])=>q?.symbol===symbol&&/^\d{8}$/.test(q.date)&&q.date<=latest&&positive(q.close)));
