@@ -427,7 +427,26 @@ import {confirmedKRSignalSettings} from '../dashboard-unified-v17.mjs';
  console.log('PASS direction-only advisory independent of planned quantities, retains verified prices and legacy tests');
 }
 
-import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mjs';
+import {buildKRCardSignals,paintKRSignalCards,krUnifiedAdvice} from '../dashboard-unified-v17.mjs';
+{
+ // The verified V17 badge has precedence over an independent plan row,
+ // including when the current trade day is a WAIT or older data are quarantined.
+ const stalePlan={type:'buy',qty:2,reason:'old completed session buy'};
+ for(const [label,historical] of [['보류',false],['보류',true],['중지 · 12/07 임시',false],['매수',false]]){
+  const advice=krUnifiedAdvice({signalOnly:true,
+   cardView:{label,reason:'원본 일봉 검증 대기',historical},planRow:stalePlan});
+  assert.equal(advice.label,label+(historical?' (과거 참고)':''));
+  assert.equal(advice.reason,'원본 일봉 검증 대기');
+  if(label!=='매수')assert.doesNotMatch(advice.label,/^매수/);
+ }
+ const ordinary=krUnifiedAdvice({signalOnly:false,planRow:stalePlan});
+ assert.equal(ordinary.label,'매수 검토');
+ assert.match(ordinary.reason,/2주/);
+ const safe=krUnifiedAdvice({signalOnly:true});
+ assert.deepEqual(safe,{label:'보류',reason:'확정 자료 확인 대기'});
+ console.log('PASS unified direction-only summary follows the same dated card decision; no stale plan promotion');
+}
+
 {
  const now=new Date('2026-12-02T09:00:00Z'),old=new Date('2026-12-01T09:00:00Z'),phase=krHistorySessions(old,KR_REVIEWED_SCHEDULE_2026),history={},quotes={},basis={};
  for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
