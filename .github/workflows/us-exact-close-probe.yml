@@ -13,31 +13,33 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Verify Alpaca daily bars without publishing
-        env:
-          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
-          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
           node --input-type=module <<'JS'
-          const expected='2026-12-08';
-          const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+          const expected='20261208';
+          const ET=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+          const etParts=d=>Object.fromEntries(ET.formatToParts(d).map(x=>[x.type,x.value]));
+          const today=etParts(new Date());
+          if(!['20261208','20261209'].includes(today.year+today.month+today.day)){console.log('SKIP: single-day US probe expired');process.exit(0)}
+          let total=0,requests=0;
           const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
-          const etToday=fmt.format(new Date());
-          if(etToday!==expected&&etToday!=='2026-12-09'){console.log('SKIP: one-off probe expired');process.exit(0)}
-          if(!process.env.ALPACA_API_KEY||!process.env.ALPACA_SECRET_KEY){console.log('SKIP: existing Alpaca credential unavailable');process.exit(0)}
-          let count=0,requests=0;
           for(const symbol of ['SCHD','AGNC','SPYM','CONY','SPCX']){
-            try{
-              requests++;
-              const url=new URL('https://data.alpaca.markets/v2/stocks/'+symbol+'/bars');
-              for(const [k,v] of Object.entries({timeframe:'1Day',start:'2026-12-08T05:00:00Z',end:'2026-12-09T05:00:00Z',feed:'sip',adjustment:'raw',limit:'10'}))url.searchParams.set(k,v);
-              const r=await fetch(url,{headers:{'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:'error'});
-              if(!r.ok){console.log(symbol,'SIP HTTP',r.status);continue}
-              const j=await r.json();
-              const bars=(j.bars||[]).filter(b=>fmt.format(new Date(b.t))===expected&&[b.o,b.h,b.l,b.c].every(valid)&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c)&&b.h>=b.l);
-              const ok=j.symbol===symbol&&bars.length===1&&!j.next_page_token;
-              console.log(symbol,'SIP exact 2026-12-08',ok?'valid OHLCV':'missing or invalid');
-              if(ok)count++;
-            }catch(e){console.log(symbol,'SIP unavailable:',e?.name==='TimeoutError'?'timeout':'network_or_schema')}
+            let done=false;
+            for(const host of ['query2.finance.yahoo.com','query1.finance.yahoo.com']){
+              try{
+                requests++;
+                const url='https://'+host+'/v8/finance/chart/'+symbol+'?range=6mo&interval=1d&events=div%2Csplits';
+                const r=await fetch(url,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json','User-Agent':'ISA-Research-Daily-Watchlist/1.0'}});
+                if(!r.ok)throw Error('HTTP '+r.status);
+                const j=await r.json(),v=j?.chart?.result?.[0],q=v?.indicators?.quote?.[0],ts=v?.timestamp;
+                if(!v||String(v.meta?.symbol).toUpperCase()!==symbol||!q||!Array.isArray(ts))throw Error('schema');
+                const matching=ts.map((t,i)=>({day:((p)=>p.year+p.month+p.day)(etParts(new Date(t*1000))),open:q.open?.[i],high:q.high?.[i],low:q.low?.[i],close:q.close?.[i]})).filter(b=>b.day===expected);
+                const ok=matching.length===1&&[matching[0].open,matching[0].high,matching[0].low,matching[0].close].every(valid)&&matching[0].high>=Math.max(matching[0].open,matching[0].close)&&matching[0].low<=Math.min(matching[0].open,matching[0].close);
+                console.log(symbol,'Yahoo Dec 8 completed daily OHLC',ok?'valid':'not yet complete','host',host);
+                if(ok)total++;
+                done=true;break;
+              }catch(e){console.log(symbol,host,'unavailable',e?.name==='TimeoutError'?'timeout':String(e?.message||'schema').slice(0,28))}
+            }
+            if(!done)console.log(symbol,'no usable Yahoo endpoint');
           }
-          console.log('Dec 8 raw SIP daily OHLCV',count+'/5','bounded requests',requests,'no quote values or credentials logged');
+          console.log('Yahoo 20261208 valid daily OHLC',total+'/5; requests '+requests+'; no prices, credentials or raw response published');
           JS
