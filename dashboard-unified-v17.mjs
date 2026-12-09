@@ -427,6 +427,9 @@ export function mountUnified(doc,win){
    const results=await Promise.allSettled([loadPublishedReference(),(win.location?.origin==='https://jungho-v17-preview.pages.dev'?Promise.resolve(null):client.quotes()),client.daily(),model.added.length? (position||positionClient({url:TARGET,sharedRead:reader})).load(model):Promise.resolve({}),reader('/valuation'),reader('/kr-dynamic'),reader('/kr-history')]);
    if(start!==epoch)throw Error('changed');registryConfirmed=true;
    reference=results[0].status==='fulfilled'?results[0].value:null;live=results[1].status==='fulfilled'?results[1].value:null;daily=results[2].status==='fulfilled'?results[2].value:null;
+   // Reuse the authenticated /daily response: no extra fetch or storage write.
+   const auditedCards=auditedUSCardSnapshot(daily,new Date());
+   win.ISA_US_APP?.applyVerifiedPrivateDaily?.(auditedCards);
    common=results[4]?.status==='fulfilled'?results[4].value:null;
    const cachedFx=cachedCommonFx(common);if(cachedFx)reference={...(reference||{}),fx:cachedFx};
    dynamic=results[5]?.status==='fulfilled'?results[5].value:null;
@@ -577,6 +580,29 @@ export function auditSavedUS(q,symbol,now=new Date()){
  for(const k of ['low20','high20'])if(!equal(q[k],m[k]))mismatches.push(k);
  for(const k of ['ma5','ma20'])if(q[k]!==undefined&&!equal(q[k],m[k]))mismatches.push('top.'+k);
  return {ok:mismatches.length===0,reason:mismatches.length?'저장 지표 불일치: '+mismatches.join(', '):'원본 40일봉과 저장 지표 일치',rows};
+}
+// Bridge only independently audited split-adjusted US 40-bar histories to
+// the existing US cards. Unadjusted bars remain visible in diagnostics only.
+export function auditedUSCardSnapshot(daily,now=new Date()){
+ const expected=closeContext(now).expected;
+ const empty={schema:'v17-audited-us-cards',expectedDate:expected,items:[],extraQuotes:{}};
+ if(!expected||daily?.schema!=='us-private-daily-v17'||daily.cachedOnly!==true||daily.expectedDate!==expected||!daily.bySymbol||typeof daily.bySymbol!=='object')return empty;
+ const tickers={schd:'SCHD',agnc:'AGNC',spym:'SPYM',cony:'CONY',spacex:'SPCX'};
+ const items=[],extraQuotes={};
+ for(const [id,symbol] of Object.entries(tickers)){
+  const q=daily.bySymbol[symbol];
+  if(q?.symbol!==symbol||q.date!==expected||q.expectedDate!==expected||q.currency!=='USD'||q.status!=='ready'||q.barCount!==40||!verifiedUSSplit(q)||!auditSavedUS(q,symbol,now).ok)continue;
+  if(symbol==='SPCX'&&q.bars.some(b=>b.date<'20260612'))continue;
+  const bars=q.bars.map(({date,open,high,low,close,volume})=>({date,open,high,low,close,volume}));
+  const ma5=q.trend.ma5,ma20=q.trend.ma20;
+  const quote={id,ticker:symbol,ok:true,date:expected,close:q.close,currency:'USD',source:'Alpaca SIP split daily (verified raw close)',
+   bars,low20:q.low20,high20:q.high20,trend:{...q.trend,ma5,ma20,previousMa5:bars.slice(-6,-1).reduce((n,b)=>n+b.close,0)/5,
+   previousMa20:bars.slice(-21,-1).reduce((n,b)=>n+b.close,0)/20},verifiedPrivate:true,
+   // Private OHLCV does not certify historical dividend or split events.
+   dividends:[],splits:[]};
+  if(id==='spacex')extraQuotes.spacex=quote;else items.push(quote);
+ }
+ return {...empty,items,extraQuotes};
 }
 export function confirmedUSReplayConfig(storage,revision){
  try{
