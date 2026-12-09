@@ -45,26 +45,3 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
-
-  validate-stage3-us-card-bridge:
-    name: Isolated PR20 private US card bridge regression
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 946d706da89cddc32692e53929c9fe1a937bf46c
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Check exact immutable code and synthetic US bridge test
-        run: |
-          test "$(git rev-parse HEAD)" = "946d706da89cddc32692e53929c9fe1a937bf46c"
-          node --check dashboard-unified-v17.mjs
-          node --check us-dashboard.js
-          node scripts/verify-us-private-card-bridge-v17.mjs
-          node scripts/verify-dashboard-unified-v17.mjs
-          node scripts/verify-us-daily-v17.mjs
-      - name: Build V17 isolated validation bundle and browser smoke
-        run: |
-          node scripts/build-v17-validation-bundle.mjs
-          node scripts/verify-v17-browser.mjs
