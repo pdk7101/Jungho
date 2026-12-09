@@ -138,25 +138,33 @@ export function newUSCardRows(model,result,daily,now=new Date()){
 export function paintNewUSCards(doc,rows){
  const host=doc.getElementById('us-cards');if(!host)return;
  let extra=doc.getElementById('v17-new-us-cards');
- if(!extra){extra=doc.createElement('div');extra.id='v17-new-us-cards';extra.className='us-cards';host.after(extra);}
+ if(!extra){extra=doc.createElement('div');extra.id='v17-new-us-cards';host.append(extra);}
  extra.replaceChildren();extra.hidden=!rows.length;
+ const heading=doc.getElementById('v17-us-card-heading');if(heading)heading.textContent='미국 주식 · '+(5+rows.length)+'종목';
  const add=(p,tag,cls,s)=>{const e=doc.createElement(tag);e.className=cls;e.textContent=s;p.append(e);return e;};
  const money=n=>Number.isFinite(n)?won(n):'미확인';
  const signed=n=>Number.isFinite(n)?(n>0?'+':'')+won(n):'미확인';
+ const precise=n=>Number.isFinite(n)?n.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'원':'미확인';
+ const fmtDate=s=>typeof s==='string'&&/^\d{8}$/.test(s)?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):s||'미확인';
  for(const r of rows){
-  const card=add(extra,'article','us-card','');card.setAttribute('data-v17-new-us',r.symbol);
+  const card=add(extra,'article','us-card us-list-row','');card.setAttribute('data-v17-new-us',r.symbol);
   const top=add(card,'div','us-list-top',''),title=add(top,'span','v17-us-title','');
   add(title,'strong','us-list-ticker',r.symbol);add(title,'strong','us-card-signal-action state-wait','보류');
   add(top,'b','us-list-price',money(r.quote?.amountKRW));
-  add(card,'p','us-list-source',r.quote?'참고 평가가격 · '+r.quote.date+(r.quote.fxDate?' · 환율 '+r.quote.fxDate:''):'공식 참고가격 확인 대기');
-  add(card,'p','us-card-signal-note','신규 종목 · 독립 매수 기준 미설정 · 실제 주문 아님');
-  if(r.ma){const m=add(card,'div','us-ma-card','');add(m,'strong','', '20일 이동평균선 '+money(r.ma.ma20));add(m,'p','sub','5일선 '+money(r.ma.ma5)+' · '+r.ma.date+' 검증 일봉 × 참고환율');}
-  else add(card,'p','sub','검증된 이동평균선 확인 대기');
+  add(card,'span','us-list-source',r.quote?(r.quote.kind==='us-daily-reference-fx'?'미국 확정 일봉 × 참고환율':'참고 평가가격')+' · '+fmtDate(r.quote.date)+(r.quote.fxDate?' · 환율 '+fmtDate(r.quote.fxDate):''):'공식 참고가격 확인 대기');
+  const signal=add(card,'div','us-card-signal state-wait','');add(signal,'span','us-card-signal-note','별도 매수 기준 미설정 · 실제 주문 아님');
+  const m=add(card,'div','us-card-ma20','');const mh=add(m,'div','us-ma-heading','');add(mh,'b','','20일 이동평균선');add(mh,'strong','',precise(r.ma?.ma20));
+  if(r.ma&&positive(r.ma.ma20)&&positive(r.quote?.amountKRW)){
+   const diff=r.quote.amountKRW-r.ma.ma20,relative=diff/r.ma.ma20*100;
+   const cmp=add(m,'div','us-ma-comparison','비교가격 '+money(r.quote.amountKRW)+' · 20일선 대비 ');add(cmp,'b',diff>=0?'us-positive':'us-negative',signed(diff)+' ('+(relative>0?'+':'')+relative.toFixed(2)+'%)');
+   add(m,'div','us-ma-foot','5일선 '+precise(r.ma.ma5)+' · 기준 '+fmtDate(r.ma.date)+' 확정 일봉');
+   add(m,'div','us-ma-foot','달러 이평선의 원화 환산값');
+  }else add(m,'div','us-ma-foot','검증된 이동평균선 확인 대기');
   const holdings=add(card,'div','us-card-holding','');
-  add(holdings,'p','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+money(r.avgKRW));
-  add(holdings,'p','', '투자원금 '+money(r.cost)+' · 참고 평가 '+money(r.value));
-  add(holdings,'p',r.profit<0?'us-negative':'us-positive','평가손익 '+signed(r.profit)+(Number.isFinite(r.returnPct)?' ('+r.returnPct.toFixed(2)+'%)':''));
-  add(holdings,'p','', '누적 세후 배당·분배금 '+money(r.payout));
+  add(holdings,'div','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+precise(r.avgKRW));
+  add(holdings,'div','us-card-pnl', '투자원금 '+money(r.cost)+' · 참고 평가 '+money(r.value));
+  add(holdings,'div','us-card-pnl '+(Number.isFinite(r.profit)?r.profit<0?'us-negative':'us-positive':''),'평가손익 '+signed(r.profit)+(Number.isFinite(r.returnPct)?' ('+(r.returnPct>0?'+':'')+r.returnPct.toFixed(2)+'%)':''));
+  add(holdings,'div','us-card-dividend', '누적 세후 배당·분배금 '+money(r.payout));
   add(holdings,'small','sub',r.positionConfirmed?'신규 종목 통합 참고 평가에 포함 · 기존 계좌 합계와 별도':'서버 투자기록 확인 대기');
   const link=add(card,'a','us-header-button','수량·평단 관리');link.href='./registry-preview-v17.html';
  }
