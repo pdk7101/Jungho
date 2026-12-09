@@ -597,9 +597,9 @@ export function auditedUSCardSnapshot(daily,now=new Date()){
   const ma5=q.trend.ma5,ma20=q.trend.ma20;
   const quote={id,ticker:symbol,ok:true,date:expected,close:q.close,currency:'USD',source:'Alpaca SIP split daily (verified raw close)',
    bars,low20:q.low20,high20:q.high20,trend:{...q.trend,ma5,ma20,previousMa5:bars.slice(-6,-1).reduce((n,b)=>n+b.close,0)/5,
-   previousMa20:bars.slice(-21,-1).reduce((n,b)=>n+b.close,0)/20},verifiedPrivate:true,
-   // Private OHLCV does not certify historical dividend or split events.
-   dividends:[],splits:[]};
+   previousMa20:bars.slice(-21,-1).reduce((n,b)=>n+b.close,0)/20},verifiedPrivate:true};
+  // Keep dividend and corporate-action event metadata absent, not empty.
+  // This private OHLCV feed never certified an absence of those events.
   if(id==='spacex')extraQuotes.spacex=quote;else items.push(quote);
  }
  return {...empty,items,extraQuotes};
