@@ -763,3 +763,32 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(calc({}, {version:1,us:{schd:{...common.us.schd,source:'unverified'}}}).all.value,null);
  console.log('PASS US previous confirmed valuation reference and fresh close replacement, unchanged cost and payouts');
 }
+
+ // JEPQ rule boundary and independent audited 40-session fixture; no live data.
+ {
+ const {jepqPriceDirection,jepqSavedDirection,replaySavedBars,newUSCardRows,paintNewUSCards}=await import('../dashboard-unified-v17.mjs');
+ const safe={volumeRatio:1,deadCross:false,ma5:99,maRising:false};
+ for(const [p,type] of [[89.99,'stop'],[90,'wait'],[94.99,'wait'],[95,'buy'],[100,'buy'],[103,'buy'],[103.01,'wait'],[105,'wait'],[105.01,'stop']])assert.equal(jepqPriceDirection(p,100,safe).type,type,String(p));
+ assert.equal(jepqPriceDirection(98,100,{...safe,volumeRatio:1.5}).type,'wait');
+ assert.equal(jepqPriceDirection(98,100,{...safe,deadCross:true}).type,'wait');
+ assert.equal(jepqPriceDirection(98,100,{...safe,volumeRatio:null}).type,'wait');
+ const now=new Date('2026-12-09T05:00:00Z'),expected=closeContext(now).expected,dates=[];
+ for(let day=new Date('2026-12-08T00:00:00Z');dates.length<40;day.setUTCDate(day.getUTCDate()-1)){const k=day.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))dates.unshift(k);}
+ const bars=dates.map((date,i)=>({date,open:100-i*.1,high:102,low:90,close:100-i*.1,volume:100}));
+ const m=replaySavedBars({rows:bars,market:'US',symbol:'JEPQ',expected})[0].metrics;
+ const q={symbol:'JEPQ',date:expected,expectedDate:expected,barCount:40,currency:'USD',close:bars.at(-1).close,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:m.low20,high20:m.high20,ma5:m.ma5,ma20:m.ma20,trend:m};
+ const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:expected,bySymbol:{JEPQ:q}};
+ const input={daily,basis:{qty:.02,avgKRW:70000},confirmed:true,now};
+ assert.equal(jepqSavedDirection(input).type,'buy');
+ assert.equal(jepqSavedDirection(input).date,expected);
+ for(const x of [{confirmed:false},{basis:null},{daily:{...daily,expectedDate:'20261207'}},{daily:{...daily,bySymbol:{JEPQ:{...q,analysisVersion:2}}}},{daily:{...daily,bySymbol:{JEPQ:{...q,trend:{...m,ma20:1}}}}}])assert.equal(jepqSavedDirection({...input,...x}).type,'wait');
+ const added=previewAdd(initialPreview(),{account:'toss-us',symbol:'JEPQ',name:'JEPQ'});
+ const result=unifiedReference(added.model,{...opts,records:{[added.id]:input.basis}});
+ const rows=newUSCardRows(added.model,result,daily,now);
+ assert.equal(rows.length,1);assert.equal(rows[0].direction.type,'buy');
+ assert.equal(newUSCardRows(added.model,{...result,positionConfirmed:false},daily,now)[0].direction.type,'wait');
+ const nodes=new Map(),el=tag=>({tag,children:[],textContent:'',className:'',append(...v){this.children.push(...v);for(const x of v)if(x?.id)nodes.set(x.id,x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}});
+ nodes.set('us-cards',el('div'));const doc={getElementById:id=>nodes.get(id),createElement:el};
+ paintNewUSCards(doc,rows);assert.match(JSON.stringify(nodes.get('v17-new-us-cards')),/매수/);
+ console.log('PASS JEPQ independent boundaries, risk, verified completed session, missing data guards and card direction (synthetic only)');
+ }

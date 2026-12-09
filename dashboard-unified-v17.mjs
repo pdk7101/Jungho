@@ -137,6 +137,28 @@ export function unifiedAccountDisplay(result,model){
 
  // Read-only cards for newly registered US positions. Use the same confirmed
  // valuation rows as the combined reference, never the legacy card ledger.
+// JEPQ only: proposed technical accumulation rule, direction only, no orders.
+export function jepqPriceDirection(close,ma20,{volumeRatio,deadCross,ma5,maRising}={}){
+ const wait=reason=>({type:'wait',reason});
+ if(!positive(close)||!positive(ma20)||!positive(ma5)||!Number.isFinite(volumeRatio)||volumeRatio<0||typeof deadCross!=='boolean'||typeof maRising!=='boolean')return wait('거래량·이동평균 지표 확인 대기');
+ const ratio=close/ma20,eps=1e-10;
+ if(ratio>1.05+eps)return {type:'stop',reason:'20일선 대비 5% 초과 · 추격매수 중지'};
+ if(ratio<.90-eps)return {type:'stop',reason:'20일선 대비 10% 초과 하락 · 추가매수 중지'};
+ if(deadCross||(volumeRatio>=1.5&&close<ma20&&ma5<ma20&&!maRising))return wait('데드크로스 또는 거래량 급증·약세 위험 확인 대기');
+ if(ratio>=.95-eps&&ratio<=1.03+eps)return {type:'buy',reason:'20일선 -5%~+3% · 위험 조건 미감지 · 소액 정액 적립 검토'};
+ return wait('20일선 기준 매수 가격 구간 대기');
+}
+export function jepqSavedDirection({daily,basis,confirmed=false,now=new Date()}={}){
+ const wait=reason=>({type:'wait',reason,date:null});
+ const context=closeContext(now),expected=context.expected,q=daily?.bySymbol?.JEPQ;
+ if(!confirmed||!basis||!Number.isFinite(basis.qty)||basis.qty<0||(basis.qty>0&&!positive(basis.avgKRW)))return wait('서버 보유기록 확인 대기');
+ if(!expected||daily?.schema!=='us-private-daily-v17'||daily.cachedOnly!==true||daily.expectedDate!==expected||q?.date!==expected||q.expectedDate!==expected||q.barCount!==40)return wait('최신 확정 일봉 확인 대기');
+ const audit=auditSavedUS(q,'JEPQ',now);
+ if(!audit.ok)return wait('분할 보정 일봉·저장 지표 검증 대기');
+ const m=audit.rows[0].metrics;
+ // USD daily close and USD averages use the same adjustment basis, independent of FX.
+ return {...jepqPriceDirection(q.close,m.ma20,m),date:expected};
+}
 export function newUSCardRows(model,result,daily,now=new Date()){
  if(!model||!result?.registryConfirmed||result.ambiguous)return [];
  const out=[];
@@ -148,7 +170,8 @@ export function newUSCardRows(model,result,daily,now=new Date()){
   const valid=!!expected&&daily?.schema==='us-private-daily-v17'&&daily.cachedOnly===true&&daily.expectedDate===expected&&q?.symbol===i.symbol&&q.date===expected&&q.currency==='USD'&&q.status==='ready'&&verifiedUSSplit(q)&&auditSavedUS(q,i.symbol,now).ok;
   const rate=r.quote?.fxRate;
   const ma=valid&&positive(rate)&&r.quote?.date===q.date&&r.quote?.kind==='us-daily-reference-fx'&&r.quote.usd===q.close?{ma5:q.trend.ma5*rate,ma20:q.trend.ma20*rate,date:q.date}:null;
-  out.push({id:r.id,symbol:i.symbol,name:i.name,qty:r.qty??null,avgKRW:r.avgKRW??null,cost:r.cost??null,value:r.value??null,profit:r.profit??null,returnPct:r.returnPct??null,payout:r.netDistributionsKRW??null,quote:r.quote??null,ma,positionConfirmed:result.positionConfirmed===true});
+  const direction=i.symbol==='JEPQ'?jepqSavedDirection({daily,basis:r,confirmed:result.positionConfirmed===true,now}):null;
+  out.push({direction,id:r.id,symbol:i.symbol,name:i.name,qty:r.qty??null,avgKRW:r.avgKRW??null,cost:r.cost??null,value:r.value??null,profit:r.profit??null,returnPct:r.returnPct??null,payout:r.netDistributionsKRW??null,quote:r.quote??null,ma,positionConfirmed:result.positionConfirmed===true});
  }
  return out;
 }
@@ -166,10 +189,11 @@ export function paintNewUSCards(doc,rows){
  for(const r of rows){
   const card=add(extra,'article','us-card us-list-row','');card.setAttribute('data-v17-new-us',r.symbol);
   const top=add(card,'div','us-list-top',''),title=add(top,'span','v17-us-title','');
-  add(title,'strong','us-list-ticker',r.symbol);add(title,'strong','us-card-signal-action state-wait','보류');
+  const direction=r.symbol==='JEPQ'&&['buy','stop','wait'].includes(r.direction?.type)?r.direction:{type:'wait',reason:r.symbol==='JEPQ'?'검증 일봉 확인 대기':'별도 매수 기준 미설정'};
+  add(title,'strong','us-list-ticker',r.symbol);add(title,'strong','us-card-signal-action state-'+direction.type,directionLabel(direction.type));
   add(top,'b','us-list-price',money(r.quote?.amountKRW));
   add(card,'span','us-list-source',r.quote?(r.quote.kind==='us-daily-reference-fx'?'미국 확정 일봉 × 참고환율':'참고 평가가격')+' · '+fmtDate(r.quote.date)+(r.quote.fxDate?' · 환율 '+fmtDate(r.quote.fxDate):''):'공식 참고가격 확인 대기');
-  const signal=add(card,'div','us-card-signal state-wait','');add(signal,'span','us-card-signal-note','별도 매수 기준 미설정 · 실제 주문 아님');
+  const signal=add(card,'div','us-card-signal state-'+direction.type,'');add(signal,'span','us-card-signal-note',direction.reason+(direction.date?' · '+fmtDate(direction.date)+' 확정 일봉':'')+' · 실제 주문 아님');
   const m=add(card,'div','us-card-ma20','');const mh=add(m,'div','us-ma-heading','');add(mh,'b','','20일 이동평균선');add(mh,'strong','',precise(r.ma?.ma20));
   if(r.ma&&positive(r.ma.ma20)&&positive(r.quote?.amountKRW)){
    const diff=r.quote.amountKRW-r.ma.ma20,relative=diff/r.ma.ma20*100;
@@ -387,7 +411,8 @@ export function mountUnified(doc,win){
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
   if(!model){paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
-  paintNewUSCards(doc,newUSCardRows(model,result,daily,new Date()));
+  const newCards=newUSCardRows(model,result,daily,new Date());
+  paintNewUSCards(doc,newCards);
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
@@ -477,6 +502,7 @@ export function mountUnified(doc,win){
    const symbol=i.symbol,id=symbol.toLowerCase(),q=daily?.bySymbol?.[symbol],engine=win.ISA_US_SIGNAL,session=engine?.session?.(),fx=reference?.fx;
    let label='보류',reason='최신 분할·병합 보정 일봉 또는 투자 기준 확인 대기';
    if(symbol==='CONY'){label='중지';reason='기존 자동매수 중단 유지';}
+   else if(symbol==='JEPQ'){const decision=newCards.find(c=>c.id===h.id)?.direction;label=directionLabel(decision?.type||'wait');reason=decision?.reason||'서버 보유기록·확정 일봉 확인 대기';}
    else if(registryConfirmed&&!result.ambiguous&&['SCHD','AGNC','SPYM'].includes(symbol)&&session?.calendarKnown&&!session.open&&q?.symbol===symbol&&verifiedUSSplit(q)&&q.date===session.expected&&q.currency==='USD'&&q.bars?.length===40&&q.bars.at(-1)?.close===q.close&&typeof q.trend?.maRising==='boolean'&&typeof q.trend?.deadCross==='boolean'&&positive(q.trend?.previousVolumeAverage)&&Number.isFinite(q.trend?.volume)&&positive(fx?.rate)&&Date.now()-Date.parse(fx.observedAt)>=0&&Date.now()-Date.parse(fx.observedAt)<=3*86400000){
     const b=confirmedLegacy(win.localStorage)?.basis?.[h.id];
     if(b&&Number.isFinite(b.qty)&&b.qty>=0&&(b.qty===0||positive(b.avgKRW))){
