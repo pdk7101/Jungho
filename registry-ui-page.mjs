@@ -1,6 +1,6 @@
 import {mountKRClosePreview} from './kr-close-file-page-v17.mjs';
 import {ACCOUNT_NAMES,initialPreview,previewAdd,previewRows,previewCounts} from './registry-ui-preview.mjs';
-import {watchClient,sharedRegistryRead} from './registry-cloud-client-v17.mjs';
+import {watchClient,sharedRegistryRead,sharedOwnerWrite} from './registry-cloud-client-v17.mjs';
 import {krxClient} from './registry-krx-client-v17.mjs';
 import {inputNumber,editNewBasis,valueNewPosition,newPositionTotals,validFx} from './registry-valuation-v17.mjs';
 import {positionClient} from './registry-position-client-v17.mjs';
@@ -8,7 +8,7 @@ import {readLegacyBasis,confirmedLegacy,consolidated,loadPublishedReference,merg
 const $=id=>document.getElementById(id);
 let model=initialPreview(),client=null,quotes=null,busy=false,canWrite=false,krClient=null,krQuotes=null,dailyQuotes=null;
 let legacyBasis={},legacyConfirmed=false,legacyAuto=false,registryConfirmed=false,autoFx=null,publicDaily=null;
-let sharedRead=null,autoPosition=null,lastAutoRead=0,autoDisabled=false;
+let sharedRead=null,ownerWrite=null,autoPosition=null,lastAutoRead=0,autoDisabled=false;
 let basis={},fx=null,position=null,positionRows={},positionReady=false,drafts={},cloudUrl='';
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 const valuationInputs=()=>({live:quotes,daily:mergeReferenceDaily(publicDaily,dailyQuotes),kr:krQuotes,fx:validFx(fx)?fx:validFx(autoFx)?autoFx:null});
@@ -95,6 +95,7 @@ function controls(){
  $('connect').disabled=busy||!!client;$('disconnect').disabled=busy||!client;
  $('cloud-refresh').disabled=busy||!client;$('add').disabled=busy||!!client&&!canWrite;
  $('kr-connect').disabled=busy||!!krClient;$('kr-refresh').disabled=busy||!krClient;$('kr-disconnect').disabled=busy||!krClient;
+ $('position-connection').hidden=!!ownerWrite&&!!position;
  $('position-connect').disabled=busy||!client||!!position;
  $('position-refresh').disabled=busy||!position;
  $('add').textContent=client?'서버에 종목 등록':'종목 등록 테스트';
@@ -139,7 +140,7 @@ $('cloud-refresh').addEventListener('click',async()=>{
  finally{busy=false;controls();render();}
 });
 $('disconnect').addEventListener('click',()=>{
- if(busy)return;if(Object.keys(drafts).length&&!window.confirm('미저장 입력을 버리고 연결을 해제할까요?'))return;autoDisabled=true;sharedRead=null;autoPosition=null;registryConfirmed=false;position=null;positionReady=false;positionRows={};drafts={};cloudUrl='';positionStatus('미연결');client=null;quotes=null;dailyQuotes=null;krQuotes=null;canWrite=false;basis={};model=initialPreview();$('confirm-dev').checked=false;cloudStatus('연결 해제 · 오프라인 미리보기');controls();render();
+ if(busy)return;if(Object.keys(drafts).length&&!window.confirm('미저장 입력을 버리고 연결을 해제할까요?'))return;autoDisabled=true;sharedRead=null;ownerWrite=null;autoPosition=null;registryConfirmed=false;position=null;positionReady=false;positionRows={};drafts={};cloudUrl='';positionStatus('미연결');client=null;quotes=null;dailyQuotes=null;krQuotes=null;canWrite=false;basis={};model=initialPreview();$('confirm-dev').checked=false;cloudStatus('연결 해제 · 오프라인 미리보기');controls();render();
 });
 $('registration').addEventListener('submit',async e=>{
  e.preventDefault();if(busy||client&&!canWrite)return;
@@ -157,7 +158,7 @@ $('registration').addEventListener('submit',async e=>{
   message(result.duplicate?'이미 해당 계좌에 등록된 종목입니다.':client?'서버 저장 확인 완료 · 실제 시세와 투자 규칙 확인 전 보류':'테스트 등록 완료 · 실제 시세와 투자 규칙 확인 전 보류');
   if(!result.duplicate){$('symbol').value='';$('name').value='';$('symbol').focus()}
  }catch(_){if(client){registryConfirmed=false;positionReady=false;}message(client?'등록 또는 저장 확인 실패 · 다시 조회하여 중복 여부를 확인하세요.':'입력한 계좌·시장·종목코드·종목명을 확인하세요. 최대 고유 종목 100개입니다.',true)}
- finally{busy=false;controls();}
+ finally{busy=false;controls();render();}
 });
 $('kr-connection').addEventListener('submit',async e=>{
  e.preventDefault();if(busy||krClient||!$('kr-confirm').checked)return;
@@ -198,8 +199,16 @@ async function connectShared(){
   const candidate=watchClient({url:$('worker-url').value,sharedRead:reader});
   const next=await candidate.load();
   sharedRead=reader;client=candidate;model=next;registryConfirmed=true;cloudUrl=$('worker-url').value;canWrite=false;
-  autoPosition=positionClient({url:cloudUrl,sharedRead:reader});if(model.added.length)await refreshPositions();
-  const ok=await refreshQuotes();cloudStatus('기존 동기화로 자동 조회 연결 · '+(ok?'시세 조회 완료':'시세 확인 실패')+' · 등록 및 수정은 별도 암호');
+  autoPosition=positionClient({url:cloudUrl,sharedRead:reader});
+  const owner=window.location.origin==='https://pdk7101.github.io'?sharedOwnerWrite(localStorage):null;
+  if(owner&&await owner.enabled()){
+   ownerWrite=owner;
+   client=watchClient({url:cloudUrl,sharedRead:reader,ownerWrite:owner});
+   position=positionClient({url:cloudUrl,sharedRead:reader,ownerWrite:owner});
+   canWrite=true;
+  }
+  if(model.added.length||position)await refreshPositions();
+  const ok=await refreshQuotes();cloudStatus('기존 동기화로 자동 연결 · '+(ok?'시세 조회 완료':'시세 확인 실패')+' · '+(ownerWrite?'종목 등록·투자기록 수정 권한 연결':'등록 및 수정은 별도 암호'));
  }catch(_){cloudStatus('자동 조회 미연결 · 직접 연결 가능');}
  finally{busy=false;controls();render();}
 }

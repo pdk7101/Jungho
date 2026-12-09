@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {webcrypto} from 'node:crypto';
-import {sharedRegistryRead,watchClient} from '../registry-cloud-client-v17.mjs';
+import {sharedRegistryRead,sharedOwnerWrite,watchClient} from '../registry-cloud-client-v17.mjs';
 import {positionClient} from '../registry-position-client-v17.mjs';
 import {initialPreview,previewAdd} from '../registry-ui-preview.mjs';
 const sync='https://jungho-portfolio-sync.pdk7101.workers.dev',target='https://jungho-v17.pdk7101.workers.dev',origin='https://pdk7101.github.io';
@@ -88,3 +88,34 @@ console.log('PASS: confirmed sync read-only forwarding, fixed hosts, credential 
  assert.deepEqual(writeCalls.map(x=>x.path),['/watchlist','/position-records']);
  assert.deepEqual(writeCalls[1].body,record);
  console.log('PASS owner relay default disabled, owner credential only, fixed service, explicit methods, bounded payload and legacy read-only routes');
+
+ // Browser transport: reuse only the established owner token on its original host.
+ {
+ const s=new Map([[config,JSON.stringify({url:sync+'/sync',token})],[base,JSON.stringify({url:sync+'/sync',revision:1})]]),storage={getItem:k=>s.get(k)||null};
+ let calls=[],m=initialPreview();
+ const mock=async(url,opts)=>{
+  assert.equal(new URL(url).origin,sync);assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(opts.redirect,'error');calls.push([url,opts.method]);
+  const path=new URL(url).pathname;let value;
+  if(path==='/owner/capabilities')value={schema:'v17-owner-write-capability',enabled:true};
+  else if(path==='/owner/registry'){const data=JSON.parse(opts.body);m=previewAdd(m,data).model;value={status:'registered',symbol:data.symbol};}
+  else if(path==='/owner/positions'){const data=JSON.parse(opts.body);value={...data,revision:data.revision+1,updatedAt:'2026-12-09T05:00:00Z'};}
+  else if(path==='/quote/watchlist')value={schema:'watchlist-v17',...m.state};
+  else if(path==='/quote/positions')value={schema:'new-position-basis-v17',records:{}};
+  else throw Error('unexpected path');
+  return {ok:true,json:async()=>value};
+ };
+ const owner=sharedOwnerWrite(storage,mock),read=sharedRegistryRead(storage,mock);
+ assert.equal(await owner.enabled(),true);
+ const w=watchClient({url:target,sharedRead:read,ownerWrite:owner,fetchImpl:()=>{throw Error('direct credential exposure')}});
+ const result=await w.register({account:'toss-us',symbol:'QQQM',name:'QQQM'});
+ const p=positionClient({url:target,sharedRead:read,ownerWrite:owner,fetchImpl:()=>{throw Error('direct credential exposure')}});
+ const saved=await p.save(result.model,result.id,{qty:1,avgKRW:10000,netDistributionsKRW:0},0);
+ assert.equal(saved.revision,1);assert.equal(saved.data.qty,1);
+ await assert.rejects(owner('/sync',{}));
+ const before=calls.length;s.set('isa-portfolio-sync-disconnected-v1','1');
+ assert.equal(sharedOwnerWrite(storage,mock),null);
+ await assert.rejects(w.register({account:'toss-us',symbol:'JEPQ',name:'JEPQ'}),/owner_write_disconnected/);
+ await assert.rejects(p.save(result.model,result.id,saved.data,1),/owner_write_disconnected/);
+ assert.equal(calls.length,before);
+ console.log('PASS owner browser credential scope, automatic registered save, revision guard and disconnect tombstone');
+ }
