@@ -119,7 +119,14 @@ const checks={
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('open management horizontal overflow');
  settings.open=false;
  if(!$('v17-auto-sync').textContent.includes('투자기록'))throw Error('automatic status missing');
- if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`,
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');
+ const synthetic={symbol:'QQQM',qty:1,avgKRW:10000,cost:10000,value:12000,profit:2000,returnPct:20,payout:null,positionConfirmed:true,quote:{kind:'us-daily-reference-fx',amountKRW:12000,date:'20261208',fxDate:'20261209'},ma:{ma5:11900,ma20:11800,date:'20261208'}};
+ window.__testNewUSCards(document,[synthetic]);
+ const extra=$('v17-new-us-cards'),newCard=extra.querySelector('[data-v17-new-us]');
+ if(extra.parentElement!==$('us-cards')||getComputedStyle(extra).display!=='contents'||!newCard.querySelector('.us-card-ma20')||!newCard.textContent.includes('20일선 대비')||!newCard.textContent.includes('보류')||!$('v17-us-card-heading').textContent.includes('6종목'))throw Error('new US card shared layout');
+ window.ISA_US_APP.rerender();if($('v17-new-us-cards')!==extra||extra.parentElement!==$('us-cards')||!extra.contains(newCard)||document.querySelectorAll('[data-v17-new-us]').length!==1)throw Error('new US card lost or duplicated on legacy refresh');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('new US card horizontal overflow');
+ window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
  if(!$('kr-file-date').value||!$('kr-file-status').textContent.includes('참고용')||$('kr-file-form').closest('details').open)throw Error('CSV optional preview missing');
  if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
@@ -148,6 +155,7 @@ const server=createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep))throw Error('path');
   let body=await fs.readFile(file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
+  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;</script></body>`);
   if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}

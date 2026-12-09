@@ -49,14 +49,14 @@ console.log('PASS: confirmed shared records, common KRX prices, integrated valua
   const unconfirmed=newUSCardRows(model,unifiedReference(model,{...opts,positionConfirmed:false}),null,new Date(now));
   assert.equal(unconfirmed[0].qty,null);assert.equal(unconfirmed[0].profit,null);
   const nodes=new Map();
-  const el=tag=>({tag,children:[],textContent:'',className:'',append(...v){this.children.push(...v)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},after(v){nodes.set(v.id,v)}});
+  const el=tag=>({tag,children:[],textContent:'',className:'',append(...v){this.children.push(...v);for(const x of v)if(x?.id)nodes.set(x.id,x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}});
   const host=el('div');host.children=['legacy card sentinel'];nodes.set('us-cards',host);
   const doc={getElementById:id=>nodes.get(id),createElement:el};
   paintNewUSCards(doc,cards);paintNewUSCards(doc,cards);
   const extra=nodes.get('v17-new-us-cards');
-  assert.equal(extra.children.length,1);assert.deepEqual(host.children,['legacy card sentinel']);
+  assert.equal(extra.children.length,1);assert.deepEqual(host.children,['legacy card sentinel',extra]);
   assert.equal(extra.children[0]['data-v17-new-us'],'QQQM');
-  const json=JSON.stringify(extra);assert.match(json,/보류/);assert.match(json,/수량·평단 관리/);
+  const json=JSON.stringify(extra);assert.match(json,/보류/);assert.match(json,/수량·평단 관리/);assert.match(json,/us-card-ma20/);assert.match(json,/us-card-dividend/);
   paintNewUSCards(doc,[]);assert.equal(extra.children.length,0);assert.equal(extra.hidden,true);
   console.log('PASS new registered US holding cards, no duplicate legacy cards, missing basis and disconnected registry guards');
  }

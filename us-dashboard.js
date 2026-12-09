@@ -233,6 +233,8 @@ function otherHoldingCard(){
 }
 function cards(){
  const host=$('us-cards');if(!host)return;
+ // Preserve the independently rendered new-position group across legacy refreshes.
+ const newGroup=$('v17-new-us-cards');
  // Match the vertical Korean ETF cards: price, source, MA20 reference, holdings and P/L.
  host.innerHTML=FUNDS.map(f=>{
   const x=market(f),px=price(f),
@@ -280,6 +282,7 @@ function cards(){
    if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}
   });
  });
+ if(newGroup)host.append(newGroup);
 }
 function details(){
  const f=FUNDS.find(f=>f.id===selected),x=market(f),px=x?Number(x.close):null,host=$('us-details');

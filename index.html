@@ -403,6 +403,11 @@ details[open]>summary{margin-bottom:12px}
 .account-dividend-info{margin:5px 0 0;padding:0;border:0;background:none;box-shadow:none;font-size:.73rem;color:#a7b8d0}
 .account-dividend-info>summary{cursor:pointer}
 @media(min-width:760px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#v17-new-us-cards{display:contents}
+#v17-new-us-cards[hidden]{display:none}
+#us-panel .us-card[data-v17-new-us]{cursor:default}
+#us-panel [data-v17-new-us] .us-list-top{grid-template-columns:minmax(0,1fr) auto}
+#us-panel [data-v17-new-us] .us-header-button{display:inline-block;margin-top:10px}
 
 #v17-management-hub{margin-top:12px}
 #v17-management-hub h2{margin:0 0 10px;font-size:1.05rem}
@@ -665,7 +670,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 </details>
 <section id="us-panel" class="panel">
  <div class="us-head">
-  <div><h2>미국 주식 · 5종목</h2><p class="sub">원화 참고가격 · 보유손익 · 분배금</p></div>
+  <div><h2 id="v17-us-card-heading">미국 주식 · 5종목</h2><p class="sub">원화 참고가격 · 보유손익 · 분배금</p></div>
   <details class="us-advance-actions"><summary>개별 조회</summary>
    <div class="us-head-actions">
     <button class="us-header-button" id="us-live-refresh" type="button">장중가격 조회</button>
