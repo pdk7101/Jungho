@@ -231,8 +231,14 @@ function cards(){
   const x=market(f),px=price(f),
    q=window.ISA_US_KRW?.priceKrw?.(f.id,px);
   const common=window.ISA_SHARED_QUOTES?.valuationEnabled?.()?window.ISA_PORTFOLIO_TOTALS?.row?.('us',f.id):null;
-  const krwPrice=common?(valid(common.unitPrice)?wonAmount(common.unitPrice):'공통 평가가격 미확인'):(valid(q?.amount)?wonAmount(q.amount):'원화 가격 미확인');
-  const source=common?{short:(common.priceSource||'공통 평가가격 확인 중')+(common.priceDate?' · '+common.priceDate:''),type:''}:priceSource(f,x,q);
+  const oldDay=String(common?.priceDate||'').match(/^(\\d{4})-?(\\d{2})-?(\\d{2})/)?.slice(1).join('')||null;
+  const privateNewer=!!x?.verifiedPrivate&&!!oldDay&&x.date>oldDay&&common?.priceMode==='us-reference';
+  // Do not display a stale common account valuation as the quote used to
+  // compare newly verified 20-day averages. Account P/L remains unchanged.
+  const cardQuote=privateNewer&&q?.kind==='usd-close'&&valid(q.amount);
+  const krwPrice=cardQuote?wonAmount(q.amount):common?(valid(common.unitPrice)?wonAmount(common.unitPrice):'공통 평가가격 미확인'):(valid(q?.amount)?wonAmount(q.amount):'원화 가격 미확인');
+  const source=cardQuote?{short:'검증된 '+date(x.date)+' 확정 종가 × 참고환율 · 공통 계좌평가 기준 '+String(common.priceDate).slice(0,10)+' (별도)',type:'close'}:
+   common?{short:(common.priceSource||'공통 평가가격 확인 중')+(common.priceDate?' · '+common.priceDate:'')+(privateNewer?' · 일봉 '+date(x.date)+'과 날짜 다름':''),type:''}:priceSource(f,x,q);
   const selectedClass=selected===f.id?'us-selected':'';
   const priceMeaning=q?.manual?'토스 직접 입력 · 오늘 가격':
    q?.kind==='finnhub-private'?'개인 체결가 · 원화 환산':
