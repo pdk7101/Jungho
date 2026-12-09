@@ -234,7 +234,8 @@ function otherHoldingCard(){
 function cards(){
  const host=$('us-cards');if(!host)return;
  // Preserve the independently rendered new-position group across legacy refreshes.
- const newGroup=$('v17-new-us-cards');
+ const candidateGroup=$('v17-new-us-cards');
+ const newGroup=candidateGroup?.id==='v17-new-us-cards'&&candidateGroup.parentElement===host?candidateGroup:null;
  // Match the vertical Korean ETF cards: price, source, MA20 reference, holdings and P/L.
  host.innerHTML=FUNDS.map(f=>{
   const x=market(f),px=price(f),
