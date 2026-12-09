@@ -36,6 +36,21 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs"/);
 assert.match(read('.github/workflows/pages.yml'),/dashboard-unified-v17\.mjs/);
 console.log('PASS: confirmed shared records, common KRX prices, integrated valuation, unknown data, duplicate venue protection and no dividend double count');
+{
+ const {unifiedAccountDisplay}=await import('../dashboard-unified-v17.mjs');
+ const projection=unifiedAccountDisplay(r,model);
+ assert.equal(projection.status,'ready');
+ assert.equal(projection.newCount,1);
+ assert.equal(projection.toss.invested,34000);
+ assert.equal(projection.toss.value,56000);
+ assert.equal(projection.kiwoom.invested,8000);
+ assert.equal(projection.kiwoom.value,10000);
+ for(const bad of [unifiedReference(model,{...opts,positionConfirmed:false}),unifiedReference(model,{...opts,legacy:null}),unifiedReference(model,{...opts,registryConfirmed:false}),unifiedReference(model,{...opts,inputs:{...inputs,fx:null}}),{...r,ambiguous:true},{...r,rows:[...r.rows,r.rows.at(-1)]}]){
+  assert.equal(unifiedAccountDisplay(bad,model).status,'pending');
+ }
+ assert.equal(unifiedAccountDisplay(r,initialPreview()),null);
+ console.log('PASS account display projection replaces whole account reference without duplicate or incomplete totals');
+}
  // Newly registered positions appear independently of the fixed legacy card renderer.
  {
   const {newUSCardRows,paintNewUSCards}=await import('../dashboard-unified-v17.mjs');
