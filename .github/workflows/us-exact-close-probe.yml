@@ -42,4 +42,17 @@ jobs:
             if(!done)console.log(symbol,'no usable Yahoo endpoint');
           }
           console.log('Yahoo 20261208 valid daily OHLC',total+'/5; requests '+requests+'; no prices, credentials or raw response published');
+          for(const symbol of ['CONY','SPCX']){
+            try{
+              const url='https://stooq.com/q/d/l/?s='+symbol.toLowerCase()+'.us&i=d&d1=20261101&d2=20261209';
+              const r=await fetch(url,{signal:AbortSignal.timeout(15000),headers:{Accept:'text/csv,text/plain,*/*','User-Agent':'ISA-Research-Daily-Watchlist/1.0'}});
+              if(!r.ok){console.log(symbol,'Stooq HTTP',r.status);continue}
+              const csv=(await r.text()).trim().split(/\r?\n/);
+              const line=csv.find(x=>x.startsWith('2026-12-08,'));
+              const cols=line?.split(',')||[];
+              const nums=cols.slice(1,6).map(Number);
+              const ok=cols.length===6&&nums.every(Number.isFinite)&&nums.slice(0,4).every(x=>x>0)&&nums[4]>=0&&nums[1]>=Math.max(nums[0],nums[3])&&nums[2]<=Math.min(nums[0],nums[3])&&nums[2]<=nums[1];
+              console.log(symbol,'Stooq Dec 8 daily OHLC',ok?'valid':'missing or invalid','rows',Math.max(0,csv.length-1));
+            }catch(e){console.log(symbol,'Stooq request unavailable',e?.name==='TimeoutError'?'timeout':'network_or_schema')}
+          }
           JS
