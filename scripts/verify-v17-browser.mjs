@@ -125,6 +125,8 @@ const checks={
  const extra=$('v17-new-us-cards'),newCard=extra.querySelector('[data-v17-new-us]');
  if(extra.parentElement!==$('us-cards')||getComputedStyle(extra).display!=='contents'||!newCard.querySelector('.us-card-ma20')||!newCard.textContent.includes('20일선 대비')||!newCard.textContent.includes('보류')||!$('v17-us-card-heading').textContent.includes('6종목'))throw Error('new US card shared layout');
  window.ISA_US_APP.rerender();if($('v17-new-us-cards')!==extra||extra.parentElement!==$('us-cards')||!extra.contains(newCard)||document.querySelectorAll('[data-v17-new-us]').length!==1)throw Error('new US card lost or duplicated on legacy refresh');
+ const spcx=$('us-other-holding-card').getBoundingClientRect(),added=newCard.getBoundingClientRect();
+ if(window.innerWidth>=760?(Math.abs(spcx.top-added.top)>2||added.left<=spcx.left):(added.top<spcx.bottom-2||Math.abs(spcx.left-added.left)>2))throw Error('new US card responsive grid placement');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('new US card horizontal overflow');
  window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
@@ -162,13 +164,13 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
- for(const file of Object.keys(checks)){
-  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size=390,844','--virtual-time-budget=6000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'+file],{stdio:['ignore','pipe','ignore']});
+ for(const [file,width] of [...Object.keys(checks).map(file=>[file,390]),['index.html',1100]]){
+  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size='+width+',844','--virtual-time-budget=6000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'+file],{stdio:['ignore','pipe','ignore']});
   let html='';chrome.stdout.on('data',b=>html+=b.toString());
   const timeout=setTimeout(()=>chrome.kill('SIGKILL'),30000);
   const exit=await new Promise((resolve,reject)=>{chrome.on('error',reject);chrome.on('close',resolve)}).finally(()=>clearTimeout(timeout));
   assert.equal(exit,0,file+' chrome exit');
   assert.ok(html.includes('data-smoke="PASS"'),file+' '+(html.match(/data-smoke="[^"]+"/)?.[0]||'no smoke result'));
-  console.log('PASS: mobile-sized browser',file);
+  console.log('PASS: browser width',width,file);
  }
 }finally{server.close();}
