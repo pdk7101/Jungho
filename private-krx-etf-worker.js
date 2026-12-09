@@ -177,7 +177,24 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
      console.log('KRX_CANDIDATE_DIAGNOSTIC',group.venue,day,sourceRows.length,matchingDate,pending.size,rows.length);
     }
     if(index===0&&retriedCandidate)console.log('KRX_CANDIDATE_RETRY_RESULT',group.venue,day,pending.size,rows.length);
-    if(group.venue==='KRX-ETF')historyRows.push(...match(day,body));
+    if(group.venue==='KRX-ETF'){
+     // The same verified KRX response can contain a valid close but lack a
+     // complete OHLCV row. Count outcomes without logging prices or payloads.
+     const bars=match(day,body);
+     historyRows.push(...bars);
+     if(index===0){
+      const wanted=new Set(group.codes);
+      const accepted=bars.filter(q=>wanted.has(q.code)).length;
+      const sameDayWithCode=body.OutBlock_1.filter(r=>{
+       if(String(r?.BAS_DD??'').replace(/-/g,'')!==day)return false;
+       const code=[r.ISU_SRT_CD,r.ISU_CD,r.ISU_SHORT_CD,r.SRT_CD]
+        .map(x=>String(x??'').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,''))
+        .find(x=>wanted.has(x));
+       return !!code;
+      }).length;
+      console.log('KRX_OHLCV_EXTRACT_DIAG',day,sameDayWithCode,rows.length,accepted);
+     }
+    }
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(err){
     const timeout=err?.name==='TimeoutError'||err?.name==='AbortError';
@@ -217,22 +234,29 @@ function repairDates(input,latest){
 async function repairHistory(dates,key,load=daily){
  const rows=[],errors=[];let retryUsed=false;
  for(const day of dates){
+  let attempts=0,retriedThisDay=false;
   try{
    let data;
-   try{data=await load(day,key,12000);}
+   try{attempts++;data=await load(day,key,12000);}
    catch(err){
     if(retryUsed||!['TimeoutError','AbortError'].includes(err?.name))throw err;
     retryUsed=true;
+    retriedThisDay=true;
     console.log('KRX_HISTORY_REPAIR_RETRY',day,25000);
+    attempts++;
     data=await load(day,key,25000);
    }
    if(!Array.isArray(data))throw Error('invalid_response');
    const dated=data.filter(q=>q?.date===day&&!EXTRA_IDS.has(q.id));
    rows.push(...dated);
    if(!dated.length)errors.push({day,reason:'empty'});
+   // Diagnostic only: never log prices, credentials or upstream payloads.
+   console.log('KRX_HISTORY_REPAIR_OUTCOME',day,attempts,retriedThisDay?1:0,dated.length,dated.length?'ok':'empty');
   }catch(err){
    const status=/^KRX HTTP (401|403|429)$/.exec(String(err?.message));
-   errors.push({day,reason:status?'http_'+status[1]:err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'unavailable'});
+   const reason=status?'http_'+status[1]:err?.name==='TimeoutError'||err?.name==='AbortError'?'timeout':'unavailable';
+   errors.push({day,reason});
+   console.log('KRX_HISTORY_REPAIR_OUTCOME',day,attempts,retriedThisDay?1:0,0,reason);
    if(status)break;
   }
  }
