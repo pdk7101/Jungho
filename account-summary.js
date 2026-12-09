@@ -341,6 +341,7 @@ function displayAccount(id,data){
   (!data.locked&&data.photoCount?' · 사진 가격 '+data.photoCount+'종목':'');
  if(id==='kiwoom'&&!data.brokerApi&&data.complete)sourceText='참고 평가 · '+(data.date||'기준일 미확인')+
   (data.locked?' · 이전 정상값':'');
+ if(data.unified)sourceText='통합 참고 평가 · '+(data.priceRange||data.date||'가격 기준일 미확인')+' · '+data.count+'종목';
  source.textContent=sourceText;
 }
 // The last confirmed total is a separate, tab-memory-only historical reference.
@@ -364,9 +365,24 @@ function showConfirmedAccount(x){
  const s=lastConfirmedAccount;
  el.textContent='이 탭의 마지막 정상 참고평가 (현재 잔고 아님) · 총투자금 '+money(s.cost)+' · 평가금액 '+money(s.value)+' · 기록된 세후 분배금 '+money(s.recorded)+(s.complete?'':' (일부 확인 필요)')+' · 토스 가격 '+s.tossDate+' / 키움 가격 '+s.kiwoomDate+' · 현재 합계와 별도, 투자 판단에 사용하지 않음';
 }
+// Display-only adapter: existing account snapshots, cost basis, and getters stay unchanged.
+let unifiedReferenceView=null;
+function setUnifiedReference(v){
+ unifiedReferenceView=v&&Number.isSafeInteger(v.newCount)&&v.newCount>0?v:null;
+ render();
+}
 function render(){
- const x=viewTotals();
- showConfirmedAccount(x);
+ const original=viewTotals();
+ showConfirmedAccount(original);
+ const u=unifiedReferenceView,quotes=window.ISA_SHARED_QUOTES;
+ const ready=u?.status==='ready'&&!quotes?.readOnlyConflict?.()&&['toss','kiwoom'].every(id=>u[id]&&finite(u[id].invested)&&finite(u[id].value)&&Number.isSafeInteger(u[id].count)&&u[id].count>0);
+ const automatic=['toss','kiwoom'].every(id=>original[id]?.estimated&&!original[id]?.brokerApi);
+ const applied=ready&&automatic;
+ const x=applied?Object.fromEntries(['toss','kiwoom'].map(id=>[id,{...u[id],source:'기존·신규 종목 통합 참고 평가',estimated:true,complete:true,unified:true}])):original;
+ const unifiedNote=$('account-unified-status');
+ if(unifiedNote){unifiedNote.hidden=!u;unifiedNote.textContent=!u?'':applied?'기존·신규 '+(u.toss.count+u.kiwoom.count)+'종목 통합 참고 평가 · 신규 '+u.newCount+'종목 포함 · 중복 합산 없음':!automatic?'직접 입력 또는 증권사 전체 잔고 유지 · 신규 종목 포함 여부 별도 확인 (통합 참고 평가는 상세 메뉴)':'신규 '+u.newCount+'종목 통합 확인 대기 · 아래 기존 계좌 금액은 신규 종목 미반영 가능';}
+ const kiwoomLabel=$('kiwoom-account-count');if(kiwoomLabel)kiwoomLabel.textContent='중개형 ISA'+(applied?' '+u.kiwoom.count+'종목':'');
+
  displayAccount('toss',x.toss);displayAccount('kiwoom',x.kiwoom);
  renderDividends();
  const notice=$('account-live-state'),connect=$('account-connect-broker');
@@ -448,7 +464,7 @@ function render(){
    const profitText=(profit>0?'+':'')+money(profit);
    const rateText=cost>0?' ('+(profit>=0?'+':'')+(100*profit/cost).toFixed(2)+'%)':' (수익률 계산 불가)';
    const difference=!(t.date&&k.date&&t.date===k.date);
-   combined.textContent=(!t.brokerApi?'전체 평가 합계':
+   combined.textContent=(applied?'전체 통합 참고 평가 합계':u&&!automatic?'계좌 표시 합계 (신규 포함 여부 별도 확인)':u?'기존 계좌 참고 합계 (신규 확인 대기)':!t.brokerApi?'전체 평가 합계':
     difference?'참고 합계 (계좌별 기준일 다름)':'두 계좌 합계')+
     ' · 총투자금 '+money(cost)+' · 평가금액 '+money(value)+
     ' · 평가손익 '+profitText+rateText;
@@ -579,6 +595,6 @@ function mount(){
  window.addEventListener('pageshow',render);
  render();
 }
-window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals};
+window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals,setUnifiedReference};
 if(document.documentElement?.dataset?.v17Readonly!=='true')mount();
 })();

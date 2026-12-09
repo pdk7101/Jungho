@@ -117,6 +117,23 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
  return {...data,ambiguous,legacyRevision:legacy?.revision??null,registryConfirmed:ready,positionConfirmed};
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
+// Read-only projection of the established per-position calculation. Replace, never add to, old whole-account totals.
+export function unifiedAccountDisplay(result,model){
+ const active=Object.values(model?.state?.holdings||{}).filter(h=>!h.archived&&model.added.includes(h.id));
+ if(!active.length)return null;
+ const ids=new Set(active.map(h=>h.id));
+ const rows=result?.rows||[];
+ const ready=result?.registryConfirmed===true&&result?.positionConfirmed===true&&!result.ambiguous&&Number.isSafeInteger(result.legacyRevision)&&result.legacyRevision>0&&rows.filter(r=>r.kind==='new').length===ids.size&&rows.filter(r=>r.kind==='new').every(r=>ids.has(r.id))&&new Set(rows.map(r=>r.id)).size===rows.length&&rows.every(r=>['kiwoom-isa','toss-kr','toss-us'].includes(r.account)&&Number.isFinite(r.cost)&&r.cost>=0&&Number.isFinite(r.value)&&r.value>=0&&(r.qty===0||/^\d{8}$/.test(r.quoteDate||'')));
+ if(!ready)return {status:'pending',newCount:active.length};
+ const group=accounts=>{
+  const r=rows.filter(x=>accounts.includes(x.account)),dates=[...new Set(r.filter(x=>x.qty>0).map(x=>x.quoteDate))].sort().map(x=>x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6));
+  const invested=r.reduce((s,x)=>s+x.cost,0),value=r.reduce((s,x)=>s+x.value,0);
+  return {invested,value,count:r.length,date:dates[0]||null,priceRange:dates.length?dates[0]+(dates.length>1?' ~ '+dates.at(-1):''):null};
+ };
+ const toss=group(['toss-kr','toss-us']),kiwoom=group(['kiwoom-isa']);
+ if(![toss,kiwoom].every(x=>Number.isFinite(x.invested)&&Number.isFinite(x.value)))return {status:'pending',newCount:active.length};
+ return {status:'ready',newCount:active.length,toss,kiwoom};
+}
 
  // Read-only cards for newly registered US positions. Use the same confirmed
  // valuation rows as the combined reference, never the legacy card ledger.
@@ -165,7 +182,7 @@ export function paintNewUSCards(doc,rows){
   add(holdings,'div','us-card-pnl', '투자원금 '+money(r.cost)+' · 참고 평가 '+money(r.value));
   add(holdings,'div','us-card-pnl '+(Number.isFinite(r.profit)?r.profit<0?'us-negative':'us-positive':''),'평가손익 '+signed(r.profit)+(Number.isFinite(r.returnPct)?' ('+(r.returnPct>0?'+':'')+r.returnPct.toFixed(2)+'%)':''));
   add(holdings,'div','us-card-dividend', '누적 세후 배당·분배금 '+money(r.payout));
-  add(holdings,'small','sub',r.positionConfirmed?'신규 종목 통합 참고 평가에 포함 · 기존 계좌 합계와 별도':'서버 투자기록 확인 대기');
+  add(holdings,'small','sub',r.positionConfirmed?'신규 종목 통합 참고 평가에 포함 · 상단 합산 상태 별도 표시':'서버 투자기록 확인 대기');
   const link=add(card,'a','us-header-button','수량·평단 관리');link.href='./registry-preview-v17.html';
  }
 }
@@ -368,9 +385,10 @@ export function mountUnified(doc,win){
   const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:records||{},registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
-  if(!model){paintNewUSCards(doc,[]);return;}
+  if(!model){paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
   paintNewUSCards(doc,newUSCardRows(model,result,daily,new Date()));
+  win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');
