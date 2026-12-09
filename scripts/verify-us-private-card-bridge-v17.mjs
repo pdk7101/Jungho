@@ -74,7 +74,7 @@ win.ISA_SHARED_QUOTES={valuationEnabled:()=>true};
 win.ISA_PORTFOLIO_TOTALS={row:()=>({unitPrice:12345,priceDate:'2026-12-07',priceMode:'us-reference',priceSource:'saved common',qty:0,invested:0,value:0})};
 win.ISA_US_KRW={priceKrw:(id,usd)=>({kind:'usd-close',amount:usd*1300,fxRate:1300})};
 app.rerender();
-assert.match(host.innerHTML,/180,700원/,'card face must use verified Dec 8 USD close × FX, not old common reference');
+assert.ok(host.innerHTML.includes('<b class="us-list-price">180,700원</b>'),'card face must use verified Dec 8 USD close × FX, not old common reference');
 assert.match(host.innerHTML,/검증된 2026-12-08 확정 종가/);
 assert.match(host.innerHTML,/공통 계좌평가 기준 2026-12-07 \(별도\)/,'old account reference date is disclosed');
 assert.match(host.innerHTML,/20일 이동평균선/,'technical card still uses independent verified 40 bars');
