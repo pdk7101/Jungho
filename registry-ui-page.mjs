@@ -43,13 +43,13 @@ function render(){
     const d=dailyQuotes?.bySymbol?.[r.symbol];
     const dailyValid=d?.symbol===r.symbol&&d.currency==='USD'&&Number.isFinite(d.close)&&d.close>0&&/^\d{8}$/.test(d.date)&&/^\d{8}$/.test(dailyQuotes?.expectedDate||'')&&d.date<=dailyQuotes.expectedDate;
     const ready=dailyValid&&d.date===dailyQuotes.expectedDate&&d.status==='ready'&&d.barCount===40&&[d.ma5,d.ma20,d.low20,d.high20].every(v=>Number.isFinite(v)&&v>0);
-    dailyNote=dailyValid?'미국 일봉 '+d.date+' · USD '+d.close.toFixed(2)+(ready?' · 5일선 '+d.ma5.toFixed(2)+' · 20일선 '+d.ma20.toFixed(2)+' · 20일 범위 '+d.low20.toFixed(2)+'~'+d.high20.toFixed(2):' · 최신성 또는 40거래일 자료 부족')+' · 신규 매수 판단 보류':'미국 확정 일봉 미연결 · 공급원 승인 또는 수집 대기';
+    dailyNote=dailyValid?'미국 일봉 '+d.date+' · USD '+d.close.toFixed(2)+(ready?' · 5일선 '+d.ma5.toFixed(2)+' · 20일선 '+d.ma20.toFixed(2)+' · 20일 범위 '+d.low20.toFixed(2)+'~'+d.high20.toFixed(2):' · 최신성 또는 40거래일 자료 부족')+(r.symbol==='JEPQ'?' · 투자판단은 메인 투자현황에서 확인':' · 신규 매수 판단 보류'):'미국 확정 일봉 미연결 · 공급원 승인 또는 수집 대기';
     price=usable?'USD '+q.usd.toFixed(2)+' · 체결 '+new Date(trade).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · 원화 환산 미연결':'미국 예약 시세 대기 또는 만료';
    }else if(account!=='toss-us'&&krClient){
     const id='KR:'+r.venue+':'+r.symbol,q=krQuotes?.byId?.[id];
     price=q?.close>0?'KRW '+q.close.toLocaleString('ko-KR')+'원 · 공식 일별 종가 '+q.date.slice(0,4)+'-'+q.date.slice(4,6)+'-'+q.date.slice(6)+(q.date!==krQuotes.asOfCandidate?' · 이전 자료':'')+' · 실시간 아님':'KRX 공식 종가 미확인';
    }else if(client&&r.added)price='국내 신규 시세 연결 대기';
-   row.append(el('strong',r.name+' ('+r.symbol+')'),el('p',r.venue+' · '+r.status,r.added?'wait':'sub'),el('p',(r.added?'':'수량 미확인 · 평단 미확인 · ')+price,'sub'));
+   row.append(el('strong',r.name+' ('+r.symbol+')'),el('p',r.venue+' · '+(r.symbol==='JEPQ'&&r.added?'판단은 메인 화면 참조':r.status),r.added?'wait':'sub'),el('p',(r.added?'':'수량 미확인 · 평단 미확인 · ')+price,'sub'));
    if(dailyNote)row.append(el('p',dailyNote,'sub'));
    if(r.added){
     const v=valueNewPosition(model,basis,r.id,valuationInputs());
