@@ -231,7 +231,7 @@ function cards(){
   const x=market(f),px=price(f),
    q=window.ISA_US_KRW?.priceKrw?.(f.id,px);
   const common=window.ISA_SHARED_QUOTES?.valuationEnabled?.()?window.ISA_PORTFOLIO_TOTALS?.row?.('us',f.id):null;
-  const oldDay=String(common?.priceDate||'').match(/^(\\d{4})-?(\\d{2})-?(\\d{2})/)?.slice(1).join('')||null;
+  const oldDay=String(common?.priceDate||'').match(/^(\d{4})-?(\d{2})-?(\d{2})/)?.slice(1).join('')||null;
   const privateNewer=!!x?.verifiedPrivate&&!!oldDay&&x.date>oldDay&&common?.priceMode==='us-reference';
   // Do not display a stale common account valuation as the quote used to
   // compare newly verified 20-day averages. Account P/L remains unchanged.
