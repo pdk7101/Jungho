@@ -45,3 +45,26 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
+
+  validate-pr20-quote-day:
+    name: PR20 US card price-date and corporate-action safety
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d24910f298fdaac0db5802e14cbea931b4b7beae
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static syntax and synthetic private US bridge tests
+        run: |
+          test "$(git rev-parse HEAD)" = "d24910f298fdaac0db5802e14cbea931b4b7beae"
+          node --check us-dashboard.js
+          node --check dashboard-unified-v17.mjs
+          node scripts/verify-us-private-card-bridge-v17.mjs
+          node scripts/verify-dashboard-unified-v17.mjs
+          node scripts/verify-us-daily-v17.mjs
+      - name: Browser smoke
+        run: |
+          node scripts/build-v17-validation-bundle.mjs
+          node scripts/verify-v17-browser.mjs
