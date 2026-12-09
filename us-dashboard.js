@@ -7,7 +7,7 @@ const FUNDS=[
  {id:'spym',ticker:'SPYM',name:'SPDR Portfolio S&P 500 ETF',type:'미국 S&P500 ETF',hint:'분배금 재투자 우선순위 3'},
  {id:'cony',ticker:'CONY',name:'YieldMax COIN Option Income Strategy ETF',type:'고위험 커버드콜 ETF',hint:'230~250주 목표 · 분배금/NAV/병합 별도 주의'}
 ];
-let data=null,selected='cony',loadTime=null;
+let data=null,selected='cony',loadTime=null,privateAudited=null;
 const $=id=>document.getElementById(id);
 const valid=n=>n!==null&&n!==undefined&&String(n).trim()!==''&&Number.isFinite(Number(n))&&Number(n)>0;
 const num=n=>Number(n);
@@ -325,6 +325,34 @@ function mergeDaily(previous,next,now=Date.now()){
   newFX:fxOK(oldFX)?oldFX:{ok:false,reason:'유효한 환율 없음'};
  return {...next,items,extraQuotes:spcx.ok?{spacex:spcx}:{},fx};
 }
+// Apply only the already-audited, exact-date private daily snapshot supplied by
+// V17's authenticated read path. No extra fetch, key or persistence is introduced.
+function mergePrivateRows(){
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data?.expectedDate;
+ if(!data||!privateAudited||privateAudited.expectedDate!==expected)return;
+ data=mergeDaily(data,{...data,items:privateAudited.items,extraQuotes:privateAudited.extraQuotes,fx:data.fx});
+}
+function applyVerifiedPrivateDaily(packet){
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected;
+ if(!expected||packet?.schema!=='v17-audited-us-cards'||packet.expectedDate!==expected||
+    !Array.isArray(packet.items)||!packet.extraQuotes||typeof packet.extraQuotes!=='object')return false;
+ const ids={schd:'SCHD',agnc:'AGNC',spym:'SPYM',cony:'CONY',spacex:'SPCX'};
+ const all=[...packet.items,...Object.values(packet.extraQuotes)],seen=new Set();
+ const validPrivate=q=>{
+  if(!q||!Object.hasOwn(ids,q.id)||q.ticker!==ids[q.id]||seen.has(q.id)||q.verifiedPrivate!==true||
+     q.source!=='Alpaca SIP split daily (verified raw close)'||q.ok!==true||
+     q.date!==expected||q.currency!=='USD'||!(q.close>0)||!Number.isFinite(q.close)||
+     !Array.isArray(q.bars)||q.bars.length!==40||q.bars.at(-1)?.date!==expected||
+     q.bars.at(-1)?.close!==q.close||!Number.isFinite(q.trend?.ma5)||
+     !Number.isFinite(q.trend?.ma20))return false;
+  seen.add(q.id);return true;
+ };
+ if(!all.every(validPrivate)||packet.items.some(q=>q.id==='spacex')||
+    Object.keys(packet.extraQuotes).some(k=>k!=='spacex'||packet.extraQuotes[k]?.id!=='spacex'))return false;
+ privateAudited=packet;
+ if(data){mergePrivateRows();render();window.dispatchEvent(new Event('isa-us-quotes-refreshed'));}
+ return true;
+}
 async function refresh(){
  const el=$('us-updated');
  if(el)el.textContent='미국장 일봉을 확인 중…';
@@ -333,7 +361,7 @@ async function refresh(){
   if(!r.ok)throw Error('HTTP '+r.status);
   const d=await r.json();
   if(d.market!=='US'||d.currency!=='USD'||!Array.isArray(d.items))throw Error('미국장 일봉 형식 미확인');
-  data=mergeDaily(data,d);loadTime=d.fetchedAt;
+  data=mergeDaily(data,d);mergePrivateRows();loadTime=d.fetchedAt;
   const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data.expectedDate;
   const count=FUNDS.filter(f=>market(f)?.date===expected).length;
   const spcx=data.extraQuotes?.spacex;
@@ -351,6 +379,7 @@ window.ISA_US_APP={
  getPrice:id=>{if(id==='spacex'){const live=window.ISA_PERSONAL_US?.quote?.(id),x=data?.extraQuotes?.spacex;return live?.usd??(x?.ticker==='SPCX'&&fresh(x)&&x.date>='20260612'?Number(x.close):null);}
   const f=FUNDS.find(x=>x.id===id);return f?price(f):null;},
  getPosition:id=>(read('isa-us-holdings-v1')||{})[id]||{},
+ applyVerifiedPrivateDaily,
  applyFromLocal:()=>render(),
  rerender:()=>render()
 };
