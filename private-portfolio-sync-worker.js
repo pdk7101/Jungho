@@ -223,7 +223,7 @@ async function ownerWrite(request,env,path){
  if(Number(request.headers.get('Content-Length')||0)>max)return ownerResponse(413,{error:'size'});
  try{
   if(!request.body)return ownerResponse(400,{error:'invalid_body'});
-  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,raw='';
+  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});let size=0,raw='';
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();return ownerResponse(413,{error:'size'});}raw+=decoder.decode(value,{stream:true});}
   raw+=decoder.decode();
   let body;try{body=JSON.parse(raw);}catch(_){return ownerResponse(400,{error:'invalid_body'});}
