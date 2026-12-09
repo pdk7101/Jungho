@@ -52,13 +52,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d24910f298fdaac0db5802e14cbea931b4b7beae
+          ref: f65ee441220c73576a057ce8d42a6745c0617d17
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Static syntax and synthetic private US bridge tests
         run: |
-          test "$(git rev-parse HEAD)" = "d24910f298fdaac0db5802e14cbea931b4b7beae"
+          test "$(git rev-parse HEAD)" = "f65ee441220c73576a057ce8d42a6745c0617d17"
           node --check us-dashboard.js
           node --check dashboard-unified-v17.mjs
           node scripts/verify-us-private-card-bridge-v17.mjs
