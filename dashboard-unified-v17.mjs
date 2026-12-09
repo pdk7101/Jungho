@@ -117,6 +117,51 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
  return {...data,ambiguous,legacyRevision:legacy?.revision??null,registryConfirmed:ready,positionConfirmed};
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
+
+ // Read-only cards for newly registered US positions. Use the same confirmed
+ // valuation rows as the combined reference, never the legacy card ledger.
+export function newUSCardRows(model,result,daily,now=new Date()){
+ if(!model||!result?.registryConfirmed||result.ambiguous)return [];
+ const out=[];
+ for(const r of result.rows||[]){
+  if(r.kind!=='new'||r.account!=='toss-us'||!model.added.includes(r.id))continue;
+  const h=model.state.holdings[r.id],i=model.state.catalog[h?.instrumentId];
+  if(!h||h.archived||i?.market!=='US')continue;
+  const q=daily?.bySymbol?.[i.symbol],expected=closeContext(now).expected;
+  const valid=!!expected&&daily?.schema==='us-private-daily-v17'&&daily.cachedOnly===true&&daily.expectedDate===expected&&q?.symbol===i.symbol&&q.date===expected&&q.currency==='USD'&&q.status==='ready'&&verifiedUSSplit(q)&&auditSavedUS(q,i.symbol,now).ok;
+  const rate=r.quote?.fxRate;
+  const ma=valid&&positive(rate)&&r.quote?.date===q.date&&r.quote?.kind==='us-daily-reference-fx'&&r.quote.usd===q.close?{ma5:q.trend.ma5*rate,ma20:q.trend.ma20*rate,date:q.date}:null;
+  out.push({id:r.id,symbol:i.symbol,name:i.name,qty:r.qty??null,avgKRW:r.avgKRW??null,cost:r.cost??null,value:r.value??null,profit:r.profit??null,returnPct:r.returnPct??null,payout:r.netDistributionsKRW??null,quote:r.quote??null,ma,positionConfirmed:result.positionConfirmed===true});
+ }
+ return out;
+}
+export function paintNewUSCards(doc,rows){
+ const host=doc.getElementById('us-cards');if(!host)return;
+ let extra=doc.getElementById('v17-new-us-cards');
+ if(!extra){extra=doc.createElement('div');extra.id='v17-new-us-cards';extra.className='us-cards';host.after(extra);}
+ extra.replaceChildren();extra.hidden=!rows.length;
+ const add=(p,tag,cls,s)=>{const e=doc.createElement(tag);e.className=cls;e.textContent=s;p.append(e);return e;};
+ const money=n=>Number.isFinite(n)?won(n):'미확인';
+ const signed=n=>Number.isFinite(n)?(n>0?'+':'')+won(n):'미확인';
+ for(const r of rows){
+  const card=add(extra,'article','us-card','');card.setAttribute('data-v17-new-us',r.symbol);
+  const top=add(card,'div','us-list-top',''),title=add(top,'span','v17-us-title','');
+  add(title,'strong','us-list-ticker',r.symbol);add(title,'strong','us-card-signal-action state-wait','보류');
+  add(top,'b','us-list-price',money(r.quote?.amountKRW));
+  add(card,'p','us-list-source',r.quote?'참고 평가가격 · '+r.quote.date+(r.quote.fxDate?' · 환율 '+r.quote.fxDate:''):'공식 참고가격 확인 대기');
+  add(card,'p','us-card-signal-note','신규 종목 · 독립 매수 기준 미설정 · 실제 주문 아님');
+  if(r.ma){const m=add(card,'div','us-ma-card','');add(m,'strong','', '20일 이동평균선 '+money(r.ma.ma20));add(m,'p','sub','5일선 '+money(r.ma.ma5)+' · '+r.ma.date+' 검증 일봉 × 참고환율');}
+  else add(card,'p','sub','검증된 이동평균선 확인 대기');
+  const holdings=add(card,'div','us-card-holding','');
+  add(holdings,'p','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+money(r.avgKRW));
+  add(holdings,'p','', '투자원금 '+money(r.cost)+' · 참고 평가 '+money(r.value));
+  add(holdings,'p',r.profit<0?'us-negative':'us-positive','평가손익 '+signed(r.profit)+(Number.isFinite(r.returnPct)?' ('+r.returnPct.toFixed(2)+'%)':''));
+  add(holdings,'p','', '누적 세후 배당·분배금 '+money(r.payout));
+  add(holdings,'small','sub',r.positionConfirmed?'신규 종목 통합 참고 평가에 포함 · 기존 계좌 합계와 별도':'서버 투자기록 확인 대기');
+  const link=add(card,'a','us-header-button','수량·평단 관리');link.href='./registry-preview-v17.html';
+ }
+}
+
 // Single daily receipt entry, routed to the established market-specific save
 // handlers. No new storage keys, migrations, account overrides or cloud writes.
 function mountReceiptEntry(doc,win,group,heading){
@@ -315,8 +360,9 @@ export function mountUnified(doc,win){
   const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:records||{},registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
-  if(!model)return;
+  if(!model){paintNewUSCards(doc,[]);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
+  paintNewUSCards(doc,newUSCardRows(model,result,daily,new Date()));
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');

@@ -36,6 +36,31 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs"/);
 assert.match(read('.github/workflows/pages.yml'),/dashboard-unified-v17\.mjs/);
 console.log('PASS: confirmed shared records, common KRX prices, integrated valuation, unknown data, duplicate venue protection and no dividend double count');
+ // Newly registered positions appear independently of the fixed legacy card renderer.
+ {
+  const {newUSCardRows,paintNewUSCards}=await import('../dashboard-unified-v17.mjs');
+  const cards=newUSCardRows(model,r,null,new Date(now));
+  assert.equal(cards.length,1);assert.equal(cards[0].symbol,'QQQM');
+  assert.equal(cards[0].qty,1);assert.equal(cards[0].avgKRW,10000);
+  assert.equal(cards[0].value,28000);assert.equal(cards[0].profit,18000);
+  assert.equal(cards[0].ma,null);assert.equal(cards[0].payout,100);
+  assert.deepEqual(newUSCardRows(model,{...r,registryConfirmed:false},null,new Date(now)),[]);
+  assert.deepEqual(newUSCardRows(model,{...r,ambiguous:true},null,new Date(now)),[]);
+  const unconfirmed=newUSCardRows(model,unifiedReference(model,{...opts,positionConfirmed:false}),null,new Date(now));
+  assert.equal(unconfirmed[0].qty,null);assert.equal(unconfirmed[0].profit,null);
+  const nodes=new Map();
+  const el=tag=>({tag,children:[],textContent:'',className:'',append(...v){this.children.push(...v)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},after(v){nodes.set(v.id,v)}});
+  const host=el('div');host.children=['legacy card sentinel'];nodes.set('us-cards',host);
+  const doc={getElementById:id=>nodes.get(id),createElement:el};
+  paintNewUSCards(doc,cards);paintNewUSCards(doc,cards);
+  const extra=nodes.get('v17-new-us-cards');
+  assert.equal(extra.children.length,1);assert.deepEqual(host.children,['legacy card sentinel']);
+  assert.equal(extra.children[0]['data-v17-new-us'],'QQQM');
+  const json=JSON.stringify(extra);assert.match(json,/보류/);assert.match(json,/수량·평단 관리/);
+  paintNewUSCards(doc,[]);assert.equal(extra.children.length,0);assert.equal(extra.hidden,true);
+  console.log('PASS new registered US holding cards, no duplicate legacy cards, missing basis and disconnected registry guards');
+ }
+
 
 import {confirmedKRSettings} from '../dashboard-unified-v17.mjs';
 const rules={capMode:'ma',robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:''};
