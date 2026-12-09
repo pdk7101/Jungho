@@ -200,7 +200,7 @@ function otherHoldingCard(){
  const r=window.ISA_PORTFOLIO_TOTALS?.row?.('us','spacex');
  const receipt=window.ISA_US_KRW?.netDividend?.('spacex');
  const has=n=>n!==null&&n!==undefined&&Number.isFinite(Number(n));
- const privateBar=data?.extraQuotes?.spacex;
+ const privateBar=typeof data==='undefined'?null:data?.extraQuotes?.spacex;
  const commonDay=String(r?.priceDate||'').match(/^([0-9]{4})-?([0-9]{2})-?([0-9]{2})/)?.slice(1).join('')||null;
  const latestDay=privateBar?.verifiedPrivate?privateBar.date:null;
  const converted=latestDay&&commonDay&&latestDay>commonDay&&r?.priceMode==='us-reference'?
