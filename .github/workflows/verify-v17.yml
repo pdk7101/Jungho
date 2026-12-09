@@ -52,9 +52,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b0db4e80494558062840154735c06cb771d4fe6d
+          ref: bce1de3ee6d36edd554aa81ecd7d0e292c106971
       - name: Verify immutable candidate
-        run: test "$(git rev-parse HEAD)" = "b0db4e80494558062840154735c06cb771d4fe6d"
+        run: test "$(git rev-parse HEAD)" = "bce1de3ee6d36edd554aa81ecd7d0e292c106971"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
