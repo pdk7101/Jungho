@@ -17,6 +17,11 @@ function message(value,error=false){$('message').textContent=value;$('message').
 function adjust(){const us=$('account').value==='toss-us';$('venue-label').hidden=us;$('venue').disabled=us;$('symbol').maxLength=us?15:6;$('symbol').placeholder=us?'예: QQQM':'예: 329200';}
 const refreshKRFileScope=mountKRClosePreview(()=>Object.values(model.state.holdings).filter(h=>!h.archived).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='KR').map(i=>i.symbol));
 function render(){
+ // Presentation only: existing registry entries remain in the model for duplicate checks.
+ $('counts').hidden=true;
+ $('registry-reference')?.setAttribute('hidden','');
+ const listSection=$('list').closest('section');
+ const heading=listSection?.querySelector('h2');if(heading)heading.textContent='신규 추가 종목 관리';
  refreshKRFileScope();
  const synced=confirmedLegacy(localStorage);if(synced){legacyAuto=true;legacyBasis=synced.basis;legacyConfirmed=true;$('legacy-status').textContent='동기화된 기존 기록 자동 확인 · 버전 '+synced.revision;}else if(legacyAuto){legacyAuto=false;legacyConfirmed=false;$('legacy-status').textContent='동기화 기록 재확인 대기';}
  const count=previewCounts(model);
@@ -32,7 +37,8 @@ function render(){
  for(const [account,t] of Object.entries(newPositionTotals(model,basis,valuationInputs()))){if(!t.count)continue;totals.append(el('p',ACCOUNT_NAMES[account]+' · 신규 '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 세후 분배금 '+won(t.netDistributionsKRW)+' · 미확인 '+t.missing+'건','sub'));}
  for(const [account,name] of Object.entries(ACCOUNT_NAMES)){
   if($('filter').value!=='all'&&$('filter').value!==account)continue;
-  const rows=previewRows(model,account);
+  const rows=previewRows(model,account).filter(r=>r.added);
+  if(!rows.length)continue;
   list.append(el('h3',name+' ('+rows.length+')'));
   for(const r of rows){
    const row=el('article','','row');
@@ -84,9 +90,21 @@ function render(){
    list.append(row);
   }
  }
+ if(!list.children.length)list.append(el('p','선택한 계좌에 신규 추가 종목이 없습니다.','sub'));
+ updateRecoveryVisibility();
 }
 $('account').addEventListener('change',adjust);
 $('filter').addEventListener('change',render);
+function updateRecoveryVisibility(){
+ const panel=$('registry-advanced');if(!panel)return;
+ const newKR=Object.keys(ACCOUNT_NAMES).filter(a=>a!=='toss-us').some(a=>previewRows(model,a).some(r=>r.added));
+ const quoteIssue=/실패|미연결|확인 필요/.test($('cloud-status').textContent);
+ const needsRecovery=!client||!registryConfirmed||!canWrite||!position||!positionReady||quoteIssue||(newKR&&(!krClient||!krQuotes))||(!validFx(fx)&&!validFx(autoFx));
+ // Keep recovery accessible during manual work and after failures; never erase inputs.
+ const active=panel.contains(document.activeElement);
+ if(!busy&&!active){panel.hidden=!needsRecovery&&!panel.open;}
+ if(needsRecovery)panel.hidden=false;
+}
 function controls(){
  $('reference-refresh').disabled=busy;$('legacy-read').disabled=busy;
  $('connection').hidden=!!sharedRead&&!!client;
@@ -99,6 +117,7 @@ function controls(){
  $('position-connect').disabled=busy||!client||!!position;
  $('position-refresh').disabled=busy||!position;
  $('add').textContent=client?'서버에 종목 등록':'종목 등록 테스트';
+ updateRecoveryVisibility();
 }
 function positionStatus(value){$('position-status').textContent=value}
 async function refreshPositions(){
@@ -212,6 +231,13 @@ async function connectShared(){
  }catch(_){cloudStatus('자동 조회 미연결 · 직접 연결 가능');}
  finally{busy=false;controls();render();}
 }
+const recovery=$('registry-advanced');
+if(recovery){
+ const trigger=el('button','연결 복구','sub');trigger.type='button';trigger.style.cssText='width:auto;min-height:32px;padding:4px 9px;background:transparent;border:1px solid #596a85;font-size:.75rem;margin:5px 0 0 auto';
+ trigger.addEventListener('click',()=>{recovery.hidden=false;recovery.open=true;recovery.scrollIntoView?.({block:'nearest'});});
+ recovery.before(trigger);
+ recovery.addEventListener('toggle',()=>{if(!recovery.open){updateRecoveryVisibility();}});
+}
 adjust();render();controls();message('등록 테스트 가능');
 refreshReference().then(render);
 connectShared();
@@ -221,7 +247,7 @@ async function autoRead(){
  lastAutoRead=Date.now();
  if(!client){await connectShared();return;}
  busy=true;controls();
- try{model=await client.load();registryConfirmed=true;await refreshPositions();await refreshQuotes();cloudStatus('자동 조회 완료 · '+new Date().toLocaleTimeString('ko-KR'));}
+ try{model=await client.load();registryConfirmed=true;await refreshPositions();await refreshQuotes();cloudStatus((quotes?'자동 조회 완료':'자동 조회 · 시세 확인 실패')+' · '+new Date().toLocaleTimeString('ko-KR'));}
  catch(_){registryConfirmed=false;positionReady=false;cloudStatus('자동 조회 실패 · 기존 기록 유지');}
  finally{busy=false;controls();render();}
 }
