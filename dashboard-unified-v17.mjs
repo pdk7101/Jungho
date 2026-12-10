@@ -6,7 +6,7 @@ import {validateKRBar} from './kr-history-store-v17.mjs';
 import {aliases} from './legacy-registry-preview.mjs';
 import {instrument,holdingId} from './instrument-registry.mjs';
 import {confirmedLegacy,consolidated,loadPublishedReference,mergeReferenceDaily} from './registry-consolidated-v17.mjs';
-import {sharedRegistryRead,watchClient} from './registry-cloud-client-v17.mjs';
+import {sharedRegistryRead,sharedOwnerWrite,watchClient} from './registry-cloud-client-v17.mjs';
 import {positionClient} from './registry-position-client-v17.mjs';
 import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
 import {krUnifiedClosePlan} from './kr-unified-close-plan-v17.mjs';
@@ -22,7 +22,7 @@ const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토�
 const krIds={tsofr:'sofr',treit:'reit',ttr:'tr',tspace:'space',trobot:'robot'};
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const day=(now)=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).map(p=>[p.type,p.value]));return x.year+x.month+x.day;};
-import {validFx} from './registry-valuation-v17.mjs';
+import {validFx,inputNumber,editNewBasis} from './registry-valuation-v17.mjs';
 export function cachedCommonFx(common,now=Date.now()){
  if(common?.version!==1)return null;
  const rows=Object.values(common.us||{});if(!rows.length)return null;
@@ -217,7 +217,7 @@ function mountReceiptEntry(doc,win,group,heading){
  const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
  if(!kr||!us||$('v17-receipt-entry'))return;
  const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
- box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. 신규 등록 종목의 지급금은 별도 종목 관리 기능에서 확인해야 합니다.</p>'+
+ box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. 신규 등록 종목은 아래 신규 종목 누적 세후 지급금 입력을 이용하세요.</p>'+
  '<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
  '<label>실제 지급일<input type="date" id="v17-receipt-date"></label>'+
  '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label></div>'+
@@ -419,11 +419,67 @@ export function mountUnified(doc,win){
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
  let replayOpen=false,replayDetailOpen=false,cardSignals=null;
+ // Production-only editor: reuse existing owner-write capability and revision checks.
+ let positionRows={},editorSaving=false;
+ const editors=[];
+ if(win.location?.origin==='https://pdk7101.github.io'){
+  for(const [hostId,title,fields] of [
+   ['holdings-settings','신규 종목 수량·평단',[['qty','보유수량'],['avgKRW','원화 평단']]],
+   ['v17-payout-inputs','신규 종목 누적 세후 배당·분배금',[['netDistributionsKRW','누적 세후 지급금 (원)']]]
+  ]){
+   const host=$(hostId);if(!host)continue;
+   const panel=doc.createElement('section');panel.className='panel';panel.hidden=true;
+   const h=doc.createElement('h3');h.textContent=title;panel.append(h);
+   if(hostId==='v17-payout-inputs'){const p=doc.createElement('p');p.className='sub';p.textContent='신규 종목은 현재 누적액 방식입니다. 이번 입금액이 아닌 전체 누적 세후 금액을 입력하세요.';panel.append(p);}
+   const f=doc.createElement('form'),label=doc.createElement('label'),select=doc.createElement('select');
+   label.textContent='계좌·종목';label.append(select);f.append(label);
+   const inputs={};
+   for(const [key,name] of fields){const l=doc.createElement('label'),n=doc.createElement('input');l.textContent=name;n.type='number';n.min='0';n.step='any';n.setAttribute('inputmode','decimal');l.append(n);f.append(l);inputs[key]=n;}
+   const save=doc.createElement('button');save.type='submit';save.textContent='서버 투자기록 저장';
+   const reset=doc.createElement('button');reset.type='button';reset.className='outline';reset.textContent='현재 서버값 다시 불러오기';
+   const msg=doc.createElement('p');msg.className='sub';msg.setAttribute('role','status');f.append(save,reset,msg);panel.append(f);host.append(panel);
+   const ed={panel,select,inputs,save,reset,msg,dirty:false,revision:null,id:null,signature:''};editors.push(ed);
+   const fill=()=>{const id=select.value,row=positionRows[id];ed.id=id;ed.revision=row?.revision??0;ed.dirty=false;for(const [key,n] of Object.entries(inputs))n.value=row?.data?.[key]??'';const holding=model?.state.holdings[id],instrument=model?.state.catalog[holding?.instrumentId];if(inputs.qty)inputs.qty.step=instrument?.market==='KR'?'1':'any';};
+   ed.fill=fill;
+   select.addEventListener('change',()=>{if(ed.dirty&&!win.confirm('저장하지 않은 입력을 버리고 다른 종목을 선택할까요?')){select.value=ed.id;return;}fill();msg.textContent='';});
+   for(const n of Object.values(inputs))n.addEventListener('input',()=>{ed.dirty=true;});
+   reset.addEventListener('click',async()=>{if(editorSaving||busy)return;if(ed.dirty&&!win.confirm('저장하지 않은 입력을 버리고 서버값을 다시 읽을까요?'))return;ed.dirty=false;await load();if(registryConfirmed&&positionConfirmed){fill();msg.textContent='서버값 다시 확인 완료';}else msg.textContent='서버 조회 실패 · 저장하지 마세요.';});
+   f.addEventListener('submit',async e=>{
+    e.preventDefault();if(editorSaving||busy||!registryConfirmed||!positionConfirmed||!model?.added.includes(ed.id))return;
+    const id=ed.id,revision=ed.revision,base=positionRows[id]?.data??{qty:null,avgKRW:null,netDistributionsKRW:null};
+    if((positionRows[id]?.revision??0)!==revision){msg.textContent='다른 변경이 확인되었습니다. 서버값을 다시 불러오세요.';return;}
+    let next;try{next=editNewBasis(model,{},id,{...base,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,inputNumber(n.value)]))})[id];}catch(_){msg.textContent='입력값을 확인하세요.';return;}
+    if(!win.confirm('선택한 신규 종목의 투자기록을 저장할까요?'))return;
+    editorSaving=true;save.disabled=true;select.disabled=true;for(const n of Object.values(inputs))n.disabled=true;
+    try{
+     const reader=sharedRegistryRead(win.localStorage),owner=sharedOwnerWrite(win.localStorage);
+     if(!reader||!owner||!await owner.enabled())throw Error('owner_required');
+     const writer=positionClient({url:TARGET,sharedRead:reader,ownerWrite:owner});
+     const saved=await writer.save(model,id,next,revision);
+     positionRows={...positionRows,[id]:saved};records={...(records||{}),[id]:saved.data};ed.dirty=false;fill();msg.textContent='서버 저장 확인 완료';render();
+    }catch(err){msg.textContent=err?.message==='basis_conflict'?'다른 기기에서 변경됨 · 입력 유지 · 서버값 재조회 필요':'저장 확인 실패 · 입력 유지 · 서버값 재조회 후 확인하세요.';positionConfirmed=false;}
+    finally{editorSaving=false;select.disabled=false;for(const n of Object.values(inputs))n.disabled=false;paintEditors();}
+   });
+  }
+ }
+ function paintEditors(){
+  for(const ed of editors){
+   const ids=(model?.added||[]).filter(id=>model.state.holdings[id]&&!model.state.holdings[id].archived);
+   ed.panel.hidden=!ids.length&&!ed.dirty;
+   const sig=JSON.stringify(ids);
+   if(!ed.dirty&&ed.signature!==sig){const prev=ed.select.value;ed.select.replaceChildren();for(const id of ids){const h=model.state.holdings[id],i=model.state.catalog[h.instrumentId],o=doc.createElement('option');o.value=id;o.textContent=names[h.account]+' · '+(i.name||i.symbol);ed.select.append(o);}if(ids.includes(prev))ed.select.value=prev;ed.signature=sig;ed.fill();}
+   if(!ed.dirty&&!editorSaving&&registryConfirmed&&positionConfirmed&&ed.revision!==(positionRows[ed.select.value]?.revision??0))ed.fill();
+   ed.save.disabled=editorSaving||busy||!registryConfirmed||!positionConfirmed||!ids.includes(ed.id)||(positionRows[ed.id]?.revision??0)!==ed.revision;
+   ed.reset.disabled=editorSaving||busy;
+  }
+ }
+
  // Direction-only decisions apply to the full V17 dashboard, including production.
  // Keep replay visibility separate from live card safety and never change write permissions.
  const paintSignals=()=>paintKRSignalCards(doc,cardSignals);
  doc.addEventListener('isa-rendered',paintSignals);
  const render=()=>{
+  paintEditors();
   cardSignals=null;paintSignals();
   const previousReplay=root.querySelector('#v17-saved-replay'),previousDetail=root.querySelector('#v17-saved-replay-detail');
   if(previousReplay)replayOpen=previousReplay.open;
@@ -541,7 +597,7 @@ export function mountUnified(doc,win){
   root.append(p);
  };
  async function load(){
-  if(busy||doc.hidden)return;busy=true;lastLoad=Date.now();const start=epoch;refresh.disabled=true;registryConfirmed=false;positionConfirmed=false;render();
+  if(busy||editorSaving||doc.hidden)return;busy=true;lastLoad=Date.now();const start=epoch;refresh.disabled=true;registryConfirmed=false;positionConfirmed=false;render();
   try{
    const reader=sharedRegistryRead(win.localStorage);if(!reader)throw Error('sync_required');
    const client=watchClient({url:TARGET,sharedRead:reader});
@@ -555,7 +611,8 @@ export function mountUnified(doc,win){
    common=results[4]?.status==='fulfilled'?results[4].value:null;
    const cachedFx=cachedCommonFx(common);if(cachedFx)reference={...(reference||{}),fx:cachedFx};
    dynamic=results[5]?.status==='fulfilled'?results[5].value:null;
-   records=results[3].status==='fulfilled'&&results[3].value!==null?Object.fromEntries(Object.entries(results[3].value).map(([id,r])=>[id,r.data])):{};
+   positionRows=results[3].status==='fulfilled'&&results[3].value!==null?results[3].value:{};
+   records=Object.fromEntries(Object.entries(positionRows).map(([id,r])=>[id,r.data]));
    positionConfirmed=model.added.length===0||results[3].status==='fulfilled'&&results[3].value!==null;
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
