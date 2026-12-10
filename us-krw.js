@@ -64,7 +64,7 @@ function priceKrw(id,priceUsd){
 const LEDGER_KEY='isa-us-distributions-krw-v1';
 let ledgerSelected='cony';
 // Preserve four strategy holdings; the fifth holding shares the existing receipt ledger only.
-const payoutSymbol=id=>ITEMS.includes(String(id||'').toUpperCase())||String(id||'').toLowerCase()==='spacex';
+const payoutSymbol=id=>ITEMS.includes(String(id||'').toUpperCase())||String(id||'').toLowerCase()==='spacex'||/^v17:(?:kiwoom-isa\|kr:(?:krx-etf|kospi|kosdaq):[0-9a-z]{6}|toss-kr\|kr:(?:krx-etf|kospi|kosdaq):[0-9a-z]{6}|toss-us\|us:us:[a-z][a-z0-9.\-]{0,14})$/.test(String(id||'').toLowerCase());
 function ledgerEntries(){
  const raw=storage(LEDGER_KEY);
  if(!Array.isArray(raw))return [];

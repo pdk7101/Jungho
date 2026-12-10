@@ -240,8 +240,7 @@ function mountReceiptEntry(doc,win,group,heading){
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
-  const isNew=x.market==='new';for(const id of ['v17-receipt-date','v17-receipt-net','v17-receipt-reinvest']){const label=$(id).closest('label');label.hidden=isNew;label.style.display=isNew?'none':'';}
-  $('v17-receipt-save').hidden=isNew;$('v17-receipt-save').style.display=isNew?'none':'';$('v17-receipt-new-slot').hidden=!isNew;box.showNewReceipt?.(isNew?x.id:null);
+  $('v17-receipt-save').disabled=x.market==='new'&&!box.newReceiptReady?.(x.id);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
   const warning=p?.unlinked?'기존 누적 기준 지급일 확인 필요':p?.kind==='ledger'?'날짜별 입력분 · 과거 누락 가능':'';
@@ -251,13 +250,18 @@ function mountReceiptEntry(doc,win,group,heading){
  box.updateReceipt=update;
  picker.addEventListener('change',()=>{syncPicker();update();$('v17-receipt-result').textContent='';});
  $('v17-receipt-save').addEventListener('click',()=>{
-  if(selected().market==='new')return;
   const x=selected(),result=$('v17-receipt-result'),v=Object.fromEntries(keys.map(k=>[k,$('v17-receipt-'+k).value.trim()]));
   const net=Number(v.net);
   if(!date.value||!date.checkValidity()||!v.net||!Number.isFinite(net)||net<=0||net>1e9||
     keys.slice(1).some(k=>v[k]&&(!Number.isFinite(Number(v[k]))||Number(v[k])<0||Number(v[k])>1e9))||
     (v.reinvest&&Number(v.reinvest)>net)||(v.gross&&v.tax&&(Number(v.tax)>Number(v.gross)||Math.abs(Number(v.gross)-Number(v.tax)-net)>2))){
    result.textContent='지급일과 세후 실수령액 및 선택 금액을 확인하세요.';return;
+  }
+  if(x.market==='new'){
+   const msg=box.saveNewReceipt?.(x.id,date.value,net,Number(v.reinvest||0));
+   result.textContent=msg||'저장 연결 확인 필요';
+   if(msg?.startsWith('입금 기록 저장'))keys.forEach(k=>{$('v17-receipt-'+k).value=k==='reinvest'?'0':'';});
+   update();return;
   }
   const prefix=x.market==='us'?'us-dist-':'kr-div-',oldDate=$(x.market==='us'?'us-distribution-date':'kr-div-date');
   const oldFields=keys.map(k=>$(prefix+k));
@@ -491,6 +495,10 @@ export function mountUnified(doc,win){
   });
   return ed;
  }
+ function newReceiptTotal(id){
+  const base=positionRows[id]?.data?.netDistributionsKRW??null;
+  try{const rows=JSON.parse(win.localStorage.getItem('isa-us-distributions-krw-v1')||'[]').filter(r=>r.id==='v17:'+id.toLowerCase());if(!rows.length)return base;if(base!==null&&base!==0)return null;return rows.reduce((n,r)=>n+r.net,0);}catch(_){return null;}
+ }
  function paintEditors(){
   if(!production)return;
   const ids=(model?.added||[]).filter(id=>model.state.holdings[id]&&!model.state.holdings[id].archived);
@@ -500,12 +508,26 @@ export function mountUnified(doc,win){
    for(const opt of Array.from(picker.options))if(opt.value.startsWith('new:')&&!ids.includes(opt.value.slice(4)))opt.remove();
    for(const id of ids){const h=model.state.holdings[id],i=model.state.catalog[h.instrumentId];if(!i||Array.from(picker.options).some(o=>o.value==='new:'+id))continue;const option=doc.createElement('option');option.value='new:'+id;const market=h.account==='kiwoom-isa'?'kiwoom':h.account==='toss-us'?'us':'kr';option.dataset.market=market;option.textContent=i.market==='US'?i.symbol:(i.name||i.symbol);const target=Array.from(picker.querySelectorAll('optgroup')).find(g=>g.dataset.market===market);(target||picker).append(option);}
    if(Array.from(picker.options).some(o=>o.value===previous))picker.value=previous;
-   receipt.newReceiptAmount=id=>({amount:positionConfirmed?positionRows[id]?.data?.netDistributionsKRW:null});
-   receipt.showNewReceipt=id=>{for(const ed of editors.values())if(ed.kind==='payout')ed.panel.hidden=ed.id!==id;};
+   receipt.newReceiptAmount=id=>({amount:positionConfirmed?newReceiptTotal(id):null});
+   receipt.newReceiptReady=id=>registryConfirmed&&positionConfirmed&&!busy&&ids.includes(id);
+   receipt.saveNewReceipt=(id,date,net,reinvest)=>{
+    if(!receipt.newReceiptReady(id))return '서버 확인 대기 · 입력 유지';
+    const opening=positionRows[id]?.data?.netDistributionsKRW;
+    if(opening!=null&&opening!==0)return '기존 누적 지급액이 있습니다. 포함 지급일 확인 전 중복 방지를 위해 저장을 보류합니다.';
+    try{
+     const key='isa-us-distributions-krw-v1',raw=win.localStorage.getItem(key),rows=raw===null?[]:JSON.parse(raw),symbol='v17:'+id.toLowerCase();
+     if(!Array.isArray(rows)||rows.length>=500)return '기존 지급기록 형식 또는 한도 확인 필요';
+     if(rows.some(r=>r.id===symbol&&r.date===date))return '동일 종목·지급일 기록이 있습니다. 중복 저장하지 않았습니다.';
+     const row={key:'v17-'+crypto.randomUUID(),id:symbol,date,net,gross:null,tax:null,reinvest};
+     win.localStorage.setItem(key,JSON.stringify([...rows,row]));
+     if(!JSON.parse(win.localStorage.getItem(key)).some(r=>r.key===row.key))throw Error('receipt');
+     render();return '입금 기록 저장 · 기존 자동 동기화 연결';
+    }catch(_){return '저장 확인 실패 · 입력 유지';}
+   };
   }
   for(const id of ids){
    const h=model.state.holdings[id],i=model.state.catalog[h.instrumentId];if(!i)continue;
-   for(const kind of ['basis','payout']){
+   for(const kind of ['basis']){
     const key=kind+'|'+id;
     if(!editors.has(key)){
      const anchor=anchors[h.account];if(kind==='basis'&&!anchor||kind==='payout'&&!payoutHost)continue;
@@ -537,10 +559,11 @@ export function mountUnified(doc,win){
   root.replaceChildren();
   const payout=$('v17-unified-payout');
   const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
-  const payment=unifiedPayouts(model,{legacy:legacyPayout,records:records||{},registryConfirmed,positionConfirmed});
+  const effectiveRecords={...(records||{})};for(const id of model?.added||[])effectiveRecords[id]={...(effectiveRecords[id]||{qty:null,avgKRW:null}),netDistributionsKRW:newReceiptTotal(id)};
+  const payment=unifiedPayouts(model,{legacy:legacyPayout,records:effectiveRecords,registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
   if(!model){paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
-  const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
+  const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records:effectiveRecords,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
   const newCards=newUSCardRows(model,result,daily,new Date());
   paintNewUSCards(doc,newCards);
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
