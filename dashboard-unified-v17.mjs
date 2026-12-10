@@ -240,8 +240,8 @@ function mountReceiptEntry(doc,win,group,heading){
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
-  const isNew=x.market==='new';for(const id of ['v17-receipt-date','v17-receipt-net','v17-receipt-reinvest'])$(id).closest('label').hidden=isNew;
-  $('v17-receipt-save').hidden=isNew;$('v17-receipt-new-slot').hidden=!isNew;box.showNewReceipt?.(isNew?x.id:null);
+  const isNew=x.market==='new';for(const id of ['v17-receipt-date','v17-receipt-net','v17-receipt-reinvest']){const label=$(id).closest('label');label.hidden=isNew;label.style.display=isNew?'none':'';}
+  $('v17-receipt-save').hidden=isNew;$('v17-receipt-save').style.display=isNew?'none':'';$('v17-receipt-new-slot').hidden=!isNew;box.showNewReceipt?.(isNew?x.id:null);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
   const warning=p?.unlinked?'기존 누적 기준 지급일 확인 필요':p?.kind==='ledger'?'날짜별 입력분 · 과거 누락 가능':'';
