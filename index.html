@@ -452,6 +452,16 @@ main.v17-compact-cards #funds .kr-div-card-line small.v17-routine-payout,
 main.v17-compact-cards #us-cards .us-card-dividend small.v17-routine-payout{display:none}
 main.v17-compact-cards #us-cards .us-card-holding>small.v17-duplicate-basis{display:none}
 main.v17-compact-cards #funds .band-tag{align-self:flex-start}
+/* Match US card graph styling without changing price or signal calculations. */
+#funds .v17-kr-price-band{margin:6px 0;min-width:0}
+#funds .v17-kr-price-band .v17-price-band{box-sizing:border-box;width:100%;padding:9px;border:1px solid #405670;border-radius:12px;background:#12273f;line-height:1.5}
+#funds .v17-kr-price-band svg{width:100%;height:auto;max-width:none}
+#funds .v17-kr-price-band .us-ma-heading{font-size:1rem;color:#e3eefc}
+main.v17-compact-cards #funds .fund:has(.v17-kr-price-band) .band-tag,
+main.v17-compact-cards #funds .fund:has(.v17-kr-price-band) .v17-fund-cap,
+main.v17-compact-cards #funds .fund:has(.v17-prior-signal) .eod-reason{display:none}
+main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto;white-space:nowrap;font-size:1.1rem}
+
 
 /* One consistent holding editor: name, quantity and KRW average only. */
 #holdings-settings .pos-row,#holdings-settings .us-krw-form-row{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr));align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #35435a}
