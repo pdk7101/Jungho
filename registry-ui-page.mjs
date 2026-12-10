@@ -14,7 +14,7 @@ const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 const valuationInputs=()=>({live:quotes,daily:mergeReferenceDaily(publicDaily,dailyQuotes),kr:krQuotes,fx:validFx(fx)?fx:validFx(autoFx)?autoFx:null});
 const el=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e};
 function message(value,error=false){$('message').textContent=value;$('message').dataset.error=String(error)}
-function adjust(){const us=$('account').value==='toss-us';$('venue-label').hidden=us;$('venue').disabled=us;$('symbol').maxLength=us?15:6;$('symbol').placeholder=us?'예: QQQM':'예: 329200';}
+function adjust(){const us=$('account').value==='toss-us';if($('initial-qty'))$('initial-qty').step=us?'any':'1';$('venue-label').hidden=us;$('venue').disabled=us;$('symbol').maxLength=us?15:6;$('symbol').placeholder=us?'예: QQQM':'예: 329200';}
 const refreshKRFileScope=mountKRClosePreview(()=>Object.values(model.state.holdings).filter(h=>!h.archived).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='KR').map(i=>i.symbol));
 function render(){
  // Presentation only: existing registry entries remain in the model for duplicate checks.
@@ -164,6 +164,13 @@ $('disconnect').addEventListener('click',()=>{
 $('registration').addEventListener('submit',async e=>{
  e.preventDefault();if(busy||client&&!canWrite)return;
  const input={account:$('account').value,venue:$('venue').value,symbol:$('symbol').value,name:$('name').value};
+ const qtyField=$('initial-qty'),avgField=$('initial-avg');
+ let initial=null;
+ if(qtyField&&avgField){
+  try{const qty=inputNumber(qtyField.value),avgKRW=inputNumber(avgField.value);if(qty===null||avgKRW===null||avgKRW<=0||(input.account!=='toss-us'&&!Number.isSafeInteger(qty)))throw Error('basis');initial={qty,avgKRW,netDistributionsKRW:null};}
+  catch(_){message('보유수량과 원화 평단을 확인하세요. 국내 수량은 정수입니다.',true);return;}
+  if(client&&(!position||!positionReady)){message('투자기록 저장 권한 연결 후 등록하세요.',true);return;}
+ }
  busy=true;controls();
  try{
   // Validate locally first, but always reconcile connected mode with server.
@@ -172,10 +179,17 @@ $('registration').addEventListener('submit',async e=>{
   model=result.model;
   if(client)registryConfirmed=true;
   if(client){await refreshPositions();await refreshQuotes();}
+  if(initial&&!result.duplicate){
+   if(client){
+    if(!positionReady||!position||positionRows[result.id])throw Error('initial_basis_requires_review');
+    try{const saved=await position.save(model,result.id,initial,0);positionRows={...positionRows,[result.id]:saved};basis={...basis,[result.id]:saved.data};}
+    catch(_){drafts[result.id]={qty:String(initial.qty),avgKRW:String(initial.avgKRW),netDistributionsKRW:''};message('종목 등록 완료 · 초기 수량·평단 저장 미확인. 아래 투자기록 또는 메인 화면에서 서버값을 확인하세요. 재등록하지 마세요.',true);return;}
+   }else basis=editNewBasis(model,basis,result.id,initial);
+  }
   if(input.account!=='toss-us'&&krClient){krQuotes=null;krStatus('등록 목록 변경 · 국내 종목 다시 조회를 누르세요');}
   $('filter').value=input.account;render();
   message(result.duplicate?'이미 해당 계좌에 등록된 종목입니다.':client?'서버 저장 확인 완료 · 실제 시세와 투자 규칙 확인 전 보류':'테스트 등록 완료 · 실제 시세와 투자 규칙 확인 전 보류');
-  if(!result.duplicate){$('symbol').value='';$('name').value='';$('symbol').focus()}
+  if(!result.duplicate){$('symbol').value='';$('name').value='';if(qtyField)qtyField.value='';if(avgField)avgField.value='';$('symbol').focus()}
  }catch(_){if(client){registryConfirmed=false;positionReady=false;}message(client?'등록 또는 저장 확인 실패 · 다시 조회하여 중복 여부를 확인하세요.':'입력한 계좌·시장·종목코드·종목명을 확인하세요. 최대 고유 종목 100개입니다.',true)}
  finally{busy=false;controls();render();}
 });
