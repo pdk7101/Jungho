@@ -426,6 +426,13 @@ export function mountUnified(doc,win){
  const holdingsHost=$('holdings-settings'),payoutHost=$('v17-payout-inputs');
  const anchors={'kiwoom-isa':$('positionMessage'),'toss-kr':$('toss-domestic-message'),'toss-us':$('toss-other-us-message')};
  if(production&&holdingsHost){
+  // Keep status nodes for existing writers and accessibility; show only actionable messages.
+  const quiet=()=>{for(const id of ['positionMessage','us-holding-message','toss-domestic-message','toss-other-us-message']){
+   const node=$(id);if(!node)continue;
+   node.hidden=!/실패|오류|충돌|유효한|입력하세요|확인해 주세요|사용할 수 없|사라질 수|확인 필요|저장공간/.test(node.textContent||'');
+  }};
+  quiet();
+  if(typeof MutationObserver!=='undefined'){const observer=new MutationObserver(quiet);for(const id of ['positionMessage','us-holding-message','toss-domestic-message','toss-other-us-message']){const node=$(id);if(node)observer.observe(node,{childList:true,characterData:true,subtree:true});}}
   const us=$('us-krw-editor'),other=$('toss-other-us-positions');
   if(us?.previousElementSibling?.tagName==='H3')us.previousElementSibling.textContent='미국 주식 · 토스';
   if(other?.previousElementSibling?.tagName==='H3')other.previousElementSibling.hidden=true;
