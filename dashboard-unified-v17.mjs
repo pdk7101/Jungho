@@ -440,24 +440,26 @@ export function mountUnified(doc,win){
   const save=doc.createElement('button');save.type='submit';save.textContent='저장';
   const reset=doc.createElement('button');reset.type='button';reset.className='outline';reset.textContent='서버값 다시 읽기';
   const msg=doc.createElement('p');msg.className='sub';msg.style.gridColumn='1/-1';msg.setAttribute('role','status');f.append(save,reset,msg);
-  const ed={panel:f,inputs,save,reset,msg,dirty:false,revision:null,id};
+  const ed={panel:f,inputs,save,reset,msg,dirty:false,revision:null,id,kind};
+  if(kind==='basis'){f.classList.add('v17-inline-basis');save.hidden=true;reset.hidden=true;msg.hidden=true;}
   const fill=()=>{const row=positionRows[id];ed.revision=row?.revision??0;ed.dirty=false;for(const [key,n] of Object.entries(inputs))n.value=row?.data?.[key]??'';};ed.fill=fill;
-  for(const n of Object.values(inputs))n.addEventListener('input',()=>{ed.dirty=true;});
-  reset.addEventListener('click',async()=>{if(editorSaving||busy)return;if(ed.dirty&&!win.confirm('저장하지 않은 입력을 버리고 서버값을 다시 읽을까요?'))return;await load();if(registryConfirmed&&positionConfirmed){fill();msg.textContent='서버값 확인 완료';}else msg.textContent='서버 조회 실패 · 입력 유지';});
+  for(const n of Object.values(inputs)){n.addEventListener('input',()=>{ed.dirty=true;});if(kind==='basis')n.addEventListener('change',()=>{if(ed.dirty){if(!save.disabled)f.requestSubmit();else{msg.hidden=false;msg.textContent='서버 확인 대기 · 입력 유지';save.hidden=false;reset.hidden=false;}}});}
+  reset.addEventListener('click',async()=>{if(editorSaving||busy)return;if(ed.dirty&&!win.confirm('저장하지 않은 입력을 버리고 서버값을 다시 읽을까요?'))return;await load();if(registryConfirmed&&positionConfirmed){fill();msg.textContent='서버값 확인 완료';if(kind==='basis'){msg.hidden=true;save.hidden=true;reset.hidden=true;}}else msg.textContent='서버 조회 실패 · 입력 유지';});
   f.addEventListener('submit',async e=>{
    e.preventDefault();if(editorSaving||busy||!registryConfirmed||!positionConfirmed||!model?.added.includes(id))return;
    const revision=ed.revision,base=positionRows[id]?.data??{qty:null,avgKRW:null,netDistributionsKRW:null};
-   if((positionRows[id]?.revision??0)!==revision){msg.textContent='다른 변경이 확인되었습니다. 서버값을 다시 읽으세요.';return;}
-   let next;try{next=editNewBasis(model,{},id,{...base,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,inputNumber(n.value)]))})[id];}catch(_){msg.textContent='입력값을 확인하세요.';return;}
-   if(!win.confirm('선택한 종목의 투자기록을 저장할까요?'))return;
-   editorSaving=true;paintEditors();for(const n of Object.values(inputs))n.disabled=true;
+   if((positionRows[id]?.revision??0)!==revision){msg.textContent='다른 변경이 확인되었습니다. 서버값을 다시 읽으세요.';msg.hidden=false;reset.hidden=false;return;}
+   let next;try{next=editNewBasis(model,{},id,{...base,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,inputNumber(n.value)]))})[id];}catch(_){msg.textContent='입력값을 확인하세요.';msg.hidden=false;return;}
+   if(kind!=='basis'&&!win.confirm('선택한 종목의 투자기록을 저장할까요?'))return;
+   if(JSON.stringify(next)===JSON.stringify(base)){fill();return;}
+   editorSaving=true;paintEditors();if(kind==='basis'){msg.hidden=false;msg.textContent='서버 저장 중';}for(const n of Object.values(inputs))n.disabled=true;
    try{
     const reader=sharedRegistryRead(win.localStorage),owner=sharedOwnerWrite(win.localStorage);
     if(!reader||!owner||!await owner.enabled())throw Error('owner_required');
     const writer=positionClient({url:TARGET,sharedRead:reader,ownerWrite:owner});
     const saved=await writer.save(model,id,next,revision);
-    positionRows={...positionRows,[id]:saved};records={...(records||{}),[id]:saved.data};fill();msg.textContent='서버 저장 확인 완료';render();
-   }catch(err){msg.textContent=err?.message==='basis_conflict'?'다른 기기 변경 · 입력 유지 · 서버값 재조회 필요':'저장 확인 실패 · 입력 유지 · 서버값 재조회 필요';positionConfirmed=false;}
+    positionRows={...positionRows,[id]:saved};records={...(records||{}),[id]:saved.data};fill();msg.textContent='서버 저장 확인 완료';if(kind==='basis'){msg.hidden=true;save.hidden=true;reset.hidden=true;}render();
+   }catch(err){msg.textContent=err?.message==='basis_conflict'?'다른 기기 변경 · 입력 유지 · 서버값 재조회 필요':'저장 확인 실패 · 입력 유지 · 서버값 재조회 필요';positionConfirmed=false;if(kind==='basis'){msg.hidden=false;save.hidden=false;reset.hidden=false;}}
    finally{editorSaving=false;for(const n of Object.values(inputs))n.disabled=false;paintEditors();}
   });
   return ed;
@@ -481,6 +483,7 @@ export function mountUnified(doc,win){
    if(!ed.dirty&&!editorSaving&&registryConfirmed&&positionConfirmed&&ed.revision!==(positionRows[ed.id]?.revision??0))ed.fill();
    ed.save.disabled=editorSaving||busy||!registryConfirmed||!positionConfirmed||!ids.includes(ed.id)||(positionRows[ed.id]?.revision??0)!==ed.revision;
    ed.reset.disabled=editorSaving||busy;
+   if(ed.kind==='basis'&&ed.dirty&&!editorSaving&&registryConfirmed&&positionConfirmed&&(positionRows[ed.id]?.revision??0)!==ed.revision){ed.msg.hidden=false;ed.msg.textContent='서버 기록 변경 · 입력 유지 · 다시 읽기 필요';ed.reset.hidden=false;}
   }
  }
 
