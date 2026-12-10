@@ -374,9 +374,18 @@ export function mountManagementLayout(doc,win){
   after.after(d);d.append(node);d.open=false;return d;
  };
  const auto=$('v17-auto-status');
- const statusFold=fold('v17-status-fold','자동 조회·연결 상태',auto,account);
  const unified=$('v17-unified-panel');if(unified)unified.open=false;
- fold('v17-reference-fold','추가 종목·상세 평가',extension,statusFold);
+ if(win.location?.origin==='https://pdk7101.github.io'){
+  const advanced=$('v17-advanced-settings')||settings;
+  const diagnostic=doc.createElement('details');diagnostic.className='panel';diagnostic.id='v17-status-fold';
+  const diagnosticTitle=doc.createElement('summary');diagnosticTitle.textContent='자동 조회·연결 상태';diagnostic.append(diagnosticTitle);if(auto)diagnostic.append(auto);advanced.append(diagnostic);
+  const referenceFold=doc.createElement('details');referenceFold.className='panel';referenceFold.id='v17-reference-fold';
+  const referenceTitle=doc.createElement('summary');referenceTitle.textContent='상세 평가·자료 확인';referenceFold.append(referenceTitle);if(extension)referenceFold.append(extension);advanced.append(referenceFold);
+  if(intro){intro.hidden=true;intro.style.setProperty('display','none','important');}
+ }else{
+  const statusFold=fold('v17-status-fold','자동 조회·연결 상태',auto,account);
+  fold('v17-reference-fold','추가 종목·상세 평가',extension,statusFold);
+ }
  // One reversible display switch; no persisted settings or data changes.
  const main=account.closest('main');
  if(main){
