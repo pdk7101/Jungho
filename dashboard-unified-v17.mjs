@@ -11,6 +11,8 @@ import {positionClient} from './registry-position-client-v17.mjs';
 import {confirmedPayouts,unifiedPayouts} from './payout-unified-v17.mjs';
 import {krUnifiedClosePlan} from './kr-unified-close-plan-v17.mjs';
 import {krDecision} from './kr-decision-v17.mjs';
+import {createKRCapEngine} from './kr-cap-engine-v17.mjs';
+import {evaluateKRClose} from './kr-close-entry-v17.mjs';
 // Use the same bounded reviewed schedule for both the displayed date and the actual plan.
 export function dashboardKRPlan(input={}){
  const now=input.now??new Date(),calendar=KR_REVIEWED_SCHEDULE_2026;
@@ -997,19 +999,42 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
  for(const [id,symbol] of Object.entries(cardSymbol)){
   const r=current?.rows?.[id],q=quotes?.[symbol],dependencies=depend(id);
   const type=confirmed&&['buy','stop','wait'].includes(r?.type)?r.type:'wait';
-  let prior=null;
+  let prior=null,bandPlan=current;
   // A legitimate current wait is not a data failure. Preserve it.
   if(type==='wait'&&confirmed&&!dependencies.every(d=>ready(current,d,phase.expected))){
    for(const date of dates){
     const h=replay(date),p=h?.rows?.[id];
     if(h?.phase?.expected!==date||!['buy','stop','wait'].includes(p?.type)||!dependencies.every(d=>ready(h,d,date,true)))continue;
-    prior={date,type:p.type,reason:p.reason,historyOnly:dependencies.some(d=>safeQuotes[cardSymbol[d]].date!==date)};
+    prior={date,type:p.type,reason:p.reason,historyOnly:dependencies.some(d=>safeQuotes[cardSymbol[d]].date!==date)};bandPlan=h;
     break;
    }
   }
-  rows[id]={type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior};
+  const bandDate=prior?.date||phase.expected;
+  const bandReady=confirmed&&bandDate&&dependencies.every(d=>ready(bandPlan,d,bandDate,!!prior));
+  const band=bandReady?krCardPriceBand(id,bandPlan,basis?.[symbol],config?.settings,bandDate):null;
+  rows[id]={band,type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior};
  }
  return {expected:needed||null,rows};
+}
+// Price-only scenarios are a read-only view of the same confirmed signal inputs.
+export function krCardPriceBand(id,plan,basis,settings,date){
+ const bar=plan?.analysis?.[id],row=plan?.rows?.[id],t=bar?.trend;
+ if(!bar?.ok||!row||!settings||!positive(bar.close)||!positive(t?.ma5)||!positive(t?.ma20))return null;
+ let edges=[],classify;
+ if(['robot','space','sol'].includes(id)){
+  const cap=createKRCapEngine({settings,byId:plan.analysis,verified:k=>k===id})(id).value;
+  edges=[cap,basis?.avgKRW,Math.floor((bar.low20+(bar.high20-bar.low20)*.3)/5)*5,t.ma20*.99,t.ma20*1.04];
+  classify=p=>evaluateKRClose({bar:{...bar,close:p},cap,basis,graph:bar.graph,confirmed:true}).type;
+ }else if(id==='tr'){
+  const target=row.target;
+  if(!positive(target))return null;
+  edges=[target];classify=p=>p<=target?'buy':'wait';
+ }else if(id==='reit'||id==='sofr'){
+  if(!['buy','stop','wait'].includes(row.type))return null;
+  classify=()=>row.type;
+ }else return null;
+ if(classify(bar.close)!==row.type)return null;
+ return {price:bar.close,ma5:t.ma5,ma20:t.ma20,avg:basis?.avgKRW,edges,classify,date,nonPrice:id==='reit'?'연동 적립 조건 기준':id==='sofr'?'정기 적립 일정 기준':null};
 }
 export function paintKRSignalCards(doc,snapshot){
  const cards=doc.getElementById('funds'),plan=doc.getElementById('plan'),title=doc.getElementById('domestic-plan-title');
@@ -1028,6 +1053,18 @@ export function paintKRSignalCards(doc,snapshot){
    badge.classList.remove('state-buy','state-stop','state-wait');
    badge.classList.add('state-'+type);
    badge.dataset.reason=r.prior?.reason??r.reason;badge.dataset.basis=r.prior?'직전 확정 일봉 임시 판단 · 실제 주문 아님':'현재 확정 일봉 판단 · 실제 주문 아님';
+  }
+  const ma=card.querySelector('.fund-ma20');
+  let graph=card.querySelector('.v17-kr-price-band');
+  const html=r.band&&doc.defaultView?.ISA_US_SIGNAL?.priceBand?.(r.band);
+  if(html&&ma){
+   if(!graph){graph=doc.createElement('div');graph.className='v17-kr-price-band';ma.after(graph);}
+   graph.innerHTML=html;
+   if(r.band.nonPrice){const note=doc.createElement('small');note.textContent=r.band.nonPrice+' · 가격 상한 없음';graph.append(note);}
+   ma.hidden=true;ma.style.display='none';
+  }else{
+   if(graph)graph.remove();
+   if(ma){ma.hidden=false;ma.style.display='';}
   }
   if(reason)reason.textContent=r.prior?'최신 확정 종가 대기 · '+(snapshot?.expected||'미확인'):r.reason;
   let prior=card.querySelector('.v17-prior-signal');
