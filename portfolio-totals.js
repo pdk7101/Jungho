@@ -293,7 +293,7 @@ function renderEditor(containerId,market,ids){
 }
 function renderEditors(){
  renderEditor('toss-domestic-positions','domestic',TOSS_KR.map(([id,name])=>[id,name]));
- renderEditor('toss-other-us-positions','us',[['spacex','토스 미국 기타 1종목 (스페이스X 사진 기록)']]);
+ renderEditor('toss-other-us-positions','us',[['spacex','SPCX']]);
 }
 window.ISA_PORTFOLIO_TOTALS={totals,row,sharedBasis,markAuto,renderEditors,getMode:()=>read(MODE)};
 renderEditors();
