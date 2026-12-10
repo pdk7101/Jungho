@@ -20,6 +20,15 @@ const checks={
  window.ISA_KR_APP.renderCards();
  checkDirections();
  const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
+ const advanced=$('v17-advanced-settings');
+ if(!advanced||advanced.open||advanced.parentElement!==settings)throw Error('advanced settings must be collapsed');
+ const dailyIds=[...settings.querySelectorAll(':scope > details')].map(n=>n.id);
+ if(dailyIds.sort().join(',')!==['holdings-settings','v17-payout-inputs','portfolio-sync-panel','v17-advanced-settings'].sort().join(','))throw Error('unexpected daily settings menu: '+dailyIds.join(','));
+ const advancedIds=['toss-broker-config','krx-last-status','krx-private-config','personal-us-live','cap-settings','watch-budget-settings'];
+ for(const id of advancedIds){const n=$(id);if(!n||n.parentElement!==advanced||n.open||document.querySelectorAll('#'+id).length!==1)throw Error('advanced control lost or duplicated: '+id);}
+ $('account-connect-broker').click();
+ if(!settings.open||!advanced.open||!$('toss-broker-config').open)throw Error('broker setup shortcut cannot open nested advanced settings');
+ $('toss-broker-config').open=false;advanced.open=false;settings.open=false;
  const statusFold=$('v17-status-fold'),refFold=$('v17-reference-fold');
  if(!statusFold||!refFold||statusFold.open||refFold.open||!statusFold.contains($('v17-auto-status'))||!refFold.contains($('v17-extension'))||$('v17-unified-panel').open)throw Error('compact daily layout missing or diagnostics expanded');
  statusFold.open=true;refFold.open=true;

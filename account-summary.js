@@ -540,7 +540,7 @@ function mount(){
   $('account-toss-invested')?.focus?.();
  });
  $('account-connect-broker')?.addEventListener('click',()=>{
-  const node=$('toss-broker-config');if($('dashboard-settings'))$('dashboard-settings').open=true;if(node)node.open=true;
+  const node=$('toss-broker-config');if($('dashboard-settings'))$('dashboard-settings').open=true;if($('v17-advanced-settings'))$('v17-advanced-settings').open=true;if(node)node.open=true;
   node?.scrollIntoView?.({behavior:'smooth',block:'start'});
   $('toss-broker-url')?.focus?.();
  });
