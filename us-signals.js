@@ -238,6 +238,37 @@ function decision(id){
 // Presentation only: keep the existing sell-risk assessment in the reason.
 function displayDirection(type){return type==='buy'?'buy':type==='stop'||type==='sell'?'stop':'wait';}
 function displayLabel(type){const kind=displayDirection(type);return kind==='buy'?'매수':kind==='stop'?'중지':'보류';}
+// Read-only price scenarios: freeze verified indicators and evaluate the existing rule.
+function priceBand({price,ma5,ma20,avg,edges=[],classify,date}){
+ if(!valid(price)||!valid(ma5)||!valid(ma20)||typeof classify!=='function')return '';
+ const points=[1,...edges.filter(valid).flatMap(n=>[Math.floor(n),Math.ceil(n),Math.floor(n)+1]).filter(n=>Number.isSafeInteger(n)&&n>1)].sort((a,b)=>a-b);
+ const cuts=[...new Set(points)],ranges=[];
+ for(let i=0;i<cuts.length;i++){
+  const lo=cuts[i],hi=i+1<cuts.length?cuts[i+1]-1:null,type=displayDirection(classify(lo));
+  const prev=ranges.at(-1);if(prev?.type===type)prev.hi=hi;else ranges.push({lo,hi,type});
+ }
+ const markers=[{name:'기준가',v:price,c:'#ffffff'},{name:'5일선',v:ma5,c:'#fbbf24'},{name:'20일선',v:ma20,c:'#4ade80'},{name:'평단',v:avg,c:'#c084fc'}].filter(m=>valid(m.v));
+ const values=markers.map(m=>m.v),min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.35,price*.025,1),left=Math.max(1,min-pad),right=max+pad;
+ const x=v=>Math.max(0,Math.min(300,300*(v-left)/(right-left)));
+ const colors={buy:'#2563eb',wait:'#64748b',stop:'#b83c48'};
+ const bars=ranges.map(r=>{const a=x(r.lo),b=x(r.hi===null?right:r.hi+1);return b>a?'<rect x="'+a+'" y="18" width="'+(b-a)+'" height="24" fill="'+colors[r.type]+'"/>':'';}).join('');
+ const marks=markers.map((m,i)=>'<line x1="'+x(m.v)+'" x2="'+x(m.v)+'" y1="'+(i%2?42:5)+'" y2="'+(i%2?54:18)+'" stroke="'+m.c+'" stroke-width="2"/><circle cx="'+x(m.v)+'" cy="'+(i%2?42:18)+'" r="3.5" fill="'+m.c+'"/>').join('');
+ const fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:0});
+ const rangeText=r=>r.hi===null?fmt(r.lo)+'원 이상':r.lo===1?fmt(r.hi)+'원 이하':r.lo===r.hi?fmt(r.lo)+'원':fmt(r.lo)+'~'+fmt(r.hi)+'원';
+ return '<div class="us-card-ma20 v17-price-band"><div class="us-ma-heading"><b>가격별 판단 구간</b></div><svg viewBox="0 0 300 58" width="100%" role="img" aria-label="가격 위치 및 판단 구간">'+bars+marks+'</svg>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:.78rem">'+markers.map(m=>'<span style="color:'+m.c+'">'+m.name+' '+fmt(m.v)+'원</span>').join('')+'</div>'+
+  '<div style="margin-top:7px;font-size:.78rem;line-height:1.6">'+ranges.map(r=>'<div><span style="color:'+({buy:'#93c5fd',wait:'#cbd5e1',stop:'#fca5a5'}[r.type])+'">■ '+displayLabel(r.type)+'</span> · '+rangeText(r)+'</div>').join('')+'</div>'+
+  '<div class="us-ma-foot">'+esc(date||'')+' 확정 지표 고정 · 원 단위 가정 가격 · 실제 신호/주문 아님</div></div>';
+}
+function cardPriceBand(id){
+ const source=quote(id),v=decision(id),p=source.krw?.amount,usd=source.usdPrice,x=source.x;
+ if(source.session?.open||!latest(x)||x.date!==source.session?.expected||!valid(p)||!valid(usd)||source.krw?.manual)return '';
+ const rate=p/usd,t=x.trend,cap=getLimit(id);
+ const edges=[cap,source.avg,(x.low20+(x.high20-x.low20)*.3)*rate,t.ma20*.9*rate,t.ma20*.99*rate,t.ma20*rate,t.ma20*1.05*rate];
+ const paused=id==='cony'&&read('isa-cony-autobuy-plan-v1')?.status!=='review';
+ const classify=price=>paused?'stop':evaluate(id,{...source,usdPrice:price/rate,krw:{...source.krw,amount:price}},cap).type;
+ return priceBand({price:p,ma5:t.ma5*rate,ma20:t.ma20*rate,avg:source.avg,edges,classify,date:x.date});
+}
 function cardStatus(id){
  const v=decision(id);
  const kind=displayDirection(v.type);
@@ -320,7 +351,7 @@ function mount(){
  '<p class="us-small" id="us-signal-limits-note"></p></details>';
  const settingsRoot=$('cap-settings');
  if(settingsRoot)settingsRoot.appendChild(holder);else container.appendChild(holder);
- window.ISA_US_SIGNAL={evaluate,decision,cardLine,cardStatus,detailLine,settings,refreshSummary,session:usSession};
+ window.ISA_US_SIGNAL={evaluate,decision,cardLine,cardStatus,detailLine,settings,refreshSummary,priceBand,cardPriceBand,session:usSession};
  updateLimitsUI();
  window.addEventListener('isa-us-quotes-refreshed',render);
  document.addEventListener('isa-toss-broker-data',render);

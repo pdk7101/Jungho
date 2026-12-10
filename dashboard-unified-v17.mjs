@@ -171,7 +171,7 @@ export function newUSCardRows(model,result,daily,now=new Date()){
   const rate=r.quote?.fxRate;
   const ma=valid&&positive(rate)&&r.quote?.date===q.date&&r.quote?.kind==='us-daily-reference-fx'&&r.quote.usd===q.close?{ma5:q.trend.ma5*rate,ma20:q.trend.ma20*rate,date:q.date}:null;
   const direction=i.symbol==='JEPQ'?jepqSavedDirection({daily,basis:r,confirmed:result.positionConfirmed===true,now}):null;
-  out.push({direction,id:r.id,symbol:i.symbol,name:i.name,qty:r.qty??null,avgKRW:r.avgKRW??null,cost:r.cost??null,value:r.value??null,profit:r.profit??null,returnPct:r.returnPct??null,payout:r.netDistributionsKRW??null,quote:r.quote??null,ma,positionConfirmed:result.positionConfirmed===true});
+  out.push({bandMetrics:valid&&i.symbol==='JEPQ'?auditSavedUS(q,i.symbol,now).rows[0]?.metrics:null,direction,id:r.id,symbol:i.symbol,name:i.name,qty:r.qty??null,avgKRW:r.avgKRW??null,cost:r.cost??null,value:r.value??null,profit:r.profit??null,returnPct:r.returnPct??null,payout:r.netDistributionsKRW??null,quote:r.quote??null,ma,positionConfirmed:result.positionConfirmed===true});
  }
  return out;
 }
@@ -201,6 +201,11 @@ export function paintNewUSCards(doc,rows){
    add(m,'div','us-ma-foot','5일선 '+precise(r.ma.ma5)+' · 기준 '+fmtDate(r.ma.date)+' 확정 일봉');
    add(m,'div','us-ma-foot','달러 이평선의 원화 환산값');
   }else add(m,'div','us-ma-foot','검증된 이동평균선 확인 대기');
+  if(r.symbol==='JEPQ'&&r.direction?.date&&r.ma&&r.bandMetrics&&positive(r.quote?.fxRate)){
+   const t=r.bandMetrics,rate=r.quote.fxRate,ma20=r.ma.ma20;
+   const html=doc.defaultView?.ISA_US_SIGNAL?.priceBand?.({price:r.quote.amountKRW,ma5:r.ma.ma5,ma20,avg:r.avgKRW,edges:[.90,.95,1,1.03,1.05].map(v=>ma20*v),classify:p=>jepqPriceDirection(p/rate,t.ma20,t).type,date:r.ma.date});
+   if(html){const wrap=doc.createElement('div');wrap.innerHTML=html;m.replaceWith(wrap.firstElementChild);}
+  }
   const holdings=add(card,'div','us-card-holding','');
   add(holdings,'div','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+precise(r.avgKRW));
   add(holdings,'div','us-card-pnl', '투자원금 '+money(r.cost)+' · 참고 평가 '+money(r.value));

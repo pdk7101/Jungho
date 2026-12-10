@@ -264,7 +264,7 @@ function cards(){
    '<span class="us-list-subtitle">'+text(f.type)+'</span>'+
    '<span class="us-list-source '+source.type+'">'+text(source.short+(common?'':q?.kind==='usd-close'?' · 참고환율 · 현재가 아님':q?.kind==='finnhub-private'?' · 원화 환산':''))+'</span>'+
    (window.ISA_US_SIGNAL?.cardStatus?.(f.id)||'<div class="us-card-signal state-wait"><strong class="us-card-signal-action">대기</strong><span class="us-card-signal-note">매수 판단 로딩 중</span></div>')+
-   movingAverageCard(x,q)+holdingCard(f.id,px)+
+   (window.ISA_US_SIGNAL?.cardPriceBand?.(f.id)||movingAverageCard(x,q))+holdingCard(f.id,px)+
 
    '</div>';
  }).join('')+otherHoldingCard();
