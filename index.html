@@ -464,6 +464,8 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 #holdings-settings .v17-inline-basis>button{grid-column:2/-1}
 #holdings-settings .v17-basis-head{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr));gap:8px;font-size:.75rem;color:#b7c8dd;padding:5px 0}
 @media(max-width:420px){#holdings-settings .pos-row,#holdings-settings .us-krw-form-row,#holdings-settings .v17-basis-head{grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,1fr));gap:5px}#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-size:.74rem}#holdings-settings .pos-row input,#holdings-settings .us-krw-form-row input{font-size:.8rem;padding:8px 4px}}
+#holdings-settings #positionMessage:empty,#holdings-settings #us-holding-message:empty,#holdings-settings #toss-domestic-message:empty,#holdings-settings #toss-other-us-message:empty{display:none}
+#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-weight:650;line-height:1.4}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
 <header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
@@ -595,14 +597,14 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 
   <p class="fieldset-note">여기서 보유수량·원화 평단가를 수정하고 다른 입력칸을 누르면 종목 손익과 계좌별 매수원가·전체 합계에 자동 반영됩니다. 키움 ISA 6종목, 토스 국내 9종목, 토스 미국 5종목(소수점 수량 허용)을 각각 한 번씩 입력합니다. 미국 평단도 달러가 아닌 원화로 입력하세요. 기존 기록을 불러오며, 동기화 연결 시 다른 기기에도 반영됩니다. 실제 증권사 계좌나 주문은 변경되지 않습니다.</p>
   <h3>키움 ISA</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="positions"></div>
-  <p id="positionMessage" class="fieldset-note" role="status">국내 ETF 보유정보 입력 대기</p>
+  <p id="positionMessage" class="fieldset-note" role="status"></p>
   <h3>토스 국내</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="toss-domestic-positions"></div>
-  <p id="toss-domestic-message" class="fieldset-note" role="status">토스 국내 9종목의 수량·평단과 원화 단가(선택)를 직접 보정할 수 있습니다. 과거 사진·KRX 참고가격은 실제 토스 잔고와 다를 수 있으며, 기록한 실제 계좌 합계는 덮어쓰지 않습니다.</p>
+  <p id="toss-domestic-message" class="fieldset-note" role="status"></p>
   <h3>토스 미국</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="us-krw-editor"></div>
-  <p id="us-holding-message" class="fieldset-note" role="status">미국 주식 보유정보 입력 대기</p>
+  <p id="us-holding-message" class="fieldset-note" role="status"></p>
   <h3>토스 미국 · 나머지 1종목</h3>
   <div id="toss-other-us-positions"></div>
-  <p id="toss-other-us-message" class="fieldset-note" role="status">스페이스X 사진 기록의 보유수량·평단을 직접 보정할 수 있습니다. 실시간 시세는 별도 확인이 필요합니다.</p>
+  <p id="toss-other-us-message" class="fieldset-note" role="status"></p>
   <details class="account-edit" id="account-edit">
    <summary>계좌 전체 합계 직접 입력 · 수정 (선택)</summary>
    <p class="fieldset-note">토스는 국내 9종목과 미국 5종목이 포함되므로 4종목의 시세만으로 전체 평가액을 계산하지 않습니다. 토스증권 앱의 전체 계좌 금액을 입력하면 상단에 반영됩니다. 키움은 6종목 시세 기준 자동 계산이 가능하며, 증권사 앱 합계를 우선 표시하고 싶을 때만 입력하세요.</p>
@@ -1734,4 +1736,4 @@ if(reload)reload.addEventListener('click',update);
 document.addEventListener('isa-kr-private-data',update);
 update();
 })();
-</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=8b11621"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
+</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js?v=b12c18f" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=8b11621"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
