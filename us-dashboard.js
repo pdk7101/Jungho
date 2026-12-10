@@ -208,6 +208,12 @@ function otherHoldingCard(){
   window.ISA_US_KRW?.priceKrw?.('spacex',privateBar.close):null;
  const showPrivate=converted?.kind==='usd-close'&&valid(converted.amount);
  const price=showPrivate?wonAmount(converted.amount):valid(r?.unitPrice)?wonAmount(r.unitPrice):'가격 미확인';
+ // SPCX has no independent buy rule. Use its verified daily indicators for
+ // the same read-only visual, without introducing any buy or stop threshold.
+ const session=window.ISA_US_SIGNAL?.session?.(),fx=Number(window.ISA_US_KRW?.fx?.()?.rate);
+ const verified=privateBar?.verifiedPrivate===true&&session?.calendarKnown===true&&privateBar.date===session.expected&&fresh(privateBar)&&privateBar.bars?.length>=40&&privateBar.bars.every(b=>b.date>='20260612')&&privateBar.bars.at(-1)?.close===privateBar.close&&valid(fx)&&valid(privateBar.close)&&valid(privateBar.trend?.ma5)&&valid(privateBar.trend?.ma20);
+ const band=verified?window.ISA_US_SIGNAL?.priceBand?.({price:privateBar.close*fx,ma5:privateBar.trend.ma5*fx,ma20:privateBar.trend.ma20*fx,avg:r?.avg,edges:[],classify:()=> 'wait',date:privateBar.date}):'';
+ const referenceBand=band||'<div class="us-card-ma20"><div class="us-ma-heading">가격별 판단 구간 · 확인 대기</div><div>검증된 확정 일봉·참고환율 확인 후 표시</div></div>';
  const qty=has(r?.qty)?fmtQty(r.qty):'미입력';
  const avg=valid(r?.avg)?wonAmount(r.avg,2):'미입력';
  const pnl=has(r?.profit)?Number(r.profit):null;
@@ -225,6 +231,7 @@ function otherHoldingCard(){
   '<span class="us-list-subtitle">토스 보유 미국 기타 종목 · SPCX · 나스닥</span>'+
   '<span class="us-list-source">'+text(showPrivate?source:source+' · '+label)+'</span>'+
   '<div class="us-card-signal state-wait"><strong class="us-card-signal-action">보류</strong><span class="us-card-signal-note">별도 매수 기준 미설정</span></div>'+
+  referenceBand+
   '<div class="us-card-holding">보유 '+text(qty)+' · 평단 '+text(avg)+
   (has(r?.value)?'<div class="us-card-pnl">참고 평가금액 '+wonAmount(r.value)+'</div>':'')+
   (pnl!==null?'<div class="us-card-pnl '+(pnl>=0?'us-positive':'us-negative')+'">평가손익 '+signedWon(pnl)+(rate===null?'':' ('+pct(rate)+')')+'</div>':'')+
