@@ -308,9 +308,23 @@ export function mountManagementLayout(doc,win){
  mountReceiptEntry(doc,win,group,groupTitle);
  const quick=(label,target)=>{
   const b=doc.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.setAttribute('aria-controls',target.id);
-  b.addEventListener('click',()=>{settings.open=true;target.open=true;target.scrollIntoView?.({block:'nearest'});});actions.append(b);
+  b.addEventListener('click',()=>{if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){settings.open=true;target.open=true;}else{const opening=!target.open;for(const other of [holdings,group])if(other!==target)other.open=false;target.hidden=!opening;target.open=opening;settings.open=false;if(!opening)return;}target.scrollIntoView?.({block:'nearest'});});actions.append(b);
  };
  quick('수량·평단',holdings);quick('분배금 입력',group);
+ if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
+  if(heading)heading.textContent='관리 설정';
+  // Keep native details and their toggle events; only hide closed duplicate headings.
+  settings.before(holdings,group);
+  const buttons=Array.from(actions.querySelectorAll('button'));
+  for(const [i,target] of [holdings,group].entries()){
+   const button=buttons[i];
+   const paint=()=>{target.hidden=!target.open;button.setAttribute('aria-expanded',String(target.open));};
+   button.setAttribute('aria-expanded','false');
+   target.addEventListener('toggle',paint);
+   paint();
+  }
+ }
+
  const extension=$('v17-extension'),intro=extension?.querySelector(':scope > .flex'),link=intro?.querySelector('a');
  if(link){link.textContent='종목 추가·관리';actions.append(link);intro.hidden=true;}
  // Production menu cleanup: preserve existing nodes, IDs and listeners.
