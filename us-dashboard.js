@@ -121,6 +121,7 @@ function priceSource(f,x,wonQuote){
   '시세 확인 대기 · '+reason};
 }
 function movingAverageCard(x,wonQuote){
+ const band=window.ISA_US_SIGNAL?.cardPriceBand?.(x?.id);if(band)return band;
  const ma20=Number(x?.trend?.ma20),ma5=Number(x?.trend?.ma5);
  // Compare the displayed KRW price with USD daily-bar indicators translated
  // using one reference FX rate. Never call it a true KRW historical MA.
@@ -264,7 +265,7 @@ function cards(){
    '<span class="us-list-subtitle">'+text(f.type)+'</span>'+
    '<span class="us-list-source '+source.type+'">'+text(source.short+(common?'':q?.kind==='usd-close'?' · 참고환율 · 현재가 아님':q?.kind==='finnhub-private'?' · 원화 환산':''))+'</span>'+
    (window.ISA_US_SIGNAL?.cardStatus?.(f.id)||'<div class="us-card-signal state-wait"><strong class="us-card-signal-action">대기</strong><span class="us-card-signal-note">매수 판단 로딩 중</span></div>')+
-   (window.ISA_US_SIGNAL?.cardPriceBand?.(f.id)||movingAverageCard(x,q))+holdingCard(f.id,px)+
+   movingAverageCard(x,q)+holdingCard(f.id,px)+
 
    '</div>';
  }).join('')+otherHoldingCard();
