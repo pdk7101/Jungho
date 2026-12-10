@@ -250,20 +250,20 @@ function priceBand({price,ma5,ma20,avg,edges=[],classify,date}){
  const markers=[{name:'기준가',v:price,c:'#ffffff'},{name:'5일선',v:ma5,c:'#fbbf24'},{name:'20일선',v:ma20,c:'#4ade80'},{name:'평단',v:avg,c:'#c084fc'}].filter(m=>valid(m.v));
  const values=markers.map(m=>m.v),boundaries=ranges.slice(1).map(r=>r.lo),near=boundaries.filter(n=>n>=price*.5&&n<=price*1.5);
  const min=Math.min(...values,...near),max=Math.max(...values,...near),pad=Math.max((max-min)*.10,price*.015,1),left=Math.max(1,min-pad),right=max+pad;
- const x=v=>12+Math.max(0,Math.min(296,296*(v-left)/(right-left)));
+ const x=v=>3+Math.max(0,Math.min(314,314*(v-left)/(right-left)));
  const colors={buy:'#2563eb',wait:'#64748b',stop:'#b83c48'},labelColors={buy:'#93c5fd',wait:'#cbd5e1',stop:'#fca5a5'};
  const fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:0});
- const bars=ranges.map(r=>{const a=x(r.lo),b=x(r.hi===null?right:r.hi+1),w=b-a;return w>0?'<rect x="'+a+'" y="57" width="'+w+'" height="25" fill="'+colors[r.type]+'"/>'+(w>=31?'<text x="'+((a+b)/2)+'" y="73" text-anchor="middle" font-size="10" fill="#fff">'+displayLabel(r.type)+'</text>':''):'';}).join('');
+ const bars=ranges.map(r=>{const a=x(r.lo),b=x(r.hi===null?right:r.hi+1),w=b-a;return w>0?'<rect x="'+a+'" y="57" width="'+w+'" height="28" fill="'+colors[r.type]+'"/>'+(w>=37?'<text x="'+((a+b)/2)+'" y="75" text-anchor="middle" font-size="13" font-weight="600" fill="#fff">'+displayLabel(r.type)+'</text>':''):'';}).join('');
  // Label lanes stay fixed to avoid overlap, with leader lines pointing to actual price coordinates.
- const marks=markers.map(m=>{const top=m.name==='기준가'||m.name==='5일선',lx=m.name==='기준가'||m.name==='20일선'?66:250,py=top?57:82,elbow=top?42:99,ty=top?13:116;
-  return '<path d="M'+x(m.v)+' '+py+' V'+elbow+' H'+lx+' V'+(top?34:108)+'" fill="none" stroke="'+m.c+'" stroke-width="1.2"/><circle cx="'+x(m.v)+'" cy="'+py+'" r="3.2" fill="'+m.c+'"/><text x="'+lx+'" y="'+ty+'" text-anchor="middle" font-size="11" fill="'+m.c+'">'+m.name+'</text><text x="'+lx+'" y="'+(ty+13)+'" text-anchor="middle" font-size="12" font-weight="600" fill="'+m.c+'">'+fmt(m.v)+'원</text>';
+ const marks=markers.map(m=>{const top=m.name==='기준가'||m.name==='5일선',lx=m.name==='기준가'||m.name==='20일선'?71:249,py=top?57:85,elbow=top?44:101,ty=top?14:121;
+  return '<path d="M'+x(m.v)+' '+py+' V'+elbow+' H'+lx+' V'+(top?36:111)+'" fill="none" stroke="'+m.c+'" stroke-width="1.2"/><circle cx="'+x(m.v)+'" cy="'+py+'" r="3.2" fill="'+m.c+'"/><text x="'+lx+'" y="'+ty+'" text-anchor="middle" font-size="13" fill="'+m.c+'">'+m.name+'</text><text x="'+lx+'" y="'+(ty+15)+'" text-anchor="middle" font-size="14" font-weight="600" fill="'+m.c+'">'+fmt(m.v)+'원</text>';
  }).join('');
- const ticks=boundaries.filter(v=>v>left&&v<right).map(v=>'<line x1="'+x(v)+'" x2="'+x(v)+'" y1="57" y2="82" stroke="#e2e8f0" stroke-width=".8"/>').join('');
+ const ticks=boundaries.filter(v=>v>left&&v<right).map(v=>'<line x1="'+x(v)+'" x2="'+x(v)+'" y1="57" y2="85" stroke="#e2e8f0" stroke-width=".8"/>').join('');
  const rangeText=r=>r.hi===null?(r.lo===1?'전 가격 구간':fmt(r.lo)+'원 이상'):r.lo===1?fmt(r.hi)+'원 이하':r.lo===r.hi?fmt(r.lo)+'원':fmt(r.lo)+'~'+fmt(r.hi)+'원';
- return '<div class="us-card-ma20 v17-price-band"><div class="us-ma-heading"><b>가격별 판단 구간</b></div><svg viewBox="0 0 320 136" width="100%" style="display:block" role="img" aria-label="가격 위치 및 판단 구간">'+bars+ticks+marks+'</svg>'+
+ return '<div class="us-card-ma20 v17-price-band"><div class="us-ma-heading"><b>가격별 판단 구간</b></div><svg viewBox="0 0 320 144" width="100%" style="display:block" role="img" aria-label="가격 위치 및 판단 구간">'+bars+ticks+marks+'</svg>'+
   '<div style="font-size:.78rem;line-height:1.6">'+ranges.map(r=>'<div style="display:flex;justify-content:space-between;gap:6px"><span style="color:'+labelColors[r.type]+'">■ '+displayLabel(r.type)+'</span><span>'+rangeText(r)+'</span></div>').join('')+
   (!ranges.some(r=>r.type==='stop')?'<div style="display:flex;justify-content:space-between;gap:6px"><span style="color:#fca5a5">■ 중지</span><span>현재 조건에서 없음</span></div>':'')+'</div>'+
-  '<div style="font-size:.71rem;color:#9fb4cc;margin-top:4px">'+esc(date||'')+' 확정 지표 고정 · 원 단위 가정 가격 · 주문 아님</div></div>';
+  '<div style="font-size:.71rem;color:#9fb4cc;margin-top:4px">'+esc(/^\d{8}$/.test(date||'')?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6):date||'')+' 확정 일봉 기준 · 참고 가격 구간</div></div>';
 }
 function cardPriceBand(id){
  const source=quote(id),v=decision(id),p=source.krw?.amount,usd=source.usdPrice,x=source.x;
