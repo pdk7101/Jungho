@@ -313,6 +313,16 @@ export function mountManagementLayout(doc,win){
  quick('수량·평단',holdings);quick('분배금 입력',group);
  const extension=$('v17-extension'),intro=extension?.querySelector(':scope > .flex'),link=intro?.querySelector('a');
  if(link){link.textContent='종목 추가·관리';actions.append(link);intro.hidden=true;}
+ // Production menu cleanup: preserve existing nodes, IDs and listeners.
+ if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
+  const advanced=doc.createElement('details');advanced.id='v17-advanced-settings';advanced.className='panel';
+  const label=doc.createElement('summary');label.textContent='고급 설정 (필요할 때만)';advanced.append(label);
+  for(const id of ['toss-broker-config','krx-last-status','krx-private-config','personal-us-live','cap-settings','watch-budget-settings']){
+   const node=$(id);if(node&&node.parentElement===settings)advanced.append(node);
+  }
+  if(advanced.children.length>1)settings.append(advanced);
+  advanced.open=false;
+ }
  // Secondary settings stay available, but do not interrupt daily input.
  const sub=settings.querySelector(':scope > p.sub');if(sub)sub.hidden=true;
  settings.open=false;holdings.open=false;group.open=false;kr.open=false;if(us)us.open=false;
