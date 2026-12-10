@@ -63,6 +63,7 @@ console.log('PASS: confirmed sync read-only forwarding, fixed hosts, credential 
  const ownerEnv={...posEnv,V17_OWNER_WRITE_ENABLED:'true',V17_REGISTRY_WRITE_TOKEN:registrySecret,V17_POSITION_WRITE_TOKEN:basisSecret,V17_PREVIEW_READ_TOKEN:'synthetic-preview-read-secret-32-characters',V17_PREVIEW_READ_ENABLED:'true',US_SERVICE:{fetch:async request=>{
   const path=new URL(request.url).pathname,body=await request.json();
   assert.equal(new URL(request.url).origin,target);assert.equal(request.method,'POST');assert.equal(request.headers.get('Origin'),origin);
+  assert.equal(request.redirect,'manual','Cloudflare compatibility: do not follow redirects or require new fetch_redirect_error flag');
   assert.equal(request.headers.get('Authorization'),'Bearer '+(path==='/watchlist'?registrySecret:basisSecret));
   assert.ok(['/watchlist','/position-records'].includes(path));writeCalls.push({path,body});
   return Response.json({status:'fixture',id:body.id??null});
@@ -87,6 +88,11 @@ console.log('PASS: confirmed sync read-only forwarding, fixed hosts, credential 
  assert.equal((await ownerReq('/owner/positions','POST',token,ownerEnv,origin,record)).status,200);
  assert.deepEqual(writeCalls.map(x=>x.path),['/watchlist','/position-records']);
  assert.deepEqual(writeCalls[1].body,record);
+ const redirectEnv={...ownerEnv,US_SERVICE:{fetch:async request=>{assert.equal(request.redirect,'manual');return new Response(null,{status:307,headers:{Location:'https://untrusted.example/receive'}});}}};
+ const deniedRedirect=await ownerReq('/owner/positions','POST',token,redirectEnv,origin,record);
+ assert.equal(deniedRedirect.status,502);assert.equal(deniedRedirect.headers.get('Location'),null);
+ const rejected=await deniedRedirect.json();assert.equal(rejected.error,'owner_write_failed');
+ console.log('PASS owner relay manual redirect compatibility and redirect denial');
  console.log('PASS owner relay default disabled, owner credential only, fixed service, explicit methods, bounded payload and legacy read-only routes');
 
  // Browser transport: reuse only the established owner token on its original host.
