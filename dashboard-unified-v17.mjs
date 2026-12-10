@@ -226,10 +226,11 @@ function mountReceiptEntry(doc,win,group,heading){
  '<p id="v17-receipt-current" aria-live="polite" style="display:flex;justify-content:space-between;gap:8px;align-items:center"></p><p class="sub" id="v17-receipt-result" role="status"></p>';
  heading.after(box);
  const picker=$('v17-receipt-symbol');
- for(const child of kr.children)picker.append(child.cloneNode(true));
- const options=doc.createElement('optgroup');options.label='토스 미국주식';
- for(const old of us.options){const option=doc.createElement('option');option.value='us:'+old.value;option.textContent=old.textContent;options.append(option);}
- picker.append(options);
+ const kiwoomOptions=doc.createElement('optgroup');kiwoomOptions.label='키움ISA';kiwoomOptions.dataset.account='kiwoom';
+ const tossOptions=doc.createElement('optgroup');tossOptions.label='토스증권';tossOptions.dataset.account='toss';
+ for(const old of kr.options){const option=old.cloneNode(true),isKiwoom=old.value.startsWith('kiwoom:');if(!isKiwoom)option.textContent='국내 · '+old.textContent;option.dataset.market=isKiwoom?'kiwoom':'kr';(isKiwoom?kiwoomOptions:tossOptions).append(option);}
+ for(const old of us.options){const option=doc.createElement('option');option.value='us:'+old.value;option.textContent='미국 · '+old.textContent;option.dataset.market='us';tossOptions.append(option);}
+ picker.append(kiwoomOptions,tossOptions);
  const date=$('v17-receipt-date');date.value=($('kr-div-date')?.value||$('us-distribution-date')?.value||'');date.max=date.value;
  const keys=['net','gross','tax','reinvest'];
  const selected=()=>{const v=picker.value;if(v.startsWith('new:'))return {id:v.slice(4),market:'new'};return v.startsWith('us:')?{id:v.slice(3),market:'us',account:'us'}:{id:v,market:'kr',account:v.startsWith('kiwoom:')?'kiwoom':'domestic'};};
@@ -496,7 +497,7 @@ export function mountUnified(doc,win){
   if(receipt&&picker&&slot){
    const previous=picker.value;
    for(const opt of Array.from(picker.options))if(opt.value.startsWith('new:')&&!ids.includes(opt.value.slice(4)))opt.remove();
-   for(const id of ids){const h=model.state.holdings[id],i=model.state.catalog[h.instrumentId];if(!i||Array.from(picker.options).some(o=>o.value==='new:'+id))continue;const option=doc.createElement('option');option.value='new:'+id;option.textContent=names[h.account]+' · '+(i.name||i.symbol);const groupLabel=h.account==='toss-us'?'토스 미국주식':h.account==='toss-kr'?'토스 국내주식':null;const target=Array.from(picker.querySelectorAll('optgroup')).find(g=>g.label===groupLabel);(target||picker).append(option);}
+   for(const id of ids){const h=model.state.holdings[id],i=model.state.catalog[h.instrumentId];if(!i||Array.from(picker.options).some(o=>o.value==='new:'+id))continue;const option=doc.createElement('option');option.value='new:'+id;const market=h.account==='kiwoom-isa'?'kiwoom':h.account==='toss-us'?'us':'kr';option.dataset.market=market;option.textContent=(market==='kiwoom'?'':market==='us'?'미국 · ':'국내 · ')+(i.name||i.symbol);const target=Array.from(picker.querySelectorAll('optgroup')).find(g=>g.dataset.account===(market==='kiwoom'?'kiwoom':'toss'));if(target){const before=market==='kr'?Array.from(target.children).find(o=>o.dataset.market==='us'):null;target.insertBefore(option,before||null);}else picker.append(option);}
    if(Array.from(picker.options).some(o=>o.value===previous))picker.value=previous;
    receipt.newReceiptAmount=id=>({amount:positionConfirmed?positionRows[id]?.data?.netDistributionsKRW:null});
    receipt.showNewReceipt=id=>{for(const ed of editors.values())if(ed.kind==='payout')ed.panel.hidden=ed.id!==id;};
