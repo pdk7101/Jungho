@@ -9,7 +9,7 @@
 <label id="venue-label">시장<select id="venue"><option value="KRX-ETF">국내 ETF</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
 <label>종목코드 / 티커<input id="symbol" required maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: 329200"></label>
 <label>종목명<input id="name" required maxlength="120" autocomplete="off" placeholder="종목명 직접 입력"></label>
-<button type="submit" id="add" disabled>종목 등록 테스트</button></form><p id="message" role="status" aria-live="polite">화면 초기화 중</p>
+<label>보유수량 (주)<input id="initial-qty" type="number" min="0" step="1" required inputmode="decimal"></label><label>원화 평단가 (원)<input id="initial-avg" type="number" min="0.000001" step="any" required inputmode="decimal"></label><button type="submit" id="add" disabled>종목 등록 테스트</button></form><p id="message" role="status" aria-live="polite">화면 초기화 중</p>
 <p class="sub">등록은 감시 대상의 미리보기이며 매수 주문이 아닙니다. 종목코드 형식 확인과 실제 거래 가능 확인은 별개입니다.</p></section>
 <section class="panel"><h2>계좌별 종목</h2><p id="counts" class="counts sub"></p><label>보기<select id="filter"><option value="all">전체 계좌</option><option value="kiwoom-isa">키움 ISA</option><option value="toss-kr">토스 국내</option><option value="toss-us">토스 미국</option></select></label><div id="list"></div></section>
 <details class="panel" id="registry-advanced"><summary><b>고급 설정 · 연결 및 오류 복구 (필요할 때만)</b></summary>
@@ -25,4 +25,4 @@
 <section class="panel"><h2>신규 종목만의 계좌별 합계</h2><p class="sub">기존 계좌 총액에 더하지 않습니다. 시세·원금 미확인 시 해당 합계는 미확인으로 표시합니다. 분배금은 평가손익과 별도입니다.</p><div id="new-totals"></div></section>
 </details>
 <p class="sub">기존 목록은 v16 등록 목록 기준입니다. 실제 잔고가 아닙니다. 미연결 테스트 등록은 메모리에만 남고, 연결 상태에서는 서버 확인 후 등록됩니다.</p>
-<noscript>이 미리보기에는 JavaScript가 필요합니다.</noscript></main><script type="module" src="./registry-ui-page.mjs?v=2cf0424"></script></body></html>
+<noscript>이 미리보기에는 JavaScript가 필요합니다.</noscript></main><script type="module" src="./registry-ui-page.mjs?v=6a8350b"></script></body></html>
