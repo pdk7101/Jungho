@@ -248,7 +248,17 @@ console.log('PASS: mobile headline and account label regression contract');
  assert.ok(!minimalSource.includes('KR_UNIFIED_SCHEDULED_AUTHORIZED'));
  assert.ok(!minimalSource.includes('KR_LATEST_ONLY_AUTHORIZED'));
  const routeStart='},async fetch(request,env){';
- assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),workerSource.slice(workerSource.indexOf(routeStart)));
+ // Historical read-only recovery candidate remains immutable. Remove only the
+ // exact new owner dispatch block from the development route before the byte comparison.
+ // The new block is independently exercised by verify-shared-registry-v17.mjs.
+ const ownerDispatch=" if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){\n  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});\n  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});\n  return ownerWrite(request,env,path);\n }\n";
+ assert.equal(workerSource.split(ownerDispatch).length,2,'exact owner dispatch occurs once');
+ const legacyRoute=workerSource.slice(workerSource.indexOf(routeStart)).replace(ownerDispatch,'');
+ assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),legacyRoute);
+ for(const path of ['/owner/capabilities','/owner/registry','/owner/positions']){
+  const denied=await worker.fetch(request('POST',preview,previewToken,path),env);
+  assert.equal(denied.status,404);
+ }
  const restored=minimalSource.replace(extractHelper(minimalSource),'')
   .replace(" if(!env.DB)return;\n const p="," if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;\n const p=")
   .replace(" if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(()=>console.log('US_VALUATION_SCHEDULED_ERROR')));\n if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;\n if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil("," if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil(");

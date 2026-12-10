@@ -197,6 +197,45 @@ function unifiedKRHistory(p){
  return {ok:true,page:0,latestExpected:p.asOfCandidate,rows,extraQuotes,errors:p.errors,historyRepair:p.historyRepair};
 }
 function quoteCapabilities(env){return {krx:!!quoteConfig(env,'krx'),us:!!quoteConfig(env,'us')};}
+// Explicitly enabled owner-only write relay. Existing /quote routes stay read-only.
+const OWNER_WRITE_PATHS={'/owner/registry':'/watchlist','/owner/positions':'/position-records'};
+function ownerWriteConfig(env){
+ if(env.V17_OWNER_WRITE_ENABLED!=='true')return null;
+ const cfg=quoteConfig(env,'us'),registry=env.V17_REGISTRY_WRITE_TOKEN,position=env.V17_POSITION_WRITE_TOKEN;
+ if(cfg?.url!=='https://jungho-v17.pdk7101.workers.dev'||!cfg.service?.fetch)return null;
+ const valid=s=>typeof s==='string'&&s.length>=32&&s!==cfg.token&&s!==env.PORTFOLIO_SYNC_TOKEN&&s!==env.V17_PREVIEW_READ_TOKEN&&s!==env.KRX_QUOTE_TOKEN;
+ if(!valid(registry)||!valid(position)||registry===position)return null;
+ return {cfg,registry,position};
+}
+function ownerResponse(status,data){
+ const res=response(status,data);res.headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');return res;
+}
+async function ownerWrite(request,env,path){
+ if(new URL(request.url).search)return ownerResponse(400,{error:'query'});
+ if(path==='/owner/capabilities'){
+  if(request.method!=='GET')return ownerResponse(405,{error:'method'});
+  return ownerResponse(200,{schema:'v17-owner-write-capability',enabled:!!ownerWriteConfig(env)});
+ }
+ if(request.method!=='POST')return ownerResponse(405,{error:'method'});
+ const config=ownerWriteConfig(env);if(!config)return ownerResponse(503,{error:'owner_write_disabled'});
+ if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')||''))return ownerResponse(415,{error:'content_type'});
+ const max=4096;
+ if(Number(request.headers.get('Content-Length')||0)>max)return ownerResponse(413,{error:'size'});
+ try{
+  if(!request.body)return ownerResponse(400,{error:'invalid_body'});
+  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});let size=0,raw='';
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();return ownerResponse(413,{error:'size'});}raw+=decoder.decode(value,{stream:true});}
+  raw+=decoder.decode();
+  let body;try{body=JSON.parse(raw);}catch(_){return ownerResponse(400,{error:'invalid_body'});}
+  if(!body||typeof body!=='object'||Array.isArray(body))return ownerResponse(400,{error:'invalid_body'});
+  // Final instrument, holding identity, input and revision validation remain with the existing US worker.
+  const token=path==='/owner/registry'?config.registry:config.position;
+  const upstream=await config.cfg.service.fetch(new Request(config.cfg.url+OWNER_WRITE_PATHS[path],{method:'POST',redirect:'error',headers:{Origin:ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)}));
+  if(!upstream.ok)return ownerResponse([400,409,429].includes(upstream.status)?upstream.status:502,{error:upstream.status===409?'conflict':upstream.status===400?'invalid_input':'owner_write_failed'});
+  const result=await upstream.json();
+  return ownerResponse(200,result);
+ }catch(_){return ownerResponse(502,{error:'owner_write_failed'});}
+}
 async function forwardQuote(request,env,kind,{latestOnly=false}={}){
  if(request.method!=='GET')return response(405,{error:'method'});
  const cfg=quoteConfig(env,kind);
@@ -632,6 +671,11 @@ export default {async scheduled(event,env,ctx){
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
+ if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
+  return ownerWrite(request,env,path);
+ }
  if(!['/sync','/quote/krx','/quote/us','/quote/valuation','/quote/kr-dynamic','/quote/kr-history','/quote/watchlist','/quote/daily','/quote/positions'].includes(path))return response(404,{error:'path'});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
  if(!await authorized(request,env))return response(401,{error:'authorization'});

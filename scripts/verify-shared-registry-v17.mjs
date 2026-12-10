@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {webcrypto} from 'node:crypto';
-import {sharedRegistryRead,watchClient} from '../registry-cloud-client-v17.mjs';
+import {sharedRegistryRead,sharedOwnerWrite,watchClient} from '../registry-cloud-client-v17.mjs';
 import {positionClient} from '../registry-position-client-v17.mjs';
 import {initialPreview,previewAdd} from '../registry-ui-preview.mjs';
 const sync='https://jungho-portfolio-sync.pdk7101.workers.dev',target='https://jungho-v17.pdk7101.workers.dev',origin='https://pdk7101.github.io';
@@ -55,3 +55,67 @@ assert.equal((await req('/quote/positions','GET',view,origin,posEnv)).status,401
 assert.equal((await req('/quote/positions','GET',token,origin,{...posEnv,V17_POSITION_READ_TOKEN:token})).status,503);
 assert.equal(posCalls,1);
 console.log('PASS: confirmed sync read-only forwarding, fixed hosts, credential isolation, separate write authorization and disconnect');
+
+ // Explicit owner write endpoints: default disabled, separate upstream secrets,
+ // fixed service binding, never accept a preview/read credential or a quote write.
+ const registrySecret='synthetic-registry-write-secret-32-characters',basisSecret='synthetic-position-write-secret-32-characters';
+ let writeCalls=[];
+ const ownerEnv={...posEnv,V17_OWNER_WRITE_ENABLED:'true',V17_REGISTRY_WRITE_TOKEN:registrySecret,V17_POSITION_WRITE_TOKEN:basisSecret,V17_PREVIEW_READ_TOKEN:'synthetic-preview-read-secret-32-characters',V17_PREVIEW_READ_ENABLED:'true',US_SERVICE:{fetch:async request=>{
+  const path=new URL(request.url).pathname,body=await request.json();
+  assert.equal(new URL(request.url).origin,target);assert.equal(request.method,'POST');assert.equal(request.headers.get('Origin'),origin);
+  assert.equal(request.headers.get('Authorization'),'Bearer '+(path==='/watchlist'?registrySecret:basisSecret));
+  assert.ok(['/watchlist','/position-records'].includes(path));writeCalls.push({path,body});
+  return Response.json({status:'fixture',id:body.id??null});
+ }}};
+ const ownerReq=(path,method='GET',auth=token,env=ownerEnv,orig=origin,body={account:'toss-us',symbol:'QQQM',name:'QQQM'})=>worker.fetch(new Request(sync+path,{method,headers:{Origin:orig,Authorization:'Bearer '+auth,'Content-Type':'application/json'},...(method==='POST'?{body:JSON.stringify(body)}:{})}),env);
+ assert.deepEqual(await (await ownerReq('/owner/capabilities')).json(),{schema:'v17-owner-write-capability',enabled:true});
+ assert.equal((await ownerReq('/owner/registry','POST',token,{...ownerEnv,V17_OWNER_WRITE_ENABLED:'false'})).status,503);
+ assert.equal((await ownerReq('/owner/positions','POST',token,{...ownerEnv,V17_POSITION_WRITE_TOKEN:token})).status,503);
+ assert.equal((await ownerReq('/owner/registry','POST',view)).status,401);
+ assert.equal((await ownerReq('/owner/registry','POST',ownerEnv.V17_PREVIEW_READ_TOKEN)).status,401);
+ assert.equal((await ownerReq('/owner/registry','POST',ownerEnv.V17_PREVIEW_READ_TOKEN,ownerEnv,'https://jungho-v17-preview.pages.dev')).status,404);
+ assert.equal((await ownerReq('/owner/registry','POST',token,ownerEnv,'https://other.example')).status,403);
+ assert.equal((await ownerReq('/owner/registry?x=1','POST')).status,400);
+ assert.equal((await ownerReq('/owner/registry','GET')).status,405);
+ assert.equal((await ownerReq('/owner/registry','POST',token,{...ownerEnv,US_SERVICE:null})).status,503);
+ assert.equal((await ownerReq('/owner/registry','POST',token,ownerEnv,origin,{name:'x'.repeat(5000)})).status,413);
+ assert.equal((await ownerReq('/quote/watchlist','POST')).status,405);
+ assert.equal(writeCalls.length,0);
+ assert.equal((await ownerReq('/owner/registry','OPTIONS')).headers.get('Access-Control-Allow-Methods'),'GET, POST, OPTIONS');
+ assert.equal((await ownerReq('/owner/registry','POST')).status,200);
+ const record={id:model.added[0],revision:1,data:{qty:1,avgKRW:10000,netDistributionsKRW:0}};
+ assert.equal((await ownerReq('/owner/positions','POST',token,ownerEnv,origin,record)).status,200);
+ assert.deepEqual(writeCalls.map(x=>x.path),['/watchlist','/position-records']);
+ assert.deepEqual(writeCalls[1].body,record);
+ console.log('PASS owner relay default disabled, owner credential only, fixed service, explicit methods, bounded payload and legacy read-only routes');
+
+ // Browser transport: reuse only the established owner token on its original host.
+ {
+ const s=new Map([[config,JSON.stringify({url:sync+'/sync',token})],[base,JSON.stringify({url:sync+'/sync',revision:1})]]),storage={getItem:k=>s.get(k)||null};
+ let calls=[],m=initialPreview();
+ const mock=async(url,opts)=>{
+  assert.equal(new URL(url).origin,sync);assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(opts.redirect,'error');calls.push([url,opts.method]);
+  const path=new URL(url).pathname;let value;
+  if(path==='/owner/capabilities')value={schema:'v17-owner-write-capability',enabled:true};
+  else if(path==='/owner/registry'){const data=JSON.parse(opts.body);m=previewAdd(m,data).model;value={status:'registered',symbol:data.symbol};}
+  else if(path==='/owner/positions'){const data=JSON.parse(opts.body);value={...data,revision:data.revision+1,updatedAt:'2026-12-09T05:00:00Z'};}
+  else if(path==='/quote/watchlist')value={schema:'watchlist-v17',...m.state};
+  else if(path==='/quote/positions')value={schema:'new-position-basis-v17',records:{}};
+  else throw Error('unexpected path');
+  return {ok:true,json:async()=>value};
+ };
+ const owner=sharedOwnerWrite(storage,mock),read=sharedRegistryRead(storage,mock);
+ assert.equal(await owner.enabled(),true);
+ const w=watchClient({url:target,sharedRead:read,ownerWrite:owner,fetchImpl:()=>{throw Error('direct credential exposure')}});
+ const result=await w.register({account:'toss-us',symbol:'QQQM',name:'QQQM'});
+ const p=positionClient({url:target,sharedRead:read,ownerWrite:owner,fetchImpl:()=>{throw Error('direct credential exposure')}});
+ const saved=await p.save(result.model,result.id,{qty:1,avgKRW:10000,netDistributionsKRW:0},0);
+ assert.equal(saved.revision,1);assert.equal(saved.data.qty,1);
+ await assert.rejects(owner('/sync',{}));
+ const before=calls.length;s.set('isa-portfolio-sync-disconnected-v1','1');
+ assert.equal(sharedOwnerWrite(storage,mock),null);
+ await assert.rejects(w.register({account:'toss-us',symbol:'JEPQ',name:'JEPQ'}),/owner_write_disconnected/);
+ await assert.rejects(p.save(result.model,result.id,saved.data,1),/owner_write_disconnected/);
+ assert.equal(calls.length,before);
+ console.log('PASS owner browser credential scope, automatic registered save, revision guard and disconnect tombstone');
+ }
