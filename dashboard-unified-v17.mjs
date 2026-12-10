@@ -217,16 +217,13 @@ function mountReceiptEntry(doc,win,group,heading){
  const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
  if(!kr||!us||$('v17-receipt-entry'))return;
  const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
- box.innerHTML='<b>공통 배당·분배금 입력</b><p class="sub">실제 입금 건만 입력합니다. 기존 누적액은 아래 상세 기록에서 기준일과 함께 관리하세요. 신규 등록 종목은 아래 해당 종목의 누적 세후 지급금 입력을 이용하세요.</p>'+
- '<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
- '<label>실제 지급일<input type="date" id="v17-receipt-date"></label>'+
- '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label></div>'+
- '<details><summary>세전·세금·재투자 (선택)</summary><div class="kr-div-form">'+
- '<label>세전 지급금 (원)<input type="number" min="0" step="0.01" id="v17-receipt-gross"></label>'+
- '<label>세금 (원)<input type="number" min="0" step="0.01" id="v17-receipt-tax"></label>'+
- '<label>재투자액 (원)<input type="number" min="0" step="0.01" id="v17-receipt-reinvest"></label></div></details>'+
+ box.innerHTML='<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
+ '<label class="kr-div-wide">실제 지급일<input type="date" id="v17-receipt-date"></label>'+
+ '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label>'+
+ '<label>재투자 금액 (원)<input type="number" min="0" step="0.01" inputmode="decimal" id="v17-receipt-reinvest" value="0"></label></div>'+
+ '<input type="hidden" id="v17-receipt-gross" value=""><input type="hidden" id="v17-receipt-tax" value="">'+
  '<button type="button" id="v17-receipt-save">입금액 저장</button>'+
- '<p class="sub" id="v17-receipt-current" aria-live="polite"></p><p class="sub" id="v17-receipt-result" role="status"></p>';
+ '<p id="v17-receipt-current" aria-live="polite" style="display:flex;justify-content:space-between;gap:8px;align-items:center"></p><p class="sub" id="v17-receipt-result" role="status"></p>';
  heading.after(box);
  const picker=$('v17-receipt-symbol');
  for(const child of kr.children)picker.append(child.cloneNode(true));
@@ -241,9 +238,11 @@ function mountReceiptEntry(doc,win,group,heading){
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
-  $('v17-receipt-current').textContent='선택 종목 누적 세후 지급금 '+money(p?.amount)+' · 계좌 기록 합계 '+money(totals?.[x.account])+
-   (p?.unlinked?' · 기존 누적 기준 지급일 확인 필요':p?.kind==='ledger'?' · 날짜별 입력분 (과거 누락 가능)':'')+
-   (totals?.scope?.[x.account==='kiwoom'?'kiwoom-isa':'toss-kr']==='account-opening'&&x.market==='kr'?' · 계좌 기존 누적 기준일 이후 지급금만 추가':'');
+  const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
+  label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
+  const warning=p?.unlinked?'기존 누적 기준 지급일 확인 필요':p?.kind==='ledger'?'날짜별 입력분 · 과거 누락 가능':'';
+  if(warning){const note=doc.createElement('small');note.textContent=warning;note.className='sub';total.append(doc.createElement('br'),note);}
+
  }
  picker.addEventListener('change',()=>{syncPicker();update();$('v17-receipt-result').textContent='';});
  $('v17-receipt-save').addEventListener('click',()=>{
@@ -268,8 +267,8 @@ function mountReceiptEntry(doc,win,group,heading){
   if(before!==after){
    let saved=false;try{saved=JSON.parse(after).some(row=>(x.market==='us'?row.id:row.symbol)===x.id&&row.date===date.value&&Number(row.net)===net);}catch(_){}
    if(saved){
-    keys.forEach(k=>{$('v17-receipt-'+k).value='';});
-    result.textContent=msg+' · 카드 누적 '+money(current)+(Number.isFinite(previous)&&current===previous?' · 누적액 기준에 이미 포함되었거나 기준일 확인 필요':'')+' · 클라우드 반영은 연결 관리에서 확인';
+    keys.forEach(k=>{$('v17-receipt-'+k).value=k==='reinvest'?'0':'';});
+    result.textContent=Number.isFinite(previous)&&current===previous?'기록 저장 · 누적액 기준에 이미 포함되었거나 기준일 확인 필요':'입금 기록 저장 · 동기화는 연결 상태에서 확인';
    }else result.textContent='저장 상태 확인 필요 · 기존 기록을 확인해 주세요.';
   }else result.textContent=msg;
   update();
@@ -306,6 +305,12 @@ export function mountManagementLayout(doc,win){
  if(krTitle)krTitle.textContent='국내 기존 누적 기준·월별 지급내역 (상세)';
  if(usTitle)usTitle.textContent='미국 기존 지급내역·복원 (상세)';
  mountReceiptEntry(doc,win,group,groupTitle);
+ if(win.location?.origin==='https://pdk7101.github.io'){
+  const details=doc.createElement('details');details.className='panel';const summary=doc.createElement('summary');summary.textContent='기존 지급기록 확인·보정';details.append(summary);
+  for(const node of [kr,us,baseline])if(node)details.append(node);
+  group.append(details);
+ }
+
  const quick=(label,target)=>{
   const b=doc.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.setAttribute('aria-controls',target.id);
   b.addEventListener('click',()=>{if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){settings.open=true;target.open=true;}else{const opening=!target.open;for(const other of [holdings,group])if(other!==target)other.open=false;target.hidden=!opening;target.open=opening;settings.open=false;if(!opening)return;}target.scrollIntoView?.({block:'nearest'});});actions.append(b);
