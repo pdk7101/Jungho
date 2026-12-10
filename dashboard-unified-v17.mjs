@@ -331,9 +331,17 @@ export function mountManagementLayout(doc,win){
  if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
   const advanced=doc.createElement('details');advanced.id='v17-advanced-settings';advanced.className='panel';
   const label=doc.createElement('summary');label.textContent='고급 설정 (필요할 때만)';advanced.append(label);
-  for(const id of ['toss-broker-config','krx-last-status','krx-private-config','personal-us-live','cap-settings','watch-budget-settings']){
+  for(const id of ['cap-settings','watch-budget-settings']){
    const node=$(id);if(node&&node.parentElement===settings)advanced.append(node);
   }
+  // Keep connection controls available for recovery without duplicating routine status menus.
+  const recovery=doc.createElement('details');recovery.className='panel';recovery.id='v17-connection-recovery';
+  const recoveryTitle=doc.createElement('summary');recoveryTitle.textContent='연결 복구';recovery.append(recoveryTitle);
+  for(const id of ['toss-broker-config','krx-private-config','personal-us-live']){
+   const node=$(id);if(node&&node.parentElement===settings){recovery.append(node);node.open=false;}
+  }
+  const duplicate=$('krx-last-status');if(duplicate&&duplicate.parentElement===settings){duplicate.hidden=true;duplicate.open=false;}
+  if(recovery.children.length>1)advanced.append(recovery);
   if(advanced.children.length>1)settings.append(advanced);
   advanced.open=false;
  }
