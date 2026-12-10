@@ -595,7 +595,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
  <div id="toss-broker-holdings" class="toss-broker-holdings">계좌 연결 후 조회 가능합니다.</div>
 </details>
 
-  <p class="fieldset-note">여기서 보유수량·원화 평단가를 수정하고 다른 입력칸을 누르면 종목 손익과 계좌별 매수원가·전체 합계에 자동 반영됩니다. 키움 ISA 6종목, 토스 국내 9종목, 토스 미국 5종목(소수점 수량 허용)을 각각 한 번씩 입력합니다. 미국 평단도 달러가 아닌 원화로 입력하세요. 기존 기록을 불러오며, 동기화 연결 시 다른 기기에도 반영됩니다. 실제 증권사 계좌나 주문은 변경되지 않습니다.</p>
+  
   <h3>키움 ISA</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="positions"></div>
   <p id="positionMessage" class="fieldset-note" role="status"></p>
   <h3>토스 국내</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="toss-domestic-positions"></div>
@@ -607,7 +607,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
   <p id="toss-other-us-message" class="fieldset-note" role="status"></p>
   <details class="account-edit" id="account-edit">
    <summary>계좌 전체 합계 직접 입력 · 수정 (선택)</summary>
-   <p class="fieldset-note">토스는 국내 9종목과 미국 5종목이 포함되므로 4종목의 시세만으로 전체 평가액을 계산하지 않습니다. 토스증권 앱의 전체 계좌 금액을 입력하면 상단에 반영됩니다. 키움은 6종목 시세 기준 자동 계산이 가능하며, 증권사 앱 합계를 우선 표시하고 싶을 때만 입력하세요.</p>
+   
    <h3>토스증권 · 계좌 전체</h3>
    <div class="grid">
     <label>총투자금 (원)<input id="account-toss-invested" type="number" min="0" step="1" placeholder="주식 매수원금 전체"></label>
@@ -1736,4 +1736,4 @@ if(reload)reload.addEventListener('click',update);
 document.addEventListener('isa-kr-private-data',update);
 update();
 })();
-</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js?v=b12c18f" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=8b11621"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
+</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js?v=b12c18f" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=8a34b93"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
