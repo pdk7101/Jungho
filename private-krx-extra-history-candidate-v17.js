@@ -233,6 +233,7 @@ async function extraHistoryDay(day,key,timeoutMs,group){
  }
  return rows;
 }
+/** @param {(day: string, key: string, timeoutMs: number) => Promise<Array<{id: string, date: string}>>} [load] */
 async function repairHistory(dates,key,load=daily,group=null){
  const rows=[],errors=[];let retryUsed=false;
  for(const day of dates){
