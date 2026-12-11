@@ -476,7 +476,7 @@ export function mountUnifiedCharts(doc,win){
     bars=list;metrics=a.metrics;price=a.close;date=d;break;
    }
   }
-  if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');return;}
+  if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');if(i.market==='KR'){const info=chartHistoryInventory(c?.history,i.symbol,now);if(info){append(extra,'p','필수 일봉 '+info.count+'/40 · 최근 확보 '+(info.latest||'없음')+' · 기준 '+info.expected,'us-small');append(extra,'p','누락 '+info.missing.length+'일'+(info.missing.length?' · 최근 누락 '+info.missing.at(-1):''),'us-small');}}append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');return;}
   append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
   const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
   if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
@@ -766,6 +766,15 @@ export function mountUnified(doc,win){
   for(const part of krHistoryStatus(history,{now:decisionNow,quotes:isaQuotes}).split(' · ').flatMap(p=>p.split(' / '))){
    const line=doc.createElement('p');line.className='sub';line.textContent=part;historyPanel.append(line);
   }
+  // Separate extra-chart inventory from the original six-symbol decision gate.
+  const extraInventory=doc.createElement('details');extraInventory.className='panel';
+  const extraTitle=doc.createElement('summary');extraTitle.textContent='추가 국내 4종목 · 일봉 확보 현황';extraInventory.append(extraTitle);
+  for(const [symbol,name] of [['0229F0','마이티 신약'],['228810','TIGER 미디어컨텐츠'],['003280','흥아해운'],['321370','센서뷰']]){
+   const info=chartHistoryInventory(history,symbol,decisionNow),line=doc.createElement('p');line.className='sub';
+   line.textContent=name+' · '+(info?info.count+'/40 · 최근 '+(info.latest||'없음')+' · 누락 '+info.missing.length+'일':'일봉 조회 또는 거래일 검증 대기');extraInventory.append(line);
+   if(info?.missing.length){const dates=doc.createElement('p');dates.className='sub';dates.textContent='누락 날짜: '+info.missing.map(d=>d.slice(4,6)+'/'+d.slice(6)).join(', ');extraInventory.append(dates);}
+  }
+  historyPanel.append(extraInventory);
   root.append(historyPanel);
   const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   const expectedKR=calendar.expected;
@@ -855,6 +864,23 @@ export function mountUnified(doc,win){
  if(confirmedLegacy(win.localStorage))load();
 }
 
+
+// Read-only inventory for charts; never feeds order/decision calculations.
+export function chartHistoryInventory(history,symbol,now=new Date()){
+ const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ const prior=phase.confirmed?phase:krHistorySessions(new Date(day(now).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+ const raw=history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol?.[symbol]:null;
+ if(!prior.confirmed||!Array.isArray(raw)||prior.sessions?.length!==40)return null;
+ const needed=new Set(prior.sessions),seen=new Map(),conflicts=new Set();
+ for(const row of raw){
+  const b=validateKRBar(row,prior.expected);
+  if(!b||b.symbol!==symbol||!needed.has(b.date))continue;
+  if(seen.has(b.date)&&JSON.stringify(seen.get(b.date))!==JSON.stringify(b))conflicts.add(b.date);
+  else seen.set(b.date,b);
+ }
+ for(const d of conflicts)seen.delete(d);
+ return {expected:prior.expected,count:seen.size,latest:[...seen.keys()].sort().at(-1)||null,missing:prior.sessions.filter(d=>!seen.has(d)),conflicts:conflicts.size};
+}
 
 export function krHistoryStatus(history,context=null){
  if(context){
