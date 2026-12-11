@@ -478,7 +478,12 @@ export function mountUnifiedCharts(doc,win){
     bars=list;metrics=a.metrics;price=a.close;date=d;break;
    }
   }
-  if(!bars||!metrics){append(extra,'p','검증된 연속 확정 일봉 확인 대기 · 가격과 지표를 추정하지 않습니다.','us-small');return;}
+  if(!bars||!metrics){
+   const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;
+   const count=Array.isArray(raw)?new Set(raw.filter(b=>/^\d{8}$/.test(b?.date||'')).map(b=>b.date)).size:null;
+   append(extra,'p',count===null?'서버 일봉 자료 미연결 · '+i.symbol:'서버 일봉 '+count+'일 보유 · 연속 40거래일 검증 필요','us-small');
+   append(extra,'p','확정 자료 확인 전에는 가격과 이동평균선을 추정하지 않습니다.','us-small');return;
+  }
   append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
   const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
   if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
