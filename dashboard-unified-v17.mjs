@@ -445,6 +445,22 @@ export function mountUnifiedCharts(doc,win){
   const block=doc.createElement('div');block.className='us-decision-block '+(advice.label==='매도 검토'?'us-decision-sell':'us-decision-wait');
   const head=append(block,'div','','us-decision-head');append(head,'b',label(i)+' · 기술적 참고: '+advice.label);append(head,'span',advice.label,'us-decision-kind');
   append(block,'p',advice.reason);append(block,'p','토스 국내 기존 평단 회복 기준 · '+(advice.date?'확정 종가 '+advice.date:'최신 확정 종가 확인 대기')+' · 실제 주문 아님','us-small');extra.append(block);
+  const group={'0229F0':'etf','228810':'etf','003280':'kospi','321370':'kosdaq'}[i.symbol];
+  if(group&&win.location?.origin==='https://pdk7101.github.io'){
+   const btn=append(block,'button','과거 확정 일봉 보충 (최대 2일)');btn.type='button';
+   const note=append(block,'p','12월 11일 신규 종가와 별개로, 마지막 저장된 공식 종가일까지의 누락 일봉만 보충합니다.','us-small');
+   btn.addEventListener('click',async()=>{
+    const connection=win.ISA_SHARED_QUOTES?.connection?.('valuation');
+    if(!connection||new URL(connection.url).origin!=='https://jungho-portfolio-sync.pdk7101.workers.dev'){note.textContent='기존 투자기록 연결 확인 필요';return;}
+    btn.disabled=true;note.textContent='과거 공식 일봉 조회 중';
+    try{
+     const res=await win.fetch(new URL('/maintenance/kr-extra-history?group='+group,connection.url),{method:'POST',headers:{Authorization:'Bearer '+connection.token},cache:'no-store',signal:AbortSignal.timeout(90000)});
+     const data=await res.json();
+     if(!res.ok){note.textContent='보충 실패 · '+(res.status===404?'수정 통합 Worker 배포 필요':data.error||res.status);return;}
+     note.textContent='기준 '+data.expected+' · 요청 '+(data.requested.join(', ')||'없음')+' · 검증 수신 '+data.accepted+'건 · 남은 누락 '+data.remaining+'일'+(data.errors.length?' · '+data.errors.map(e=>e.reason).join(', '):'')+' · 전체 최신정보 조회 후 반영 확인';
+    }catch(_){note.textContent='보충 요청 실패 · 기존 기록 유지';}finally{btn.disabled=false;}
+   });
+  }
  }
  function extraDetail(i){
   extra.replaceChildren();append(extra,'h3',label(i));
