@@ -417,8 +417,7 @@ export function mountUnifiedCharts(doc,win){
  const title=doc.createElement('summary');title.textContent='종목별 차트·상세 분석';
  const picker=doc.createElement('select');picker.id='v17-chart-symbol';picker.setAttribute('aria-label','종목 선택');picker.style.margin='10px 0';
  const extra=doc.createElement('div');extra.className='us-detail';extra.hidden=true;
- const accounts=doc.createElement('div');accounts.className='us-detail';accounts.hidden=true;
- kr.before(hub);hub.append(title,picker,kr,us,extra,accounts);
+ kr.before(hub);hub.append(title,picker,kr,us,extra);
  for(const node of [kr,us]){
   node.open=true;node.style.cssText='margin:0;padding:0;border:0;background:transparent;box-shadow:none';
   const summary=node.querySelector(':scope > summary');if(summary)summary.style.display='none';
@@ -439,21 +438,6 @@ export function mountUnifiedCharts(doc,win){
   for(const [id,i] of entries){const option=doc.createElement('option');option.value=id;option.textContent=label(i);picker.append(option);}
   if(!entries.has(active))active=entries.keys().next().value||null;
   picker.value=active||'';
- }
- function accountRows(i){
-  accounts.replaceChildren();accounts.hidden=false;
-  append(accounts,'h3','계좌별 보유현황');
-  const matches=(context?.result?.rows||[]).filter(r=>context.model?.state?.holdings[r.id]?.instrumentId===i.id);
-  if(!matches.length){append(accounts,'p','확인된 계좌 기록 대기','us-small');return;}
-  for(const r of matches){
-   const alias=aliases.find(a=>a.account===r.account&&a.market===i.market&&a.symbol===i.symbol);
-   const b=r.kind==='new'?r:context.legacy?.basis?.[r.id];
-   const receipt=r.kind==='new'?r.netDistributionsKRW:alias?.market==='US'?win.ISA_US_KRW?.netDividend?.(alias.legacyId)?.amount:alias?win.ISA_KR_DIVIDENDS?.getNet?.((alias.account==='kiwoom-isa'?'kiwoom:':'toss:')+alias.legacyId)?.amount:null;
-   const pnl=Number.isFinite(r.cost)&&Number.isFinite(r.value)?r.value-r.cost:null;
-   append(accounts,'b',names[r.account]||r.account);
-   append(accounts,'p','보유 '+(Number.isFinite(b?.qty)?b.qty+'주':'미확인')+' · 평단 '+fmt(b?.avgKRW)+' · 원금 '+fmt(r.cost),'us-small');
-   append(accounts,'p','참고 평가 '+fmt(r.value)+' · 평가손익 '+fmt(pnl)+' · 누적 세후 분배금 '+fmt(receipt),'us-small');
-  }
  }
  function extraDetail(i){
   extra.replaceChildren();append(extra,'h3',label(i));
@@ -514,7 +498,6 @@ export function mountUnifiedCharts(doc,win){
   for(const [node,visible] of [[kr,mode==='kr'],[us,mode==='us'],[extra,mode==='extra']]){node.hidden=!visible;node.style.display=visible?'':'none';}
   if(rerender&&!selecting){selecting=true;try{if(ka)win.ISA_KR_APP?.selectChart?.(ka.legacyId);else if(ua)win.ISA_US_APP?.selectChart?.(ua.legacyId);}finally{selecting=false;}}
   if(mode==='extra')extraDetail(i);
-  accountRows(i);
   if(open){hub.open=true;hub.scrollIntoView?.({block:'start',behavior:'smooth'});}
  }
  const safeShow=(...args)=>{try{show(...args);}catch(e){console.warn('Chart view unavailable',e);}};

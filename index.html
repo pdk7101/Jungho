@@ -1283,7 +1283,8 @@ window.ISA_KR_APP={
   });
  }
 };
-function chart(bars,market){
+function chart(bars){
+ var market=arguments[1];
  // Only completed Korean daily bars: intraday quotes must never be mixed into MA curves.
  if(!Array.isArray(bars)||bars.length<40)return '<p class="sub">확정 일봉 40개 미만 · 5·20일선 그래프 보류</p>';
  var last=bars.slice(-20);
