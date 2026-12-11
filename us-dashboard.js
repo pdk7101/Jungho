@@ -401,6 +401,8 @@ async function refresh(){
 window.ISA_US_APP={
  refresh,
  getData:()=>data,
+ selectChart:id=>{if(!FUNDS.some(f=>f.id===id))return false;selected=id;render();return true;},
+ chartForBars:(bars,market)=>Array.isArray(bars)&&bars.length===40&&bars.every(b=>valid(b.close))?chart({bars}).replace('미국장 20거래일',market==='KR'?'국내 20거래일':'미국장 20거래일'):'',
  getPrice:id=>{if(id==='spacex'){const live=window.ISA_PERSONAL_US?.quote?.(id),x=data?.extraQuotes?.spacex;return live?.usd??(x?.ticker==='SPCX'&&fresh(x)&&x.date>='20260612'?Number(x.close):null);}
   const f=FUNDS.find(x=>x.id===id);return f?price(f):null;},
  getPosition:id=>(read('isa-us-holdings-v1')||{})[id]||{},

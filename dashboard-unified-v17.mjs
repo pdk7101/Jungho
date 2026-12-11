@@ -409,6 +409,120 @@ export function mountManagementLayout(doc,win){
 
 }
 
+export function mountUnifiedCharts(doc,win){
+ if(win.location?.origin!=='https://pdk7101.github.io')return null;
+ const $=id=>doc.getElementById(id),kr=$('detail'),us=$('us-chart-panel'),old=$('selection');
+ if(!kr||!us||!old||$('v17-chart-hub'))return null;
+ const hub=doc.createElement('details');hub.id='v17-chart-hub';hub.className='detail';
+ const title=doc.createElement('summary');title.textContent='종목별 차트·상세 분석';
+ const picker=doc.createElement('select');picker.id='v17-chart-symbol';picker.setAttribute('aria-label','종목 선택');picker.style.margin='10px 0';
+ const extra=doc.createElement('div');extra.className='us-detail';extra.hidden=true;
+ const accounts=doc.createElement('div');accounts.className='us-detail';accounts.hidden=true;
+ kr.before(hub);hub.append(title,picker,kr,us,extra,accounts);
+ for(const node of [kr,us]){
+  node.open=true;node.style.cssText='margin:0;padding:0;border:0;background:transparent;box-shadow:none';
+  const summary=node.querySelector(':scope > summary');if(summary)summary.style.display='none';
+ }
+ old.style.display='none';
+ const fallback=aliases.map(a=>instrument(a));
+ let entries=new Map(),context=null,active=null,selecting=false;
+ const label=i=>i.market==='US'?i.symbol:i.name;
+ const append=(parent,tag,value,cls='')=>{const el=doc.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
+ const fmt=n=>Number.isFinite(n)?won(n):'미확인';
+ function updateOptions(){
+  const all=context?.model?.state?.catalog,holdings=context?.model?.state?.holdings;
+  const available=all&&holdings&&context.registryConfirmed?Object.values(holdings).filter(h=>!h.archived).map(h=>all[h.instrumentId]).filter(Boolean):[...fallback,...entries.values()];
+  entries=new Map(available.map(i=>[i.id,i]));
+  const signature=JSON.stringify([...entries.keys()]);
+  if(picker.dataset.signature===signature)return;
+  picker.dataset.signature=signature;picker.replaceChildren();
+  for(const [id,i] of entries){const option=doc.createElement('option');option.value=id;option.textContent=label(i);picker.append(option);}
+  if(!entries.has(active))active=entries.keys().next().value||null;
+  picker.value=active||'';
+ }
+ function accountRows(i){
+  accounts.replaceChildren();accounts.hidden=false;
+  append(accounts,'h3','계좌별 보유현황');
+  const matches=(context?.result?.rows||[]).filter(r=>context.model?.state?.holdings[r.id]?.instrumentId===i.id);
+  if(!matches.length){append(accounts,'p','확인된 계좌 기록 대기','us-small');return;}
+  for(const r of matches){
+   const alias=aliases.find(a=>a.account===r.account&&a.market===i.market&&a.symbol===i.symbol);
+   const b=r.kind==='new'?r:context.legacy?.basis?.[r.id];
+   const receipt=r.kind==='new'?r.netDistributionsKRW:alias?.market==='US'?win.ISA_US_KRW?.netDividend?.(alias.legacyId)?.amount:alias?win.ISA_KR_DIVIDENDS?.getNet?.((alias.account==='kiwoom-isa'?'kiwoom:':'toss:')+alias.legacyId)?.amount:null;
+   const pnl=Number.isFinite(r.cost)&&Number.isFinite(r.value)?r.value-r.cost:null;
+   append(accounts,'b',names[r.account]||r.account);
+   append(accounts,'p','보유 '+(Number.isFinite(b?.qty)?b.qty+'주':'미확인')+' · 평단 '+fmt(b?.avgKRW)+' · 원금 '+fmt(r.cost),'us-small');
+   append(accounts,'p','참고 평가 '+fmt(r.value)+' · 평가손익 '+fmt(pnl)+' · 누적 세후 분배금 '+fmt(receipt),'us-small');
+  }
+ }
+ function extraDetail(i){
+  extra.replaceChildren();append(extra,'h3',label(i));
+  const now=new Date(),c=context;let bars=null,metrics=null,price=null,date=null;
+  if(i.market==='US'){
+   const q=c?.daily?.bySymbol?.[i.symbol],a=auditSavedUS(q,i.symbol,now);
+   if(c?.daily?.schema==='us-private-daily-v17'&&c.daily.cachedOnly===true&&a.ok&&!(i.symbol==='SPCX'&&q.bars.some(b=>b.date<'20260612'))){
+    bars=q.bars;metrics=a.rows[0].metrics;price=q.close;date=q.date;
+   }
+  }else if(c?.history?.schema==='kr-history-cache-v17'&&c.history.cachedOnly===true){
+   const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+   const limit=phase.confirmed?phase.expected:day(now);
+   const candidates=[...new Set((c.history.bySymbol?.[i.symbol]||[]).map(b=>b.date))].filter(d=>/^\d{8}$/.test(d)&&d<=limit&&KR_REVIEWED_SCHEDULE_2026.sessions[d]&& (phase.confirmed||d<limit)).sort().reverse().slice(0,20);
+   for(const d of candidates){
+    const source=c.history.bySymbol[i.symbol],a=replaySavedBars({rows:source,market:'KR',symbol:i.symbol,expected:d,limit:1})[0];
+    if(!a?.complete||!a.metrics)continue;
+    const map=new Map(source.map(b=>[b.date,validateKRBar(b,d)]).filter(([,b])=>b?.symbol===i.symbol));
+    const list=[...map.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-40);
+    if(list.length!==40||list.at(-1)?.date!==d||list.at(-1)?.close!==a.close)continue;
+    bars=list;metrics=a.metrics;price=a.close;date=d;break;
+   }
+  }
+  if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');return;}
+  append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
+  const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
+  if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
+  const metric=n=>i.market==='US'?(win.ISA_US_KRW?.metricPrice?.(n)||n.toFixed(2)+' USD'):fmt(n);
+  const grid=doc.createElement('div');grid.className='us-statgrid';
+  for(const [name,n] of [['종가',price],['5일선',metrics.ma5],['20일선',metrics.ma20],['20일 저가',metrics.low20],['20일 고가',metrics.high20],['하단 30% 기준',metrics.low20+(metrics.high20-metrics.low20)*.3],['하단 20% 기준',metrics.low20+(metrics.high20-metrics.low20)*.2]]){
+   const cell=append(grid,'div',name);append(cell,'strong',metric(n));
+  }
+  extra.append(grid);
+  append(extra,'p','20일선 대비 '+((price/metrics.ma20-1)*100).toFixed(2)+'% · 거래량 '+(Number.isFinite(metrics.volumeRatio)?metrics.volumeRatio.toFixed(2)+'배':'미확인'),'us-small');
+  const card=i.market==='US'?(i.symbol==='SPCX'?$('us-other-holding-card'):Array.from(doc.querySelectorAll('[data-v17-new-us]')).find(n=>n.dataset.v17NewUs===i.symbol)):null;
+  if(card){
+   const signal=card.querySelector('.us-card-signal'),band=card.querySelector('.v17-price-band');
+   if(signal)extra.append(signal.cloneNode(true));if(band)extra.append(band.cloneNode(true));
+  }else append(extra,'p','계좌별 기존 투자 기준 적용 · 별도 매수 조건을 생성하지 않습니다.','us-small');
+ }
+ function show(id,rerender=false,open=false){
+  const i=entries.get(id);if(!i)return;active=id;picker.value=id;
+  const ka=aliases.find(a=>a.account==='kiwoom-isa'&&a.symbol===i.symbol&&a.market===i.market);
+  const ua=aliases.find(a=>a.market==='US'&&a.symbol===i.symbol&&a.legacyId!=='spacex');
+  const mode=ka?'kr':ua?'us':'extra';
+  for(const [node,visible] of [[kr,mode==='kr'],[us,mode==='us'],[extra,mode==='extra']]){node.hidden=!visible;node.style.display=visible?'':'none';}
+  if(rerender&&!selecting){selecting=true;try{if(ka)win.ISA_KR_APP?.selectChart?.(ka.legacyId);else if(ua)win.ISA_US_APP?.selectChart?.(ua.legacyId);}finally{selecting=false;}}
+  if(mode==='extra')extraDetail(i);
+  accountRows(i);
+  if(open){hub.open=true;hub.scrollIntoView?.({block:'start',behavior:'smooth'});}
+ }
+ const safeShow=(...args)=>{try{show(...args);}catch(e){console.warn('Chart view unavailable',e);}};
+ picker.addEventListener('change',()=>safeShow(picker.value,true));
+ const fromCard=target=>{
+  const card=target?.closest?.('.fund[data-id],.us-card[data-us],#us-other-holding-card,[data-v17-new-us],[data-toss-div-card]');if(!card)return null;
+  const a=aliases.find(a=>card.dataset.id?a.account==='kiwoom-isa'&&a.legacyId===card.dataset.id:card.dataset.us?a.market==='US'&&a.legacyId===card.dataset.us:card.dataset.tossDivCard?a.account==='toss-kr'&&a.legacyId===card.dataset.tossDivCard:card.id==='us-other-holding-card'?a.symbol==='SPCX':false);
+  return a?instrument(a).id:[...entries.values()].find(i=>i.market==='US'&&i.symbol===card.dataset.v17NewUs)?.id;
+ };
+ function navigate(e){
+  if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
+  if(e.target?.closest?.('a,button,input,select,textarea'))return;
+  const id=fromCard(e.target);if(!id||!entries.has(id))return;
+  e.preventDefault();e.stopPropagation();safeShow(id,true,true);
+ }
+ doc.addEventListener('click',navigate,true);doc.addEventListener('keydown',navigate,true);
+ updateOptions();show(active,false);
+ return {update(c){context=c;updateOptions();safeShow(active,false);}};
+}
+
+
 export function mountUnified(doc,win){
  // Preview-only presentation: keep legacy elements available to their scripts.
  if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){
@@ -454,6 +568,9 @@ export function mountUnified(doc,win){
   }
  }
  mountManagementLayout(doc,win);
+ let chartHub=null;
+ // Chart navigation is optional; it must not prevent account sync or valuation.
+ try{chartHub=mountUnifiedCharts(doc,win);}catch(e){console.warn('Chart navigation unavailable',e);}
 
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
@@ -583,6 +700,7 @@ export function mountUnified(doc,win){
   const newCards=newUSCardRows(model,result,daily,new Date());
   paintNewUSCards(doc,newCards);
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
+  try{chartHub?.update({model,result,registryConfirmed,legacy:confirmedLegacy(win.localStorage),daily,history});}catch(e){console.warn('Chart data unavailable',e);}
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');
