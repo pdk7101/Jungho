@@ -722,7 +722,7 @@ main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto
 </details>
 <details class="detail" id="detail"><summary><b>종목별 차트 · 종가 / 5일선 / 20일선</b></summary>
   <select id="selection"></select>
-  <div id="details"></div>
+  <div id="details" class="us-detail"></div>
 </details>
 
 <footer>참고 분석 · 실제 주문은 증권사에서 직접 확인하세요.</footer>
@@ -1502,7 +1502,7 @@ function render(){
   node.onkeydown=function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();}};
  });
  var f=FUNDS.find(function(x){return x.id===selected;}),x=byId[f.id],z=cardDecision(f,prepared,priorPlan),v=z.v,d=el('details');
- if(!hasBars(x)){d.innerHTML='<p class="sub">정확한 일봉이 확인되지 않아 이동평균과 평단 인하 효과를 계산하지 않습니다.</p>';return;}
+ if(!hasBars(x)){d.innerHTML='<h3>'+safe(f.name)+'</h3><p class="us-small">국내 ETF · '+safe(f.code)+'</p><p class="us-small">정확한 일봉이 확인되지 않아 이동평균과 평단 인하 효과를 계산하지 않습니다.</p>';return;}
  var p=(prepared||z.reference)&&valid(v.close)?v.close:current(x,f.id),b=band(x,p),h=holding(f.id,p);
  var t=x.trend,low=Number(x.low20),high=Number(x.high20);
  var pos=Math.max(0,Math.min(100,(p-low)/(high-low)*100));
@@ -1520,15 +1520,19 @@ function render(){
   }
  }else costText='<p class="sub">보유 평단가와 수량을 입력하면 평단 인하 여부 및 예상 매수 후 평단을 계산합니다. 수량 0이면 미보유로 처리합니다.</p>';
  var vol=valid(t.avgVolume20)&&t.avgVolume20>0&&Number.isFinite(t.volumeToday)?(t.volumeToday/t.avgVolume20).toFixed(2)+'배':'미확인';
- d.innerHTML='<div class="divider"></div><div class="flex"><strong>'+money(p)+'</strong><span class="status state-'+v.type+'">'+safe(cardDecisionLabel(z))+'</span></div>'+
- '<p class="sub">'+(freshQuote(f.id)?'현재 표시 가격은 비공식 당일 조회가 · 5·20일선 및 박스권은 '+day(x.date)+' 확정 일봉 기준':'KRX 공식 확정 종가 '+day(x.date))+' · 20거래일 '+day(x.rangeStart)+'~'+day(x.rangeEnd)+'</p>'+
+ d.innerHTML='<h3>'+safe(f.name)+'</h3><p class="us-small">국내 ETF · '+safe(f.code)+' · 키움 ISA</p>'+
+ '<p class="us-small">기술분석: '+(freshQuote(f.id)?'현재 표시 가격은 비공식 당일 조회가 · 5·20일선 및 박스권은 '+day(x.date)+' 확정 일봉 기준':'KRX 공식 확정 종가 '+day(x.date))+' · 20거래일 '+day(x.rangeStart)+'~'+day(x.rangeEnd)+'</p>'+
  chart(x.bars)+
  '<div class="leg20"><span><i class="legend-dot" style="background:#f87171"></i>종가</span><span><i class="legend-dot" style="background:#24bf9a"></i>5일선</span><span><i class="legend-dot" style="background:#eab308"></i>20일선</span><span><i class="legend-dot" style="background:#6b829f;height:8px;width:5px"></i>거래량</span></div>'+
  '<div class="metrics"><div><small>종가</small><strong>'+money(x.close)+'</strong></div><div><small>5일 이동평균</small><strong>'+avgMoney(t.ma5)+'</strong></div><div><small>20일 이동평균</small><strong>'+avgMoney(t.ma20)+'</strong></div><div><small>20거래일 저가</small><strong>'+money(low)+'</strong></div><div><small>20거래일 고가</small><strong>'+money(high)+'</strong></div><div><small>하단 30% 기준</small><strong>'+money(b.b30)+'</strong></div><div><small>하단 20% 기준</small><strong>'+money(b.b20)+'</strong></div></div>'+
- '<p class="context">현재 '+safe(b.name)+' · 종가와 20일선 차이 '+(ratio>=0?'+':'')+ratio.toFixed(2)+'% · 거래량(이전 20일 평균 대비) '+vol+'</p>'+
- '<p class="context"><b>이동평균 해석:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
+ '<div class="us-decision-block us-decision-'+v.type+'" data-kr-detail-id="'+safe(f.id)+'">'+
+ '<div class="us-decision-head"><b data-kr-detail-title>'+safe(f.name)+' · 기술적 참고: '+safe(v.title||cardDecisionLabel(z))+'</b><span class="us-decision-kind" data-kr-detail-kind>'+safe(cardDecisionLabel(z))+'</span></div>'+
+ '<p data-kr-detail-reason>'+safe(v.info)+'</p>'+
+ '<p class="us-small">현재 '+safe(b.name)+' · 표시가격과 20일선 차이 '+(ratio>=0?'+':'')+ratio.toFixed(2)+'% · 거래량(이전 20일 평균 대비) '+vol+'</p>'+
+ '<p class="us-small">'+safe(f.plan)+' · <span data-kr-detail-basis>'+safe(z.basis)+'</span> · 실제 주문 아님</p></div>'+
+ '<p class="us-small"><b>이평선 판단:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
  '<div class="range"><span class="low" style="width:30%"></span><span class="point" style="left:'+pos+'%"></span></div>'+
- '<div class="notice-block">'+safe(z.basis)+' · '+safe(v.info)+'</div>'+costText+
+ '<div class="us-ledger"><b>평단 변동 상세 · 키움 ISA</b>'+costText+'</div>'+
  '<p class="sub"><a href="https://data.krx.co.kr/" target="_blank" rel="noopener noreferrer">KRX 종가 확인</a> · <a href="https://finance.naver.com/item/main.naver?code='+encodeURIComponent(f.code)+'" target="_blank" rel="noopener noreferrer">종목 최신가격 직접 확인</a></p>';
 }
 async function refreshLiveQuotes(){

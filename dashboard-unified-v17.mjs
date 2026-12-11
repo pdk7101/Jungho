@@ -439,6 +439,13 @@ export function mountUnifiedCharts(doc,win){
   if(!entries.has(active))active=entries.keys().next().value||null;
   picker.value=active||'';
  }
+ function extraKRDecision(i){
+  if(i.market!=='KR')return;
+  const advice=context?.krChartAdvice?.[i.id]||{label:'보류',reason:'기존 투자 판단 자료 확인 대기'};
+  const block=doc.createElement('div');block.className='us-decision-block '+(advice.label==='매도 검토'?'us-decision-sell':'us-decision-wait');
+  const head=append(block,'div','','us-decision-head');append(head,'b',label(i)+' · 기술적 참고: '+advice.label);append(head,'span',advice.label,'us-decision-kind');
+  append(block,'p',advice.reason);append(block,'p','토스 국내 기존 평단 회복 기준 · '+(advice.date?'확정 종가 '+advice.date:'최신 확정 종가 확인 대기')+' · 실제 주문 아님','us-small');extra.append(block);
+ }
  function extraDetail(i){
   extra.replaceChildren();append(extra,'h3',label(i));
   const now=new Date(),c=context;let bars=null,metrics=null,price=null,date=null;
@@ -470,10 +477,10 @@ export function mountUnifiedCharts(doc,win){
     const grid=doc.createElement('div');grid.className='us-statgrid';
     for(const [name,value] of [['종가',last.close],['5일 이동평균',last.ma5],['20일 이동평균',last.ma20],['20거래일 저가',null],['20거래일 고가',null],['하단 30% 기준',null],['하단 20% 기준',null]]){const cell=append(grid,'div',name);append(cell,'strong',Number.isFinite(value)?fmt(value):'연속 일봉 부족');}extra.append(grid);
     const inventory=chartHistoryInventory(c?.history,i.symbol,now);
-    append(extra,'p','확보된 공식 일봉 '+partial.count+'일'+(inventory?' · 목표 40일 중 '+inventory.count+'일':'')+' · 투자 판단은 기존 기준 유지','us-small');return;
+    append(extra,'p','확보된 공식 일봉 '+partial.count+'일'+(inventory?' · 목표 40일 중 '+inventory.count+'일':'')+' · 투자 판단은 기존 기준 유지','us-small');extraKRDecision(i);return;
    }
   }
-  if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');if(i.market==='KR'){const info=chartHistoryInventory(c?.history,i.symbol,now);if(info){append(extra,'p','필수 일봉 '+info.count+'/40 · 최근 확보 '+(info.latest||'없음')+' · 기준 '+info.expected,'us-small');append(extra,'p','누락 '+info.missing.length+'일'+(info.missing.length?' · 최근 누락 '+info.missing.at(-1):''),'us-small');}}append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');return;}
+  if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');if(i.market==='KR'){const info=chartHistoryInventory(c?.history,i.symbol,now);if(info){append(extra,'p','필수 일봉 '+info.count+'/40 · 최근 확보 '+(info.latest||'없음')+' · 기준 '+info.expected,'us-small');append(extra,'p','누락 '+info.missing.length+'일'+(info.missing.length?' · 최근 누락 '+info.missing.at(-1):''),'us-small');}}append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');extraKRDecision(i);return;}
   append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
   const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
   if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
@@ -488,7 +495,7 @@ export function mountUnifiedCharts(doc,win){
   if(card){
    const signal=card.querySelector('.us-card-signal'),band=card.querySelector('.v17-price-band');
    if(signal)extra.append(signal.cloneNode(true));if(band)extra.append(band.cloneNode(true));
-  }else append(extra,'p','계좌별 기존 투자 기준 적용 · 별도 매수 조건을 생성하지 않습니다.','us-small');
+  }else if(i.market==='KR')extraKRDecision(i);else append(extra,'p','계좌별 기존 투자 기준 적용 · 별도 매수 조건을 생성하지 않습니다.','us-small');
  }
  function show(id,rerender=false,open=false){
   const i=entries.get(id);if(!i)return;active=id;picker.value=id;
@@ -696,7 +703,7 @@ export function mountUnified(doc,win){
   const newCards=newUSCardRows(model,result,daily,new Date());
   paintNewUSCards(doc,newCards);
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
-  try{chartHub?.update({model,result,registryConfirmed,legacy:confirmedLegacy(win.localStorage),daily,history});}catch(e){console.warn('Chart data unavailable',e);}
+  const krChartAdvice={};
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
    p.textContent=names[account]+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 기준일 '+(t.dates.join(', ')||'미확인');
@@ -787,8 +794,10 @@ export function mountUnified(doc,win){
    const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
    const cardRow=h.account==='kiwoom-isa'?cardSignals?.rows?.[isaIds[i.symbol]]:null;
    const advice=cardRow?.prior?{label:directionLabel(cardRow.prior.type)+' ('+cardRow.prior.date+' 기준)',reason:cardRow.prior.reason+' · 최신 확정 일봉 대기'+(cardRow.prior.historyOnly?' · 저장 공식 일봉 참고':'')}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   if(h.account==='toss-kr')krChartAdvice[i.id]={...advice,date:q?.date||null};
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
+  try{chartHub?.update({model,result,registryConfirmed,legacy:legacyKR,daily,history,krChartAdvice});}catch(e){console.warn('Chart data unavailable',e);}
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||h.account!=='toss-us'||i?.market!=='US')continue;
    const symbol=i.symbol,id=symbol.toLowerCase(),q=daily?.bySymbol?.[symbol],engine=win.ISA_US_SIGNAL,session=engine?.session?.(),fx=reference?.fx;
@@ -1243,6 +1252,17 @@ export function paintKRSignalCards(doc,snapshot){
   }else{
    if(graph)graph.remove();
    if(ma){ma.hidden=false;ma.style.display='';}
+  }
+  // Mirror the already calculated card direction in the domestic detail, never recalculate it.
+  const detail=doc.getElementById('details')?.querySelector('[data-kr-detail-id="'+card.dataset.id+'"]');
+  if(detail){
+   const type=r.prior?.type??r.type,caption=directionLabel(type),heading=card.querySelector('.title')?.textContent||'국내 종목';
+   detail.classList.remove('us-decision-buy','us-decision-stop','us-decision-wait');detail.classList.add('us-decision-'+type);
+   const set=(sel,value)=>{const node=detail.querySelector(sel);if(node)node.textContent=value;};
+   set('[data-kr-detail-title]',heading+' · 기술적 참고: '+caption);
+   set('[data-kr-detail-kind]',r.prior?'종가 참고 · '+caption:caption);
+   set('[data-kr-detail-reason]',r.prior?.reason??r.reason);
+   set('[data-kr-detail-basis]',r.prior?r.prior.date+' 확정 일봉 기준 임시 판단 · 최신 확정 자료 수신 시 교체':snapshot?.expected?'필요 확정 종가 '+snapshot.expected:'확정 자료 확인 대기');
   }
   if(reason)reason.textContent=r.prior?'최신 확정 종가 대기 · '+(snapshot?.expected||'미확인'):r.reason;
   let prior=card.querySelector('.v17-prior-signal');
