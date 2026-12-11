@@ -484,7 +484,7 @@ export function mountUnifiedCharts(doc,win){
     const node=doc.createElement('div');node.innerHTML=partialKRChartSVG(partial.series);extra.append(node);
     append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량 · 누락일은 공백','us-legend');
     const grid=doc.createElement('div');grid.className='us-statgrid';
-    for(const [name,value] of [['종가',last.close],['5일선',last.ma5],['20일선',last.ma20]]){const cell=append(grid,'div',name);append(cell,'strong',Number.isFinite(value)?fmt(value):'연속 일봉 부족');}extra.append(grid);
+    for(const [name,value] of [['종가',last.close],['5일 이동평균',last.ma5],['20일 이동평균',last.ma20],['20거래일 저가',null],['20거래일 고가',null],['하단 30% 기준',null],['하단 20% 기준',null]]){const cell=append(grid,'div',name);append(cell,'strong',Number.isFinite(value)?fmt(value):'연속 일봉 부족');}extra.append(grid);
     const inventory=chartHistoryInventory(c?.history,i.symbol,now);
     append(extra,'p','확보된 공식 일봉 '+partial.count+'일'+(inventory?' · 목표 40일 중 '+inventory.count+'일':'')+' · 투자 판단은 기존 기준 유지','us-small');return;
    }
@@ -492,10 +492,10 @@ export function mountUnifiedCharts(doc,win){
   if(!bars||!metrics){const raw=i.market==='KR'?c?.history?.bySymbol?.[i.symbol]:c?.daily?.bySymbol?.[i.symbol]?.bars;const count=Array.isArray(raw)?new Set(raw.map(b=>b.date)).size:null;append(extra,'p',count===null?'서버 일봉 미연결 · '+i.symbol:'서버 일봉 '+count+'일 · 연속 40거래일 검증 필요','us-small');if(i.market==='KR'){const info=chartHistoryInventory(c?.history,i.symbol,now);if(info){append(extra,'p','필수 일봉 '+info.count+'/40 · 최근 확보 '+(info.latest||'없음')+' · 기준 '+info.expected,'us-small');append(extra,'p','누락 '+info.missing.length+'일'+(info.missing.length?' · 최근 누락 '+info.missing.at(-1):''),'us-small');}}append(extra,'p','확정 자료를 확인하기 전에는 차트를 추정하지 않습니다.','us-small');return;}
   append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
   const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
-  if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
+  if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
   const metric=n=>i.market==='US'?(win.ISA_US_KRW?.metricPrice?.(n)||n.toFixed(2)+' USD'):fmt(n);
   const grid=doc.createElement('div');grid.className='us-statgrid';
-  for(const [name,n] of [['종가',price],['5일선',metrics.ma5],['20일선',metrics.ma20],['20일 저가',metrics.low20],['20일 고가',metrics.high20],['하단 30% 기준',metrics.low20+(metrics.high20-metrics.low20)*.3],['하단 20% 기준',metrics.low20+(metrics.high20-metrics.low20)*.2]]){
+  for(const [name,n] of [['종가',price],['5일 이동평균',metrics.ma5],['20일 이동평균',metrics.ma20],['20거래일 저가',metrics.low20],['20거래일 고가',metrics.high20],['하단 30% 기준',metrics.low20+(metrics.high20-metrics.low20)*.3],['하단 20% 기준',metrics.low20+(metrics.high20-metrics.low20)*.2]]){
    const cell=append(grid,'div',name);append(cell,'strong',metric(n));
   }
   extra.append(grid);
@@ -906,7 +906,7 @@ function partialKRChartSVG(series){
  const values=series.flatMap(r=>[r.close,r.ma5,r.ma20]).filter(positive);if(!values.length)return '';
  const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.08,max*.005),lo=min-pad,hi=max+pad;
  const x=i=>48+i*274/Math.max(1,series.length-1),y=v=>105-88*(v-lo)/(hi-lo);
- let out='<svg viewBox="0 0 340 150" width="100%" role="img" aria-label="확보된 국내 확정 일봉 차트">';
+ let out='<svg class="kr-trend-chart" viewBox="0 0 340 150" width="100%" role="img" aria-label="확보된 국내 확정 일봉 차트">';
  for(const f of [0,.5,1]){const v=lo+(hi-lo)*f;out+='<line x1="48" x2="322" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#405670" stroke-dasharray="3 4"/><text x="43" y="'+(y(v)+3)+'" text-anchor="end" fill="#a9bdd5" font-size="8">'+Math.round(v).toLocaleString('ko-KR')+'</text>';}
  for(const [key,color] of [['close','#f87171'],['ma5','#24bf9a'],['ma20','#eab308']]){
   let last=null;

@@ -50,7 +50,8 @@ function distribution(x){
  return {available:recent.length>0,recent,total:recent.reduce((s,d)=>s+d.perShare,0),
   last:x.dividends.at(-1)||null,reason:recent.length?'최근 90일 제공처 기록 기준, 향후 분배금 보장 없음':'최근 90일 지급 이벤트 미확인'};
 }
-function chart(x){
+function chart(x,market='US'){
+ const shared=window.ISA_KR_APP?.chartForBars?.(x.bars,market);if(shared)return shared;
  const b=x.bars,last=b.slice(-20);
  const closes=last.map(d=>d.close),ma5s=last.map((d,i)=>b.slice(i+16,i+21).reduce((s,e)=>s+e.close,0)/5);
  const ma20s=last.map((d,i)=>b.slice(i+1,i+21).reduce((s,e)=>s+e.close,0)/20);
@@ -301,10 +302,10 @@ function details(){
  const split=x.splits||[];
  let section='<h3>'+f.ticker+' · '+text(f.name)+'</h3><p class="us-small">'+text(f.type)+' · '+text(f.hint)+'</p>'+
  '<p class="us-small">기술분석: '+date(x.date)+' 확정 일봉 · 장중 시세와 별개</p>'+
- (window.ISA_US_SIGNAL?.detailLine?.(f.id)||'')+chart(x)+'<p class="us-legend">빨강 종가 · 초록 5일선 · 노랑 20일선 (원본 달러 차트)</p>'+
- '<div class="us-statgrid"><div>종가<strong>'+metric(x.close)+'</strong></div><div>5일선<strong>'+metric(t.ma5)+'</strong></div>'+
- '<div>20일선<strong>'+metric(t.ma20)+'</strong></div><div>20일 저가<strong>'+metric(x.low20)+'</strong></div>'+
- '<div>20일 고가<strong>'+metric(x.high20)+'</strong></div><div>하단 30% · 20%<strong>'+metric(z.b30)+' / '+metric(z.b20)+'</strong></div></div>'+
+ chart(x)+'<p class="us-legend">빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량 (원본 달러 차트)</p>'+
+ '<div class="us-statgrid"><div>종가<strong>'+metric(x.close)+'</strong></div><div>5일 이동평균<strong>'+metric(t.ma5)+'</strong></div>'+
+ '<div>20일 이동평균<strong>'+metric(t.ma20)+'</strong></div><div>20거래일 저가<strong>'+metric(x.low20)+'</strong></div>'+
+ '<div>20거래일 고가<strong>'+metric(x.high20)+'</strong></div><div>하단 30% 기준<strong>'+metric(z.b30)+'</strong></div><div>하단 20% 기준<strong>'+metric(z.b20)+'</strong></div></div>'+ (window.ISA_US_SIGNAL?.detailLine?.(f.id)||'')+
  '<p class="us-small">이평선 판단: <b>'+text(trend(x))+'</b>. 매수 조건은 개인 평단·비중·현금 여력을 함께 보세요.</p>'+ '<p class="us-small">원화 5·20일선과 박스권은 각각의 달러 지표에 동일 참고환율을 곱한 값입니다. 날짜별 실제 환율을 적용한 원화 이동평균은 아닙니다.</p>'+ (window.ISA_US_KRW?.detailLine?.(f.id,px)||'');
  if(div.available){
   section+='<p class="us-small"><b>최근 90일 세전 배당·분배금 합계(주당):</b> '+divPrice(div.total)+' · 월평균 환산 약 '+divPrice(div.total/3)+' (세전 참고)</p>'+
@@ -402,7 +403,7 @@ window.ISA_US_APP={
  refresh,
  getData:()=>data,
  selectChart:id=>{if(!FUNDS.some(f=>f.id===id))return false;selected=id;render();return true;},
- chartForBars:(bars,market)=>Array.isArray(bars)&&bars.length===40&&bars.every(b=>valid(b.close))?chart({bars}).replace('미국장 20거래일',market==='KR'?'국내 20거래일':'미국장 20거래일'):'',
+ chartForBars:(bars,market)=>Array.isArray(bars)&&bars.length===40&&bars.every(b=>valid(b.close))?chart({bars},market):'',
  getPrice:id=>{if(id==='spacex'){const live=window.ISA_PERSONAL_US?.quote?.(id),x=data?.extraQuotes?.spacex;return live?.usd??(x?.ticker==='SPCX'&&fresh(x)&&x.date>='20260612'?Number(x.close):null);}
   const f=FUNDS.find(x=>x.id===id);return f?price(f):null;},
  getPosition:id=>(read('isa-us-holdings-v1')||{})[id]||{},

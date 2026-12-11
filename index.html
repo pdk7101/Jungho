@@ -32,6 +32,12 @@ label{font-size:.82rem;color:#b9c6db;display:block;margin-bottom:8px}
 svg{display:block;width:100%;height:105px}.long{height:auto}
 .kr-trend-chart{height:auto;min-height:180px;max-height:270px}
 .kr-chart-signal-note{font-size:.73rem;color:#adbfd8;margin:6px 0 10px;line-height:1.5}
+#v17-chart-hub .kr-trend-chart{display:block;width:100%;height:auto;min-height:180px;max-height:270px}
+#v17-chart-hub .metrics,#v17-chart-hub .us-statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:11px 0}
+#v17-chart-hub .metrics>div,#v17-chart-hub .us-statgrid>div{background:#1c2d48;border-radius:8px;padding:9px 8px;color:#adbfda;font-size:.74rem}
+#v17-chart-hub .metrics small{font-size:inherit}
+#v17-chart-hub .metrics strong,#v17-chart-hub .us-statgrid strong{display:block;color:#eaf0fb;font-size:.87rem;margin-top:5px;line-height:1.4}
+@media(max-width:620px){#v17-chart-hub .metrics,#v17-chart-hub .us-statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .divider{height:1px;background:#35435a;margin:14px 0}
 .range{height:10px;border-radius:6px;background:#556176;position:relative;margin:16px 4px}
 .range .low{background:#0ea37f;height:100%;position:absolute;left:0;border-radius:6px}
@@ -1258,6 +1264,7 @@ function accountTotals(){
 }
 window.ISA_KR_APP={
  accountTotals:accountTotals,
+ chartForBars:function(bars,market){return chart(bars,market);},
  selectChart:function(id){if(!FUNDS.some(function(f){return f.id===id;}))return false;selected=id;el('selection').value=id;render();return true;},
  renderCards:function(){return render();},
  refresh:function(){return refresh();},
@@ -1276,7 +1283,7 @@ window.ISA_KR_APP={
   });
  }
 };
-function chart(bars){
+function chart(bars,market){
  // Only completed Korean daily bars: intraday quotes must never be mixed into MA curves.
  if(!Array.isArray(bars)||bars.length<40)return '<p class="sub">확정 일봉 40개 미만 · 5·20일선 그래프 보류</p>';
  var last=bars.slice(-20);
@@ -1292,13 +1299,13 @@ function chart(bars){
   return '<p class="sub">이동평균 계산 확인 필요 · 차트 표시 보류</p>';
  var lo=Math.min.apply(null,all.concat(ma5s,ma20s));
  var hi=Math.max.apply(null,all.concat(ma5s,ma20s));
- var diff=Math.max(1,hi-lo),left=48,right=326,top=13,bottom=120;
+ var diff=Math.max(market==='US'?.01:1,hi-lo),left=48,right=326,top=13,bottom=120;
  var xAt=function(i){return left+i*(right-left)/(last.length-1);};
  var yAt=function(value){return bottom-(bottom-top)*(value-lo)/diff;};
  var plot=function(values){return values.map(function(v,i){
   return xAt(i).toFixed(1)+','+yAt(v).toFixed(1);
  }).join(' ');};
- var wonAxis=function(v){return Math.round(v).toLocaleString('ko-KR');};
+ var wonAxis=function(v){return market==='US'?v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(v).toLocaleString('ko-KR');};
  var dateLabel=function(v){
   var t=String(v||'').replace(/-/g,'');
   return /^[0-9]{8}$/.test(t)?t.slice(4,6)+'/'+t.slice(6,8):'날짜 미확인';
@@ -1516,7 +1523,7 @@ function render(){
  '<p class="sub">'+(freshQuote(f.id)?'현재 표시 가격은 비공식 당일 조회가 · 5·20일선 및 박스권은 '+day(x.date)+' 확정 일봉 기준':'KRX 공식 확정 종가 '+day(x.date))+' · 20거래일 '+day(x.rangeStart)+'~'+day(x.rangeEnd)+'</p>'+
  chart(x.bars)+
  '<div class="leg20"><span><i class="legend-dot" style="background:#f87171"></i>종가</span><span><i class="legend-dot" style="background:#24bf9a"></i>5일선</span><span><i class="legend-dot" style="background:#eab308"></i>20일선</span><span><i class="legend-dot" style="background:#6b829f;height:8px;width:5px"></i>거래량</span></div>'+
- '<div class="metrics"><div><small>20거래일 저가</small><strong>'+money(low)+'</strong></div><div><small>20거래일 고가</small><strong>'+money(high)+'</strong></div><div><small>하단 30% 기준</small><strong>'+money(b.b30)+'</strong></div><div><small>하단 20% 기준</small><strong>'+money(b.b20)+'</strong></div><div><small>5일 이동평균</small><strong>'+avgMoney(t.ma5)+'</strong></div><div><small>20일 이동평균</small><strong>'+avgMoney(t.ma20)+'</strong></div></div>'+
+ '<div class="metrics"><div><small>종가</small><strong>'+money(x.close)+'</strong></div><div><small>5일 이동평균</small><strong>'+avgMoney(t.ma5)+'</strong></div><div><small>20일 이동평균</small><strong>'+avgMoney(t.ma20)+'</strong></div><div><small>20거래일 저가</small><strong>'+money(low)+'</strong></div><div><small>20거래일 고가</small><strong>'+money(high)+'</strong></div><div><small>하단 30% 기준</small><strong>'+money(b.b30)+'</strong></div><div><small>하단 20% 기준</small><strong>'+money(b.b20)+'</strong></div></div>'+
  '<p class="context">현재 '+safe(b.name)+' · 종가와 20일선 차이 '+(ratio>=0?'+':'')+ratio.toFixed(2)+'% · 거래량(이전 20일 평균 대비) '+vol+'</p>'+
  '<p class="context"><b>이동평균 해석:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
  '<div class="range"><span class="low" style="width:30%"></span><span class="point" style="left:'+pos+'%"></span></div>'+
