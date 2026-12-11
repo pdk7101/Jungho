@@ -1529,10 +1529,7 @@ function render(){
  '<p class="context"><b>이동평균 해석:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
  '<div class="range"><span class="low" style="width:30%"></span><span class="point" style="left:'+pos+'%"></span></div>'+
  '<div class="notice-block">'+safe(z.basis)+' · '+safe(v.info)+'</div>'+costText+
- '<p class="sub"><a href="https://data.krx.co.kr/" target="_blank" rel="noopener noreferrer">KRX 종가 확인</a> · <a href="https://finance.naver.com/item/main.naver?code='+encodeURIComponent(f.code)+'" target="_blank" rel="noopener noreferrer">종목 최신가격 직접 확인</a></p>'+
- '<div class="divider"></div><label>키움 확인 가격 직접 입력 (선택)<input type="number" id="manual" min="1" step="1" placeholder="입력하면 참고 계산, 5·20일선은 기존 종가" value="'+(valid(manual[f.id])?manual[f.id]:'')+'"></label>'+
- '<p class="fieldset-note">수동 가격은 5·20일선 계산을 바꾸지 않습니다. 수동 가격 입력 시 신규 매수 신호는 보수적으로 대기 처리합니다.</p>';
- el('manual').onchange=function(ev){if(valid(ev.target.value))manual[f.id]=Number(ev.target.value);else delete manual[f.id];render();};
+ '<p class="sub"><a href="https://data.krx.co.kr/" target="_blank" rel="noopener noreferrer">KRX 종가 확인</a> · <a href="https://finance.naver.com/item/main.naver?code='+encodeURIComponent(f.code)+'" target="_blank" rel="noopener noreferrer">종목 최신가격 직접 확인</a></p>';
 }
 async function refreshLiveQuotes(){
  if(window.ISA_livePriceFetch?.officialOnly){
