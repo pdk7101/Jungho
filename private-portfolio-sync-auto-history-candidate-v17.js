@@ -65,6 +65,7 @@ function missingRepairDates(sessions,stored,symbols=REPAIR_SYMBOLS){
 function autoRepairChoice(expected,stored,official,scheduledTime){
  const base=repairSessions(expected);if(!base)return null;
  const prior=base.at(-2);
+ /** @type {Array<[string|null, string[]]>} */
  const groups=[[null,REPAIR_SYMBOLS],...Object.entries(EXTRA_REPAIR_GROUPS)];
  const t=new Date(scheduledTime+9*3600000);
  const slot=['07:00','08:30','18:00','20:00','22:00'].indexOf(t.toISOString().slice(11,16));
@@ -106,7 +107,7 @@ async function targetedKRHistory(env,expected,sessions,scheduledTime=Date.now())
  if(!plan.request.length)return;
  const cfg=quoteConfig(env,'krx');
  if(!cfg?.service?.fetch)throw Error('repair_service_required');
- const query=new URLSearchParams({dates:plan.request.join(',')});if(group)query.set('group',group);
+ const query=new URLSearchParams({dates:plan.request.join(',')});if(typeof group==='string')query.set('group',group);
  const upstream=await cfg.service.fetch(new Request(cfg.url+'/api/krx-history-dates?'+query,{headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,Accept:'application/json'},redirect:'manual'}));
  if(!upstream.ok){console.log('KR_HISTORY_TARGETED_HTTP',expected,upstream.status);return;}
  const body=await upstream.json();
