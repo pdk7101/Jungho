@@ -1,0 +1,31 @@
+{
+  "schema": "jungho-recovery-checkpoint-v1",
+  "recordedAtKST": "2026-12-12T15:30:00+09:00",
+  "purpose": "Source recovery reference only; not a private data backup",
+  "repository": "pdk7101/Jungho",
+  "archiveBranch": "recovery/v17-20261212-1530",
+  "production": {
+    "commit": "09098eccad71276e4d38909a013e476199602b74",
+    "pagesCI": {
+      "runId": 48941406323,
+      "result": "success"
+    }
+  },
+  "workers": {
+    "jungho-portfolio-sync": {
+      "observedVersion": "9a645b91",
+      "sourcePath": "private-portfolio-sync-weekend-close-candidate-v17.js",
+      "sourceBlob": "56a054038cb47f8885ba75230c2eb5bfa2c88f5b"
+    },
+    "my-private-krx": {
+      "lastObservedVersion": "17a7c27b",
+      "sourcePath": "private-krx-stock-history-candidate-v17.js",
+      "sourceBlob": "357d1b3fb1671646927bb89eb831e3542cc2dcdf"
+    },
+    "jungho-v17": {
+      "version": "not verified; leave unchanged"
+    }
+  },
+  "verification": "User screenshots confirm visible Dec 11 closes and matching domestic cards; deployed Worker bytes/bindings not independently verified.",
+  "privateData": "Not backed up. Do not reset D1, credentials or storage."
+}
