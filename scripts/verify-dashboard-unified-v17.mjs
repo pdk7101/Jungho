@@ -836,3 +836,16 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(rows.length,3);assert.equal(rows[0].profit,-200);assert.equal(rows[0].returnPct,-20);assert.equal(rows[1].profit,200);assert.equal(rows[2].profit,null);assert.equal(stockSummaryRows({...r,registryConfirmed:false},model).length,0);assert.equal(stockSummaryRows({...r,ambiguous:true},model).length,0);assert.equal(stockSummaryRows({...r,positionConfirmed:true},model)[2].profit,-200);
  console.log('PASS stock reference summary isolation, duplicate prevention and unconfirmed values');
 }
+
+{
+ const {closeReadinessSummary}=await import('../dashboard-unified-v17.mjs');
+ const k={id:'KR:KOSDAQ:321370',symbol:'321370',market:'KR'},u={id:'US:NASDAQ:JEPQ',symbol:'JEPQ',market:'US'};
+ const model={state:{catalog:{[k.id]:k,[u.id]:u},holdings:{a:{instrumentId:k.id},b:{instrumentId:k.id},c:{instrumentId:u.id}}}};
+ const kr={byId:{[k.id]:{symbol:k.symbol,date:'20261214',close:100}}};
+ const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:'20261211',bySymbol:{JEPQ:{symbol:'JEPQ',currency:'USD',date:'20261211',close:50,valuationSource:'Alpaca SIP raw daily'}}};
+ const args={model,registryConfirmed:true,kr,daily,now:new Date('2026-12-15T05:30:00+09:00')};
+ let rows=closeReadinessSummary(args);assert.equal(rows[0].count,1);assert.equal(rows[0].total,1);assert.equal(rows[0].ready,true);assert.equal(rows[1].expected,'20261211');assert.equal(rows[1].ready,false);assert.equal(rows[1].phase,'미국 정규장 진행 중');
+ rows=closeReadinessSummary({...args,now:new Date('2026-12-15T06:40:00+09:00')});assert.equal(rows[1].expected,'20261214');assert.equal(rows[1].count,0);assert.equal(rows[1].ready,false);
+ assert.equal(closeReadinessSummary({...args,registryConfirmed:false}).length,0);
+ console.log('PASS read-only close readiness and winter pre-close labeling');
+}

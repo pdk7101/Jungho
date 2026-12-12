@@ -178,6 +178,45 @@ const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 // Read-only projection of the established per-position calculation. Replace, never add to, old whole-account totals.
 // Display existing per-position amounts only. Same account/instrument appears once;
 // a shared instrument held in two accounts remains two distinct holdings.
+// Read-only readiness, not a signal or an order. Count distinct registered
+// instruments once, using only validated dated quotes already in memory.
+export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,now=new Date()}={}){
+ if(!model||!registryConfirmed)return [];
+ const set=new Map();
+ for(const h of Object.values(model.state.holdings||{})){
+  const i=model.state.catalog[h.instrumentId];if(!h.archived&&i&&['KR','US'].includes(i.market))set.set(i.id,i);
+ }
+ const krCal=resolveKRCalendar(now,KR_REVIEWED_SCHEDULE_2026),usCal=closeContext(now);
+ const ny=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]));
+ const minute=Number(ny.hour)*60+Number(ny.minute);
+ const usTrading=tradingDate(usCal.today),usOpen=usTrading&&minute>=570&&minute<usCal.closeMinute;
+ const usSettling=usTrading&&minute>=usCal.closeMinute&&minute<usCal.closeMinute+30;
+ const out=[];
+ for(const market of ['KR','US']){
+  const items=[...set.values()].filter(i=>i.market===market);if(!items.length)continue;
+  const expected=market==='KR'?krCal.expected:usCal.expected;
+  const dates=items.map(i=>{
+   if(market==='KR'){const q=kr?.byId?.[i.id];return q?.symbol===i.symbol&&positive(q.close)&&/^\d{8}$/.test(q.date||'')&&KR_REVIEWED_SCHEDULE_2026.sessions[q.date]&&q.date<=day(now)?q.date:null;}
+   const q=daily?.bySymbol?.[i.symbol];
+   return daily?.schema==='us-private-daily-v17'&&daily.cachedOnly===true&&daily.expectedDate===expected&&q?.symbol===i.symbol&&q.currency==='USD'&&positive(q.close)&&(q.valuationSource==='Alpaca SIP raw daily'||q.source==='Alpaca SIP raw daily')&&tradingDate(q.date)&&expected&&q.date<=expected?q.date:null;
+  });
+  const count=expected?dates.filter(x=>x===expected).length:0,valid=dates.filter(Boolean).sort();
+  const phase=market==='KR'&&!krCal.confirmed?krCal.reason:market==='US'&&usOpen?'미국 정규장 진행 중':market==='US'&&usSettling?'장 마감 후 30분 검증 대기':null;
+  out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase});
+ }
+ return out;
+}
+function paintCloseReadiness(doc,args){
+ const host=doc.getElementById('v17-close-readiness');if(!host)return;
+ const rows=closeReadinessSummary(args);host.replaceChildren();
+ if(!rows.length){host.textContent='국내·미국 확정 종가 기준일 확인 중';return;}
+ const fmt=d=>d?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):'미확인';
+ for(const r of rows){
+  const p=doc.createElement('p');p.dataset.state=r.ready?'ready':'waiting';
+  p.textContent=(r.market==='KR'?'국내':'미국')+' · '+(r.phase?r.phase+' · ':'')+'확정 종가 '+r.count+'/'+r.total+' · 기준 '+fmt(r.expected)+(r.ready?' · 확보 완료':r.phase?' · 직전 자료 참고': ' · 미확보 종목 있음')+(r.oldest&&!r.ready?' · 확보일 '+fmt(r.oldest)+(r.newest!==r.oldest?'~'+fmt(r.newest):''):'');
+  host.append(p);
+ }
+}
 export function stockSummaryRows(result,model){
  if(!result?.registryConfirmed||result.ambiguous||!model)return [];
  const seen=new Set(),out=[];
@@ -885,7 +924,7 @@ export function mountUnified(doc,win){
   const effectiveRecords={...(records||{})};for(const id of model?.added||[])effectiveRecords[id]={...(effectiveRecords[id]||{qty:null,avgKRW:null}),netDistributionsKRW:newReceiptTotal(id)};
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:effectiveRecords,registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
-  if(!model){paintStockSummary(doc,null,null);paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
+  if(!model){paintCloseReadiness(doc,{});paintStockSummary(doc,null,null);paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records:effectiveRecords,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
   paintStockSummary(doc,result,model);
   const newCards=newUSCardRows(model,result,daily,new Date());
@@ -923,6 +962,7 @@ export function mountUnified(doc,win){
    }
   }
   const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
+  paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,now:decisionNow});
   const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
   const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
