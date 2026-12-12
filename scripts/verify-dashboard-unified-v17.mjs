@@ -808,3 +808,22 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(auditedKRChartSnapshot({...history,cachedOnly:false},quotes,calculate,now),null);
  console.log('PASS: authenticated KR cache projection, exact calendar, missing bars and conflicting close rejection');
 }
+
+{
+ const {mergeVerifiedKRHistory}=await import('../dashboard-unified-v17.mjs');
+ const {krHistorySessions,KR_REVIEWED_SCHEDULE_2026}=await import('../kr-calendar-v17.mjs');
+ const now=new Date('2026-12-12T06:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),symbol='329200';
+ const rows=phase.sessions.map((date,i)=>({code:symbol,date,open:100+i,high:102+i,low:99+i,close:101+i,volume:100}));
+ const direct={officialConfirmed:true,source:'KRX OPEN API',latestExpected:phase.expected,fetchedAt:now.toISOString(),items:[{id:'reit',code:symbol,ok:true,date:phase.expected,close:rows.at(-1).close,bars:rows}]};
+ const history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{[symbol]:rows.slice(0,-1)}};
+ const quotes={byId:{['KR:KRX-ETF:'+symbol]:{symbol,date:phase.expected,close:rows.at(-1).close}}};
+ const merged=mergeVerifiedKRHistory(history,direct,quotes,now);
+ assert.equal(merged.bySymbol[symbol].length,40);assert.equal(merged.bySymbol[symbol].at(-1).date,phase.expected);assert.equal(history.bySymbol[symbol].length,39);
+ assert.equal(mergeVerifiedKRHistory(merged,direct,quotes,now),merged);
+ assert.equal(mergeVerifiedKRHistory(history,{...direct,officialConfirmed:false},quotes,now),history);
+ assert.equal(mergeVerifiedKRHistory(history,direct,{byId:{}},now),history);
+ const conflict={...history,bySymbol:{[symbol]:[{...rows[0],volume:999},...rows.slice(1,-1)]}};
+ assert.equal(mergeVerifiedKRHistory(conflict,direct,quotes,now),conflict);
+ assert.equal(mergeVerifiedKRHistory(history,{...direct,items:[{...direct.items[0],bars:rows.slice(1)}]},quotes,now),history);
+ console.log('PASS verified direct KRX bars supplement lagging cache; conflicts, stale and incomplete inputs rejected');
+}
