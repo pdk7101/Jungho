@@ -1213,6 +1213,12 @@ truth(fakeCards.innerHTML.includes('Finnhub 장중 체결')&&
 truth(fakeCards.innerHTML.includes('role="button" tabindex="0"')&&
  fakeCards.innerHTML.includes('aria-pressed="true"'),
  'new structured US card can be operated from keyboard and announces selected state');
+cardCtx.$=id=>id==='v17-chart-hub'?{id}:fakeCards;
+cardCtx.renderTestCards();
+truth(!fakeCards.innerHTML.includes('role="button" tabindex="0"')&&!fakeCards.innerHTML.includes('aria-pressed='),
+ 'unified chart picker owns selection; main cards are not navigation controls');
+cardCtx.$=()=>fakeCards;
+
 const closeQuote={kind:'usd-close',amount:56000,usd:40,fxRate:1400};
 fakeWin.ISA_US_KRW.priceKrw=()=>closeQuote;
 fakeWin.ISA_PERSONAL_US.state=()=>({configured:true,fetching:false,error:''});
