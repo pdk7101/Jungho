@@ -485,10 +485,10 @@ export function mountUnifiedCharts(doc,win){
   append(extra,'p',date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+' 확정 일봉 기준 · 최신 여부는 기준일 확인','us-small');
   const graph=win.ISA_US_APP?.chartForBars?.(bars,i.market);
   if(graph){const node=doc.createElement('div');node.innerHTML=graph;extra.append(node);append(extra,'p','빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량'+(i.market==='US'?' (달러 차트)':''),'us-legend');}
-  const metric=n=>i.market==='US'?(win.ISA_US_KRW?.metricPrice?.(n)||n.toFixed(2)+' USD'):fmt(n);
+  const metric=n=>i.market==='US'?(win.ISA_US_KRW?.metricPriceParts?.(n)||{value:Number.isFinite(n)?n.toFixed(2)+' USD':'미확인',note:''}):{value:fmt(n),note:''};
   const grid=doc.createElement('div');grid.className='us-statgrid';
   for(const [name,n] of [['종가',price],['5일 이동평균',metrics.ma5],['20일 이동평균',metrics.ma20],['20거래일 저가',metrics.low20],['20거래일 고가',metrics.high20],['하단 30% 기준',metrics.low20+(metrics.high20-metrics.low20)*.3],['하단 20% 기준',metrics.low20+(metrics.high20-metrics.low20)*.2]]){
-   const cell=append(grid,'div',name);append(cell,'strong',metric(n));
+   const cell=append(grid,'div',name),p=metric(n),strong=append(cell,'strong','');append(strong,'span',p.value);if(p.note)append(strong,'small',p.note,'us-usd-note');
   }
   extra.append(grid);
   append(extra,'p','20일선 대비 '+((price/metrics.ma20-1)*100).toFixed(2)+'% · 거래량 '+(Number.isFinite(metrics.volumeRatio)?metrics.volumeRatio.toFixed(2)+'배':'미확인'),'us-small');
@@ -498,7 +498,7 @@ export function mountUnifiedCharts(doc,win){
    if(signal)extra.append(signal.cloneNode(true));if(band)extra.append(band.cloneNode(true));
   }else if(i.market==='KR')extraKRDecision(i);else append(extra,'p','계좌별 기존 투자 기준 적용 · 별도 매수 조건을 생성하지 않습니다.','us-small');
  }
- function show(id,rerender=false,open=false){
+ function show(id,rerender=false){
   const i=entries.get(id);if(!i)return;active=id;picker.value=id;
   const ka=aliases.find(a=>a.account==='kiwoom-isa'&&a.symbol===i.symbol&&a.market===i.market);
   const ua=aliases.find(a=>a.market==='US'&&a.symbol===i.symbol&&a.legacyId!=='spacex');
@@ -506,22 +506,15 @@ export function mountUnifiedCharts(doc,win){
   for(const [node,visible] of [[kr,mode==='kr'],[us,mode==='us'],[extra,mode==='extra']]){node.hidden=!visible;node.style.display=visible?'':'none';}
   if(rerender&&!selecting){selecting=true;try{if(ka)win.ISA_KR_APP?.selectChart?.(ka.legacyId);else if(ua)win.ISA_US_APP?.selectChart?.(ua.legacyId);}finally{selecting=false;}}
   if(mode==='extra')extraDetail(i);
-  if(open){hub.open=true;hub.scrollIntoView?.({block:'start',behavior:'smooth'});}
  }
  const safeShow=(...args)=>{try{show(...args);}catch(e){console.warn('Chart view unavailable',e);}};
  picker.addEventListener('change',()=>safeShow(picker.value,true));
- const fromCard=target=>{
-  const card=target?.closest?.('.fund[data-id],.us-card[data-us],#us-other-holding-card,[data-v17-new-us],[data-toss-div-card]');if(!card)return null;
-  const a=aliases.find(a=>card.dataset.id?a.account==='kiwoom-isa'&&a.legacyId===card.dataset.id:card.dataset.us?a.market==='US'&&a.legacyId===card.dataset.us:card.dataset.tossDivCard?a.account==='toss-kr'&&a.legacyId===card.dataset.tossDivCard:card.id==='us-other-holding-card'?a.symbol==='SPCX':false);
-  return a?instrument(a).id:[...entries.values()].find(i=>i.market==='US'&&i.symbol===card.dataset.v17NewUs)?.id;
- };
- function navigate(e){
-  if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
-  if(e.target?.closest?.('a,button,input,select,textarea'))return;
-  const id=fromCard(e.target);if(!id||!entries.has(id))return;
-  e.preventDefault();e.stopPropagation();safeShow(id,true,true);
+ // Existing card controls (links, buttons) remain functional; chart selection
+ // belongs exclusively to the unified picker. Normalize cards rendered before mount.
+ for(const card of doc.querySelectorAll('.fund[data-id],.us-card[data-us]')){
+  if(card.getAttribute('role')==='button')card.removeAttribute('role');
+  card.removeAttribute('tabindex');card.removeAttribute('aria-pressed');
  }
- doc.addEventListener('click',navigate,true);doc.addEventListener('keydown',navigate,true);
  updateOptions();show(active,false);
  return {update(c){context=c;updateOptions();safeShow(active,false);}};
 }

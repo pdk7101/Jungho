@@ -264,9 +264,8 @@ function cards(){
    q?.kind==='toss-broker-last'?'토스 공식 잔고 최종 표시 단가 · 실시간 보장 아님':
    q?.kind==='usd-close'?'확정 종가 '+date(x?.date)+' × 참고환율 · 현재가 아님':
    '원화 참고가격 미확인';
-  return '<div role="button" tabindex="0" class="us-card us-list-row '+selectedClass+'" data-us="'+f.id+
-   '" aria-label="'+text(f.ticker+' '+krwPrice+' '+source.short)+'" aria-pressed="'+
-   (selected===f.id?'true':'false')+'">'+
+  return '<div '+($('v17-chart-hub')?'':'role="button" tabindex="0" ')+'class="us-card us-list-row '+selectedClass+'" data-us="'+f.id+
+   '" aria-label="'+text(f.ticker+' '+krwPrice+' '+source.short)+'"'+($('v17-chart-hub')?'':' aria-pressed="'+(selected===f.id?'true':'false')+'"')+'>'+
    '<span class="us-list-top"><strong class="us-list-ticker">'+f.ticker+'</strong>'+
     '<b class="us-list-price">'+text(krwPrice)+'</b>'+
     '<span class="us-list-arrow" aria-hidden="true">›</span></span>'+
@@ -286,10 +285,10 @@ function cards(){
   action.classList.add('state-'+state);if(action.textContent==='대기')action.textContent='보류';
  });
  host.querySelectorAll('[data-us]').forEach(btn=>{
-  const select=()=>{selected=btn.dataset.us;render();const detail=$('us-chart-panel');if(detail)detail.open=true;};
+  const select=()=>{if($('v17-chart-hub'))return;selected=btn.dataset.us;render();const detail=$('us-chart-panel');if(detail)detail.open=true;};
   btn.addEventListener('click',select);
   btn.addEventListener('keydown',e=>{
-   if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}
+   if(!$('v17-chart-hub')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select();}
   });
  });
  if(newGroup)host.append(newGroup);

@@ -32,7 +32,9 @@ label{font-size:.82rem;color:#b9c6db;display:block;margin-bottom:8px}
 svg{display:block;width:100%;height:105px}.long{height:auto}
 .kr-trend-chart{height:auto;min-height:180px;max-height:270px}
 .kr-chart-signal-note{font-size:.73rem;color:#adbfd8;margin:6px 0 10px;line-height:1.5}
-#v17-chart-hub .kr-trend-chart{display:block;width:100%;height:auto;min-height:180px;max-height:270px}
+#v17-chart-hub .kr-trend-chart{display:block;width:100%;height:auto;min-height:0;max-height:none}
+body:has(#v17-chart-hub) .fund[data-id],body:has(#v17-chart-hub) .us-card[data-us]{cursor:default}
+body:has(#v17-chart-hub) .us-list-arrow{display:none}
 #v17-chart-hub .metrics,#v17-chart-hub .us-statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:11px 0}
 #v17-chart-hub .metrics>div,#v17-chart-hub .us-statgrid>div{background:#1c2d48;border-radius:8px;padding:9px 8px;color:#adbfda;font-size:.74rem}
 #v17-chart-hub .metrics small{font-size:inherit}
@@ -1488,7 +1490,7 @@ function render(){
   h=p?holding(f.id,p):null,b=hasBars(x)&&p?band(x,p):null;
   var tag=b?'<span class="band-tag '+(b.name==='하단 20%'?'band20':'')+'">'+b.name+'</span>':'';
   var avgText=renderHoldingInCard(f.id,p);
-  return '<div role="button" tabindex="0" class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="v17-fund-heading"><div class="title">'+safe(f.name)+'</div>'+ '<div class="status state-'+v.type+'" data-reason="'+safe(v.info)+'" data-basis="'+safe(z.basis)+'">'+safe(cardDecisionLabel(z))+'</div>'+'</div><small class="v17-fund-code">'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong class="v17-fund-price">'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
+  return '<div '+(el('v17-chart-hub')?'':'role="button" tabindex="0" ')+'class="fund '+(selected===f.id?'selected':'')+'" data-id="'+f.id+'"><div class="v17-fund-heading"><div class="title">'+safe(f.name)+'</div>'+ '<div class="status state-'+v.type+'" data-reason="'+safe(v.info)+'" data-basis="'+safe(z.basis)+'">'+safe(cardDecisionLabel(z))+'</div>'+'</div><small class="v17-fund-code">'+f.code+' · '+(prepared?'다음 거래일 주문준비':safe(f.plan))+'</small><strong class="v17-fund-price">'+(p?money(p):'마감 종가 미확인')+'</strong>'+(p?'<small>'+(live?'오늘 공개 체결가 ('+(live.method==='published'?'GitHub 게시 · 지연 가능':'당일 시세 제공처')+') · 체결 '+new Date(live.tradeAt).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'})+' · '+Math.max(0,Math.floor((Date.now()-new Date(live.tradeAt).getTime())/60000))+'분 경과':(broker?'토스 계좌 최종 표시단가 (확정 종가 아님) · 조회 '+day(broker.asOf)+(broker.cached?' · 저장 기록':'')+' · KRX 종가 '+(hasBars(x)?day(x.date):'미확인'):
    isReference?'직전 확정 종가 참고 (오늘 종가 미확인) · '+
     (hasBars(x)?day(x.date):'확인 불가'):
    (prepared?'주문준비 참고 종가 · ':'KRX 확정 종가 · ')+(hasBars(x)?day(x.date):'확인 불가')))+'</small>':'')+
@@ -1498,8 +1500,8 @@ function render(){
  }).join('');
  document.dispatchEvent(new Event('isa-rendered'));
  Array.from(list.querySelectorAll('[data-id]')).forEach(function(node){
-  node.onclick=function(){selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();};
-  node.onkeydown=function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();}};
+  node.onclick=function(){if(el('v17-chart-hub'))return;selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();};
+  node.onkeydown=function(ev){if(el('v17-chart-hub'))return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();}};
  });
  var f=FUNDS.find(function(x){return x.id===selected;}),x=byId[f.id],z=cardDecision(f,prepared,priorPlan),v=z.v,d=el('details');
  if(!hasBars(x)){d.innerHTML='<h3>'+safe(f.name)+'</h3><p class="us-small">국내 ETF · '+safe(f.code)+'</p><p class="us-small">정확한 일봉이 확인되지 않아 이동평균과 평단 인하 효과를 계산하지 않습니다.</p>';return;}
