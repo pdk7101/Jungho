@@ -363,7 +363,15 @@ details[open]>summary{margin-bottom:12px}
 .account-summary-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .account-summary-table th,.account-summary-table td{padding:9px 6px;vertical-align:middle;min-width:0}
 .account-summary-table thead th{font-size:.75rem;font-weight:650;color:#b7c8df;text-align:right}
-.account-summary-table thead th:first-child{width:31%;text-align:left}
+.account-summary-table thead th:first-child{width:28%;text-align:left}
+.account-summary-table [data-profit="loss"],#account-stock-summary [data-profit="loss"]{color:#8abaff}
+.account-summary-table [data-profit="gain"],#account-stock-summary [data-profit="gain"]{color:#ff9ca4}
+#account-stock-summary table{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 10px}
+#account-stock-summary th,#account-stock-summary td{padding:6px 3px;border-bottom:1px solid #354660;vertical-align:middle;text-align:right;overflow-wrap:anywhere;font-size:clamp(.67rem,2.6vw,.85rem);font-variant-numeric:tabular-nums}
+#account-stock-summary th:first-child{width:30%;text-align:left}
+#account-stock-summary td small,.account-summary-table td b small{display:block;font-weight:500;font-size:.7rem}
+#account-stock-summary h4{margin:10px 0 3px;font-size:.85rem}
+@media(max-width:480px){.account-summary-table tbody tr.account-main-row td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px;font-size:.72rem}.account-summary-table thead th{padding:6px 3px;font-size:.68rem}}
 .account-summary-table tbody tr.account-main-row th,.account-summary-table tbody tr.account-main-row td{border-top:1px solid #40526d}
 .account-summary-table tbody th{text-align:left;font-size:.88rem;line-height:1.4}
 .account-summary-table tbody th small{display:block;color:#9fb4d0;font-weight:500;font-size:.7rem;margin-top:2px}
@@ -495,24 +503,27 @@ main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto
  <div class="account-head"><h2 id="account-summary-title">전체 계좌 현황</h2><button type="button" id="account-summary-recalc" title="자동 조회 외 필요할 때만 사용">↻ 전체 최신정보 조회</button></div>
  <p id="account-live-state" role="status">토스·KRX·미국 시세 자동 확인 중…</p>
  <table class="account-summary-table" aria-label="증권사별 투자금과 평가금액">
-  <thead><tr><th scope="col">증권사</th><th scope="col">총투자금</th><th scope="col">평가금액</th></tr></thead>
+  <thead><tr><th scope="col">증권사</th><th scope="col">총투자금</th><th scope="col">평가금액</th><th scope="col">평가손익</th></tr></thead>
   <tbody>
    <tr class="account-main-row">
     <th scope="row">토스증권<small>국내·미국 주식</small></th>
     <td><b id="toss-total-invested">확인 중</b></td>
     <td><b id="toss-total-value">확인 중</b></td>
+    <td><b id="toss-total-profit">확인 중</b></td>
    </tr>
-   <tr class="account-source-row"><td colspan="3"><span id="toss-total-source">보유정보 확인 중</span></td></tr>
+   <tr class="account-source-row"><td colspan="4"><span id="toss-total-source">보유정보 확인 중</span></td></tr>
    <tr class="account-main-row">
     <th scope="row">키움증권<small id="kiwoom-account-count">중개형 ISA 6종목</small></th>
     <td><b id="kiwoom-total-invested">확인 중</b></td>
     <td><b id="kiwoom-total-value">확인 중</b></td>
+    <td><b id="kiwoom-total-profit">확인 중</b></td>
    </tr>
-   <tr class="account-source-row"><td colspan="3"><span id="kiwoom-total-source">보유정보 확인 중</span></td></tr>
+   <tr class="account-source-row"><td colspan="4"><span id="kiwoom-total-source">보유정보 확인 중</span></td></tr>
   </tbody>
  </table>
  <p id="account-unified-status" class="account-summary-foot" role="status" hidden></p>
  <p id="account-summary-total" class="account-summary-combined">계좌 합계 확인 중</p>
+ <details id="account-stock-summary" class="account-more"><summary>종목별 투자금·평가금액·평가손익</summary><div id="account-stock-summary-rows" class="account-summary-foot" role="status">확인된 종목별 기록 대기</div></details>
  <p id="account-last-confirmed" class="account-summary-foot" role="status" hidden></p>
  <details id="account-details" class="account-more">
   <summary>기준일·계산 근거·수동 보정 (필요할 때만)</summary>

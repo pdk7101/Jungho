@@ -827,3 +827,12 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(mergeVerifiedKRHistory(history,{...direct,items:[{...direct.items[0],bars:rows.slice(1)}]},quotes,now),history);
  console.log('PASS verified direct KRX bars supplement lagging cache; conflicts, stale and incomplete inputs rejected');
 }
+
+{
+ const {stockSummaryRows}=await import('../dashboard-unified-v17.mjs');
+ const model={state:{holdings:{a:{account:'toss-kr',instrumentId:'x'},b:{account:'kiwoom-isa',instrumentId:'x'},c:{account:'toss-us',instrumentId:'y'}},catalog:{x:{market:'KR',name:'시험 종목'},y:{market:'US',symbol:'TEST'}}}};
+ const a={id:'a',account:'toss-kr',kind:'legacy',cost:1000,value:800,quoteDate:'20261211'},b={...a,id:'b',account:'kiwoom-isa',value:1200},c={...a,id:'c',account:'toss-us',kind:'new'};
+ const r={registryConfirmed:true,positionConfirmed:false,legacyRevision:1,rows:[a,b,c,a]};const rows=stockSummaryRows(r,model);
+ assert.equal(rows.length,3);assert.equal(rows[0].profit,-200);assert.equal(rows[0].returnPct,-20);assert.equal(rows[1].profit,200);assert.equal(rows[2].profit,null);assert.equal(stockSummaryRows({...r,registryConfirmed:false},model).length,0);assert.equal(stockSummaryRows({...r,ambiguous:true},model).length,0);assert.equal(stockSummaryRows({...r,positionConfirmed:true},model)[2].profit,-200);
+ console.log('PASS stock reference summary isolation, duplicate prevention and unconfirmed values');
+}

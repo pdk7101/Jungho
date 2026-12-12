@@ -328,6 +328,14 @@ function displayAccount(id,data){
  if(!invested||!value||!source)return;
  invested.textContent=finite(data?.invested)?money(data.invested):'합계 미확인';
  value.textContent=finite(data?.value)?money(data.value):'평가액 미확인';
+ const profit=$(id+'-total-profit');
+ if(profit){
+  const cost=finite(data?.invested)?Math.round(Number(data.invested)):null,val=finite(data?.value)?Math.round(Number(data.value)):null;
+  const n=cost===null||val===null?null:val-cost;
+  profit.textContent=n===null?'미확인':(n>0?'+':'')+money(n);
+  if(profit.dataset)profit.dataset.profit=n===null?'unknown':n<0?'loss':n>0?'gain':'flat';
+  if(n!==null&&cost>0){const small=document.createElement('small');small.textContent=(n>0?'+':'')+(n/cost*100).toFixed(2)+'%';profit.append(small);}
+ }
  if(!data){
   source.textContent=id==='toss'?'토스 전체계좌 사진 기록 또는 합계 직접 입력 필요':
    '키움 ISA 6종목의 보유수량·평단·가격 확인 필요';

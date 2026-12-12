@@ -176,6 +176,44 @@ export function unifiedReference(model,{legacy,records,registryConfirmed=false,p
 }
 const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 // Read-only projection of the established per-position calculation. Replace, never add to, old whole-account totals.
+// Display existing per-position amounts only. Same account/instrument appears once;
+// a shared instrument held in two accounts remains two distinct holdings.
+export function stockSummaryRows(result,model){
+ if(!result?.registryConfirmed||result.ambiguous||!model)return [];
+ const seen=new Set(),out=[];
+ for(const r of result.rows||[]){
+  const h=model.state.holdings[r.id],i=model.state.catalog[h?.instrumentId];
+  if(!i||h.archived||seen.has(r.id)||!names[r.account]||h.account!==r.account)continue;
+  seen.add(r.id);
+  const confirmed=r.kind==='new'?result.positionConfirmed===true:Number.isSafeInteger(result.legacyRevision)&&result.legacyRevision>0;
+  const cost=confirmed&&Number.isFinite(r.cost)&&r.cost>=0?r.cost:null,value=confirmed&&Number.isFinite(r.value)&&r.value>=0?r.value:null;
+  const profit=cost===null||value===null?null:value-cost;
+  out.push({id:r.id,account:r.account,name:i.market==='US'?i.symbol:i.name||i.symbol,cost,value,profit,returnPct:profit!==null&&cost>0?profit/cost*100:null,date:confirmed?r.quoteDate:null});
+ }
+ return out;
+}
+function paintStockSummary(doc,result,model){
+ const host=doc.getElementById('account-stock-summary-rows');if(!host)return;
+ host.replaceChildren();
+ const rows=stockSummaryRows(result,model);
+ const add=(p,tag,txt)=>{const n=doc.createElement(tag);n.textContent=txt;p.append(n);return n;};
+ if(!rows.length){add(host,'p','확인된 종목별 기록 대기');return;}
+ add(host,'p','공통 보유기록·평가가격 기준 · 배당 제외 · 계좌 직접입력 금액과 다를 수 있음');
+ for(const account of ['toss-kr','toss-us','kiwoom-isa']){
+  const group=rows.filter(r=>r.account===account);if(!group.length)continue;
+  add(host,'h4',names[account]+' · '+group.length+'종목');
+  const table=add(host,'table','');table.setAttribute('aria-label',names[account]+' 종목별 참고 평가');
+  const head=add(add(table,'thead',''),'tr','');
+  for(const label of ['종목','총투자금','평가금액','평가손익'])add(head,'th',label).scope='col';
+  const body=add(table,'tbody','');
+  for(const r of group){
+   const tr=add(body,'tr','');add(tr,'th',r.name).scope='row';
+   add(tr,'td',won(r.cost));add(tr,'td',won(r.value));
+   const td=add(tr,'td',r.profit===null?'미확인':(r.profit>0?'+':'')+won(r.profit));td.dataset.profit=r.profit===null?'unknown':r.profit<0?'loss':r.profit>0?'gain':'flat';
+   if(r.returnPct!==null)add(td,'small',(r.returnPct>0?'+':'')+r.returnPct.toFixed(2)+'%');
+  }
+ }
+}
 export function unifiedAccountDisplay(result,model){
  const active=Object.values(model?.state?.holdings||{}).filter(h=>!h.archived&&model.added.includes(h.id));
  if(!active.length)return null;
@@ -847,8 +885,9 @@ export function mountUnified(doc,win){
   const effectiveRecords={...(records||{})};for(const id of model?.added||[])effectiveRecords[id]={...(effectiveRecords[id]||{qty:null,avgKRW:null}),netDistributionsKRW:newReceiptTotal(id)};
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:effectiveRecords,registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
-  if(!model){paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
+  if(!model){paintStockSummary(doc,null,null);paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records:effectiveRecords,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
+  paintStockSummary(doc,result,model);
   const newCards=newUSCardRows(model,result,daily,new Date());
   paintNewUSCards(doc,newCards);
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
