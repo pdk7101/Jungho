@@ -611,14 +611,14 @@ function closeSchedule(scheduledTime,early=false){
  const slot=p.hour+':'+p.minute,weekend=['Sat','Sun'].includes(p.weekday);
  if(!early){
   if(!['07:00','08:30','18:00','20:00','22:00'].includes(slot))return null;
-  return {...p,kr:true,us:p.weekday!=='Sun'&&['07:00','08:30'].includes(slot)};
+  return {weekday:p.weekday,hour:p.hour,minute:p.minute,kr:true,us:p.weekday!=='Sun'&&['07:00','08:30'].includes(slot)};
  }
  const kr=['05:20','08:30','18:00','20:00','22:00'].includes(slot);
  // Both seasonal cron triggers are configured; only the 16:40 New York
  // trigger is active. Never lower the established 30-minute close guard.
  const et=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]));
  const us=p.weekday!=='Sun'&&(slot==='08:30'||(['05:40','06:40'].includes(slot)&&et.hour==='16'&&et.minute==='40'));
- return kr||us?{...p,kr,us,weekend}:null;
+ return kr||us?{weekday:p.weekday,hour:p.hour,minute:p.minute,kr,us}:null;
 }
 // Only skip KRX when every requested close AND all established official
 // OHLCV rows are already present for the exact reviewed target session.
