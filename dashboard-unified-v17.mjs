@@ -996,18 +996,36 @@ export function mountUnified(doc,win){
   const historyPanel=doc.createElement('section');
   historyPanel.setAttribute('aria-label','국내 일봉 수집 상태');
   const historyTitle=doc.createElement('h3');historyTitle.textContent='국내 일봉 수집 상태';historyPanel.append(historyTitle);
-  for(const part of krHistoryStatus(decisionHistory,{now:decisionNow,quotes:isaQuotes}).split(' · ').flatMap(p=>p.split(' / '))){
-   const line=doc.createElement('p');line.className='sub';line.textContent=part;historyPanel.append(line);
-  }
+  // Keep the complete diagnostic text available to assistive technology and copy tools,
+  // but display one concise line per group on small and large screens.
+  const statusText=krHistoryStatus(decisionHistory,{now:decisionNow,quotes:isaQuotes});
+  const groups=statusText.split(' / ');
+  const head=groups[0].split(' · ');
+  const firstSymbol=head.findIndex(x=>/^(리츠|SOL|로봇|우주항공|SOFR|200TR) \d+\/40$/.test(x));
+  const addHistoryLine=(value)=>{const line=doc.createElement('p');line.className='sub';line.textContent=value;line.style.margin='4px 0';historyPanel.append(line);};
+  if(firstSymbol>=0){
+   const summary=head.slice(0,firstSymbol);
+   const dates=summary.filter(x=>/^(필요 종가|다음 거래일)/.test(x));
+   const counts=summary.filter(x=>/^(필수 일봉|최신 종가|종가·일봉 일치)/.test(x));
+   const notices=summary.filter(x=>!dates.includes(x)&&!counts.includes(x));
+   if(notices.length)addHistoryLine(notices.join(' · '));
+   if(dates.length)addHistoryLine(dates.join(' · '));
+   if(counts.length)addHistoryLine(counts.join(' · '));
+   const rows=[head.slice(firstSymbol).join(' · '),...groups.slice(1)];
+   const complete=rows.filter(x=>/\/40 · 필수 일봉 확보 · 종가 일치$/.test(x));
+   if(complete.length)addHistoryLine(complete.map(x=>x.split(' · ')[0]).join(' · ')+' · 종가 일치');
+   for(const item of rows.filter(x=>!complete.includes(x)))addHistoryLine(item);
+  }else addHistoryLine(statusText);
   // Separate extra-chart inventory from the original six-symbol decision gate.
-  const extraInventory=doc.createElement('details');extraInventory.className='panel';
-  const extraTitle=doc.createElement('summary');extraTitle.textContent='추가 국내 4종목 · 일봉 확보 현황';extraInventory.append(extraTitle);
-  for(const [symbol,name] of [['0229F0','마이티 신약'],['228810','TIGER 미디어컨텐츠'],['003280','흥아해운'],['321370','센서뷰']]){
-   const info=chartHistoryInventory(decisionHistory,symbol,decisionNow),line=doc.createElement('p');line.className='sub';
-   line.textContent=name+' · '+(info?info.count+'/40 · 최근 '+(info.latest||'없음')+' · 누락 '+info.missing.length+'일':'일봉 조회 또는 거래일 검증 대기');extraInventory.append(line);
-   if(info?.missing.length){const dates=doc.createElement('p');dates.className='sub';dates.textContent='누락 날짜: '+info.missing.map(d=>d.slice(4,6)+'/'+d.slice(6)).join(', ');extraInventory.append(dates);}
+  // No disclosure control: the four short rows are always visible on mobile.
+  const extraItems=[['0229F0','마이티 신약'],['228810','TIGER 미디어컨텐츠'],['003280','흥아해운'],['321370','센서뷰']].map(([symbol,name])=>({name,info:chartHistoryInventory(decisionHistory,symbol,decisionNow)}));
+  const known=extraItems.filter(x=>x.info);
+  const extraTitle=doc.createElement('h4');
+  extraTitle.textContent='추가 국내 4종목 · '+(known.length===4?known.reduce((n,x)=>n+x.info.count,0)+'/160개':'확보 현황 확인 중');
+  extraTitle.style.margin='10px 0 4px';historyPanel.append(extraTitle);
+  for(const {name,info} of extraItems){
+   addHistoryLine(name+' · '+(info?info.count+'/40 · '+(info.missing.length?'누락 '+info.missing.length+'일':'확보 완료')+(info.latest?' · '+info.latest.slice(4,6)+'/'+info.latest.slice(6):' · 최근 없음')+(info.conflicts?' · 충돌 '+info.conflicts+'일':''):'일봉 검증 대기'));
   }
-  historyPanel.append(extraInventory);
   root.append(historyPanel);
   const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   const expectedKR=calendar.expected;
