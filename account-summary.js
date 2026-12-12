@@ -334,7 +334,7 @@ function displayAccount(id,data){
   const n=cost===null||val===null?null:val-cost;
   profit.textContent=n===null?'미확인':(n>0?'+':'')+money(n);
   if(profit.dataset)profit.dataset.profit=n===null?'unknown':n<0?'loss':n>0?'gain':'flat';
-  if(n!==null&&cost>0){const small=document.createElement('small');small.textContent=(n>0?'+':'')+(n/cost*100).toFixed(2)+'%';profit.append(small);}
+  const rate=$(id+'-total-profit-rate');if(rate){rate.textContent=n!==null&&cost>0?(n>0?'+':'')+(n/cost*100).toFixed(2)+'%':'';if(rate.dataset)rate.dataset.profit=profit.dataset?.profit||'unknown';}
  }
  if(!data){
   source.textContent=id==='toss'?'토스 전체계좌 사진 기록 또는 합계 직접 입력 필요':

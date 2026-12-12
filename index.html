@@ -369,7 +369,7 @@ details[open]>summary{margin-bottom:12px}
 #account-stock-summary table{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 10px}
 #account-stock-summary th,#account-stock-summary td{padding:6px 3px;border-bottom:1px solid #354660;vertical-align:middle;text-align:right;overflow-wrap:anywhere;font-size:clamp(.67rem,2.6vw,.85rem);font-variant-numeric:tabular-nums}
 #account-stock-summary th:first-child{width:30%;text-align:left}
-#account-stock-summary td small,.account-summary-table td b small{display:block;font-weight:500;font-size:.7rem}
+#account-stock-summary td small,.account-summary-table .account-profit-rate{display:block;font-weight:500;font-size:.7rem}
 #account-stock-summary h4{margin:10px 0 3px;font-size:.85rem}
 @media(max-width:480px){.account-summary-table tbody tr.account-main-row td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px;font-size:.72rem}.account-summary-table thead th{padding:6px 3px;font-size:.68rem}}
 .account-summary-table tbody tr.account-main-row th,.account-summary-table tbody tr.account-main-row td{border-top:1px solid #40526d}
@@ -509,14 +509,14 @@ main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto
     <th scope="row">토스증권<small>국내·미국 주식</small></th>
     <td><b id="toss-total-invested">확인 중</b></td>
     <td><b id="toss-total-value">확인 중</b></td>
-    <td><b id="toss-total-profit">확인 중</b></td>
+    <td><b id="toss-total-profit">확인 중</b><small id="toss-total-profit-rate" class="account-profit-rate"></small></td>
    </tr>
    <tr class="account-source-row"><td colspan="4"><span id="toss-total-source">보유정보 확인 중</span></td></tr>
    <tr class="account-main-row">
     <th scope="row">키움증권<small id="kiwoom-account-count">중개형 ISA 6종목</small></th>
     <td><b id="kiwoom-total-invested">확인 중</b></td>
     <td><b id="kiwoom-total-value">확인 중</b></td>
-    <td><b id="kiwoom-total-profit">확인 중</b></td>
+    <td><b id="kiwoom-total-profit">확인 중</b><small id="kiwoom-total-profit-rate" class="account-profit-rate"></small></td>
    </tr>
    <tr class="account-source-row"><td colspan="4"><span id="kiwoom-total-source">보유정보 확인 중</span></td></tr>
   </tbody>

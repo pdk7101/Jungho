@@ -1408,6 +1408,7 @@ equal(totalData.kiwoom.value,37400,'Kiwoom total comes from 6 domestic ETF calcu
 truth(cards['toss-total-value'].textContent.includes('3,300원')&&
  cards['kiwoom-total-invested'].textContent.includes('36,000원'),
  'top portfolio cards render totals in KRW without USD amounts');
+truth(cards['toss-total-profit'].textContent==='-190원'&&cards['kiwoom-total-profit'].textContent==='+1,400원'&&cards['toss-total-profit-rate'].textContent==='-5.44%', 'account profit and return use the displayed account valuation and cost');
 truth(cards['account-summary-total'].textContent.includes('전체 평가 합계')&&
  cards['account-summary-total'].textContent.includes('평가손익 +1,210원 (+3.06%)'),
  'combined mixed-date reference includes signed KRW evaluation gain and percentage');
