@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';
+const load=async (path,ret)=>new Function((await fs.readFile(new URL('../'+path,import.meta.url),'utf8')).replace('export default {','const worker={')+'\nreturn '+ret)();
+const p=await load('private-krx-registry-backfill-candidate-v17.js','{registeredRepairCodes,registeredRepairDay}'),v=await load('private-portfolio-sync-registry-backfill-candidate-v17.js','{registeredRepairChoice,repairSessions}');
+const day='20261211',code='123456',raw={ISU_SRT_CD:code,BAS_DD:day,TDD_OPNPRC:'100',TDD_HGPRC:'110',TDD_LWPRC:'90',TDD_CLSPRC:'105',ACC_TRDVOL:'10'};
+const registry={instruments:[{venue:'KOSDAQ',symbol:code}]},sessions=v.repairSessions(day),slot=Date.parse('2026-12-12T20:00:00+09:00');
+const legacy={group:'kosdaq',symbols:['321370'],expected:day,plan:{request:[day,sessions.at(-2)],missing:[day]}};
+let chosen=v.registeredRepairChoice(day,[],legacy,registry,slot);assert.deepEqual(chosen.extra,[code]);assert.equal(chosen.plan,legacy.plan);
+assert.equal(v.registeredRepairChoice(day,[],{...legacy,group:null},registry,slot).extra.length,0);
+chosen=v.registeredRepairChoice(day,[],null,registry,slot);assert.equal(chosen.extra[0],code);assert.equal(chosen.plan.request.length,2);assert.equal(chosen.expected,sessions.at(-2));
+assert.equal(v.registeredRepairChoice(day,v.repairSessions(sessions.at(-2)).map(trade_date=>({symbol:code,trade_date})),null,registry,slot),null);
+assert.equal(p.registeredRepairCodes(code+','+code),null);assert.deepEqual(p.registeredRepairCodes(code),[code]);
+let calls=0;const rows=await p.registeredRepairDay(day,'test',12000,'kosdaq',[code],async()=>{calls++;return {ok:true,json:async()=>({OutBlock_1:[raw,{...raw,ISU_SRT_CD:'321370'}]})}});
+assert.equal(calls,1);assert.equal(rows.length,2);assert.ok(rows.some(r=>r.id==='KR:KOSDAQ:'+code));assert.ok(rows.some(r=>r.id==='sensor'));console.log('PASS bounded registry repair, existing group priority, no additional provider call per repair, completed inventory and input validation');
