@@ -792,3 +792,19 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  paintNewUSCards(doc,rows);assert.match(JSON.stringify(nodes.get('v17-new-us-cards')),/매수/);
  console.log('PASS JEPQ independent boundaries, risk, verified completed session, missing data guards and card direction (synthetic only)');
  }
+
+{
+ const {auditedKRChartSnapshot}=await import('../dashboard-unified-v17.mjs');
+ const {krHistorySessions,KR_REVIEWED_SCHEDULE_2026}=await import('../kr-calendar-v17.mjs');
+ const now=new Date('2026-12-12T06:00:00Z'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ const symbol='329200',id='KR:KRX-ETF:'+symbol,rows=phase.sessions.map((date,i)=>({code:symbol,date,open:100+i,high:102+i,low:99+i,close:101+i,volume:100}));
+ const history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{[symbol]:rows}},quotes={byId:{[id]:{symbol,date:phase.expected,close:rows.at(-1).close}}};
+ const calculate=(id,code,bars)=>({id,code,bars,ok:true,date:bars.at(-1).date,close:bars.at(-1).close});
+ assert.equal(auditedKRChartSnapshot(history,quotes,calculate,now).items.length,1);
+ assert.equal(auditedKRChartSnapshot({...history,bySymbol:{[symbol]:rows.slice(1)}},quotes,calculate,now),null);
+ assert.equal(auditedKRChartSnapshot({...history,bySymbol:{[symbol]:[...rows,{...rows.at(-1),close:139}]}},quotes,calculate,now),null);
+ assert.equal(auditedKRChartSnapshot(history,{byId:{[id]:{...quotes.byId[id],close:999}}},calculate,now),null);
+ assert.equal(auditedKRChartSnapshot(history,{byId:{[id]:{...quotes.byId[id],date:'20261210'}}},calculate,now),null);
+ assert.equal(auditedKRChartSnapshot({...history,cachedOnly:false},quotes,calculate,now),null);
+ console.log('PASS: authenticated KR cache projection, exact calendar, missing bars and conflicting close rejection');
+}

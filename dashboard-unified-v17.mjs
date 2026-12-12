@@ -107,6 +107,33 @@ export function mergeKR(base,dynamic,now=Date.now()){
  }
  return {byId,asOfCandidate:Object.values(byId).map(q=>q.date).sort().at(-1)||null};
 }
+// Reuse authenticated D1 bars only when the reviewed exchange sessions and
+// independently received official close agree. Never fill missing dates or
+// substitute a valuation-only price for OHLCV. Keep the established calculator.
+export function auditedKRChartSnapshot(history,quotes,calculate,now=new Date()){
+ const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ if(!phase.confirmed||phase.sessions.length!==40||history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true||typeof calculate!=='function')return null;
+ const items=[];
+ for(const a of aliases.filter(a=>a.account==='kiwoom-isa')){
+  const q=quotes?.byId?.[instrument(a).id],raw=history.bySymbol?.[a.symbol];
+  if(q?.date!==phase.expected||q.symbol!==a.symbol||!positive(q.close)||!Array.isArray(raw))continue;
+  const map=new Map();let conflict=false;
+  for(const row of raw){
+   if(!phase.sessions.includes(row?.date))continue;
+   const b=validateKRBar(row,phase.expected);
+   if(!b||b.symbol!==a.symbol){conflict=true;break;}
+   if(map.has(b.date)&&JSON.stringify(map.get(b.date))!==JSON.stringify(b)){conflict=true;break;}
+   map.set(b.date,b);
+  }
+  if(conflict||phase.sessions.some(date=>!map.has(date))||map.get(phase.expected)?.close!==q.close)continue;
+  try{
+   const bars=phase.sessions.map(date=>({...map.get(date),id:a.legacyId,code:a.symbol,officialMetrics:{}}));
+   const item=calculate(a.legacyId,a.symbol,bars);
+   if(item?.ok===true&&item.date===phase.expected&&item.close===q.close)items.push(item);
+  }catch(_){/* retain the previous verified chart */}
+ }
+ return items.length?{schema:'v17-audited-kr-charts',expectedDate:phase.expected,items}:null;
+}
 export function unifiedReference(model,{legacy,records,registryConfirmed=false,positionConfirmed=false,inputs={}}={}){
  const seen=new Set();let ambiguous=false;
  for(const h of Object.values(model.state.holdings)){
@@ -931,6 +958,8 @@ export function mountUnified(doc,win){
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
    history=results[6]?.status==='fulfilled'?results[6].value:null;
+   const auditedKR=auditedKRChartSnapshot(history,mergeKR(commonKR(common),dynamic),win.ISA_PRIVATE_KRX?.calculate,new Date());
+   if(auditedKR)win.ISA_KR_APP?.applyVerifiedPrivateHistory?.(auditedKR);
    const labels=['공개 참고자료','미국 장중','미국 공식 일봉','신규 투자기록','공통 평가가격','국내 종가','국내 일봉'];
    const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
    status.textContent+=' · '+results.map((r,i)=>labels[i]+': '+(i===1&&win.location?.origin==='https://jungho-v17-preview.pages.dev'?'미리보기 조회 제외 · 공식 일봉 사용':r.status==='fulfilled'?'응답 확인':safeError(r.reason))).join(' / ');

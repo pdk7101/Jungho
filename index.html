@@ -745,6 +745,7 @@ var FUNDS=[
 {id:'tr',name:'KODEX 200TR',code:'278530',plan:'기준가 대비 -5% 감시'}
 ];
 var defaults={robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:'',capMode:'ma'},settings=Object.assign({},defaults);
+var verifiedKRHistory=null;
 var positions={},byId={},liveQuotes={},liveSource=null,liveError=null,liveBusy=false,lastLiveCheckedAt=null,selected='reit',manual={},loadTime=null,dataSignature=null;
 var el=function(x){return document.getElementById(x);};
 var valid=function(n){return n!==null&&n!==undefined&&String(n).trim()!==''&&Number.isFinite(Number(n))&&Number(n)>0;};
@@ -1268,7 +1269,40 @@ function accountTotals(){
   count:FUNDS.length
  };
 }
+// In-memory projection only. Preserve the newer audited close even if a
+// concurrently running direct request fails or returns an older trading day.
+function mergeAuditedKR(next){
+ var merged=Object.assign({},next),packet=verifiedKRHistory;
+ if(!packet||!window.ISA_PRIVATE_KRX?.configured?.())return merged;
+ var expected=quoteReadiness(new Date()).expected;
+ if(packet.expectedDate!==expected)return merged;
+ packet.items.forEach(function(x){
+  var old=merged[x.id];
+  if(!hasBars(old)||old.date<x.date)merged[x.id]=x;
+ });
+ return merged;
+}
+function applyVerifiedPrivateHistory(packet){
+ if(!window.ISA_PRIVATE_KRX?.configured?.()||packet?.schema!=='v17-audited-kr-charts'||packet.expectedDate!==quoteReadiness(new Date()).expected||!Array.isArray(packet.items))return false;
+ var ids=new Set();
+ if(!packet.items.length||packet.items.some(function(x){
+  var fund=FUNDS.find(function(f){return f.id===x.id;});
+  if(!fund||fund.code!==x.code||ids.has(x.id)||!hasBars(x)||x.date!==packet.expectedDate||x.bars.at(-1)?.date!==x.date||x.bars.at(-1)?.close!==x.close)return true;
+  ids.add(x.id);return false;
+ }))return false;
+ var prev=verifiedKRHistory?.expectedDate===packet.expectedDate?verifiedKRHistory.items:[];
+ // Do not silently replace a conflicting same-date previously audited close.
+ var safe=packet.items.filter(function(x){var old=prev.find(function(y){return y.id===x.id;});return !old||old.close===x.close;});
+ verifiedKRHistory={...packet,items:[...prev.filter(function(x){return !safe.some(function(y){return x.id===y.id;});}),...safe]};
+ var next=mergeAuditedKR(byId);
+ var changed=FUNDS.some(function(f){return next[f.id]!==byId[f.id];});
+ if(changed){byId=next;loadTime=new Date().toISOString();render();}
+ var state=quoteReadiness(new Date());
+ if(state.ready>0){el('signal').textContent='최신 종가 '+state.ready+'/6 · '+day(state.expected).slice(5)+(state.ready===6?'':' 일부 확인');el('alert').textContent='서버 저장 공식 일봉과 확정 종가 대조 · '+state.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';}
+ return changed;
+}
 window.ISA_KR_APP={
+ applyVerifiedPrivateHistory:applyVerifiedPrivateHistory,
  accountTotals:accountTotals,
  chartForBars:function(bars,market){return chart(bars,market);},
  selectChart:function(id){if(!FUNDS.some(function(f){return f.id===id;}))return false;selected=id;el('selection').value=id;render();return true;},
@@ -1595,6 +1629,7 @@ async function refreshOnce(){
   if(!Array.isArray(data.items))throw Error('잘못된 자료 형식');
   var next={};data.items.forEach(function(x){if(FUNDS.some(function(f){return f.id===x.id;}))next[x.id]=x;});
   if(!FUNDS.every(function(f){return !!next[f.id];}))throw Error('일부 종목 데이터 누락');
+  next=mergeAuditedKR(next);
   var newSignature=JSON.stringify(FUNDS.map(function(f){var x=next[f.id];return [x.ok,x.date,x.close,x.low20,x.high20,x.trend&&x.trend.ma5,x.trend&&x.trend.ma20];}));
   byId=next;loadTime=data.fetchedAt||null;
   var first=oldSignature===null,priceChanged=!first&&newSignature!==oldSignature,collectionChanged=!first&&loadTime!==oldFetchedAt;
@@ -1640,7 +1675,8 @@ async function refreshOnce(){
    if(restored&&Array.isArray(restored.items)){
     var cached={};restored.items.forEach(function(x){cached[x.id]=x;});
     if(FUNDS.every(function(f){return hasBars(cached[f.id]);})){
-     byId=cached;loadTime=restored.fetchedAt||null;
+     byId=mergeAuditedKR(cached);
+     loadTime=FUNDS.some(function(f){return hasBars(byId[f.id])&&(!hasBars(cached[f.id])||byId[f.id].date>cached[f.id].date);})?new Date().toISOString():restored.fetchedAt||null;
      dataSignature=JSON.stringify(FUNDS.map(function(f){var x=cached[f.id];return [x.ok,x.date,x.close];}));
     }else restored=null;
    }
@@ -1649,6 +1685,13 @@ async function refreshOnce(){
     if(!remaining){byId={};loadTime=null;dataSignature=null;}
    }
    render();document.dispatchEvent(new Event('isa-kr-private-data'));
+  }
+  var auditedState=quoteReadiness(new Date());
+  if(verifiedKRHistory?.expectedDate===auditedState.expected&&auditedState.ready>0){
+   el('signal').textContent='최신 종가 '+auditedState.ready+'/6 · '+day(auditedState.expected).slice(5)+(auditedState.ready===6?'':' 일부 확인');
+   el('checked').textContent='직접 조회 실패 · 서버 저장 확정 일봉 사용';
+   el('alert').textContent='KRX 직접 조회 실패 · 서버 저장 공식 일봉·종가 대조 '+auditedState.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';
+   return;
   }
   var knownDates=FUNDS.map(function(f){return byId[f.id];}).filter(hasBars).map(function(x){return x.date;}).sort();
   var knownDay=knownDates.length?day(knownDates[knownDates.length-1]):null;
