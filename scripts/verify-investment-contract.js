@@ -1215,8 +1215,8 @@ truth(fakeCards.innerHTML.includes('role="button" tabindex="0"')&&
  'new structured US card can be operated from keyboard and announces selected state');
 cardCtx.$=id=>id==='v17-chart-hub'?{id}:fakeCards;
 cardCtx.renderTestCards();
-truth(!fakeCards.innerHTML.includes('role="button" tabindex="0"')&&!fakeCards.innerHTML.includes('aria-pressed='),
- 'unified chart picker owns selection; main cards are not navigation controls');
+truth(fakeCards.innerHTML.includes('role="button" tabindex="0"')&&fakeCards.innerHTML.includes('aria-pressed="true"'),
+ 'unified cards retain accessible selection without automatic scrolling');
 cardCtx.$=()=>fakeCards;
 
 const closeQuote={kind:'usd-close',amount:56000,usd:40,fxRate:1400};

@@ -409,6 +409,37 @@ export function mountManagementLayout(doc,win){
 
 }
 
+// Preserve the original vertical scale and font proportions while expanding
+// the plot horizontally to the rendered SVG viewport.
+export function detailChartGeometry(width,height,baseHeight,right){
+ const w=width*baseHeight/height,left=48,margin=340-right;
+ if(!Number.isFinite(w)||w<=left+margin+20)return null;
+ const ratio=(w-margin-left)/(right-left);
+ return {width:w,x:v=>v<=left?v:v>=right?v+w-340:left+(v-left)*ratio,ratio};
+}
+function fitDetailChart(svg,cache){
+ const rect=svg.getBoundingClientRect();
+ if(rect.width<=0||rect.height<=0)return;
+ let model=cache.get(svg);
+ if(!model){
+  const vb=svg.getAttribute('viewBox')?.split(/\s+/).map(Number);
+  if(vb?.length!==4||vb[2]!==340||![150,184].includes(vb[3]))return;
+  model={height:vb[3],right:vb[3]===150?322:326,nodes:Array.from(svg.querySelectorAll('line,text,polyline,circle,rect')).map(n=>({n,attrs:Object.fromEntries(['x','x1','x2','cx','width','points'].filter(k=>n.hasAttribute(k)).map(k=>[k,n.getAttribute(k)]))}))};
+  cache.set(svg,model);
+ }
+ const g=detailChartGeometry(rect.width,rect.height,model.height,model.right);if(!g)return;
+ const view='0 0 '+g.width.toFixed(3)+' '+model.height;
+ if(svg.getAttribute('viewBox')===view)return;
+ svg.setAttribute('viewBox',view);
+ for(const {n,attrs} of model.nodes){
+  for(const [k,v] of Object.entries(attrs)){
+   if(k==='points'){n.setAttribute(k,v.trim().split(/\s+/).map(p=>{const [x,y]=p.split(',');return g.x(Number(x)).toFixed(2)+','+y;}).join(' '));}
+   else if(k==='width'){n.setAttribute(k,(Number(v)*g.ratio).toFixed(2));}
+   else if(k==='x'&&attrs.width!==undefined){const w=Number(attrs.width);n.setAttribute(k,(g.x(Number(v)+w/2)-w*g.ratio/2).toFixed(2));}
+   else n.setAttribute(k,g.x(Number(v)).toFixed(2));
+  }
+ }
+}
 export function mountUnifiedCharts(doc,win){
  if(win.location?.origin!=='https://pdk7101.github.io')return null;
  const $=id=>doc.getElementById(id),kr=$('detail'),us=$('us-chart-panel'),old=$('selection');
@@ -506,15 +537,41 @@ export function mountUnifiedCharts(doc,win){
   for(const [node,visible] of [[kr,mode==='kr'],[us,mode==='us'],[extra,mode==='extra']]){node.hidden=!visible;node.style.display=visible?'':'none';}
   if(rerender&&!selecting){selecting=true;try{if(ka)win.ISA_KR_APP?.selectChart?.(ka.legacyId);else if(ua)win.ISA_US_APP?.selectChart?.(ua.legacyId);}finally{selecting=false;}}
   if(mode==='extra')extraDetail(i);
+  paintSelection();fitCharts();
  }
  const safeShow=(...args)=>{try{show(...args);}catch(e){console.warn('Chart view unavailable',e);}};
  picker.addEventListener('change',()=>safeShow(picker.value,true));
- // Existing card controls (links, buttons) remain functional; chart selection
- // belongs exclusively to the unified picker. Normalize cards rendered before mount.
- for(const card of doc.querySelectorAll('.fund[data-id],.us-card[data-us]')){
-  if(card.getAttribute('role')==='button')card.removeAttribute('role');
-  card.removeAttribute('tabindex');card.removeAttribute('aria-pressed');
+ const cardSelector='.fund[data-id],.us-card[data-us],#us-other-holding-card,[data-v17-new-us],[data-toss-div-card]';
+ function fromCard(card){
+  if(!card)return null;
+  const a=aliases.find(a=>card.dataset.id?a.account==='kiwoom-isa'&&a.legacyId===card.dataset.id:card.dataset.us?a.market==='US'&&a.legacyId===card.dataset.us:card.dataset.tossDivCard?a.account==='toss-kr'&&a.legacyId===card.dataset.tossDivCard:card.id==='us-other-holding-card'?a.symbol==='SPCX':false);
+  return a?instrument(a).id:[...entries.values()].find(i=>i.market==='US'&&i.symbol===card.dataset.v17NewUs)?.id;
  }
+ function paintSelection(){
+  for(const card of doc.querySelectorAll(cardSelector)){
+   const id=fromCard(card);if(!id||!entries.has(id))continue;
+   const on=id===active;
+   card.setAttribute('role','button');card.setAttribute('tabindex','0');card.setAttribute('aria-pressed',String(on));
+   card.classList.toggle('v17-chart-selected',on);
+   if(card.matches('.fund[data-id]'))card.classList.toggle('selected',on);
+   if(card.matches('.us-card[data-us]'))card.classList.toggle('us-selected',on);
+  }
+ }
+ function selectCard(e){
+  if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
+  if(e.target?.closest?.('a,button,input,select,textarea'))return;
+  const card=e.target?.closest?.(cardSelector),id=fromCard(card);
+  if(!id||!entries.has(id))return;
+  if(e.type==='keydown'&&e.target!==card)return;
+  e.preventDefault();e.stopPropagation();safeShow(id,true);
+ }
+ doc.addEventListener('click',selectCard,true);doc.addEventListener('keydown',selectCard,true);
+ const chartCache=new WeakMap();
+ function fitCharts(){for(const svg of hub.querySelectorAll('svg.kr-trend-chart'))fitDetailChart(svg,chartCache);}
+ if(typeof win.ResizeObserver==='function')new win.ResizeObserver(fitCharts).observe(hub);
+ if(typeof win.MutationObserver==='function')new win.MutationObserver(fitCharts).observe(hub,{childList:true,subtree:true});
+ hub.addEventListener('toggle',fitCharts);
+ doc.addEventListener('isa-rendered',paintSelection);
  updateOptions();show(active,false);
  return {update(c){context=c;updateOptions();safeShow(active,false);}};
 }
