@@ -869,6 +869,6 @@ import {receiptHistoryRows,paintReceiptHistory} from '../dashboard-unified-v17.m
  paintReceiptHistory(doc,host,[],{amount:2640});
  assert.equal(host.children[1].textContent,'누적액만 등록됨 · 날짜별 기록 없음');
  const src=read('dashboard-unified-v17.mjs');
- assert.ok(src.indexOf('id="v17-receipt-symbol"')<src.indexOf('id="v17-receipt-history"')&&src.indexOf('id="v17-receipt-history"')<src.indexOf('id="v17-receipt-date"'));
+ assert.ok(src.indexOf('id="v17-receipt-symbol"')<src.indexOf('id="v17-receipt-date"')&&src.indexOf('id="v17-receipt-date"')<src.indexOf('id="v17-receipt-save"')&&src.indexOf('id="v17-receipt-save"')<src.indexOf('id="v17-receipt-current"')&&src.indexOf('id="v17-receipt-current"')<src.indexOf('id="v17-receipt-history"')&&src.indexOf('id="v17-receipt-history"')<src.indexOf('id="v17-receipt-result"'));
  console.log('PASS inline receipt history, account isolation, legacy and new holdings, chronological rows and opening balance separation');
 }
