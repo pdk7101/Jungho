@@ -849,3 +849,26 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(closeReadinessSummary({...args,registryConfirmed:false}).length,0);
  console.log('PASS read-only close readiness and winter pre-close labeling');
 }
+
+
+import {receiptHistoryRows,paintReceiptHistory} from '../dashboard-unified-v17.mjs';
+{
+ const kr=[{symbol:'kiwoom:reit',date:'2026-12-01',net:500,reinvest:0},{symbol:'toss:treit',date:'2026-12-10',net:900,reinvest:0},{symbol:'kiwoom:reit',date:'2026-12-11',net:600,reinvest:null},{symbol:'kiwoom:reit',date:'2026-02-30',net:100,reinvest:0}];
+ const us=[{id:'cony',date:'2026-12-09',net:450,reinvest:0},{id:'v17:toss-us|us:us:jepq',date:'2026-12-08',net:100.25,reinvest:30}];
+ const win={ISA_KR_DIVIDENDS:{ledger:()=>kr},ISA_US_KRW:{distributionStats:id=>({rows:us.filter(r=>r.id===id)})}};
+ const rows=receiptHistoryRows(win,{market:'kr',id:'kiwoom:reit'});
+ assert.deepEqual(rows.map(r=>r.net),[600,500]);
+ assert.deepEqual(receiptHistoryRows(win,{market:'kr',id:'toss:treit'}).map(r=>r.net),[900]);
+ assert.deepEqual(receiptHistoryRows(win,{market:'us',id:'cony'}).map(r=>r.net),[450]);
+ assert.deepEqual(receiptHistoryRows(win,{market:'new',id:'toss-us|US:US:JEPQ'}).map(r=>r.net),[100.25]);
+ assert.equal(receiptHistoryRows({}, {market:'kr',id:'kiwoom:reit'}),null);
+ const node=tag=>({tag,textContent:'',children:[],style:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(){}});
+ const host=node('section'),doc={createElement:node};
+ paintReceiptHistory(doc,host,rows,{amount:2640});
+ assert.deepEqual(host.children[1].children[0].children[1].children[0].children.map(n=>n.textContent),['2026-12-11','600원','미입력']);
+ paintReceiptHistory(doc,host,[],{amount:2640});
+ assert.equal(host.children[1].textContent,'누적액만 등록됨 · 날짜별 기록 없음');
+ const src=read('dashboard-unified-v17.mjs');
+ assert.ok(src.indexOf('id="v17-receipt-symbol"')<src.indexOf('id="v17-receipt-history"')&&src.indexOf('id="v17-receipt-history"')<src.indexOf('id="v17-receipt-date"'));
+ console.log('PASS inline receipt history, account isolation, legacy and new holdings, chronological rows and opening balance separation');
+}
