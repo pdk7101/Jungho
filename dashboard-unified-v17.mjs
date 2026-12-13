@@ -353,11 +353,53 @@ export function paintNewUSCards(doc,rows){
 
 // Single daily receipt entry, routed to the established market-specific save
 // handlers. No new storage keys, migrations, account overrides or cloud writes.
+// Read existing validated ledgers only. Never merge opening balances into dated rows.
+export function receiptHistoryRows(win,selection){
+ try{
+  if(!selection||typeof selection.id!=='string')return null;
+  let rows;
+  if(selection.market==='kr'){
+   const all=win.ISA_KR_DIVIDENDS?.ledger?.();
+   if(!Array.isArray(all))return null;
+   rows=all.filter(r=>r.symbol===selection.id);
+  }else if(selection.market==='us'||selection.market==='new'){
+   const id=selection.market==='new'?'v17:'+selection.id.toLowerCase():selection.id.toLowerCase();
+   rows=win.ISA_US_KRW?.distributionStats?.(id)?.rows;
+   if(!Array.isArray(rows))return null;
+   rows=rows.filter(r=>r.id===id);
+  }else return null;
+  return rows.filter(r=>{
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!Number.isFinite(r.net)||r.net<=0)return false;
+   const d=new Date(r.date+'T00:00:00Z');
+   return Number.isFinite(+d)&&d.toISOString().slice(0,10)===r.date;
+  }).map(r=>({date:r.date,net:r.net,reinvest:Number.isFinite(r.reinvest)&&r.reinvest>=0?r.reinvest:null})).sort((a,b)=>b.date.localeCompare(a.date));
+ }catch(_){return null;}
+}
+export function paintReceiptHistory(doc,host,rows,payout){
+ if(!host)return;
+ host.replaceChildren();
+ const add=(parent,tag,value)=>{const n=doc.createElement(tag);n.textContent=value;parent.append(n);return n;};
+ const money=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원';
+ const title=add(host,'strong','날짜별 지급내역'+(Array.isArray(rows)?' · '+rows.length+'건':''));
+ title.style.fontSize='.84rem';
+ if(rows===null){const n=add(host,'p','지급내역 확인 대기');n.className='sub';return;}
+ if(!rows.length){const n=add(host,'p',Number.isFinite(payout?.amount)&&payout.amount>0?'누적액만 등록됨 · 날짜별 기록 없음':'날짜별 지급기록 없음');n.className='sub';n.style.margin='4px 0';return;}
+ const list=doc.createElement('div');list.style.cssText='max-height:210px;overflow-y:auto;';host.append(list);
+ const table=doc.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:.78rem;font-variant-numeric:tabular-nums;';list.append(table);
+ const row=(parent,tag,values)=>{const tr=doc.createElement('tr');parent.append(tr);values.forEach((v,i)=>{const cell=add(tr,tag,v);cell.style.cssText='padding:5px 2px;border-bottom:1px solid #35435a;text-align:'+(i?'right':'left')+';white-space:nowrap;';if(tag==='th')cell.setAttribute('scope','col');});};
+ const head=doc.createElement('thead');table.append(head);row(head,'th',['지급일','세후 수령액','재투자']);
+ const body=doc.createElement('tbody');table.append(body);
+ for(const r of rows)row(body,'td',[r.date,money(r.net),r.reinvest===null?'미입력':money(r.reinvest)]);
+ if(Number.isFinite(payout?.amount)&&Math.abs(payout.amount-rows.reduce((sum,r)=>sum+r.net,0))>.005){
+  const n=add(host,'p','날짜별 기록 합계와 누적액 차이 있음 · 기존 누적 기준 별도');n.className='sub';n.style.margin='4px 0';
+ }
+}
 function mountReceiptEntry(doc,win,group,heading){
  const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
  if(!kr||!us||$('v17-receipt-entry'))return;
  const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
  box.innerHTML='<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
+ '<section id="v17-receipt-history" class="kr-div-wide" aria-label="선택 종목 날짜별 지급내역" aria-live="polite" style="min-width:0;margin:0 0 8px"></section>'+
  '<label class="kr-div-wide" id="v17-receipt-date-label">실제 지급일<input type="date" id="v17-receipt-date"></label>'+
  '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label>'+
  '<label>재투자 금액 (원)<input type="number" min="0" step="0.01" inputmode="decimal" id="v17-receipt-reinvest" value="0"></label></div>'+
@@ -380,6 +422,7 @@ function mountReceiptEntry(doc,win,group,heading){
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
+  paintReceiptHistory(doc,$('v17-receipt-history'),receiptHistoryRows(win,x),p);
   $('v17-receipt-save').disabled=x.market==='new'&&!box.newReceiptReady?.(x.id);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
