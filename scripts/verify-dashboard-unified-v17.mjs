@@ -949,3 +949,21 @@ import {unifiedReceiptRows} from '../dashboard-unified-v17.mjs';
  assert.ok(!src.includes('paintReceiptBackupHistory(doc,historyHost,'));
  console.log('PASS unified monthly and dated display, duplicate suppression, overlap warning and no ledger mutation');
 }
+
+
+{
+ const src=read('us-signals.js'),html=read('index.html');
+ const begin=src.indexOf('function displayDirection('),end=src.indexOf('function cardPriceBand(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const band=new Function('valid','esc',src.slice(begin,end)+';return priceBand;')(n=>typeof n==='number'&&Number.isFinite(n)&&n>0,x=>x);
+ const markup=band({price:69971,ma5:70204,ma20:71216,avg:70185,edges:[64095,67655,73353,74800],classify:p=>p<64095||p>=74800?'stop':p>=67655&&p<73353?'buy':'wait',date:'20261211'});
+ const svg=markup.match(/<svg[^>]+>/)[0];
+ assert.ok(svg.includes('width="100%"')&&svg.includes('height="144"')&&!svg.includes('viewBox'));
+ const bars=[...markup.matchAll(/<rect x="([0-9.]+)%" y="[0-9.]+%" width="([0-9.]+)%"/g)];
+ assert.equal(bars.length,5);
+ assert.ok(Math.abs(bars.reduce((n,r)=>n+Number(r[2]),0)-98.125)<.001);
+ assert.ok(markup.includes('67,655~73,352원')&&markup.includes('69,971원'));
+ assert.match(html,/\.v17-price-band \.v17-responsive-price-svg\{width:100%;max-width:100%;height:105px/);
+ assert.ok(html.includes('#v17-chart-hub .v17-price-band .v17-responsive-price-svg{height:144px}'));
+ console.log('PASS responsive price band horizontal coordinates, fixed vertical dimensions and unchanged price ranges');
+}
