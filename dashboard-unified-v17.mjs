@@ -399,13 +399,14 @@ function mountReceiptEntry(doc,win,group,heading){
  if(!kr||!us||$('v17-receipt-entry'))return;
  const box=doc.createElement('div');box.id='v17-receipt-entry';box.className='panel';
  box.innerHTML='<div class="kr-div-form"><label class="kr-div-wide">계좌·종목<select id="v17-receipt-symbol"></select></label>'+
- '<section id="v17-receipt-history" class="kr-div-wide" aria-label="선택 종목 날짜별 지급내역" aria-live="polite" style="min-width:0;margin:0 0 8px"></section>'+
  '<label class="kr-div-wide" id="v17-receipt-date-label">실제 지급일<input type="date" id="v17-receipt-date"></label>'+
  '<label>세후 실수령액 (원)<input type="number" min="0.01" step="0.01" inputmode="decimal" id="v17-receipt-net" placeholder="이번 입금액"></label>'+
  '<label>재투자 금액 (원)<input type="number" min="0" step="0.01" inputmode="decimal" id="v17-receipt-reinvest" value="0"></label></div>'+
  '<input type="hidden" id="v17-receipt-gross" value=""><input type="hidden" id="v17-receipt-tax" value="">'+
  '<button type="button" id="v17-receipt-save">입금액 저장</button><div id="v17-receipt-new-slot" hidden></div>'+
- '<p id="v17-receipt-current" aria-live="polite" style="display:flex;justify-content:space-between;gap:8px;align-items:center"></p><p class="sub" id="v17-receipt-result" role="status"></p>';
+ '<p id="v17-receipt-current" aria-live="polite" style="display:flex;justify-content:space-between;gap:8px;align-items:center"></p>'+ 
+ '<section id="v17-receipt-history" aria-label="선택 종목 날짜별 지급내역" aria-live="polite" style="min-width:0;margin:10px 0 0"></section>'+ 
+ '<p class="sub" id="v17-receipt-result" role="status"></p>';
  heading.after(box);
  const picker=$('v17-receipt-symbol');
  const kiwoomOptions=doc.createElement('optgroup');kiwoomOptions.label='키움ISA';kiwoomOptions.dataset.market='kiwoom';
