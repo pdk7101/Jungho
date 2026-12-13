@@ -375,6 +375,43 @@ export function receiptHistoryRows(win,selection){
   }).map(r=>({date:r.date,net:r.net,reinvest:Number.isFinite(r.reinvest)&&r.reinvest>=0?r.reinvest:null})).sort((a,b)=>b.date.localeCompare(a.date));
  }catch(_){return null;}
 }
+// Read only the established sync snapshots. Historical backup rows may have
+// been intentionally removed; never restore them or count them as live receipts.
+export function receiptBackupHistory(win,selection,current=[],now=new Date()){
+ if(!selection||typeof selection.id!=='string'||!['kr','us','new'].includes(selection.market)||!Array.isArray(current))return [];
+ const kr=selection.market==='kr',id=kr?selection.id:selection.market==='new'?'v17:'+selection.id.toLowerCase():selection.id.toLowerCase();
+ const ledgerKey=kr?'isa-kr-distribution-ledger-v1':'isa-us-distributions-krw-v1';
+ const sources=[['isa-portfolio-sync-base-v1','동기화 저장본'],['isa-portfolio-sync-backup-v1','이전 백업'],['isa-portfolio-sync-initial-backup-v1','최초 백업']];
+ const today=day(now),active=new Set(current.map(r=>r.date)),found=new Map();
+ for(const [key,source] of sources){
+  try{
+   const snap=JSON.parse(win.localStorage.getItem(key)||'null'),raw=snap?.data?.[ledgerKey];
+   if(typeof raw!=='string')continue;
+   const rows=JSON.parse(raw);if(!Array.isArray(rows)||rows.length>500)continue;
+   for(const r of rows){
+    if(!r||(kr?r.symbol:typeof r.id==='string'?r.id.toLowerCase():null)!==id||typeof r.key!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||active.has(r.date)||r.date.replaceAll('-','')>today)continue;
+    const d=new Date(r.date+'T00:00:00Z'),net=Number(r.net);
+    if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==r.date||r.net===null||!Number.isFinite(net)||net<=0||net>1e9)continue;
+    const reinvest=r.reinvest==null?null:Number(r.reinvest);
+    const entry={date:r.date,net,reinvest:Number.isFinite(reinvest)&&reinvest>=0&&reinvest<=net?reinvest:null,source};
+    if(!found.has(r.date))found.set(r.date,new Map());
+    const variants=found.get(r.date),sig=JSON.stringify([entry.net,entry.reinvest]);
+    if(!variants.has(sig))variants.set(sig,entry);
+   }
+  }catch(_){}
+ }
+ return [...found.values()].flatMap(m=>m.size===1?[...m.values()]:[...m.values()].map(r=>({...r,conflict:true}))).sort((a,b)=>b.date.localeCompare(a.date));
+}
+export function paintReceiptBackupHistory(doc,host,rows){
+ if(!host||!rows.length)return;
+ const add=(p,tag,value)=>{const n=doc.createElement(tag);n.textContent=value;p.append(n);return n;};
+ const heading=add(host,'p','과거 백업 지급내역 · 참고용');heading.style.cssText='font-size:.83rem;font-weight:700;margin:10px 0 4px';
+ const note=add(host,'p','현재 장부에 없는 과거 기록 · 누적금에 추가하지 않음');note.className='sub';note.style.margin='0 0 4px';
+ for(const r of rows){
+  const p=add(host,'p',r.date+' · '+r.net.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원'+(r.reinvest===null?'':' · 재투자 '+r.reinvest.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원')+' · '+r.source+(r.conflict?' · 금액 불일치':''));
+  p.className='sub';p.style.margin='3px 0';
+ }
+}
 export function paintReceiptHistory(doc,host,rows,payout){
  if(!host)return;
  host.replaceChildren();
@@ -423,7 +460,10 @@ function mountReceiptEntry(doc,win,group,heading){
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
-  paintReceiptHistory(doc,$('v17-receipt-history'),receiptHistoryRows(win,x),p);
+  const historyHost=$('v17-receipt-history'),receiptRows=receiptHistoryRows(win,x);
+  paintReceiptHistory(doc,historyHost,receiptRows,p);
+  const backupRows=receiptBackupHistory(win,x,receiptRows||[]);
+  paintReceiptBackupHistory(doc,historyHost,backupRows);
   $('v17-receipt-save').disabled=x.market==='new'&&!box.newReceiptReady?.(x.id);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
