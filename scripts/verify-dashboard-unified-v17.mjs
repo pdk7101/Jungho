@@ -479,7 +479,7 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  assert.equal(snapshot.rows.reit.type,'wait');assert.equal(snapshot.rows.reit.prior.type,'buy');assert.equal(snapshot.rows.reit.prior.date,'20261201');
  assert.equal(buildKRCardSignals({current,expected:'20261202',now,history,quotes,basis,confirmed:false}).rows.reit.prior,null);
  const badge={textContent:'',dataset:{},classList:{remove(){},add(){}}},reason={},title={},plan={};let prior=null;
- const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:prior,append:n=>{prior=n;}};
+ const card={dataset:{id:'reit'},querySelector:s=>s==='.status'?badge:s==='.eod-reason'?reason:s==='.v17-prior-signal'?prior:null,append:n=>{prior=n;}};
  const doc={getElementById:id=>({funds:{querySelectorAll:()=>[card]},plan,'domestic-plan-title':title}[id]),createElement:()=>({remove(){prior=null;}})};
  paintKRSignalCards(doc,snapshot);assert.equal(badge.textContent,'매수');assert.match(prior.textContent,/20261201 확정 종가 기준 임시 판단/);assert.match(prior.textContent,/최신 확정 자료 수신 시 교체/);assert.match(plan.textContent,/직전 종가 임시 판단 6종목/);
  const latest=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026),newHistory={},newQuotes={};
