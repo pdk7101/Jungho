@@ -872,3 +872,23 @@ import {receiptHistoryRows,paintReceiptHistory} from '../dashboard-unified-v17.m
  assert.ok(src.indexOf('id="v17-receipt-symbol"')<src.indexOf('id="v17-receipt-date"')&&src.indexOf('id="v17-receipt-date"')<src.indexOf('id="v17-receipt-save"')&&src.indexOf('id="v17-receipt-save"')<src.indexOf('id="v17-receipt-current"')&&src.indexOf('id="v17-receipt-current"')<src.indexOf('id="v17-receipt-history"')&&src.indexOf('id="v17-receipt-history"')<src.indexOf('id="v17-receipt-result"'));
  console.log('PASS inline receipt history, account isolation, legacy and new holdings, chronological rows and opening balance separation');
 }
+
+
+import {receiptBackupHistory,paintReceiptBackupHistory} from '../dashboard-unified-v17.mjs';
+{
+ const ledger='isa-us-distributions-krw-v1',row=(date,net,id='schd')=>({key:'r'+date,id,date,net,reinvest:0});
+ const snapshot=rows=>JSON.stringify({data:{[ledger]:JSON.stringify(rows)}});
+ const store=new Map([['isa-portfolio-sync-base-v1',snapshot([row('2026-12-01',200),row('2026-11-01',100)])],['isa-portfolio-sync-backup-v1',snapshot([row('2026-11-01',100),row('2026-10-01',50),row('2026-10-01',60),row('2026-11-02',300,'cony'),row('2027-01-01',99),row('2026-02-30',99)])]]);
+ const win={localStorage:{getItem:k=>store.get(k)||null}};
+ const before=JSON.stringify([...store]),now=new Date('2026-12-13T04:00:00Z');
+ const rows=receiptBackupHistory(win,{market:'us',id:'schd'},[{date:'2026-12-01',net:200}],now);
+ assert.deepEqual(rows.map(r=>r.net),[100,50,60]);
+ assert.ok(rows.slice(1).every(r=>r.conflict));
+ assert.equal(JSON.stringify([...store]),before);
+ assert.deepEqual(receiptBackupHistory(win,{market:'kr',id:'kiwoom:reit'},[],now),[]);
+ const node=tag=>({tag,textContent:'',children:[],style:{},append(...n){this.children.push(...n)}});
+ const host=node('section');paintReceiptBackupHistory({createElement:node},host,rows);
+ assert.match(host.children[1].textContent,/누적금에 추가하지 않음/);
+ assert.match(host.children[2].textContent,/2026-11-01 · 100원/);
+ console.log('PASS existing receipt backup view, account/date isolation, deduplication, conflict labels and no storage writes');
+}
