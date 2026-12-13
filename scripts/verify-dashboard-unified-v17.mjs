@@ -892,3 +892,28 @@ import {receiptBackupHistory,paintReceiptBackupHistory} from '../dashboard-unifi
  assert.match(host.children[2].textContent,/2026-11-01 · 100원/);
  console.log('PASS existing receipt backup view, account/date isolation, deduplication, conflict labels and no storage writes');
 }
+
+
+import {validateReceiptSource,readReceiptSource,importReceiptSource,paintReceiptSource} from '../dashboard-unified-v17.mjs';
+{
+ const source={v:1,months:{'us:schd':{'2026-09':123},'toss:treit':{'2026-11':456}},dates:{'us:cony':{'2026-11-30':789,'2026-12-04':100}}};
+ const store=new Map(),win={location:{hash:'#receipt-reference='+encodeURIComponent(JSON.stringify(source)),pathname:'/',search:''},history:{replaceState(){win.location.hash='';}},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}};
+ assert.match(importReceiptSource(win),/저장 완료/);
+ assert.deepEqual(readReceiptSource(win),source);
+ assert.equal(store.size,1);
+ assert.equal(win.location.hash,'');
+ assert.equal(validateReceiptSource({v:1,months:{'us:schd':{'2026-13':10}},dates:{}}),null);
+ assert.equal(validateReceiptSource({v:1,months:{},dates:{'us:cony':{'2026-02-30':10}}}),null);
+ const node=tag=>({tag,textContent:'',children:[],style:{},append(...n){this.children.push(...n)}});
+ const doc={createElement:node},host=node('div');
+ paintReceiptSource(doc,host,{market:'us',id:'cony'},source,[{date:'2026-12-04',net:100}],[]);
+ assert.ok(host.children[0].children.some(n=>n.textContent.includes('2026-11-30')));
+ assert.ok(!host.children[0].children.some(n=>n.textContent.includes('2026-12-04')));
+ const monthHost=node('div');paintReceiptSource(doc,monthHost,{market:'us',id:'schd'},source);
+ assert.ok(monthHost.children[0].children.some(n=>n.textContent==='2026-09 · 123원'));
+ assert.ok(monthHost.children[0].children.some(n=>n.textContent.includes('실제 지급일 미확인')));
+ assert.ok(!monthHost.children[0].children.some(n=>n.textContent.includes('456원')));
+ win.location.hash='#receipt-reference='+encodeURIComponent(JSON.stringify({...source,months:{'us:schd':{'2026-09':999}}}));
+ assert.match(importReceiptSource(win),/실패/);assert.deepEqual(readReceiptSource(win),source);
+ console.log('PASS private reference import, account isolation, monthly precision, conflict protection and no ledger writes');
+}
