@@ -431,6 +431,76 @@ export function paintReceiptHistory(doc,host,rows,payout){
   const n=add(host,'p','날짜별 기록 합계와 누적액 차이 있음 · 기존 누적 기준 별도');n.className='sub';n.style.margin='4px 0';
  }
 }
+// User-supplied historical reference only. Keep private amounts in the user's
+// browser, not the repository, and never feed them into balances or signals.
+const RECEIPT_SOURCE_KEY='isa-receipt-source-reference-v1';
+export function validateReceiptSource(raw){
+ if(!raw||raw.v!==1||!raw.months||!raw.dates)return null;
+ const keyOk=k=>/^(?:us:[a-z0-9.\-]+|(?:kiwoom|toss):[a-z0-9]+)$/.test(k);
+ const result={v:1,months:{},dates:{}};
+ let count=0;
+ for(const kind of ['months','dates']){
+  const group=raw[kind];if(!group||typeof group!=='object'||Array.isArray(group))return null;
+  for(const [key,entries] of Object.entries(group)){
+   if(!keyOk(key)||!entries||typeof entries!=='object'||Array.isArray(entries))return null;
+   result[kind][key]={};
+   for(const [date,net] of Object.entries(entries)){
+    if(++count>600||!Number.isFinite(net)||net<=0||net>1e9)return null;
+    if(kind==='months'){if(!/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(date))return null;}
+    else{if(!/^20\d{2}-\d{2}-\d{2}$/.test(date))return null;const d=new Date(date+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)return null;}
+    result[kind][key][date]=net;
+   }
+  }
+ }
+ return count?result:null;
+}
+export function readReceiptSource(win){
+ try{return validateReceiptSource(JSON.parse(win.localStorage.getItem(RECEIPT_SOURCE_KEY)||'null'));}catch(_){return null;}
+}
+export function importReceiptSource(win){
+ const prefix='#receipt-reference=';
+ if(!String(win.location?.hash||'').startsWith(prefix))return '';
+ try{
+  const raw=decodeURIComponent(win.location.hash.slice(prefix.length));
+  if(raw.length>30000)throw Error('size');
+  const data=validateReceiptSource(JSON.parse(raw));if(!data)throw Error('format');
+  const prev=readReceiptSource(win)||{v:1,months:{},dates:{}};
+  for(const kind of ['months','dates'])for(const [key,rows] of Object.entries(data[kind])){
+   for(const [date,net] of Object.entries(rows))if(prev[kind][key]?.[date]!==undefined&&prev[kind][key][date]!==net)throw Error('conflict');
+   prev[kind][key]={...prev[kind][key],...rows};
+  }
+  const checked=validateReceiptSource(prev);if(!checked)throw Error('combined');
+  win.localStorage.setItem(RECEIPT_SOURCE_KEY,JSON.stringify(checked));
+  if(JSON.stringify(readReceiptSource(win))!==JSON.stringify(checked))throw Error('save');
+  return '엑셀 과거 지급내역 참고자료 저장 완료 · 누적액 변경 없음';
+ }catch(_){return '과거 지급내역 참고자료 확인 실패 · 기존 기록 유지';}
+ finally{try{win.history.replaceState(win.history.state,'',win.location.pathname+win.location.search);}catch(_){}}
+}
+export function paintReceiptSource(doc,host,selection,source,current=[],backup=[]){
+ if(!host||!source||!selection||selection.market==='new')return;
+ const key=selection.market==='us'?'us:'+selection.id.toLowerCase():selection.id;
+ const months=Object.entries(source.months[key]||{}).sort((a,b)=>b[0].localeCompare(a[0]));
+ const dates=Object.entries(source.dates[key]||{}).sort((a,b)=>b[0].localeCompare(a[0]));
+ if(!months.length&&!dates.length)return;
+ const add=(p,tag,value)=>{const n=doc.createElement(tag);n.textContent=value;p.append(n);return n;};
+ const money=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원';
+ const wrap=doc.createElement('section');wrap.style.cssText='margin:10px 0 0;min-width:0;';host.append(wrap);
+ const line=(text)=>{const n=add(wrap,'p',text);n.className='sub';n.style.margin='4px 0';return n;};
+ const title=add(wrap,'strong','엑셀 과거 지급내역 · 참고');title.style.fontSize='.84rem';
+ if(dates.length){
+  line('원본 지급일 '+dates.length+'건 · 합계 '+money(dates.reduce((n,r)=>n+r[1],0)));
+  for(const [date,net] of dates){
+   const match=[...current,...backup].filter(r=>r.date===date);
+   if(match.some(r=>Math.abs(r.net-net)<.005))continue;
+   line(date+' · '+money(net)+(match.length?' · 기존 금액과 불일치':' · 원본 확인 / 장부 미등록'));
+  }
+ }
+ if(months.length){
+  line('월별 합계 · 실제 지급일 미확인 · '+money(months.reduce((n,r)=>n+r[1],0)));
+  for(const [month,net] of months)line(month+' · '+money(net));
+ }
+ line('기존 누적 분배금에 다시 더하지 않음');
+}
 function mountReceiptEntry(doc,win,group,heading){
  const $=id=>doc.getElementById(id),kr=$('kr-div-symbol'),us=$('us-distribution-ticker');
  if(!kr||!us||$('v17-receipt-entry'))return;
@@ -464,6 +534,7 @@ function mountReceiptEntry(doc,win,group,heading){
   paintReceiptHistory(doc,historyHost,receiptRows,p);
   const backupRows=receiptBackupHistory(win,x,receiptRows||[]);
   paintReceiptBackupHistory(doc,historyHost,backupRows);
+  paintReceiptSource(doc,historyHost,x,readReceiptSource(win),receiptRows||[],backupRows);
   $('v17-receipt-save').disabled=x.market==='new'&&!box.newReceiptReady?.(x.id);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
@@ -510,7 +581,7 @@ function mountReceiptEntry(doc,win,group,heading){
  $('v17-receipt-net').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('v17-receipt-save').click();}});
  doc.addEventListener('isa-kr-dividends-updated',update);
  win.addEventListener('isa-us-valuation-refreshed',update);
- syncPicker();update();
+ const imported=importReceiptSource(win);syncPicker();update();if(imported)$('v17-receipt-result').textContent=imported;
 }
 // Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
 export function mountManagementLayout(doc,win){
