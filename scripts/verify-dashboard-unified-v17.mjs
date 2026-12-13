@@ -33,7 +33,7 @@ const d=previewAdd(model,{account:'kiwoom-isa',venue:'KOSPI',symbol:'329200',nam
 assert.equal(unifiedReference(d,opts).ambiguous,true);assert.equal(unifiedReference(d,opts).all.cost,null);
 const distinct=previewAdd(model,{account:'toss-kr',venue:'KRX-ETF',symbol:'0167B0',name:'SOL'}).model;assert.equal(unifiedReference(distinct,opts).ambiguous,false);
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs"/);
+assert.match(read('index.html'),/id="v17-unified-panel"/);assert.match(read('index.html'),/src="\.\/dashboard-unified-v17\.mjs(?:\?v=[A-Za-z0-9._-]+)?"/);
 assert.match(read('.github/workflows/pages.yml'),/dashboard-unified-v17\.mjs/);
 console.log('PASS: confirmed shared records, common KRX prices, integrated valuation, unknown data, duplicate venue protection and no dividend double count');
 {
