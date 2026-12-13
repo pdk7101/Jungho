@@ -110,7 +110,7 @@ details[open]>summary{margin-bottom:12px}
 @media(max-width:560px){.sol-inputs{grid-template-columns:1fr}}
 
 /* Four US symbols, shown in KRW first; underlying market data remains USD. */
-#us-panel{border-color:#4c6e9c}
+#us-panel{width:100%;min-width:0;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none}
 .us-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
 .us-head h2{margin:0}
 .us-header-button{padding:9px 12px;font-size:.82rem}
@@ -226,14 +226,14 @@ details[open]>summary{margin-bottom:12px}
 
 /* Single full-width US stock row on mobile and desktop, like Korean stock list. */
 /* American stock cards use the same structure as Korean ETF cards. */
-#us-panel .us-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin:12px 0}
+#us-panel .us-cards{display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
 #us-panel .us-card.us-list-row{
  display:block;width:100%;min-width:0;text-align:left;
- border:1px solid #455b78;border-radius:13px;background:#14233a;
- padding:16px;color:#eaf0fb;line-height:1.5;cursor:pointer
+ border:1px solid #35435a;border-radius:15px;background:#19253a;
+ padding:13px;color:#eaf0fb;line-height:1.5;cursor:pointer;max-width:100%;overflow-wrap:anywhere
 }
 #us-panel .us-card.us-list-row.us-selected{
- border:2px solid #77a9ff;padding:15px
+ border:2px solid #77a9ff;padding:12px
 }
 #us-panel .us-card.us-list-row:focus-visible{
  outline:2px solid #a7c8fa;outline-offset:2px
@@ -426,9 +426,17 @@ details[open]>summary{margin-bottom:12px}
 #account-summary .account-actions{gap:8px}
 .account-dividend-info{margin:5px 0 0;padding:0;border:0;background:none;box-shadow:none;font-size:.73rem;color:#a7b8d0}
 .account-dividend-info>summary{cursor:pointer}
-@media(min-width:760px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:561px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #v17-new-us-cards{display:contents}
 #v17-new-us-cards[hidden]{display:none}
+/* Match the domestic grid's outer edges, gutters and compact card padding.
+   Keep IDs and DOM hierarchy for all existing rendering and settings handlers. */
+#us-panel .us-head,#us-panel #us-updated,#us-panel #us-live-badge{min-width:0;max-width:100%}
+#us-panel .us-head>div{min-width:0}
+#us-panel #us-chart-panel{min-width:0;max-width:100%}
+main.v17-compact-cards #us-panel .us-card.us-list-row{padding:11px}
+main.v17-compact-cards #us-panel .us-card.us-list-row.us-selected{padding:10px}
+#us-panel .us-card .v17-price-band{width:100%;min-width:0;max-width:100%}
 #us-panel .us-card[data-v17-new-us]{cursor:default}
 #us-panel [data-v17-new-us] .us-list-top{grid-template-columns:minmax(0,1fr) auto}
 #us-panel [data-v17-new-us] .us-header-button{display:inline-block;margin-top:10px}
