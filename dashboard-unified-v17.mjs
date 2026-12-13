@@ -1023,9 +1023,20 @@ export function mountUnified(doc,win){
   const extraTitle=doc.createElement('h4');
   extraTitle.textContent='추가 국내 4종목 · '+(known.length===4?known.reduce((n,x)=>n+x.info.count,0)+'/160개':'확보 현황 확인 중');
   extraTitle.style.margin='10px 0 4px';historyPanel.append(extraTitle);
+  // Keep each instrument's name and inventory aligned without extra taps.
+  const extraList=doc.createElement('div');extraList.style.display='grid';extraList.style.gap='3px';
   for(const {name,info} of extraItems){
-   addHistoryLine(name+' · '+(info?info.count+'/40 · '+(info.missing.length?'누락 '+info.missing.length+'일':'확보 완료')+(info.latest?' · '+info.latest.slice(4,6)+'/'+info.latest.slice(6):' · 최근 없음')+(info.conflicts?' · 충돌 '+info.conflicts+'일':''):'일봉 검증 대기'));
+   const line=doc.createElement('p');line.className='sub';
+   line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px;margin:0;font-variant-numeric:tabular-nums;';
+   const label=doc.createElement('span');label.textContent=name;label.style.overflowWrap='anywhere';
+   const value=doc.createElement('span');value.style.textAlign='right';
+   value.textContent=info?info.count+'/40 · '+(info.latest?info.latest.slice(4,6)+'/'+info.latest.slice(6):'최근 없음')+(info.conflicts?' · 충돌 '+info.conflicts+'일':''):'검증 대기';
+   line.setAttribute('aria-label',name+' · '+(info?info.count+'/40 · '+(info.missing.length?'누락 '+info.missing.length+'일':'확보 완료')+(info.latest?' · '+info.latest.slice(4,6)+'/'+info.latest.slice(6):' · 최근 없음')+(info.conflicts?' · 충돌 '+info.conflicts+'일':''):'일봉 검증 대기'));
+   // Nonzero missing counts remain visible even on very narrow screens.
+   if(info&&info.missing.length){const missing=doc.createElement('small');missing.textContent=' · 누락 '+info.missing.length;value.append(missing);}
+   line.append(label,value);extraList.append(line);
   }
+  historyPanel.append(extraList);
   root.append(historyPanel);
   const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   const expectedKR=calendar.expected;
