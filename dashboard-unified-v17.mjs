@@ -412,12 +412,36 @@ export function paintReceiptBackupHistory(doc,host,rows){
   p.className='sub';p.style.margin='3px 0';
  }
 }
+// Presentation-only union of the active ledger and user-supplied reference.
+// Monthly aggregates never become invented receipt dates or ledger entries.
+export function unifiedReceiptRows(selection,current,backup,source){
+ const rows=(current||[]).map(r=>({...r})),reference=(backup||[]).map(r=>({...r,referenceLabel:r.conflict?'백업 불일치':'백업 참고'}));
+ const key=selection?.market==='us'?'us:'+selection.id.toLowerCase():selection?.market==='kr'?selection.id:null;
+ const dates=key?Object.entries(source?.dates?.[key]||{}):[];
+ const months=key?Object.entries(source?.months?.[key]||{}):[];
+ for(const [date,net] of dates){
+  const live=rows.filter(r=>r.date===date);
+  if(live.some(r=>Math.abs(r.net-net)<.005))continue;
+  const found=reference.find(r=>r.date===date&&Math.abs(r.net-net)<.005);
+  if(found){found.referenceLabel=live.length?'원본 불일치':'원본 확인';continue;}
+  rows.push({date,net,reinvest:null,referenceLabel:live.length?'원본 불일치':'원본 확인',conflict:live.length>0});
+ }
+ // A matching source record supersedes an identical backup row only in the view.
+ for(const r of reference)if(!rows.some(v=>v.date===r.date&&Math.abs(v.net-r.net)<.005))rows.push(r);
+ for(const [month,net] of months){
+  const dated=rows.filter(r=>r.date.length===10&&r.date.startsWith(month+'-'));
+  const sum=dated.reduce((n,r)=>n+r.net,0);
+  if(dated.length&&!dated.some(r=>r.conflict)&&Math.abs(sum-net)<.005)continue;
+  rows.push({date:month,net,reinvest:null,month:true,overlap:dated.length>0,referenceLabel:dated.length?'월합계 · 중복 가능':'월합계 · 일자 미확인'});
+ }
+ return rows.length?rows.sort((a,b)=>b.date.localeCompare(a.date)):current===null?null:[];
+}
 export function paintReceiptHistory(doc,host,rows,payout){
  if(!host)return;
  host.replaceChildren();
  const add=(parent,tag,value)=>{const n=doc.createElement(tag);n.textContent=value;parent.append(n);return n;};
  const money=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원';
- const title=add(host,'strong','날짜별 지급내역'+(Array.isArray(rows)?' · '+rows.length+'건':''));
+ const title=add(host,'strong','날짜별 지급내역'+(Array.isArray(rows)?' · '+(rows.some(r=>r.month)?rows.filter(r=>!r.month).length+'건 / '+rows.filter(r=>r.month).length+'개월':rows.length+'건'):''));
  title.style.fontSize='.84rem';
  if(rows===null){const n=add(host,'p','지급내역 확인 대기');n.className='sub';return;}
  if(!rows.length){const n=add(host,'p',Number.isFinite(payout?.amount)&&payout.amount>0?'누적액만 등록됨 · 날짜별 기록 없음':'날짜별 지급기록 없음');n.className='sub';n.style.margin='4px 0';return;}
@@ -426,8 +450,18 @@ export function paintReceiptHistory(doc,host,rows,payout){
  const row=(parent,tag,values)=>{const tr=doc.createElement('tr');parent.append(tr);values.forEach((v,i)=>{const cell=add(tr,tag,v);cell.style.cssText='padding:5px 2px;border-bottom:1px solid #35435a;text-align:'+(i?'right':'left')+';white-space:nowrap;';if(tag==='th')cell.setAttribute('scope','col');});};
  const head=doc.createElement('thead');table.append(head);row(head,'th',['지급일','세후 수령액','재투자']);
  const body=doc.createElement('tbody');table.append(body);
- for(const r of rows)row(body,'td',[r.date,money(r.net),r.reinvest===null?'미입력':money(r.reinvest)]);
- if(Number.isFinite(payout?.amount)&&Math.abs(payout.amount-rows.reduce((sum,r)=>sum+r.net,0))>.005){
+ for(const r of rows){
+  row(body,'td',[r.date,money(r.net),r.reinvest===null?'미입력':money(r.reinvest)]);
+  if(r.referenceLabel){
+   const tr=body.lastElementChild||body.children?.[body.children.length-1],cell=tr?.firstElementChild||tr?.children?.[0];
+   if(cell){const note=add(cell,'small',r.referenceLabel);note.style.cssText='display:block;white-space:normal;font-size:.68rem;color:#a8b5ce;';}
+  }
+ }
+ if(rows.some(r=>r.referenceLabel)){
+  const n=add(host,'p','월별·원본·백업 기록은 표시용이며 누적액에 다시 합산하지 않음');n.className='sub';n.style.margin='4px 0';
+ }
+
+ if(!rows.some(r=>r.overlap||r.conflict||r.referenceLabel==='백업 참고'||r.referenceLabel==='백업 불일치')&&Number.isFinite(payout?.amount)&&Math.abs(payout.amount-rows.reduce((sum,r)=>sum+r.net,0))>.005){
   const n=add(host,'p','날짜별 기록 합계와 누적액 차이 있음 · 기존 누적 기준 별도');n.className='sub';n.style.margin='4px 0';
  }
 }
@@ -531,10 +565,8 @@ function mountReceiptEntry(doc,win,group,heading){
  function update(){
   const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
   const historyHost=$('v17-receipt-history'),receiptRows=receiptHistoryRows(win,x);
-  paintReceiptHistory(doc,historyHost,receiptRows,p);
   const backupRows=receiptBackupHistory(win,x,receiptRows||[]);
-  paintReceiptBackupHistory(doc,historyHost,backupRows);
-  paintReceiptSource(doc,historyHost,x,readReceiptSource(win),receiptRows||[],backupRows);
+  paintReceiptHistory(doc,historyHost,unifiedReceiptRows(x,receiptRows,backupRows,readReceiptSource(win)),p);
   $('v17-receipt-save').disabled=x.market==='new'&&!box.newReceiptReady?.(x.id);
   const line=$('v17-receipt-current'),label=doc.createElement('span'),total=doc.createElement('strong');
   label.textContent='누적 세후 분배금';total.textContent=money(p?.amount);total.style.color='#86efac';total.style.fontSize='1.2rem';line.replaceChildren(label,total);
