@@ -917,3 +917,35 @@ import {validateReceiptSource,readReceiptSource,importReceiptSource,paintReceipt
  assert.match(importReceiptSource(win),/실패/);assert.deepEqual(readReceiptSource(win),source);
  console.log('PASS private reference import, account isolation, monthly precision, conflict protection and no ledger writes');
 }
+
+
+import {unifiedReceiptRows} from '../dashboard-unified-v17.mjs';
+{
+ const source={v:1,months:{'kiwoom:reit':{'2026-11':660,'2026-12':1980},'us:agnc':{'2026-12':100,'2026-11':90}},dates:{'us:cony':{'2026-11-30':250,'2026-12-04':300}}};
+ const months=unifiedReceiptRows({market:'kr',id:'kiwoom:reit'},[],[],source);
+ assert.deepEqual(months.map(r=>[r.date,r.net]),[['2026-12',1980],['2026-11',660]]);
+ assert.ok(months.every(r=>r.month&&r.reinvest===null));
+ const actual=[{date:'2026-12-04',net:300,reinvest:0}];
+ const combined=unifiedReceiptRows({market:'us',id:'cony'},actual,[],source);
+ assert.deepEqual(combined.map(r=>[r.date,r.net]),[['2026-12-04',300],['2026-11-30',250]]);
+ assert.equal(combined[0].reinvest,0);
+ assert.equal(combined[1].referenceLabel,'원본 확인');
+ assert.equal(actual.length,1);
+ const overlap=unifiedReceiptRows({market:'us',id:'agnc'},[{date:'2026-12-09',net:100,reinvest:null},{date:'2026-11-05',net:10,reinvest:null}],[],source);
+ assert.equal(overlap.filter(r=>r.date==='2026-12').length,0);
+ assert.equal(overlap.find(r=>r.date==='2026-11').overlap,true);
+ const mismatch=unifiedReceiptRows({market:'us',id:'cony'},[{date:'2026-12-04',net:301,reinvest:0}],[],source);
+ assert.ok(mismatch.some(r=>r.date==='2026-12-04'&&r.conflict));
+ const backup=[{date:'2026-11-30',net:250,reinvest:null,source:'이전 백업'}];
+ assert.equal(unifiedReceiptRows({market:'us',id:'cony'},actual,backup,source).length,2);
+ assert.deepEqual(unifiedReceiptRows({market:'kr',id:'toss:treit'},[],[],source),[]);
+ const node=tag=>({tag,textContent:'',children:[],style:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(){}});
+ const host=node('section');paintReceiptHistory({createElement:node},host,months,{amount:2640});
+ assert.equal(host.children[0].textContent,'날짜별 지급내역 · 0건 / 2개월');
+ assert.equal(host.children.filter(n=>n.tag==='div').length,1);
+ const src=read('dashboard-unified-v17.mjs');
+ assert.ok(src.includes('paintReceiptHistory(doc,historyHost,unifiedReceiptRows('));
+ assert.ok(!src.includes('paintReceiptSource(doc,historyHost,'));
+ assert.ok(!src.includes('paintReceiptBackupHistory(doc,historyHost,'));
+ console.log('PASS unified monthly and dated display, duplicate suppression, overlap warning and no ledger mutation');
+}
