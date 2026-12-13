@@ -967,3 +967,17 @@ import {unifiedReceiptRows} from '../dashboard-unified-v17.mjs';
  assert.ok(html.includes('#v17-chart-hub .v17-price-band .v17-responsive-price-svg{height:144px}'));
  console.log('PASS responsive price band horizontal coordinates, fixed vertical dimensions and unchanged price ranges');
 }
+
+
+{
+ const html=read('index.html');
+ assert.ok(html.includes('#us-panel{width:100%;min-width:0;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none}'));
+ assert.ok(html.includes('#us-panel .us-cards{display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px'));
+ assert.ok(html.includes('@media(min-width:561px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}'));
+ assert.ok(html.includes('@media(max-width:560px){.funds{grid-template-columns:1fr}'));
+ assert.ok(html.includes('main.v17-compact-cards #us-panel .us-card.us-list-row{padding:11px}'));
+ assert.ok(html.includes('#us-panel .us-card .v17-price-band{width:100%;min-width:0;max-width:100%}'));
+ assert.ok(html.includes('<section id="us-panel" class="panel">')&&html.includes('id="us-cards"'));
+ assert.ok(html.includes('.v17-price-band .v17-responsive-price-svg{width:100%;max-width:100%;height:105px'));
+ console.log('PASS US card grid outer-frame spacing, matching Korean responsive breakpoints, compact padding and unchanged graph height');
+}
