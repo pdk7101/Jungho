@@ -981,3 +981,34 @@ import {unifiedReceiptRows} from '../dashboard-unified-v17.mjs';
  assert.ok(html.includes('.v17-price-band .v17-responsive-price-svg{width:100%;max-width:100%;height:105px'));
  console.log('PASS US card grid outer-frame spacing, matching Korean responsive breakpoints, compact padding and unchanged graph height');
 }
+
+
+import {REMOVED_LIST_KEY,removedList,changeRemovedList,effectiveRemovedList} from '../registry-ui-preview.mjs';
+import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
+{
+ const store=new Map(),storage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v)};
+ const isa='kiwoom-isa|KR:KRX-ETF:329200',toss='toss-kr|KR:KRX-ETF:329200',us='toss-us|US:US:JEPQ',legacyUS='toss-us|US:US:SCHD';
+ const oldLedger='isa-us-distributions-krw-v1';storage.setItem(oldLedger,'[{"key":"historical"}]');
+ assert.throws(()=>changeRemovedList(storage,isa,true,2),/confirmed_zero_required/);
+ assert.throws(()=>changeRemovedList(storage,isa,true,null),/confirmed_zero_required/);
+ assert.throws(()=>changeRemovedList(storage,'invalid',true,0),/confirmed_zero_required/);
+ changeRemovedList(storage,isa,true,0);changeRemovedList(storage,us,true,0);changeRemovedList(storage,legacyUS,true,0);
+ assert.deepEqual([...removedList(storage)],[isa,us,legacyUS]);
+ const result={registryConfirmed:true,legacyRevision:1,positionConfirmed:true,rows:[
+ {id:isa,kind:'legacy',qty:0,cost:0,value:0},{id:toss,kind:'legacy',qty:0,cost:0,value:0},
+ {id:us,kind:'new',qty:0,cost:0,value:0},{id:legacyUS,kind:'legacy',qty:1,cost:100,value:110}
+ ]};
+ assert.deepEqual([...effectiveRemovedList(result,storage)],[isa,us]);
+ assert.deepEqual([...effectiveRemovedList({...result,positionConfirmed:false},storage)],[isa]);
+ assert.deepEqual([...effectiveRemovedList({...result,legacyRevision:null},storage)],[us]);
+ assert.equal(effectiveRemovedList({...result,registryConfirmed:false},storage).size,0);
+ assert.equal(effectiveRemovedList({...result,ambiguous:true},storage).size,0);
+ assert.ok(removedCardSelectors(new Set([isa])).some(s=>s.includes('data-id="reit"')));
+ assert.ok(!removedCardSelectors(new Set([isa])).some(s=>s.includes('data-toss-div-card')));
+ changeRemovedList(storage,isa,false,null);
+ assert.ok(!removedList(storage).has(isa));assert.equal(storage.getItem(oldLedger),'[{"key":"historical"}]');
+ assert.equal(store.size,2);assert.ok(store.has(REMOVED_LIST_KEY));
+ const page=read('registry-preview-v17.html'),ui=read('registry-ui-page.mjs');
+ assert.ok(page.includes('id="holding-remove-panel"')&&ui.includes('선택 종목 삭제')&&ui.includes('선택 종목 복원'));
+ console.log('PASS reversible confirmed-zero list removal, account isolation, positive-balance guard, existing ledger preservation and restoration');
+}
