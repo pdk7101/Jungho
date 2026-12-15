@@ -1,5 +1,5 @@
 import {mountKRClosePreview} from './kr-close-file-page-v17.mjs';
-import {ACCOUNT_NAMES,initialPreview,previewAdd,previewRows,previewCounts} from './registry-ui-preview.mjs';
+import {ACCOUNT_NAMES,initialPreview,previewAdd,previewRows,previewCounts,removedList,changeRemovedList,effectiveRemovedList} from './registry-ui-preview.mjs?v=remove20261215';
 import {watchClient,sharedRegistryRead,sharedOwnerWrite} from './registry-cloud-client-v17.mjs';
 import {krxClient} from './registry-krx-client-v17.mjs';
 import {inputNumber,editNewBasis,valueNewPosition,newPositionTotals,validFx} from './registry-valuation-v17.mjs';
@@ -16,6 +16,37 @@ const el=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=val
 function message(value,error=false){$('message').textContent=value;$('message').dataset.error=String(error)}
 function adjust(){const us=$('account').value==='toss-us';if($('initial-qty'))$('initial-qty').step=us?'any':'1';$('venue-label').hidden=us;$('venue').disabled=us;$('symbol').maxLength=us?15:6;$('symbol').placeholder=us?'예: QQQM':'예: 329200';}
 const refreshKRFileScope=mountKRClosePreview(()=>Object.values(model.state.holdings).filter(h=>!h.archived).map(h=>model.state.catalog[h.instrumentId]).filter(i=>i?.market==='KR').map(i=>i.symbol));
+let removalMessage='';
+function renderRemoval(result,synced){
+ const host=$('holding-remove-panel');if(!host)return;
+ const previous=$('holding-remove-select')?.value,oldSaved=removedList(localStorage),effective=effectiveRemovedList(result,localStorage);
+ host.replaceChildren();host.append(el('h2','종목 삭제 · 복원'));
+ host.append(el('p','0주로 확인된 종목만 이 기기의 현재 보유 목록에서 제외합니다. 거래기록·분배금·서버 등록·자동 수집은 유지됩니다.','sub'));
+ const picker=document.createElement('select');picker.id='holding-remove-select';picker.setAttribute('aria-label','삭제할 계좌와 종목');
+ const placeholder=el('option','계좌 · 종목 선택');placeholder.value='';picker.append(placeholder);
+ const positions=new Map();
+ for(const r of result.rows||[]){
+  const h=model.state.holdings[r.id],i=model.state.catalog[h?.instrumentId];if(!i||h.archived)continue;
+  const confirmed=registryConfirmed&&(r.kind==='new'?positionReady&&!!client:!!synced);
+  const qty=confirmed?r.qty:null;
+  positions.set(r.id,{qty,name:ACCOUNT_NAMES[r.account]+' · '+i.name+' ('+i.symbol+')'});
+  const opt=el('option',positions.get(r.id).name+' · '+(oldSaved.has(r.id)?effective.has(r.id)?'목록 제외됨':'제외 표시 보류':qty===null?'수량 미확인':qty+'주'));opt.value=r.id;picker.append(opt);
+ }
+ if(positions.has(previous))picker.value=previous;
+ host.append(picker);
+ const remove=el('button','선택 종목 삭제');remove.type='button';remove.style.background='#9c3949';
+ const restore=el('button','선택 종목 복원');restore.type='button';
+ const note=el('p','','sub');note.setAttribute('role','status');host.append(remove,restore,note);
+ const state=()=>{const r=positions.get(picker.value),saved=oldSaved.has(picker.value);remove.disabled=busy||!r||r.qty!==0||saved;restore.disabled=busy||!r||!saved;note.textContent=removalMessage||(r?(saved?'제외 설정됨 · 수량이 다시 생기면 목록에 표시됩니다.':r.qty===0?'삭제하면 현재 목록에서만 제외됩니다.':'보유수량 0주가 확인된 후 삭제할 수 있습니다.'):'종목을 선택하세요.');};
+ picker.addEventListener('change',()=>{removalMessage='';state();});state();
+ const change=removeFlag=>{
+  const id=picker.value,r=positions.get(id);if(busy||!r||removeFlag&&r.qty!==0)return;
+  if(removeFlag&&!window.confirm(r.name+'을 이 기기의 보유 목록에서 제외할까요? 기존 투자·분배금 기록은 유지합니다.'))return;
+  try{changeRemovedList(localStorage,id,removeFlag,r.qty);removalMessage=removeFlag?'목록에서 삭제했습니다. · 기존 기록 보존':'목록에 복원했습니다.';render();}
+  catch(_){removalMessage='저장 실패 · 기존 목록 유지';state();}
+ };
+ remove.addEventListener('click',()=>change(true));restore.addEventListener('click',()=>change(false));
+}
 function render(){
  // Presentation only: existing registry entries remain in the model for duplicate checks.
  $('counts').hidden=true;
@@ -29,6 +60,8 @@ function render(){
  const list=$('list');list.replaceChildren();
  const combined=$('combined-totals');combined.replaceChildren();
  const result=consolidated(model,{legacyBasis,newBasis:basis,legacyConfirmed,registryConfirmed,newConfirmed:!!client&&positionReady,inputs:valuationInputs()});
+ renderRemoval(result,synced);
+ const excluded=effectiveRemovedList(result,localStorage);
  for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]])combined.append(el('p',(account==='all'?'전체':ACCOUNT_NAMES[account])+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 가격 기준 '+(t.dates.join(', ')||'미확인'),'sub'));
  if(!registryConfirmed)combined.append(el('p','서버 등록 목록 확인 전 전체 합산 보류','wait'));
  combined.append(el('p','기존·신규 통합 배당금: 중복 범위 확인 전 보류','sub'));
@@ -37,7 +70,7 @@ function render(){
  for(const [account,t] of Object.entries(newPositionTotals(model,basis,valuationInputs()))){if(!t.count)continue;totals.append(el('p',ACCOUNT_NAMES[account]+' · 신규 '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 세후 분배금 '+won(t.netDistributionsKRW)+' · 미확인 '+t.missing+'건','sub'));}
  for(const [account,name] of Object.entries(ACCOUNT_NAMES)){
   if($('filter').value!=='all'&&$('filter').value!==account)continue;
-  const rows=previewRows(model,account).filter(r=>r.added);
+  const rows=previewRows(model,account).filter(r=>r.added&&!excluded.has(r.id));
   if(!rows.length)continue;
   list.append(el('h3',name+' ('+rows.length+')'));
   for(const r of rows){
