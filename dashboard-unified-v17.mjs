@@ -4,6 +4,7 @@ import {validateKRBar} from './kr-history-store-v17.mjs';
 // Combined reference view, independently calculated from confirmed per-position records.
 // Never adds to old account totals, writes storage, or creates orders.
 import {aliases} from './legacy-registry-preview.mjs';
+import {effectiveRemovedList,REMOVED_LIST_KEY} from './registry-ui-preview.mjs?v=remove20261215';
 import {instrument,holdingId} from './instrument-registry.mjs';
 import {confirmedLegacy,consolidated,loadPublishedReference,mergeReferenceDaily} from './registry-consolidated-v17.mjs';
 import {sharedRegistryRead,sharedOwnerWrite,watchClient} from './registry-cloud-client-v17.mjs';
@@ -231,10 +232,10 @@ export function stockSummaryRows(result,model){
  }
  return out;
 }
-function paintStockSummary(doc,result,model){
+function paintStockSummary(doc,result,model,excluded=new Set()){
  const host=doc.getElementById('account-stock-summary-rows');if(!host)return;
  host.replaceChildren();
- const rows=stockSummaryRows(result,model);
+ const rows=stockSummaryRows(result,model).filter(r=>!excluded.has(r.id));
  const add=(p,tag,txt)=>{const n=doc.createElement(tag);n.textContent=txt;p.append(n);return n;};
  if(!rows.length){add(host,'p','확인된 종목별 기록 대기');return;}
  add(host,'p','공통 보유기록·평가가격 기준 · 배당 제외 · 계좌 직접입력 금액과 다를 수 있음');
@@ -252,6 +253,25 @@ function paintStockSummary(doc,result,model){
    if(r.returnPct!==null)add(td,'small',(r.returnPct>0?'+':'')+r.returnPct.toFixed(2)+'%');
   }
  }
+}
+// Display-only removal: no alterations to the model, balances, decisions or payout history.
+export function removedCardSelectors(excluded){
+ const selectors=[];
+ for(const a of aliases){
+  if(!excluded.has(holdingId(a.account,instrument(a))))continue;
+  if(a.account==='kiwoom-isa')selectors.push('#funds .fund[data-id="'+a.legacyId+'"]');
+  else if(a.account==='toss-kr')selectors.push('[data-toss-div-card="'+a.legacyId+'"]');
+  else if(a.symbol==='SPCX')selectors.push('#us-other-holding-card');
+  else selectors.push('#us-cards .us-card[data-us="'+a.legacyId+'"]');
+ }
+ return selectors;
+}
+function paintRemovedCards(doc,excluded){
+ if(!doc.head)return;
+ let style=doc.getElementById('v17-removed-card-style');
+ if(!style){style=doc.createElement('style');style.id='v17-removed-card-style';doc.head.append(style);}
+ const selectors=removedCardSelectors(excluded);
+ style.textContent=selectors.length?selectors.join(',')+'{display:none!important}':'';
 }
 export function unifiedAccountDisplay(result,model){
  const active=Object.values(model?.state?.holdings||{}).filter(h=>!h.archived&&model.added.includes(h.id));
@@ -668,7 +688,7 @@ export function mountManagementLayout(doc,win){
  }
 
  const extension=$('v17-extension'),intro=extension?.querySelector(':scope > .flex'),link=intro?.querySelector('a');
- if(link){link.textContent='종목 추가·관리';actions.append(link);intro.hidden=true;}
+ if(link){link.textContent='종목 추가·삭제';actions.append(link);intro.hidden=true;}
  // Production menu cleanup: preserve existing nodes, IDs and listeners.
  if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
   const advanced=doc.createElement('details');advanced.id='v17-advanced-settings';advanced.className='panel';
@@ -954,7 +974,7 @@ export function mountUnified(doc,win){
   const extension=doc.getElementById('v17-extension');
   if(extension){
    const intro=extension.querySelector(':scope > .flex > div > p.sub');if(intro)intro.hidden=true;
-   const link=extension.querySelector(':scope > .flex > a');if(link){link.textContent='종목 추가·관리';link.style.whiteSpace='nowrap';}
+   const link=extension.querySelector(':scope > .flex > a');if(link){link.textContent='종목 추가·삭제';link.style.whiteSpace='nowrap';}
    const heading=extension.querySelector(':scope > .flex > div > b');if(heading)heading.hidden=true;
   }
   const duplicateRefresh=doc.getElementById('v17-unified-refresh');if(duplicateRefresh)duplicateRefresh.hidden=true;
@@ -1111,11 +1131,14 @@ export function mountUnified(doc,win){
   const effectiveRecords={...(records||{})};for(const id of model?.added||[])effectiveRecords[id]={...(effectiveRecords[id]||{qty:null,avgKRW:null}),netDistributionsKRW:newReceiptTotal(id)};
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:effectiveRecords,registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
-  if(!model){paintCloseReadiness(doc,{});paintStockSummary(doc,null,null);paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
+  if(!model){paintRemovedCards(doc,new Set());paintCloseReadiness(doc,{});paintStockSummary(doc,null,null);paintNewUSCards(doc,[]);win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(null);return;}
   const result=unifiedReference(model,{legacy:confirmedLegacy(win.localStorage),records:effectiveRecords,registryConfirmed,positionConfirmed,inputs:{kr:mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),live,daily:mergeReferenceDaily(reference?.daily,daily),fx:reference?.fx,common:common||win.ISA_SHARED_QUOTES?.valuationData?.()}});
-  paintStockSummary(doc,result,model);
-  const newCards=newUSCardRows(model,result,daily,new Date());
+  const excluded=production?effectiveRemovedList(result,win.localStorage):new Set();
+  paintRemovedCards(doc,excluded);
+  paintStockSummary(doc,result,model,excluded);
+  const newCards=newUSCardRows(model,result,daily,new Date()).filter(r=>!excluded.has(r.id));
   paintNewUSCards(doc,newCards);
+  const usHeading=$('v17-us-card-heading');if(usHeading)usHeading.textContent='미국 주식 · '+(5-aliases.filter(a=>a.account==='toss-us'&&excluded.has(holdingId(a.account,instrument(a)))).length+newCards.length)+'종목';
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
   const krChartAdvice={};
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
@@ -1306,7 +1329,7 @@ export function mountUnified(doc,win){
  const topRefresh=$('account-summary-recalc');
  const topStatus=doc.createElement('p');topStatus.className='sub';topStatus.setAttribute('role','status');topStatus.style.cssText='overflow-wrap:anywhere;min-width:0;max-width:100%';
  if(topRefresh?.parentElement){const details=doc.createElement('details');const summary=doc.createElement('summary');summary.textContent='시세·환율 조회 상세 확인';details.style.cssText='min-width:0;max-width:100%;overflow-wrap:anywhere';details.append(summary,topStatus);topRefresh.parentElement.after(details);const mirror=()=>{topStatus.textContent=status.textContent;};mirror();if(typeof MutationObserver!=='undefined')new MutationObserver(mirror).observe(status,{childList:true,characterData:true,subtree:true});topRefresh.addEventListener('click',load);}
- win.addEventListener('storage',e=>{if(e.oldValue===e.newValue&&e.key!==null)return;if(e.key===null||basisKeys.includes(e.key)||['isa-portfolio-sync-config-v1','isa-portfolio-sync-base-v1'].includes(e.key)){epoch++;registryConfirmed=false;positionConfirmed=false;records=null;render();status.textContent='기존 기록 변경 감지 · 자동 재조회 대기';}});
+ win.addEventListener('storage',e=>{if(e.oldValue===e.newValue&&e.key!==null)return;if(e.key===REMOVED_LIST_KEY){render();return;}if(e.key===null||basisKeys.includes(e.key)||['isa-portfolio-sync-config-v1','isa-portfolio-sync-base-v1'].includes(e.key)){epoch++;registryConfirmed=false;positionConfirmed=false;records=null;render();status.textContent='기존 기록 변경 감지 · 자동 재조회 대기';}});
  win.addEventListener('isa-personal-us-quote-refreshed',()=>{live=win.ISA_PERSONAL_US?.scheduledSnapshot?.()||null;render();if(!model&&!busy&&Date.now()-lastLoad>60000&&confirmedLegacy(win.localStorage))load();});
  // Read cached records only, at most once per five minutes while visible.
  const auto=()=>{render();if(!doc.hidden&&!busy&&Date.now()-lastLoad>=300000&&confirmedLegacy(win.localStorage))load();};
