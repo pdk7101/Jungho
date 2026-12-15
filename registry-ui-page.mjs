@@ -59,7 +59,7 @@ function render(){
  $('counts').textContent='고유 종목 '+count.instruments+'/100 · 계좌별 등록 '+count.positions+'건 · 미국 수집 대상 '+count.usSymbols+'개';
  const list=$('list');list.replaceChildren();
  const combined=$('combined-totals');combined.replaceChildren();
- const result=consolidated(model,{legacyBasis,newBasis:basis,legacyConfirmed,registryConfirmed,newConfirmed:!!client&&positionReady,inputs:valuationInputs()});
+ const result={...consolidated(model,{legacyBasis,newBasis:basis,legacyConfirmed,registryConfirmed,newConfirmed:!!client&&positionReady,inputs:valuationInputs()}),registryConfirmed,legacyRevision:synced?.revision??null,positionConfirmed:!!client&&positionReady};
  renderRemoval(result,synced);
  const excluded=effectiveRemovedList(result,localStorage);
  for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]])combined.append(el('p',(account==='all'?'전체':ACCOUNT_NAMES[account])+' · '+t.count+'건 · 원금 '+won(t.cost)+' · 참고 평가 '+won(t.value)+' · 손익 '+won(t.profit)+' · 수익률 '+(t.returnPct===null?'미확인':t.returnPct.toFixed(2)+'%')+' · 미확인 '+t.missing+'건 · 가격 기준 '+(t.dates.join(', ')||'미확인'),'sub'));
