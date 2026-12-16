@@ -1240,7 +1240,7 @@ export function mountUnified(doc,win){
    const counts=summary.filter(x=>/^(필수 일봉|최신 종가|종가·일봉 일치)/.test(x));
    const notices=summary.filter(x=>!dates.includes(x)&&!counts.includes(x));
    if(notices.length)addHistoryLine(notices.join(' · '));
-   if(dates.length)addHistoryLine(dates.join(' · '));
+   if(dates.length)addHistoryLine('수집 목표 · '+dates.join(' · '));
    if(counts.length)addHistoryLine(counts.join(' · '));
    const rows=[head.slice(firstSymbol).join(' · '),...groups.slice(1)];
    const complete=rows.filter(x=>/\/40 · 필수 일봉 확보 · 종가 일치$/.test(x));
@@ -1275,6 +1275,7 @@ export function mountUnified(doc,win){
    const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
    cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true,requireMatchingDate:true});
    paintSignals();
+   const basisLine=doc.createElement('p');basisLine.className='sub';basisLine.textContent=krDisplayedBasisStatus(cardSignals);basisLine.style.margin='4px 0';historyTitle.after(basisLine);
   }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
   if(signalOnly){const note=doc.createElement('p');note.className='sub';note.textContent='현재 국내 투자판단 · 매수/중지/보류 · 수량·실제 투자금액은 직접 결정 · 예산 충족 여부 별도 확인';root.append(note);}
@@ -1418,6 +1419,18 @@ export function chartHistoryInventory(history,symbol,now=new Date()){
  }
  for(const d of conflicts)seen.delete(d);
  return {expected:prior.expected,count:seen.size,latest:[...seen.keys()].sort().at(-1)||null,missing:prior.sessions.filter(d=>!seen.has(d)),conflicts:conflicts.size};
+}
+
+// Display the same verified bands already used by the cards; no new calculation or fetch.
+export function krDisplayedBasisStatus(snapshot){
+ const dates=new Map();
+ for(const symbol of ['reit','sol','robot','space','sofr','tr']){
+  const row=snapshot?.rows?.[symbol],date=row?.band?.date;
+  if(row?.dateMismatch||!/^\d{8}$/.test(date||''))continue;
+  dates.set(date,(dates.get(date)||0)+1);
+ }
+ const count=[...dates.values()].reduce((a,b)=>a+b,0);
+ return '그래프·투자판단 검증 기준 · '+(count?[...dates.entries()].sort(([a],[b])=>b.localeCompare(a)).map(([date,n])=>date+' '+n+'/6종목').join(' · '):'확정 자료 검증 대기')+(count>0&&count<6?' · 나머지 '+(6-count)+'종목 검증 대기':'');
 }
 
 export function krHistoryStatus(history,context=null){

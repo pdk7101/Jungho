@@ -1076,3 +1076,15 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.ok(read('dashboard-unified-v17.mjs').includes('requireMatchingDate:true'));
  console.log('PASS Dec 16 16:27 close-date alignment: prior-session repair, stale signal blocking, exact 15th quote and chart promotion, existing close gate preserved');
 }
+
+{
+ const {krDisplayedBasisStatus}=await import('../dashboard-unified-v17.mjs');
+ const ids=['reit','sol','robot','space','sofr','tr'];
+ const rows=Object.fromEntries(ids.map(id=>[id,{type:'wait',band:{date:'20261215'}}]));
+ assert.equal(krDisplayedBasisStatus({rows}),'그래프·투자판단 검증 기준 · 20261215 6/6종목');
+ const mixed={...rows,robot:{type:'wait',dateMismatch:true,band:{date:'20261215'}},sol:{type:'buy',band:{date:'20261216'}}};
+ assert.equal(krDisplayedBasisStatus({rows:mixed}),'그래프·투자판단 검증 기준 · 20261216 1/6종목 · 20261215 4/6종목 · 나머지 1종목 검증 대기');
+ assert.match(krDisplayedBasisStatus(null),/확정 자료 검증 대기/);
+ assert.ok(read('dashboard-unified-v17.mjs').includes("addHistoryLine('수집 목표 · '+dates.join(' · '))"));
+ console.log('PASS separate collection target and verified card basis; mixed dates and blocked cards shown accurately');
+}
