@@ -375,8 +375,20 @@ function applyVerifiedPrivateDaily(packet){
  if(!all.every(validPrivate)||packet.items.some(q=>q.id==='spacex')||
     Object.keys(packet.extraQuotes).some(k=>k!=='spacex'||packet.extraQuotes[k]?.id!=='spacex'))return false;
  privateAudited=packet;
- if(data){mergePrivateRows();render();window.dispatchEvent(new Event('isa-us-quotes-refreshed'));}
+ if(data){mergePrivateRows();paintDailyStatus();render();window.dispatchEvent(new Event('isa-us-quotes-refreshed'));}
  return true;
+}
+// Keep the status in sync with the exact merged rows used by the cards.
+function paintDailyStatus(){
+ const el=$('us-updated');if(!el||!data)return;
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data.expectedDate;
+ const rows=[...FUNDS.map(f=>market(f)),data.extraQuotes?.spacex].filter(fresh);
+ const count=rows.filter(q=>q.date===expected).length;
+ const dated=rows.map(q=>q.date).sort();
+ const stamp=Date.parse(loadTime||'');
+ const time=Number.isFinite(stamp)?new Date(stamp).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인';
+ const collected=dated.length?date(dated[0])+(dated[0]!==dated.at(-1)?'~'+date(dated.at(-1)):''):'미확인';
+ el.textContent='기술 분석용 확정 일봉 · 최신 거래일 '+(expected?count+'/5 · 필요 '+date(expected):'확인 대기')+' · 사용 일봉 기준 '+collected+' · 공개 자료 시각 '+time+(rows.some(q=>q.verifiedPrivate===true)?' · 검증된 비공개 일봉 반영':'');
 }
 async function refresh(){
  const el=$('us-updated');
@@ -387,13 +399,7 @@ async function refresh(){
   const d=await r.json();
   if(d.market!=='US'||d.currency!=='USD'||!Array.isArray(d.items))throw Error('미국장 일봉 형식 미확인');
   data=mergeDaily(data,d);mergePrivateRows();loadTime=d.fetchedAt;
-  const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data.expectedDate;
-  const count=FUNDS.filter(f=>market(f)?.date===expected).length;
-  const spcx=data.extraQuotes?.spacex;
-  const extraCount=spcx&&fresh(spcx)&&spcx.date===expected?1:0;
-  const time=loadTime?new Date(loadTime).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인';
-  const dated=FUNDS.map(f=>market(f)?.date).filter(Boolean).sort();
-  el.textContent='기술 분석용 확정 일봉 · 최신 거래일 '+(expected?count+extraCount+'/5 · 필요 '+date(expected):'확인 대기')+' · 수집 기준 '+(dated.length?date(dated[0])+(dated[0]!==dated.at(-1)?'~'+date(dated.at(-1)):''):'미확인')+' · 조회 '+time;
+  paintDailyStatus();
  }catch(e){if(el)el.textContent='미국장 새 자료 조회 실패 · 마지막 확인 자료 유지: '+String(e.message||e);}
  render();
  window.dispatchEvent(new Event('isa-us-quotes-refreshed'));
