@@ -1688,6 +1688,11 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
   }
   const bandDate=prior?.date||phase.expected;
   const bandReady=confirmed&&bandDate&&dependencies.every(d=>ready(bandPlan,d,bandDate,!!prior));
+  if(requireMatchingDate&&confirmed&&!bandReady){
+   const received=safeQuotes[symbol]?.date;
+   rows[id]={type:'wait',reason:(received?received+' 종가 확보':'확정 종가 미확인')+' · 동일 거래일 공식 일봉 또는 연동 조건 검증 대기',prior:null,band:null,dateMismatch:true};
+   continue;
+  }
   const band=bandReady?krCardPriceBand(id,bandPlan,basis?.[symbol],config?.settings,bandDate):null;
   rows[id]={band,type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior};
  }
