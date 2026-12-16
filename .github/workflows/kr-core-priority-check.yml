@@ -1,0 +1,24 @@
+name: KR core priority checks
+on:
+  push:
+    branches: [kr-core-priority-20261216]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify priority and preserved worker behavior
+        run: |
+          node scripts/verify-kr-core-priority-v17.mjs
+          node scripts/verify-kr-history-targeted-v17.mjs
+          node scripts/verify-dashboard-unified-v17.mjs
+          node scripts/verify-investment-contract.js
+          node scripts/verify-payout-entry.js
+          node scripts/verify-ui-integrity.js
