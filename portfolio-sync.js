@@ -139,6 +139,7 @@ async function refreshValuation(force=false){
  }catch(_){if(label)label.textContent='공통 평가가격 조회 실패 · 마지막 공통 가격 유지';}
  finally{
   valuationBusy=false;
+  window.ISA_US_KRW?.refreshRate?.();
   window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();
  }
 }
