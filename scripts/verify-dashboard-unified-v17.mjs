@@ -1012,3 +1012,44 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.ok(page.includes('id="holding-remove-panel"')&&ui.includes('선택 종목 삭제')&&ui.includes('선택 종목 복원'));
  console.log('PASS reversible confirmed-zero list removal, account isolation, positive-balance guard, existing ledger preservation and restoration');
 }
+
+
+{
+ const {completedKRHistoryPhase,mergeVerifiedKRHistory,auditedKRChartSnapshot}=await import('../dashboard-unified-v17.mjs');
+ const now=new Date('2026-12-16T16:27:00+09:00'),previous=completedKRHistoryPhase(now);
+ assert.equal(previous.expected,'20261215');
+ assert.equal(krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026).confirmed,false);
+ const symbols=['329200','0167B0','469070','0131V0','455030','278530'],ids=['reit','sol','robot','space','sofr','tr'];
+ const rows={},old={},quotes={},byId={},basis={},items=[];
+ for(const [i,symbol] of symbols.entries()){
+  const history=previous.sessions.map((date,j)=>({code:symbol,date,open:9000,high:10200,low:8500,close:j===39?8800:9000,volume:100}));
+  rows[symbol]=history;old[symbol]=history.slice(0,-1);basis[symbol]={qty:1,avgKRW:9500};
+  quotes[symbol]={symbol,date:previous.expected,close:8800};byId['KR:KRX-ETF:'+symbol]=quotes[symbol];
+  items.push({id:ids[i],code:symbol,ok:true,date:previous.expected,close:8800,bars:history});
+ }
+ // Include the 40th bar for the older date, so a stale Dec 14 replay would otherwise be available.
+ const older=krHistorySessions(new Date('2026-12-14T18:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+ for(const symbol of symbols)old[symbol]=older.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+ const cache={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:old};
+ const direct={officialConfirmed:true,source:'KRX OPEN API',latestExpected:previous.expected,fetchedAt:now.toISOString(),items};
+ const merged=mergeVerifiedKRHistory(cache,direct,{byId},now);
+ assert.equal(merged.bySymbol['0167B0'].at(-1).date,'20261215');
+ assert.equal(cache.bySymbol['0167B0'].at(-1).date,'20261214');
+ assert.equal(mergeVerifiedKRHistory(cache,{...direct,latestExpected:'20261216'},{byId},now),cache);
+ const make=h=>{
+  const current=dashboardKRPlan({now,history:h,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true}).plan;
+  return buildKRCardSignals({current,expected:current.phase.expected,now,history:h,quotes,basis,config:{settings:rules},confirmed:true,officialHistory:true,requireMatchingDate:true});
+ };
+ const blocked=make(old);
+ for(const row of Object.values(blocked.rows)){assert.equal(row.type,'wait');assert.equal(row.prior,null);assert.equal(row.band,null);assert.equal(row.dateMismatch,true);}
+ assert.match(blocked.rows.sol.reason,/20261215 종가 확보/);
+ const repaired=make(merged.bySymbol);
+ assert.equal(repaired.rows.sol.prior?.date,'20261215');
+ assert.equal(repaired.rows.sol.band?.date,'20261215');
+ assert.equal(repaired.rows.sol.band?.price,8800);
+ const audited=auditedKRChartSnapshot(merged,{byId},(id,code,bars)=>({id,code,ok:true,date:bars.at(-1).date,close:bars.at(-1).close}),now);
+ assert.equal(audited.expectedDate,'20261215');assert.equal(audited.items.length,6);
+ assert.equal(completedKRHistoryPhase(new Date('2026-12-16T16:31:00+09:00')).expected,'20261216');
+ assert.ok(read('dashboard-unified-v17.mjs').includes('requireMatchingDate:true'));
+ console.log('PASS Dec 16 16:27 close-date alignment: prior-session repair, stale signal blocking, exact 15th quote and chart promotion, existing close gate preserved');
+}
