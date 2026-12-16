@@ -114,8 +114,16 @@ export function mergeKR(base,dynamic,now=Date.now()){
 // Reuse a complete, authenticated direct KRX snapshot when the D1 cache
 // is behind. Do not create bars from a valuation-only close or overwrite
 // a conflicting official bar. All downstream rules use the same history.
-export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
+// During trading/publication delay, recover the previous completed session only.
+// Never accept a current-day bar ahead of the existing close gate.
+export function completedKRHistoryPhase(now=new Date()){
  const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ if(phase.confirmed||phase.reason!=='장중 또는 확정 종가 대기')return phase;
+ const d=day(now);
+ return krHistorySessions(new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8)+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
+}
+export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
+ const phase=completedKRHistoryPhase(now);
  if(!phase.confirmed||direct?.officialConfirmed!==true||!String(direct.source||'').startsWith('KRX')||direct.latestExpected!==phase.expected||!Array.isArray(direct.items))return history;
  const stamp=Date.parse(direct.fetchedAt);
  if(!Number.isFinite(stamp)||stamp>+now+300000||+now-stamp>12*86400000)return history;
@@ -141,7 +149,7 @@ export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
  return changed?{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol}:history;
 }
 export function auditedKRChartSnapshot(history,quotes,calculate,now=new Date()){
- const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ const phase=completedKRHistoryPhase(now);
  if(!phase.confirmed||phase.sessions.length!==40||history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true||typeof calculate!=='function')return null;
  const items=[];
  for(const a of aliases.filter(a=>a.account==='kiwoom-isa')){
@@ -1252,7 +1260,7 @@ export function mountUnified(doc,win){
   const expectedKR=calendar.expected;
   if(signalOnly){
    const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
-   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true});
+   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true,requireMatchingDate:true});
    paintSignals();
   }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
@@ -1307,7 +1315,9 @@ export function mountUnified(doc,win){
    $('v17-unified-auth-settings').hidden=positionConfirmed;
    status.textContent=positionConfirmed?'서버 등록 및 신규 투자기록 확인 · 참고 평가':'신규 투자기록 조회 암호 필요 또는 조회 실패 · 합계 미확인';
    history=results[6]?.status==='fulfilled'?results[6].value:null;
-   const auditedKR=auditedKRChartSnapshot(history,mergeKR(commonKR(common),dynamic),win.ISA_PRIVATE_KRX?.calculate,new Date());
+   const krNow=new Date(),krPrices=mergeKR(commonKR(common),dynamic);
+   const directKR=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
+   const auditedKR=auditedKRChartSnapshot(mergeVerifiedKRHistory(history,directKR,krPrices,krNow),krPrices,win.ISA_PRIVATE_KRX?.calculate,krNow);
    if(auditedKR)win.ISA_KR_APP?.applyVerifiedPrivateHistory?.(auditedKR);
    const labels=['공개 참고자료','미국 장중','미국 공식 일봉','신규 투자기록','공통 평가가격','국내 종가','국내 일봉'];
    const safeError=e=>/^shared_read_\d{3}$/.test(e?.message||'')?'HTTP '+e.message.slice(-3):'조회 실패';
@@ -1627,7 +1637,7 @@ export function mountSavedReplay(doc,root,{history,daily,quotes,basis,config,set
 const cardSymbol={reit:'329200',sol:'0167B0',robot:'469070',space:'0131V0',sofr:'455030',tr:'278530'};
 const directionLabel=type=>type==='buy'?'매수':type==='stop'?'중지':'보류';
 // Separate today's independently verified direction from any prior-date replay.
-export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false,officialHistory=false}={}){
+export function buildKRCardSignals({current,expected,now,history,quotes,basis,config,confirmed=false,officialHistory=false,requireMatchingDate=false}={}){
  const rows={};
  const phase=krHistorySessions(now??new Date(),KR_REVIEWED_SCHEDULE_2026);
  // Replay only reviewed, completed sessions, never today's unconfirmed bar.
@@ -1668,8 +1678,21 @@ export function buildKRCardSignals({current,expected,now,history,quotes,basis,co
     break;
    }
   }
+  // An older historical replay is not the decision for a newer received close.
+  // Keep same-date previous-session advice, but fail closed for mismatched dates.
+  const mismatch=requireMatchingDate&&prior&&dependencies.some(d=>safeQuotes[cardSymbol[d]]?.date!==prior.date);
+  if(mismatch){
+   const received=safeQuotes[symbol]?.date||latest;
+   rows[id]={type:'wait',reason:(received||'최신')+' 종가 확보 · 동일 거래일 공식 일봉 또는 연동 조건 검증 대기 · '+prior.date+' 이전 판단 제외',prior:null,band:null,dateMismatch:true};
+   continue;
+  }
   const bandDate=prior?.date||phase.expected;
   const bandReady=confirmed&&bandDate&&dependencies.every(d=>ready(bandPlan,d,bandDate,!!prior));
+  if(requireMatchingDate&&confirmed&&!bandReady){
+   const received=safeQuotes[symbol]?.date;
+   rows[id]={type:'wait',reason:(received?received+' 종가 확보':'확정 종가 미확인')+' · 동일 거래일 공식 일봉 또는 연동 조건 검증 대기',prior:null,band:null,dateMismatch:true};
+   continue;
+  }
   const band=bandReady?krCardPriceBand(id,bandPlan,basis?.[symbol],config?.settings,bandDate):null;
   rows[id]={band,type,reason:!confirmed?(r?.reason||'매수 기준·동기화 확인 대기'):q?.date!==expected&&expected?'필요 종가 '+expected+' 미확인':r?.reason||'확정 자료 확인 대기',prior};
  }
@@ -1723,7 +1746,7 @@ export function paintKRSignalCards(doc,snapshot){
    ma.hidden=true;ma.style.display='none';
   }else{
    if(graph)graph.remove();
-   if(ma){ma.hidden=false;ma.style.display='';}
+   if(ma){ma.hidden=!!r.dateMismatch;ma.style.display=r.dateMismatch?'none':'';}
   }
   // Mirror the already calculated card direction in the domestic detail, never recalculate it.
   const detail=doc.getElementById('details')?.querySelector('[data-kr-detail-id="'+card.dataset.id+'"]');
@@ -1738,7 +1761,10 @@ export function paintKRSignalCards(doc,snapshot){
   }
   if(reason)reason.textContent=r.prior?'최신 확정 종가 대기 · '+(snapshot?.expected||'미확인'):r.reason;
   let prior=card.querySelector('.v17-prior-signal');
-  if(r.prior){
+  if(r.dateMismatch){
+   if(!prior){prior=doc.createElement('small');prior.className='v17-prior-signal';card.append(prior);}
+   prior.textContent=r.reason;
+  }else if(r.prior){
    if(!prior){prior=doc.createElement('small');prior.className='v17-prior-signal';card.append(prior);}
    prior.textContent=r.prior.date+(r.prior.historyOnly?' 저장 공식 일봉 기준 참고 판단 (최신 종가와 별개)':' 확정 종가 기준 임시 판단')+' · '+r.prior.reason+' · 최신 확정 자료 수신 시 교체';
   }else if(prior)prior.remove();
