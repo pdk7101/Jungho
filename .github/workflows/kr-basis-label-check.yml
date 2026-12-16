@@ -1,0 +1,24 @@
+name: KR basis label checks
+on:
+  push:
+    branches: [kr-status-basis-20261216]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check existing investment behavior and new display labels
+        run: |
+          node --check dashboard-unified-v17.mjs
+          node scripts/verify-dashboard-unified-v17.mjs
+          node scripts/verify-investment-contract.js
+          node scripts/verify-payout-entry.js
+          node scripts/verify-ui-integrity.js
+          node scripts/verify-valuation-stability.js
