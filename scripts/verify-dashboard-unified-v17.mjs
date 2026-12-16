@@ -1015,7 +1015,7 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
 
 
 {
- const {completedKRHistoryPhase,mergeVerifiedKRHistory,auditedKRChartSnapshot}=await import('../dashboard-unified-v17.mjs');
+ const {completedKRHistoryPhase,receivedKRHistoryPhase,mergeVerifiedKRHistory,auditedKRChartSnapshot}=await import('../dashboard-unified-v17.mjs');
  const now=new Date('2026-12-16T16:27:00+09:00'),previous=completedKRHistoryPhase(now);
  assert.equal(previous.expected,'20261215');
  assert.equal(krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026).confirmed,false);
@@ -1050,6 +1050,29 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  const audited=auditedKRChartSnapshot(merged,{byId},(id,code,bars)=>({id,code,ok:true,date:bars.at(-1).date,close:bars.at(-1).close}),now);
  assert.equal(audited.expectedDate,'20261215');assert.equal(audited.items.length,6);
  assert.equal(completedKRHistoryPhase(new Date('2026-12-16T16:31:00+09:00')).expected,'20261216');
+ // After 16:30, today's collection is due but yesterday's received close
+ // remains the decision basis until a new independently confirmed close arrives.
+ const evening=new Date('2026-12-16T17:30:00+09:00');
+ assert.equal(receivedKRHistoryPhase('20261215',evening)?.expected,'20261215');
+ assert.equal(receivedKRHistoryPhase('20261214',evening),null);
+ assert.equal(receivedKRHistoryPhase('20261216',now),null);
+ const afterGate=mergeVerifiedKRHistory(cache,direct,{byId},evening);
+ assert.equal(afterGate.bySymbol['0167B0'].at(-1).date,'20261215');
+ const lateDirect={...direct,latestExpected:'20261216'};
+ assert.equal(mergeVerifiedKRHistory(cache,lateDirect,{byId},evening).bySymbol['0167B0'].at(-1).date,'20261215');
+ const opts={now:evening,history:afterGate.bySymbol,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true};
+ const eveningCards=(h,q)=>{
+  const current=dashboardKRPlan({...opts,history:h,quotes:q}).plan;
+  return buildKRCardSignals({current,expected:current.phase.expected,now:evening,history:h,quotes:q,basis,config:{settings:rules},confirmed:true,officialHistory:true,requireMatchingDate:true});
+ };
+ const yesterday=eveningCards(afterGate.bySymbol,quotes);
+ assert.ok(Object.values(yesterday.rows).every(r=>r.prior?.date==='20261215'&&r.band?.date==='20261215'&&r.band.price===8800));
+ const todayQuotes=Object.fromEntries(symbols.map(symbol=>[symbol,{symbol,date:'20261216',close:8900}]));
+ assert.ok(Object.values(eveningCards(afterGate.bySymbol,todayQuotes).rows).every(r=>r.type==='wait'&&!r.band&&!r.prior));
+ const todayHistory=Object.fromEntries(symbols.map(symbol=>[symbol,[...afterGate.bySymbol[symbol],{...afterGate.bySymbol[symbol].at(-1),date:'20261216',close:8900}]]));
+ const todayCards=eveningCards(todayHistory,todayQuotes);
+ assert.ok(Object.values(todayCards.rows).every(r=>!r.prior&&r.band?.date==='20261216'&&r.band.price===8900));
+ console.log('PASS received previous close remains eligible after close gate; automatic promotion only on exact new verified bar');
  assert.ok(read('dashboard-unified-v17.mjs').includes('requireMatchingDate:true'));
  console.log('PASS Dec 16 16:27 close-date alignment: prior-session repair, stale signal blocking, exact 15th quote and chart promotion, existing close gate preserved');
 }
