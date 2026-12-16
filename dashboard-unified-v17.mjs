@@ -122,16 +122,29 @@ export function completedKRHistoryPhase(now=new Date()){
  const d=day(now);
  return krHistorySessions(new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8)+'T00:00:00+09:00'),KR_REVIEWED_SCHEDULE_2026);
 }
+// Accept the latest eligible completed session or its immediate predecessor.
+// Today's collection threshold is not a reason to discard yesterday's
+// independently confirmed close and matching official OHLCV.
+export function receivedKRHistoryPhase(date,now=new Date()){
+ const latest=completedKRHistoryPhase(now);
+ if(!latest.confirmed||!/^\d{8}$/.test(date||''))return null;
+ if(date===latest.expected)return latest;
+ if(date!==latest.sessions.at(-2))return null;
+ const at=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T18:00:00+09:00');
+ const previous=krHistorySessions(at,KR_REVIEWED_SCHEDULE_2026);
+ return previous.confirmed&&previous.expected===date?previous:null;
+}
 export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
- const phase=completedKRHistoryPhase(now);
- if(!phase.confirmed||direct?.officialConfirmed!==true||!String(direct.source||'').startsWith('KRX')||direct.latestExpected!==phase.expected||!Array.isArray(direct.items))return history;
+ const latest=completedKRHistoryPhase(now);
+ if(!latest.confirmed||direct?.officialConfirmed!==true||!String(direct.source||'').startsWith('KRX')||!receivedKRHistoryPhase(direct.latestExpected,now)||!Array.isArray(direct.items))return history;
  const stamp=Date.parse(direct.fetchedAt);
  if(!Number.isFinite(stamp)||stamp>+now+300000||+now-stamp>12*86400000)return history;
  const base=history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true?history.bySymbol||{}:{};
  const bySymbol={...base};let changed=false;
  for(const a of aliases.filter(a=>a.account==='kiwoom-isa')){
   const item=direct.items.find(x=>x.id===a.legacyId&&x.code===a.symbol),q=quotes?.byId?.[instrument(a).id];
-  if(item?.ok!==true||item.date!==phase.expected||q?.date!==phase.expected||q.symbol!==a.symbol||q.close!==item.close||!Array.isArray(item.bars))continue;
+  const phase=receivedKRHistoryPhase(q?.date,now);
+  if(!phase||item?.ok!==true||item.date!==phase.expected||item.date>direct.latestExpected||q.symbol!==a.symbol||q.close!==item.close||!Array.isArray(item.bars))continue;
   const map=new Map();let bad=false;
   for(const row of item.bars){
    const b=validateKRBar(row,phase.expected);
