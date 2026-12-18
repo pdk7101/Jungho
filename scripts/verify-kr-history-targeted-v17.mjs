@@ -180,3 +180,116 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
  }
+
+
+/* Existing weekend-safe deployment candidate: bounded automatic historical backfill.
+ * No real data or network; replay the missing-date distribution observed 2026-12-18. */
+{
+ const source=await fs.readFile(new URL('../private-portfolio-sync-weekend-close-candidate-v17.js',import.meta.url),'utf8');
+ const x=new Function(source.replace('export default {','const worker={')+'\nreturn {targetedKRHistory,repairSessions,KR_CODES,REPAIR_SYMBOLS,EXTRA_REPAIR_GROUPS};')();
+ const day='20261218',days=x.repairSessions(day),groups={core:x.REPAIR_SYMBOLS,...x.EXTRA_REPAIR_GROUPS},all=Object.values(groups).flat();
+ const prior=['20261026','20261027','20261028','20261029','20261030','20261102','20261103','20261104','20261105','20261106','20261109','20261110','20261111','20261112'];
+ const recent=['20261217','20261218'];
+ const holes={
+  ...Object.fromEntries(groups.core.map(code=>[code,[day]])),
+  '0229F0':recent,'228810':recent,'003280':[...prior,...recent],
+  '321370':[...prior,'20261113','20261116','20261117','20261118','20261119',...recent]
+ };
+ const idByCode=Object.fromEntries(Object.entries(x.KR_CODES).map(([id,code])=>[code,id]));
+ const price=code=>({id:idByCode[code],code,open:100,high:110,low:90,close:105,volume:1});
+ const bar=(code,date)=>({...price(code),date});
+ const initial=()=>new Map(all.flatMap(code=>days.filter(d=>!holes[code].includes(d)).map(date=>[code+':'+date,{symbol:code,trade_date:date,open:200,high:210,low:190,close:205,volume:2}])));
+ const official=Object.fromEntries(all.map(code=>[idByCode[code],{source:'KRX 공식 확정 종가',date:'2026-12-18'}]));
+ const make=(mode='normal',initialRows=initial(),officialRows=official)=>{
+  const inventory=new Map(initialRows),calls=[],writes=[];let reads=0;
+  const DB={
+   prepare(sql){
+    assert.ok(!/portfolio_sync|position|distribution|DELETE|UPDATE\s+kr_daily_history/i.test(sql),sql);
+    if(sql.startsWith('CREATE TABLE'))return {async run(){}};
+    if(sql.startsWith('SELECT symbol,trade_date'))return {bind(start,end){return {async all(){reads++;return {results:[...inventory.values()].filter(r=>r.trade_date>=start&&r.trade_date<=end)}}}}};
+    if(sql.startsWith('SELECT payload FROM market_valuation'))return {bind(id){assert.equal(id,'kr');return {async first(){return {payload:JSON.stringify(officialRows)}}}}};
+    if(sql.startsWith('INSERT INTO kr_daily_history_v17')){assert.ok(sql.includes('ON CONFLICT(symbol,trade_date) DO NOTHING'));return {bind(...args){return args}}}
+    throw Error('Unexpected SQL: '+sql);
+   },
+   async batch(items){
+    for(const [symbol,trade_date,open,high,low,close,volume] of items){
+     const key=symbol+':'+trade_date;
+     assert.ok(!inventory.has(key),'must not re-submit an already known record: '+key);
+     inventory.set(key,{symbol,trade_date,open,high,low,close,volume});writes.push(key);
+    }
+   }
+  };
+  const env={DB,KR_EXTRA_HISTORY_AUTHORIZED:'true',KRX_QUOTE_URL:'https://test-krx.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(40),KRX_SERVICE:{async fetch(req){
+   const url=new URL(req.url);assert.equal(url.pathname,'/api/krx-history-dates');
+   assert.equal(req.headers.get('Authorization'),'Bearer '+'x'.repeat(40));
+   const group=url.searchParams.get('group')||'core',dates=url.searchParams.get('dates').split(',');
+   assert.ok(groups[group]);assert.ok(dates.length>=1&&dates.length<=2);assert.ok(dates.every(d=>days.includes(d)));
+   calls.push({group,dates});
+   if(mode==='http_429')return new Response(null,{status:429});
+   if(mode==='slow')Date.now=()=>baseNow+21000;
+   const rows=dates.flatMap(date=>groups[group].map(code=>bar(code,date)));
+   const errors=mode==='partial_auth'?[{day:dates.at(-1),reason:'http_401'}]:mode==='empty'&&calls.length===1?[{day:dates[0],reason:'empty'}]:[];
+   return Response.json({schema:'krx-history-dates-v17',dates,rows:mode==='partial_auth'?rows.slice(0,1):mode==='empty'&&calls.length===1?[]:rows,errors});
+  }}};
+  return {inventory,calls,writes,env,reads:()=>reads};
+ };
+ const seed=initial(),extras=all.filter(code=>!groups.core.includes(code));
+ assert.equal([...seed.values()].filter(r=>extras.includes(r.symbol)).length,119);
+ assert.equal(seed.size,353);
+ const normal=make();let slots=0;
+ const start=Date.parse('2026-12-18T09:00:00Z');
+ const schedule=['07:00','08:30','18:00','20:00','22:00'];
+ const scheduled=[];
+ for(const d of ['2026-12-18','2026-12-19','2026-12-20','2026-12-21']){
+  for(const hm of schedule){const t=Date.parse(d+'T'+hm+':00+09:00');if(t>=start)scheduled.push(t);}
+ }
+ for(const t of scheduled){
+  if(normal.inventory.size===400)break;
+  const oldCalls=normal.calls.length,oldReads=normal.reads();
+  const result=await x.targetedKRHistory(normal.env,day,days,t);
+  slots++;
+  assert.ok(result.batches<=2);
+  assert.equal(normal.reads()-oldReads,1);
+  const pairs=normal.calls.slice(oldCalls).flatMap(c=>c.dates.map(d=>c.group+':'+d));
+  assert.equal(new Set(pairs).size,pairs.length);
+  assert.ok(pairs.length<=4);
+ }
+ assert.equal(normal.inventory.size,400,'all sampled gaps must be completed automatically');
+ assert.equal(normal.writes.length,47);
+ assert.equal(slots,11,'21 two-date batches fit into 11 slots');
+ assert.deepEqual([...seed], [...seed.keys()].map(k=>[k,normal.inventory.get(k)]),'old recorded data is preserved');
+ const callsBefore=normal.calls.length;
+ await x.targetedKRHistory(normal.env,day,days,scheduled[0]);
+ assert.equal(normal.calls.length,callsBefore,'complete inventory makes no provider calls');
+ console.log('PASS observed gap replay 119/160 -> 160/160; core 234/240 -> 240/240; '+slots+' scheduled turns; 47 inserts, no redundant repair-group/date requests per turn, old rows preserved');
+ // Explicit authorization and stopping behavior.
+ const disabled=make();disabled.env.KR_EXTRA_HISTORY_AUTHORIZED='false';
+ await x.targetedKRHistory(disabled.env,day,days,scheduled[0]);
+ assert.equal(disabled.calls.length,1);assert.equal(disabled.calls[0].group,'core');
+ const rate=make('http_429');await x.targetedKRHistory(rate.env,day,days,scheduled[0]);
+ assert.equal(rate.calls.length,1);assert.equal(rate.writes.length,0);
+ const partial=make('partial_auth');await x.targetedKRHistory(partial.env,day,days,scheduled[0]);
+ assert.equal(partial.calls.length,1);assert.equal(partial.writes.length,1);
+ const empty=make('empty');await x.targetedKRHistory(empty.env,day,days,scheduled[0]);
+ assert.equal(empty.calls.length,2);
+ const pairs=empty.calls.flatMap(c=>c.dates.map(d=>c.group+':'+d));
+ assert.equal(new Set(pairs).size,pairs.length);
+ // Before the target date has a confirmed quote, fill older dates only.
+ const priorDay='20261217',priorDays=x.repairSessions(priorDay),seedPrior=initial();
+ for(const code of all){
+  const date=priorDays[0];
+  seedPrior.set(code+':'+date,{symbol:code,trade_date:date,open:200,high:210,low:190,close:205,volume:2});
+ }
+ const priorOfficial=Object.fromEntries(all.map(code=>[idByCode[code],{source:'KRX 공식 확정 종가',date:'2026-12-17'}]));
+ const pending=make('normal',seedPrior,priorOfficial);
+ await x.targetedKRHistory(pending.env,day,days,scheduled[0]);
+ assert.ok(pending.calls.length>0&&pending.calls.every(c=>c.dates.every(d=>d<=priorDay)));
+ assert.ok(!pending.writes.some(k=>k.endsWith(':'+day)));
+ console.log('PASS pending latest close remains unfilled while verified previous-session history can recover');
+ const originalTime=Date.now,baseNow=Date.parse('2026-12-18T09:00:00Z');
+ try{Date.now=()=>baseNow;
+  const slow=make('slow');await x.targetedKRHistory(slow.env,day,days,scheduled[0]);
+  assert.equal(slow.calls.length,1);
+ }finally{Date.now=originalTime;}
+ console.log('PASS existing authorization, partial writes, stop after rate/auth/slow upstream, no retry loop on empty source');
+}

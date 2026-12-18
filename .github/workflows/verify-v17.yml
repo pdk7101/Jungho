@@ -1,7 +1,7 @@
 name: V17 isolated development verification
 on:
   push:
-    branches: [architecture-v17]
+    branches: [development/v17-kr-auto-backfill-20261218]
   workflow_dispatch:
 permissions:
   contents: read

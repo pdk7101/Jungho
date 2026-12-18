@@ -62,9 +62,9 @@ function missingRepairDates(sessions,stored,symbols=REPAIR_SYMBOLS){
  return {missing,request:missing.slice().reverse().slice(0,2)};
 }
 // Rotate bounded historical repairs independently of the latest close.
-function autoRepairChoice(expected,stored,official,scheduledTime){
+function autoRepairChoice(expected,stored,official,scheduledTime,offset=0,attempted=new Set()){
  const base=repairSessions(expected);if(!base)return null;
- const prior=base.at(-2),known=new Set(stored.map(r=>r.symbol+':'+r.trade_date));
+ const prior=base.at(-2),known=stored instanceof Set?stored:new Set(stored.map(r=>r.symbol+':'+r.trade_date));
  const calendars=new Map([[expected,base]]);
  const calendarFor=d=>{if(!calendars.has(d))calendars.set(d,repairSessions(d));return calendars.get(d);};
  const idByCode=new Map(Object.entries(KR_CODES).map(([id,code])=>[code,id]));
@@ -72,7 +72,7 @@ function autoRepairChoice(expected,stored,official,scheduledTime){
  const groups=[[null,REPAIR_SYMBOLS],...Object.entries(EXTRA_REPAIR_GROUPS)];
  const t=new Date(scheduledTime+9*3600000);
  const slot=['07:00','08:30','18:00','20:00','22:00'].indexOf(t.toISOString().slice(11,16));
- const rotation=((Math.floor(+t/86400000)*5+Math.max(0,slot))%groups.length+groups.length)%groups.length;
+ const rotation=((Math.floor(+t/86400000)*5+Math.max(0,slot)+offset)%groups.length+groups.length)%groups.length;
  for(let j=0;j<groups.length;j++){
   const [group,symbols]=groups[(rotation+j)%groups.length];
   const dates=symbols.map(code=>idByCode.get(code)).map(id=>official?.[id]).map(q=>q?.source==='KRX 공식 확정 종가'&&typeof q.date==='string'?q.date.replaceAll('-',''):null);
@@ -80,7 +80,9 @@ function autoRepairChoice(expected,stored,official,scheduledTime){
   const anchor=common&&common>prior?common:prior,days=calendarFor(anchor);
   if(!days)continue;
   const plan=missingRepairDates(days,known,symbols);
-  if(plan.request.length)return {group,symbols,expected:anchor,plan};
+  // A provider gap must not make the same repair-group/date repeat in this slot.
+  plan.request=plan.missing.filter(d=>!attempted.has((group||'core')+':'+d)).reverse().slice(0,2);
+  if(plan.request.length)return {group,symbols,expected:anchor,plan,advance:j+1};
  }
  return null;
 }
@@ -95,35 +97,57 @@ function scheduledRepairCandidate(scheduledTime){
  return null;
 }
 async function targetedKRHistory(env,expected,sessions,scheduledTime=Date.now()){
+ const started=Date.now();
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_daily_history_v17 (symbol TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(symbol,trade_date))').run();
  const res=await env.DB.prepare('SELECT symbol,trade_date FROM kr_daily_history_v17 WHERE trade_date>=? AND trade_date<=?').bind((repairSessions(sessions.at(-2))||sessions)[0],expected).all();
  if(!Array.isArray(res?.results))throw Error('repair_inventory_unavailable');
- let plan=missingRepairDates(sessions,res.results),group=null,symbols=REPAIR_SYMBOLS;
- if(env.KR_EXTRA_HISTORY_AUTHORIZED==='true'){
-  let official={};
+ const known=new Set(res.results.map(r=>r.symbol+':'+r.trade_date)),attempted=new Set();
+ const extra=env.KR_EXTRA_HISTORY_AUTHORIZED==='true';
+ let official={},offset=0,batches=0,accepted=0;
+ if(extra){
   try{const row=await env.DB.prepare('SELECT payload FROM market_valuation WHERE id=?').bind('kr').first();official=JSON.parse(row?.payload||'{}');}catch(_){}
-  const chosen=autoRepairChoice(expected,res.results,official,scheduledTime);
-  if(!chosen){console.log('KR_HISTORY_TARGETED_COMPLETE',expected);return;}
-  ({group,symbols,expected,plan}=chosen);
  }
- console.log('KR_HISTORY_TARGETED_PLAN',expected,plan.missing.length,plan.request.length,group||'core',plan.request.join(','));
- if(!plan.request.length)return;
- const cfg=quoteConfig(env,'krx');
- if(!cfg?.service?.fetch)throw Error('repair_service_required');
- const query=new URLSearchParams({dates:plan.request.join(',')});if(typeof group==='string')query.set('group',group);
- const upstream=await cfg.service.fetch(new Request(cfg.url+'/api/krx-history-dates?'+query,{headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,Accept:'application/json'},redirect:'manual'}));
- if(!upstream.ok){console.log('KR_HISTORY_TARGETED_HTTP',expected,upstream.status);return;}
- const body=await upstream.json();
- if(body?.schema!=='krx-history-dates-v17'||JSON.stringify(body.dates)!==JSON.stringify(plan.request)||!Array.isArray(body.rows)||!Array.isArray(body.errors)||body.rows.length>symbols.length*2){console.log('KR_HISTORY_TARGETED_INVALID',expected);return;}
- const allowed=new Set(plan.request);
- const rows=body.rows.filter(q=>q&&allowed.has(q.date)&&symbols.includes(q.code)&&KR_CODES[q.id]===q.code);
- const saved=await storeKRHistory(env.DB,rows,expected);
- console.log('KR_HISTORY_TARGETED_SAVED',expected,saved.accepted,saved.conflicts,body.errors.length);
- // Record bounded, sanitized provider outcomes, never prices or credentials.
- for(const e of body.errors.slice(0,2)){
-  const reason=['empty','timeout','http_401','http_403','http_429','unavailable'].includes(e?.reason)?e.reason:'unknown';
-  console.log('KR_HISTORY_TARGETED_REASON',allowed.has(e?.day)?e.day:'unknown',reason);
+ // Reuse the existing authenticated two-date route and current cron. At most
+ // two sequential batches, with the second only after a fast first batch.
+ // Never repeat a repair-group/date in this invocation or re-read the entire D1 inventory.
+ const limit=extra?2:1;
+ while(batches<limit&&(batches===0||Date.now()-started<20000)){
+  let plan=missingRepairDates(sessions,known),group=null,symbols=REPAIR_SYMBOLS,anchor=expected;
+  if(extra){
+   const chosen=autoRepairChoice(expected,known,official,scheduledTime,offset,attempted);
+   if(!chosen){console.log('KR_HISTORY_TARGETED_COMPLETE',expected);break;}
+   ({group,symbols,expected:anchor,plan}=chosen);
+   offset+=chosen.advance;
+  }
+  if(!plan.request.length)break;
+  const cfg=quoteConfig(env,'krx');
+  if(!cfg?.service?.fetch)throw Error('repair_service_required');
+  console.log('KR_HISTORY_TARGETED_PLAN',anchor,plan.missing.length,plan.request.length,group||'core',plan.request.join(','));
+  for(const d of plan.request)attempted.add((group||'core')+':'+d);
+  batches++;
+  const query=new URLSearchParams({dates:plan.request.join(',')});if(typeof group==='string')query.set('group',group);
+  const upstream=await cfg.service.fetch(new Request(cfg.url+'/api/krx-history-dates?'+query,{headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,Accept:'application/json'},redirect:'manual'}));
+  if(!upstream.ok){console.log('KR_HISTORY_TARGETED_HTTP',anchor,upstream.status);break;}
+  const body=await upstream.json();
+  if(body?.schema!=='krx-history-dates-v17'||JSON.stringify(body.dates)!==JSON.stringify(plan.request)||!Array.isArray(body.rows)||!Array.isArray(body.errors)||body.rows.length>symbols.length*2){console.log('KR_HISTORY_TARGETED_INVALID',anchor);break;}
+  const allowed=new Set(plan.request);
+  const rows=body.rows.filter(q=>q&&allowed.has(q.date)&&symbols.includes(q.code)&&KR_CODES[q.id]===q.code&&!known.has(q.code+':'+q.date));
+  const saved=await storeKRHistory(env.DB,rows,anchor,true);
+  // An existing record is always preserved by the storage layer. Only keys
+  // accepted after validation and in-batch conflict rejection enter the inventory.
+  for(const k of saved.keys)known.add(k);
+  accepted+=saved.accepted;
+  console.log('KR_HISTORY_TARGETED_SAVED',anchor,saved.accepted,saved.conflicts,body.errors.length);
+  for(const e of body.errors.slice(0,2)){
+   const reason=['empty','timeout','http_401','http_403','http_429','unavailable'].includes(e?.reason)?e.reason:'unknown';
+   console.log('KR_HISTORY_TARGETED_REASON',allowed.has(e?.day)?e.day:'unknown',reason);
+  }
+  // Preserve successful partial writes, but do not chain further requests on
+  // auth/rate errors, timeouts, malformed failures or conflicts.
+  if(saved.conflicts||body.errors.some(e=>e?.reason!=='empty'))break;
  }
+ console.log('KR_HISTORY_BATCH_SUMMARY',expected,batches,accepted);
+ return {batches,accepted};
 }
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
@@ -135,7 +159,7 @@ function validateKRBar(row,expected){
  if(typeof row.code!=='string'||!/^[0-9A-Z]{6}$/.test(row.code)||![row.open,row.high,row.low,row.close].every(krHistoryPositive)||row.high<Math.max(row.open,row.close)||row.low>Math.min(row.open,row.close)||row.low>row.high||!Number.isSafeInteger(row.volume)||row.volume<0)return null;
  return {symbol:row.code,date:row.date,open:row.open,high:row.high,low:row.low,close:row.close,volume:row.volume};
 }
-async function storeKRHistory(db,rows,expected){
+async function storeKRHistory(db,rows,expected,includeKeys=false){
  if(!Array.isArray(rows)||rows.length>2000)throw new TypeError('Invalid history batch');
  const unique=new Map(),conflicts=new Set();
  for(const row of rows){const b=validateKRBar(row,expected);if(!b)continue;const k=b.symbol+':'+b.date;const prev=unique.get(k);if(prev&&(prev.open!==b.open||prev.high!==b.high||prev.low!==b.low||prev.close!==b.close||prev.volume!==b.volume))conflicts.add(k);else unique.set(k,b);}
@@ -143,7 +167,7 @@ async function storeKRHistory(db,rows,expected){
  await db.prepare('CREATE TABLE IF NOT EXISTS kr_daily_history_v17 (symbol TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(symbol,trade_date))').run();
  const bars=[...unique.values()];
  for(let i=0;i<bars.length;i+=50)await db.batch(bars.slice(i,i+50).map(b=>db.prepare('INSERT INTO kr_daily_history_v17(symbol,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(b.symbol,b.date,b.open,b.high,b.low,b.close,b.volume)));
- return {accepted:bars.length,conflicts:conflicts.size};
+ return {accepted:bars.length,conflicts:conflicts.size,...(includeKeys?{keys:bars.map(b=>b.symbol+':'+b.date)}:{})};
 }
 
 /* Private portfolio synchronization and authenticated, read-only quote forwarding.
