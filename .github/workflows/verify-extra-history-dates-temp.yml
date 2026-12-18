@@ -1,0 +1,20 @@
+name: Isolated KR missing-date diagnostic verification
+on:
+  push:
+    branches: [verify/v17-kr-missing-dates-20261218]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing investment and UI safeguards
+        run: node scripts/verify-investment-contract.js && node scripts/verify-payout-entry.js && node scripts/verify-krx-official.js && node scripts/verify-krx-private.js && node scripts/verify-ui-integrity.js && node scripts/verify-valuation-stability.js && node scripts/verify-toss-broker-reconciliation.js && node scripts/verify-toss-readonly.js && node scripts/verify-toss-offline.js
+      - name: Unified dashboard and verified history
+        run: node scripts/verify-dashboard-unified-v17.mjs && node scripts/verify-kr-history-store-v17.mjs && node scripts/verify-kr-history-analysis-v17.mjs
+      - name: Synthetic mobile and desktop browser check
+        run: node scripts/build-v17-validation-bundle.mjs && node scripts/verify-v17-browser.mjs

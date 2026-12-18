@@ -1088,3 +1088,28 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.ok(read('dashboard-unified-v17.mjs').includes("addHistoryLine('수집 목표 · '+dates.join(' · '))"));
  console.log('PASS separate collection target and verified card basis; mixed dates and blocked cards shown accurately');
 }
+
+ // December 18 screenshot counts reproduced using synthetic dated bars only.
+ // The verified inventory controls missing dates, not the chart's visual points.
+{
+ const {chartHistoryInventory,mountExtraHistoryMissingDates}=await import('../dashboard-unified-v17.mjs');
+ const now=new Date('2026-12-18T17:00:00+09:00'),phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(phase.expected,'20261218');assert.equal(phase.sessions.length,40);
+ const symbols=['0229F0','228810','003280','321370'],counts=[38,38,24,19],names=['마이티 신약','TIGER 미디어컨텐츠','흥아해운','센서뷰'];
+ const bySymbol=Object.fromEntries(symbols.map((symbol,i)=>[symbol,phase.sessions.slice(38-counts[i],38).map(date=>({code:symbol,date,open:100,high:110,low:90,close:105,volume:1000}))]));
+ const history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol};const before=JSON.stringify(history);
+ const items=symbols.map((symbol,i)=>({name:names[i],info:chartHistoryInventory(history,symbol,now)}));
+ assert.deepEqual(items.map(x=>x.info.count),counts);
+ assert.deepEqual(items.map(x=>x.info.missing.length),[2,2,16,21]);
+ assert.ok(items.every(x=>x.info.latest==='20261216'&&x.info.missing.includes('20261217')&&x.info.missing.includes('20261218')));
+ const el=tag=>({tag,children:[],textContent:'',style:{},append(...children){this.children.push(...children);}});
+ const host=el('section'),panel=mountExtraHistoryMissingDates({createElement:el},host,items,true);
+ assert.equal(panel.id,'v17-extra-history-missing');assert.equal(panel.open,true);
+ assert.equal(panel.children[0].textContent,'누락 날짜 확인 · 41건');assert.match(panel.children[1].textContent,/2026-12-18/);
+ assert.equal(panel.children[2].textContent,'마이티 신약 · 2026-12-17, 2026-12-18');
+ assert.ok(panel.children[5].textContent.includes('2026-12-18'));
+ assert.equal(JSON.stringify(history),before,'inventory must not mutate saved data');
+ const unknown=mountExtraHistoryMissingDates({createElement:el},host,[{name:'미확인',info:null}]);assert.match(unknown.children[0].textContent,/일부 검증 대기/);assert.match(unknown.children[2].textContent,/일봉 검증 대기/);
+ const complete=mountExtraHistoryMissingDates({createElement:el},host,[{name:'완료',info:{expected:'20261218',missing:[],count:40,conflicts:0}}]);assert.match(complete.children[0].textContent,/0건/);assert.match(complete.children[2].textContent,/누락 없음/);
+ console.log('PASS December 18 missing-date diagnostic, 119/160 synthetic inventory, read-only and unknown/complete states');
+}
