@@ -71,10 +71,11 @@ function autoRepairChoice(expected,stored,official,scheduledTime,offset=0,attemp
  /** @type {Array<[string|null, string[]]>} */
  const groups=[[null,REPAIR_SYMBOLS],...Object.entries(EXTRA_REPAIR_GROUPS)];
  const t=new Date(scheduledTime+9*3600000);
- const slot=['07:00','08:30','18:00','20:00','22:00'].indexOf(t.toISOString().slice(11,16));
+ const slot=['07:00','08:30','18:00','20:00','22:00'].indexOf(t.toISOString().slice(11,16)==='05:20'?'07:00':t.toISOString().slice(11,16));
  const rotation=((Math.floor(+t/86400000)*5+Math.max(0,slot)+offset)%groups.length+groups.length)%groups.length;
- for(let j=0;j<groups.length;j++){
-  const [group,symbols]=groups[(rotation+j)%groups.length];
+ const order=[0,...Array.from({length:groups.length},(_,j)=>(rotation+j)%groups.length).filter(j=>j!==0)];
+ for(let j=0;j<order.length;j++){
+  const [group,symbols]=groups[order[j]];
   const dates=symbols.map(code=>idByCode.get(code)).map(id=>official?.[id]).map(q=>q?.source==='KRX 공식 확정 종가'&&typeof q.date==='string'?q.date.replaceAll('-',''):null);
   const common=dates.every(x=>date8(x)&&x<=expected&&calendarFor(x))?dates.slice().sort()[0]:null;
   const anchor=common&&common>prior?common:prior,days=calendarFor(anchor);

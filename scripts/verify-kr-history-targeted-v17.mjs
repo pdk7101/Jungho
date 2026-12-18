@@ -186,7 +186,7 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  * No real data or network; replay the missing-date distribution observed 2026-12-18. */
 {
  const source=await fs.readFile(new URL('../private-portfolio-sync-weekend-close-candidate-v17.js',import.meta.url),'utf8');
- const x=new Function(source.replace('export default {','const worker={')+'\nreturn {targetedKRHistory,repairSessions,KR_CODES,REPAIR_SYMBOLS,EXTRA_REPAIR_GROUPS};')();
+ const x=new Function(source.replace('export default {','const worker={')+'\nreturn {targetedKRHistory,repairSessions,KR_CODES,REPAIR_SYMBOLS,EXTRA_REPAIR_GROUPS,autoRepairChoice};')();
  const day='20261218',days=x.repairSessions(day),groups={core:x.REPAIR_SYMBOLS,...x.EXTRA_REPAIR_GROUPS},all=Object.values(groups).flat();
  const prior=['20261026','20261027','20261028','20261029','20261030','20261102','20261103','20261104','20261105','20261106','20261109','20261110','20261111','20261112'];
  const recent=['20261217','20261218'];
@@ -234,6 +234,13 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
   return {inventory,calls,writes,env,reads:()=>reads};
  };
  const seed=initial(),extras=all.filter(code=>!groups.core.includes(code));
+ const early=Date.parse('2026-12-18T05:20:00+09:00'),normalMorning=Date.parse('2026-12-18T07:00:00+09:00');
+ const seedKeys=new Set(seed.keys()),onlyExtra=new Set([...seedKeys,...groups.core.flatMap(code=>days.map(d=>code+':'+d))]);
+ for(const offset of [0,1,2,3]){
+  assert.equal(x.autoRepairChoice(day,seedKeys,official,early,offset).group,null,'core first in every rotation');
+  assert.deepEqual(x.autoRepairChoice(day,onlyExtra,official,early,offset),x.autoRepairChoice(day,onlyExtra,official,normalMorning,offset),'05:20 mapping preserved');
+ }
+ console.log('PASS active Worker core priority and 05:20 slot compatibility');
  assert.equal([...seed.values()].filter(r=>extras.includes(r.symbol)).length,119);
  assert.equal(seed.size,353);
  const normal=make();let slots=0;
