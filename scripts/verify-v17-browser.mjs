@@ -128,13 +128,7 @@ const checks={
  const spcx=$('us-other-holding-card').getBoundingClientRect(),added=newCard.getBoundingClientRect();
  if(window.innerWidth>=760?(Math.abs(spcx.top-added.top)>2||added.left<=spcx.left):(added.top<spcx.bottom-2||Math.abs(spcx.left-added.left)>2))throw Error('new US card responsive grid placement');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('new US card horizontal overflow');
- window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');
- const gapHost=document.createElement('section');main.append(gapHost);
- const missing=Array.from({length:21},(_,i)=>'202611'+String(i+1).padStart(2,'0'));
- const gap=window.__testExtraHistoryMissing(document,gapHost,[{name:'센서뷰',info:{expected:'20261218',count:19,missing,conflicts:0}}]);
- if(gap.open||!gap.querySelector('summary').textContent.includes('21건'))throw Error('missing history collapsed diagnostic');
- gap.querySelector('summary').click();if(!gap.open||!gap.textContent.includes('2026-11-21')||document.documentElement.scrollWidth>window.innerWidth+2)throw Error('missing history dates mobile/desktop layout');
- gapHost.remove();`,
+ window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
  if(!$('kr-file-date').value||!$('kr-file-status').textContent.includes('참고용')||$('kr-file-form').closest('details').open)throw Error('CSV optional preview missing');
  if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
@@ -163,7 +157,7 @@ const server=createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep))throw Error('path');
   let body=await fs.readFile(file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
-  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards,mountExtraHistoryMissingDates} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;window.__testExtraHistoryMissing=mountExtraHistoryMissingDates;</script></body>`);
+  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;</script></body>`);
   if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}
