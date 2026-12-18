@@ -43,14 +43,14 @@ const checks={
  if(!group.contains($('kr-dividend-panel'))||!group.contains($('us-distribution-details'))||!group.contains($('account-dividend-edit')))throw Error('payout editors not grouped');
  if(hub.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1||document.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1)throw Error('registry link duplicated');
  hub.querySelector('button[aria-controls="holdings-settings"]').click();
- if(!settings.open||!$('holdings-settings').open)throw Error('holding shortcut failed');
+ if(settings.open||!$('holdings-settings').open||$('holdings-settings').hidden||settings.contains($('holdings-settings')))throw Error('holding shortcut failed');
  const qty=$('positions').querySelector('input[data-pos="reit"][data-kind="qty"]');
  const avg=$('positions').querySelector('input[data-pos="reit"][data-kind="avg"]');
  qty.value='2';qty.dispatchEvent(new Event('change'));avg.value='4000';avg.dispatchEvent(new Event('change'));
  const holding=JSON.parse(localStorage.getItem('isa-private-positions-v1')).reit;
  if(holding.qty!==2||holding.avg!==4000)throw Error('existing quantity and average save lost');
  hub.querySelector('button[aria-controls="v17-payout-inputs"]').click();
- if(!group.open)throw Error('payout shortcut failed');
+ if(!group.open||group.hidden||settings.open||$('holdings-settings').open)throw Error('payout shortcut failed');
  $('kr-dividend-panel').open=true;$('kr-div-symbol').value='kiwoom:reit';$('kr-div-date').value='2026-01-02';$('kr-div-net').value='123';$('kr-div-save').click();
  if(!JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).some(x=>x.symbol==='kiwoom:reit'&&x.net===123))throw Error('Korean payout save lost');
  $('kr-div-net').value='123';$('kr-div-save').click();
@@ -128,7 +128,13 @@ const checks={
  const spcx=$('us-other-holding-card').getBoundingClientRect(),added=newCard.getBoundingClientRect();
  if(window.innerWidth>=760?(Math.abs(spcx.top-added.top)>2||added.left<=spcx.left):(added.top<spcx.bottom-2||Math.abs(spcx.left-added.left)>2))throw Error('new US card responsive grid placement');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('new US card horizontal overflow');
- window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');`,
+ window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');
+ const gapHost=document.createElement('section');main.append(gapHost);
+ const missing=Array.from({length:21},(_,i)=>'202611'+String(i+1).padStart(2,'0'));
+ const gap=window.__testExtraHistoryMissing(document,gapHost,[{name:'센서뷰',info:{expected:'20261218',count:19,missing,conflicts:0}}]);
+ if(gap.open||!gap.querySelector('summary').textContent.includes('21건'))throw Error('missing history collapsed diagnostic');
+ gap.querySelector('summary').click();if(!gap.open||!gap.textContent.includes('2026-11-21')||document.documentElement.scrollWidth>window.innerWidth+2)throw Error('missing history dates mobile/desktop layout');
+ gapHost.remove();`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
  if(!$('kr-file-date').value||!$('kr-file-status').textContent.includes('참고용')||$('kr-file-form').closest('details').open)throw Error('CSV optional preview missing');
  if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
@@ -157,14 +163,15 @@ const server=createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep))throw Error('path');
   let body=await fs.readFile(file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
-  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;</script></body>`);
+  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards,mountExtraHistoryMissingDates} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;window.__testExtraHistoryMissing=mountExtraHistoryMissingDates;</script></body>`);
   if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
- for(const [file,width] of [...Object.keys(checks).map(file=>[file,390]),['index.html',1100]]){
+ const matrix=process.argv.includes('--index-only')?[['index.html',390],['index.html',1100]]:process.argv.includes('--registry-only')?[['registry-preview-v17.html',390]]:[...Object.keys(checks).map(file=>[file,390]),['index.html',1100]];
+ for(const [file,width] of matrix){
   const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size='+width+',844','--virtual-time-budget=6000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'+file],{stdio:['ignore','pipe','ignore']});
   let html='';chrome.stdout.on('data',b=>html+=b.toString());
   const timeout=setTimeout(()=>chrome.kill('SIGKILL'),30000);

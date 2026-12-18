@@ -1144,6 +1144,7 @@ export function mountUnified(doc,win){
   paintEditors();
   cardSignals=null;paintSignals();
   const previousReplay=root.querySelector('#v17-saved-replay'),previousDetail=root.querySelector('#v17-saved-replay-detail');
+  const extraHistoryMissingOpen=root.querySelector('#v17-extra-history-missing')?.open===true;
   if(previousReplay)replayOpen=previousReplay.open;
   if(previousDetail)replayDetailOpen=previousDetail.open;
   root.replaceChildren();
@@ -1268,6 +1269,7 @@ export function mountUnified(doc,win){
    line.append(label,value);extraList.append(line);
   }
   historyPanel.append(extraList);
+  mountExtraHistoryMissingDates(doc,historyPanel,extraItems,extraHistoryMissingOpen);
   root.append(historyPanel);
   const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
   const expectedKR=calendar.expected;
@@ -1419,6 +1421,23 @@ export function chartHistoryInventory(history,symbol,now=new Date()){
  }
  for(const d of conflicts)seen.delete(d);
  return {expected:prior.expected,count:seen.size,latest:[...seen.keys()].sort().at(-1)||null,missing:prior.sessions.filter(d=>!seen.has(d)),conflicts:conflicts.size};
+}
+
+// Read-only diagnostic from the same validated inventory used in the compact rows.
+// Missing includes excluded conflicting/invalid bars; never infer prices or fetch again.
+export function mountExtraHistoryMissingDates(doc,host,items,open=false){
+ const panel=doc.createElement('details');panel.id='v17-extra-history-missing';panel.open=open;
+ panel.style.cssText='margin:6px 0 0;padding:4px 0;border:0;background:transparent;box-shadow:none;';
+ const checked=items.filter(x=>x.info),total=checked.reduce((n,x)=>n+x.info.missing.length,0);
+ const summary=doc.createElement('summary');summary.style.cursor='pointer';summary.textContent='누락 날짜 확인 · '+(checked.length===items.length?total+'건':'일부 검증 대기');panel.append(summary);
+ const format=d=>d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8);
+ const dates=[...new Set(checked.map(x=>x.info.expected))];
+ const note=doc.createElement('p');note.className='sub';note.textContent=(dates.length===1?'수집 목표 '+format(dates[0])+' · ':'')+'당일 수집 대기 및 검증되지 않은 날짜 포함 · 확보 자료 유지';panel.append(note);
+ for(const {name,info} of items){
+  const row=doc.createElement('p');row.className='sub';row.style.cssText='margin:4px 0;overflow-wrap:anywhere;';
+  row.textContent=name+' · '+(!info?'일봉 검증 대기':info.missing.length?info.missing.map(format).join(', ')+(info.conflicts?' · 충돌 '+info.conflicts+'일 포함':''):'누락 없음');panel.append(row);
+ }
+ host.append(panel);return panel;
 }
 
 // Display the same verified bands already used by the cards; no new calculation or fetch.
