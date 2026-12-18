@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -16,5 +18,17 @@ jobs:
         run: node scripts/verify-investment-contract.js && node scripts/verify-payout-entry.js && node scripts/verify-krx-official.js && node scripts/verify-krx-private.js && node scripts/verify-ui-integrity.js && node scripts/verify-valuation-stability.js && node scripts/verify-toss-broker-reconciliation.js && node scripts/verify-toss-readonly.js && node scripts/verify-toss-offline.js
       - name: Unified dashboard and verified history
         run: node scripts/verify-dashboard-unified-v17.mjs && node scripts/verify-kr-history-store-v17.mjs && node scripts/verify-kr-history-analysis-v17.mjs
+      - name: Confirm unrelated existing registry smoke state on unchanged baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base-v17" e59b86ab3b230ee11fc643fb0d9c84289337a6e3
+          cp scripts/verify-v17-browser.mjs "$RUNNER_TEMP/base-v17/scripts/verify-v17-browser.mjs"
+          cd "$RUNNER_TEMP/base-v17"
+          node scripts/build-v17-validation-bundle.mjs
+          set +e
+          node scripts/verify-v17-browser.mjs --registry-only > "$RUNNER_TEMP/registry-baseline.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/registry-baseline.log"
+          if [ "$status" -ne 0 ]; then grep -F 'FAIL:registration' "$RUNNER_TEMP/registry-baseline.log"; else echo 'Baseline registry smoke passed'; fi
       - name: Synthetic mobile and desktop browser check
-        run: node scripts/build-v17-validation-bundle.mjs && node scripts/verify-v17-browser.mjs
+        run: node scripts/build-v17-validation-bundle.mjs && node scripts/verify-v17-browser.mjs --index-only

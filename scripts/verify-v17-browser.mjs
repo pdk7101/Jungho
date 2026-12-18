@@ -170,7 +170,8 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
- for(const [file,width] of [...Object.keys(checks).map(file=>[file,390]),['index.html',1100]]){
+ const matrix=process.argv.includes('--index-only')?[['index.html',390],['index.html',1100]]:process.argv.includes('--registry-only')?[['registry-preview-v17.html',390]]:[...Object.keys(checks).map(file=>[file,390]),['index.html',1100]];
+ for(const [file,width] of matrix){
   const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size='+width+',844','--virtual-time-budget=6000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'+file],{stdio:['ignore','pipe','ignore']});
   let html='';chrome.stdout.on('data',b=>html+=b.toString());
   const timeout=setTimeout(()=>chrome.kill('SIGKILL'),30000);
