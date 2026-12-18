@@ -1,7 +1,7 @@
 name: KRX exact-date availability probe (no market data published)
 on:
   push:
-    branches: [verify/krx-gap-20261218]
+    branches: [architecture-v17]
     paths: ['.github/workflows/krx-same-day-probe-v17.yml']
   workflow_dispatch:
 permissions:
@@ -9,9 +9,8 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
     steps:
-      - name: Check five missing market/date pairs, report counts
+      - name: Query only requested Korean trading date, report counts
         env:
           KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
         shell: bash
@@ -19,35 +18,31 @@ jobs:
           node --input-type=module <<'JS'
           const key=(process.env.KRX_AUTH_KEY||'').trim();
           if(!key){console.log('SKIP: repository KRX_AUTH_KEY unavailable. Existing Worker configuration not changed.');process.exit(0)}
-          // One-off read-only verification of missing dates; no payload storage.
-          const groups=[
-            ['20261217','ETF','etp/etf_bydd_trd',['0229F0','228810']],
-            ['20261217','KOSPI','sto/stk_bydd_trd',['003280']],
-            ['20261217','KOSDAQ','sto/ksq_bydd_trd',['321370']],
-            ['20261026','KOSPI','sto/stk_bydd_trd',['003280']],
-            ['20261026','KOSDAQ','sto/ksq_bydd_trd',['321370']]
-          ];
-          let total=0,attempted=0;
-          const num=x=>{const s=String(x??'').replaceAll(',','').trim();return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN};
-          for(const [date,label,path,symbols] of groups){
-            attempted++;
+          const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+          // One exact completed session: 20:00 slot follow-up diagnostic, December 3 only.
+          // No ongoing schedule, storage, market values, or additional credentials.
+          const today=parts.year+parts.month+parts.day;
+          const date='20261203';
+          if(today!=='20261203'||Number(parts.hour)*60+Number(parts.minute)<16*60){console.log('SKIP: one-day diagnostic window expired');process.exit(0)}
+          console.log('KST probe time '+today+' '+parts.hour+':'+parts.minute+' | exact requested date '+date);
+          const groups=[['ETF','etp/etf_bydd_trd',['329200','0167B0','469070','0131V0','455030','278530','0229F0','228810']],['KOSPI','sto/stk_bydd_trd',['003280']],['KOSDAQ','sto/ksq_bydd_trd',['321370']]];
+          let total=0;
+          for(const [label,path,symbols] of groups){
             try{
               const r=await fetch('https://data-dbg.krx.co.kr/svc/apis/'+path+'?basDd='+date,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
-              if(!r.ok){console.log('RESULT '+date+' '+label+' HTTP '+r.status);if([401,403,429].includes(r.status))break;continue}
+              if(!r.ok){console.log(label+' '+date+' HTTP '+r.status+' (no market values logged)');if([401,403,429].includes(r.status))break;continue}
               const p=await r.json();
-              if(!Array.isArray(p?.OutBlock_1)){console.log('RESULT '+date+' '+label+' invalid schema');continue}
-              const found=new Map(),conflict=new Set();
+              if(!Array.isArray(p?.OutBlock_1)){console.log(label+' '+date+' unexpected response schema');continue}
+              const found=new Set();
               for(const row of p.OutBlock_1){
                 if(String(row.BAS_DD??'').replaceAll('-','')!==date)continue;
                 const symbol=[row.ISU_SRT_CD,row.ISU_CD,row.ISU_SHORT_CD,row.SRT_CD].map(x=>String(x??'').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,'')).find(x=>symbols.includes(x));
-                const o=num(row.TDD_OPNPRC),h=num(row.TDD_HGPRC),l=num(row.TDD_LWPRC),c=num(row.TDD_CLSPRC),v=num(row.ACC_TRDVOL);
-                if(!symbol||![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||h<Math.max(o,l,c)||l>Math.min(o,h,c)||!Number.isSafeInteger(v)||v<0)continue;
-                const sig=JSON.stringify([o,h,l,c,v]);if(found.has(symbol)&&found.get(symbol)!==sig)conflict.add(symbol);found.set(symbol,sig);
+                const close=String(row.TDD_CLSPRC??'').replaceAll(',','').trim();
+                if(symbol&&/^\d+(?:\.\d+)?$/.test(close)&&Number(close)>0)found.add(symbol);
               }
-              for(const symbol of conflict)found.delete(symbol);
               total+=found.size;
-              console.log('RESULT '+date+' '+label+' HTTP 200 | valid exact OHLCV '+found.size+'/'+symbols.length+' | upstream rows '+p.OutBlock_1.length);
-            }catch{console.log('RESULT '+date+' '+label+' request or response unavailable')}
+              console.log(label+' '+date+' HTTP 200 | returned rows '+p.OutBlock_1.length+' | exact-date valid symbol count '+found.size+'/'+symbols.length);
+            }catch{console.log(label+' '+date+' request or response unavailable')}
           }
-          console.log('SUMMARY valid '+total+'/6; requests '+attempted+'/5; no prices, credentials, or payloads logged or stored.');
+          console.log('Exact-date valid matches: '+total+'/10. No prices, credentials, or payloads logged or stored.');
           JS
