@@ -43,14 +43,14 @@ const checks={
  if(!group.contains($('kr-dividend-panel'))||!group.contains($('us-distribution-details'))||!group.contains($('account-dividend-edit')))throw Error('payout editors not grouped');
  if(hub.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1||document.querySelectorAll('a[href="./registry-preview-v17.html"]').length!==1)throw Error('registry link duplicated');
  hub.querySelector('button[aria-controls="holdings-settings"]').click();
- if(!settings.open||!$('holdings-settings').open)throw Error('holding shortcut failed');
+ if(settings.open||!$('holdings-settings').open||$('holdings-settings').hidden||settings.contains($('holdings-settings')))throw Error('holding shortcut failed');
  const qty=$('positions').querySelector('input[data-pos="reit"][data-kind="qty"]');
  const avg=$('positions').querySelector('input[data-pos="reit"][data-kind="avg"]');
  qty.value='2';qty.dispatchEvent(new Event('change'));avg.value='4000';avg.dispatchEvent(new Event('change'));
  const holding=JSON.parse(localStorage.getItem('isa-private-positions-v1')).reit;
  if(holding.qty!==2||holding.avg!==4000)throw Error('existing quantity and average save lost');
  hub.querySelector('button[aria-controls="v17-payout-inputs"]').click();
- if(!group.open)throw Error('payout shortcut failed');
+ if(!group.open||group.hidden||settings.open||$('holdings-settings').open)throw Error('payout shortcut failed');
  $('kr-dividend-panel').open=true;$('kr-div-symbol').value='kiwoom:reit';$('kr-div-date').value='2026-01-02';$('kr-div-net').value='123';$('kr-div-save').click();
  if(!JSON.parse(localStorage.getItem('isa-kr-distribution-ledger-v1')).some(x=>x.symbol==='kiwoom:reit'&&x.net===123))throw Error('Korean payout save lost');
  $('kr-div-net').value='123';$('kr-div-save').click();
