@@ -11,14 +11,14 @@ function device(origin){
  let responder=null,reloads=0;
  const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
- vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection};\n})();'),ctx);
+ vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,rememberDeviceConnection};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
  const blank=Object.fromEntries(KEYS.map(k=>[k,null]));
  const cfg={url,token};storage.setItem(CONFIG,JSON.stringify(cfg));
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,rememberDeviceConnection:ctx.window.test.rememberDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -76,6 +76,49 @@ console.log('PASS: first cloud restore without overwrite, delayed credential cha
  assert.equal((await x.restoreDeviceConnection(async()=>({ok:true,value:{disconnected:true}}))).state,'disconnected');
  assert.equal(x.storage.getItem(CONFIG),null);
  console.log('PASS same-origin local connection recovery, disconnect tombstone, race protection and no investment mutation');
+}
+
+
+{
+ const origin='https://pdk7101.github.io',cfg={url,token},disconnected='isa-portfolio-sync-disconnected-v1';
+ for(const raw of ['null','{}','{broken',JSON.stringify({url,token:''})]){
+  const x=device(origin);x.storage.setItem(CONFIG,raw);x.base(7,remote);x.local(remote);
+  const before=x.snapshot();
+  const result=await x.restoreDeviceConnection(async()=>({ok:true,value:cfg}));
+  assert.equal(result.state,'restored');
+  assert.deepEqual(JSON.parse(x.storage.getItem(CONFIG)),cfg);
+  assert.equal(x.storage.getItem(BASE),null);
+  assert.deepEqual(x.snapshot(),before);assert.deepEqual(x.calls,[]);
+ }
+ const x=device(origin);x.storage.removeItem(CONFIG);let n=0;
+ assert.equal((await x.restoreDeviceConnection(async()=>++n===1?{ok:false}:{ok:true,value:cfg})).state,'restored');
+ assert.equal(n,2);
+ const y=device(origin);let ops=[];
+ const migration=await y.restoreDeviceConnection(async(op)=>{ops.push(op);return {ok:ops.length!==2};});
+ assert.equal(migration.state,'existing');assert.equal(migration.backupOk,true);assert.deepEqual(ops,['read','migrate','migrate']);
+ const damagedOps=[];
+ assert.equal((await y.restoreDeviceConnection(async op=>{damagedOps.push(op);return {ok:true,value:{url,token:''}};})).backupOk,true);
+ assert.deepEqual(damagedOps,['read','migrate']);
+ const unavailable=await y.restoreDeviceConnection(async(op)=>({ok:op==='read'}));
+ assert.equal(unavailable.backupOk,false);
+ for(const type of ['remember','disconnect','change']){
+  const d=device(origin);let attempts=0;
+  const result=await d.rememberDeviceConnection(cfg,async(op,value)=>{
+   assert.equal(op,'remember');assert.deepEqual(value,cfg);attempts++;
+   if(type==='disconnect')d.storage.setItem(disconnected,'1');
+   if(type==='change')d.storage.setItem(CONFIG,JSON.stringify({url,token:token+'new'}));
+   return {ok:attempts===2};
+  });
+  assert.equal(attempts,type==='remember'?2:1);
+  assert.equal(result.ok,type==='remember');
+  assert.deepEqual(d.calls,[]);
+ }
+ const z=device(origin);z.storage.setItem(CONFIG,'{}');z.storage.setItem(disconnected,'1');
+ assert.equal((await z.restoreDeviceConnection(async()=>{throw Error('must not access backup')})).state,'disconnected');
+ const custom=device(origin);custom.storage.setItem(CONFIG,JSON.stringify({url:'https://other.workers.dev/sync',token}));
+ assert.equal((await custom.restoreDeviceConnection(async()=>({ok:true,value:cfg}))).state,'existing');
+ assert.equal(JSON.parse(custom.storage.getItem(CONFIG)).url,'https://other.workers.dev/sync');
+ console.log('PASS malformed connection recovery, bounded retry, failed backup warning, unchanged records, disconnect and custom endpoint protection');
 }
 
 const workerSource=fs.readFileSync(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
