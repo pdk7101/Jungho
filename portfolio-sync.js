@@ -27,7 +27,8 @@ function endpoint(raw){
 const SYNC_URL='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
 const DEVICE_KEY='isa-portfolio-sync-disconnected-v1';
 const deviceOrigin=()=>typeof location!=='undefined'&&['https://pdk7101.github.io','https://jungho-v17-preview.pages.dev'].includes(location.origin);
-const validDeviceConfig=c=>deviceOrigin()&&c?.url===SYNC_URL&&typeof c.token==='string'&&c.token.length>=32;
+const validConnection=c=>typeof c?.url==='string'&&endpoint(c.url)===c.url&&typeof c.token==='string'&&c.token.length>=32;
+const validDeviceConfig=c=>deviceOrigin()&&c?.url===SYNC_URL&&validConnection(c);
 function deviceStore(mode,value){
  if(!deviceOrigin()||typeof indexedDB==='undefined')return Promise.resolve({ok:false});
  return new Promise(resolve=>{
@@ -45,9 +46,9 @@ function deviceStore(mode,value){
      let result;const get=store.get('current');
      get.onsuccess=()=>{
       result=get.result;
-      if(mode==='remember')store.put(value,'current');
-      // Migration must never overwrite a prior explicit disconnect or newer credential.
-      if(mode==='migrate'&&result===undefined)store.put(value,'current');
+      if(mode==='remember'&&sameConnection(value))store.put(value,'current');
+      // Migration fills a missing or damaged copy; never overwrite a disconnect or valid credential.
+      if(mode==='migrate'&&!result?.disconnected&&!validDeviceConfig(result)&&sameConnection(value))store.put(value,'current');
       if(mode==='disconnect')store.put({disconnected:true},'current');
      };
      tx.oncomplete=()=>done({ok:true,value:result});
@@ -61,13 +62,18 @@ async function restoreDeviceConnection(store=deviceStore){
  if(!deviceOrigin())return {state:'unsupported'};
  const raw=localStorage.getItem(CONFIG),stopped=localStorage.getItem(DEVICE_KEY),current=read(CONFIG);
  if(stopped==='1')return {state:'disconnected'};
- const saved=await store('read');
+ let saved=await store('read');
+ if(!saved.ok&&localStorage.getItem(CONFIG)===raw&&localStorage.getItem(DEVICE_KEY)===stopped)saved=await store('read');
  // Never override settings changed while the async lookup was running.
  if(localStorage.getItem(CONFIG)!==raw||localStorage.getItem(DEVICE_KEY)!==stopped)return {state:'changed'};
  if(!saved.ok)return {state:'unavailable'};
  if(saved.value?.disconnected)return {state:'disconnected'};
- if(raw!==null){
-  if(validDeviceConfig(current)&&saved.value===undefined)await store('migrate',current);
+ if(validConnection(current)){
+  if(validDeviceConfig(current)&&!validDeviceConfig(saved.value)){
+   let migrated=await store('migrate',current);
+   if(!migrated.ok&&sameConnection(current))migrated=await store('migrate',current);
+   return {state:'existing',backupOk:migrated.ok};
+  }
   return {state:'existing'};
  }
  if(!validDeviceConfig(saved.value))return {state:'missing'};
@@ -76,13 +82,15 @@ async function restoreDeviceConnection(store=deviceStore){
  save(CONFIG,{url:saved.value.url,token:saved.value.token});
  return {state:'restored'};
 }
-async function rememberDeviceConnection(config){
+async function rememberDeviceConnection(config,store=deviceStore){
  if(!deviceOrigin())return {ok:false};
- const result=await deviceStore(validDeviceConfig(config)?'remember':'disconnect',config);
+ const mode=validDeviceConfig(config)?'remember':'disconnect';
+ let result=await store(mode,config);
+ if(!result.ok&&mode==='remember'&&sameConnection(config))result=await store(mode,config);
  try{if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>{});}catch(_){}
  return result;
 }
-let busy=false,conflict=false,lastSeen=null,lastEdit=0,checkingAt=0;
+let busy=false,conflict=false,lastSeen=null,lastEdit=0,checkingAt=0,deviceBackupWarning=false;
 let quoteFlags={krx:false,us:false,valuation:false},quoteIdentity=null;
 // Only set after a successful authenticated read-only /sync response in this session.
 let previewReadConfig=null,previewConflict=false,previewScope=null,valuationReadScope=null;
@@ -154,7 +162,7 @@ function setQuoteCapabilities(config,result){
  return changed;
 }
 
-function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message;}
+function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message+(deviceBackupWarning&&validDeviceConfig(read(CONFIG))&&read(DEVICE_KEY)!==1?' · 기기 연결 백업 실패 (브라우저 저장 설정 확인)':'');}
 function choices(show,initial=false){
  $('portfolio-sync-choices').hidden=!show;
  $('portfolio-sync-local').hidden=!!previewReadConfig&&sameConnection(previewReadConfig);
@@ -263,12 +271,12 @@ function mount(){
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
  panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
  root.appendChild(panel);
- let c=read(CONFIG);$('portfolio-sync-url').value=c?.url||(deviceOrigin()?SYNC_URL:'');if(c){$('portfolio-sync-token').value=c.token;status('자동 동기화 연결 확인 중');}
+ let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
   const url=endpoint($('portfolio-sync-url').value),token=$('portfolio-sync-token').value.trim();
   if(!url||token.length<32)return status('정확한 workers.dev 주소 및 32자 이상 전용 비밀키를 입력하세요.');
-  try{const prev=read(CONFIG);if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);busy=true;try{await rememberDeviceConnection({url,token});}finally{busy=false;}sync();}
+  try{const prev=read(CONFIG);if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);busy=true;try{const remembered=await rememberDeviceConnection({url,token});deviceBackupWarning=validDeviceConfig({url,token})&&!remembered.ok;}finally{busy=false;}sync();}
   catch(_){status('기기 저장 실패 · 기존 기록 유지');}
  };
  $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{localStorage.setItem(DEVICE_KEY,'1');const erased=await deviceStore('disconnect');if(deviceOrigin()&&typeof indexedDB!=='undefined'&&!erased.ok){status('별도 연결 저장소 해제 실패 · 다시 시도하세요. 자동 동기화 중단');return;}}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
@@ -287,7 +295,7 @@ function mount(){
  if(c&&!deviceOrigin())sync();
  if(deviceOrigin()){
   busy=true;
-  restoreDeviceConnection().then(r=>{if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
+  restoreDeviceConnection().then(r=>{deviceBackupWarning=r.backupOk===false||r.state==='unavailable';if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
  }
  
 }
