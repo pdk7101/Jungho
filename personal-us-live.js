@@ -197,6 +197,8 @@ function renderDiagnostics(){
  if(stopButton)stopButton.addEventListener('click',disconnect);
  if(quickRefresh)quickRefresh.addEventListener('click',function(){
   if(!sharedConnection()&&(!endpoint||!password)){
+   if($('dashboard-settings'))$('dashboard-settings').open=true;
+   if($('v17-advanced-settings'))$('v17-advanced-settings').open=true;
    if($('personal-us-live'))$('personal-us-live').open=true;
    status('시세 연결을 먼저 설정해 주세요');
    return;
