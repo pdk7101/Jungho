@@ -11,7 +11,10 @@ for(const day of Object.keys(KR_REVIEWED_SCHEDULE_2026.sessions)){
  const a=Object.entries(KR_REVIEWED_SCHEDULE_2026.sessions).filter(([d,v])=>d<=day&&v).map(([d])=>d).slice(-40);
  assert.deepEqual(api.repairSessions(day),a.length===40&&a.at(-1)===day?a:null,day);
 }
-assert.equal(api.repairSessions('20270104'),null);
+assert.equal(api.repairSessions('20270104').at(-1),'20270104');
+assert.equal(api.repairSessions('20270101'),null);
+assert.equal(api.repairSessions('20270104').includes('20270101'),false);
+assert.equal(api.repairSessions('20270201'),null);
 const full=sessions.flatMap(trade_date=>symbols.map(symbol=>({symbol,trade_date})));
 assert.deepEqual(api.missingRepairDates(sessions,full),{missing:[],request:[]});
 const last=sessions.at(-2),older=sessions.at(-3);
@@ -84,7 +87,8 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
   assert.deepEqual(weekend.weekendKRRepairSession(Date.parse(slot)),{expected:day,sessions:dates});
  }
  assert.equal(weekend.weekendKRRepairSession(Date.parse('2026-12-26T08:30:00+09:00')).expected,'20261224');
- assert.equal(weekend.weekendKRRepairSession(Date.parse('2027-01-02T08:30:00+09:00')),null);
+ assert.equal(weekend.weekendKRRepairSession(Date.parse('2027-01-02T08:30:00+09:00')).expected,'20261230');
+ assert.equal(weekend.weekendKRRepairSession(Date.parse('2027-02-06T08:30:00+09:00')),null);
  assert.equal(weekend.weekendKRRepairSession(Date.parse('2026-12-07T08:30:00+09:00')),null);
  for(const mode of ['missing','complete','disabled','wrong-slot','empty','rate-limit']){
   let calls=0,reads=0;const writes=[],tasks=[],logs=[],oldLog=console.log;
@@ -124,7 +128,9 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  const ownerDispatch=" if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){\n  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});\n  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});\n  return ownerWrite(request,env,path);\n }\n";
  assert.equal(original.split(ownerHelper).length,2,'owner helper occurs exactly once');
  assert.equal(original.split(ownerDispatch).length,2,'owner dispatch occurs exactly once');
- const originalLegacy=original.replace(ownerHelper,'').replace(ownerDispatch,'');
+ // Invert the reviewed date-only extension before checking the immutable historical candidate.
+ const priorCalendar=original.replace("expected>'20270131'","expected>'20261231'").replace("day()>'20270131'","day()>'20261231'").replace("['20261005','20261009','20261225','20261231','20270101']","['20261005','20261009','20261225','20261231']");
+ const originalLegacy=priorCalendar.replace(ownerHelper,'').replace(ownerDispatch,'');
  const {createHash}=await import('node:crypto');
  assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(originalLegacy)+'\0').update(originalLegacy).digest('hex'),'5e0e66640d7bc9b48525bebf0e768ce5eb82e542','inverse owner patch equals pinned pre-owner Worker');
  assert.equal(withoutRecovery,originalLegacy,'temporary candidate preserves base worker byte-for-byte outside recovery addition');

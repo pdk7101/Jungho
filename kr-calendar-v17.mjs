@@ -67,14 +67,16 @@ export function krHistorySessions(now,calendar){
 // Bounded reconstruction of the published KRX schedule, NOT evidence of a received close.
 // KIND notice 11637 identifies the 2026 autumn/December holiday blocks and their reopening dates.
 // November 5 market notices specify the normal and November 19 exceptional session hours.
-// Saturday/Sunday are closed under KRX market rules. Never extrapolate outside this reviewed interval.
+// January 2027 reviewed planned sessions: KRX rules (weekdays excluding public holidays),
+// KASA 2027 calendar notice 2026-0078 (Jan 1 holiday), KIND 2026-12-17 year-end/opening notice (Jan 4 10:00–15:30).
+// This is a bounded planned schedule, not proof of actual sessions or received bars.
 // ready is our conservative close acceptance threshold (one hour after regular close),
 // not a promise that the KRX API has published data by then. Actual dated bars remain mandatory.
 export const KR_REVIEWED_SCHEDULE_2026=(()=>{
- const sessions={},closed=new Set(['20261005','20261009','20261225','20261231']);
- for(let t=Date.UTC(2026,8,28);t<=Date.UTC(2026,11,31);t+=86400000){
+ const sessions={},closed=new Set(['20261005','20261009','20261225','20261231','20270101']);
+ for(let t=Date.UTC(2026,8,28);t<=Date.UTC(2027,0,31);t+=86400000){
   const d=new Date(t),key=d.toISOString().slice(0,10).replaceAll('-','');
-  sessions[key]=[0,6].includes(d.getUTCDay())||closed.has(key)?null:Object.freeze(key==='20261119'?{open:600,ready:1050}:{open:540,ready:990});
+  sessions[key]=[0,6].includes(d.getUTCDay())||closed.has(key)?null:Object.freeze(key==='20261119'?{open:600,ready:1050}:key==='20270104'?{open:600,ready:990}:{open:540,ready:990});
  }
- return Object.freeze({verified:true,source:'KRX published schedule: KIND notice 11637; KOSPI/KOSDAQ 2026-11-05 notices; reviewed 2026-12-01; schedule only',sessions:Object.freeze(sessions)});
+ return Object.freeze({verified:true,source:'KRX published schedule: KIND notice 11637; KOSPI/KOSDAQ 2026-11-05 notices; KIND 2026-12-17 year-end/opening notice; KASA 2027 calendar 2026-0078; reviewed 2026-12-22 through 2027-01-31; schedule only',sessions:Object.freeze(sessions)});
 })();
