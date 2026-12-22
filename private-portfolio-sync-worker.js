@@ -31,8 +31,8 @@ async function backfillKRHistory(env,expected){
 // Mirror the existing reviewed calendar's date coverage, not a new holiday guess.
 const REPAIR_SYMBOLS=['329200','0167B0','469070','0131V0','455030','278530'];
 function repairSessions(expected){
- if(!/^\d{8}$/.test(expected)||expected<'20260928'||expected>'20261231')return null;
- const d=new Date(isoDay(expected)+'T00:00:00Z'),dates=[],closed=new Set(['20261005','20261009','20261225','20261231']);
+ if(!/^\d{8}$/.test(expected)||expected<'20260928'||expected>'20270131')return null;
+ const d=new Date(isoDay(expected)+'T00:00:00Z'),dates=[],closed=new Set(['20261005','20261009','20261225','20261231','20270101']);
  if(!Number.isFinite(+d)||d.toISOString().slice(0,10).replaceAll('-','')!==expected||[0,6].includes(d.getUTCDay())||closed.has(expected))return null;
  for(;dates.length<40;d.setUTCDate(d.getUTCDate()-1)){
   const day=d.toISOString().slice(0,10).replaceAll('-','');
@@ -46,7 +46,7 @@ function weekendKRRepairSession(scheduledTime){
  const t=new Date(scheduledTime+9*3600000);
  if(!Number.isFinite(+t)||![0,6].includes(t.getUTCDay()))return null;
  const day=()=>t.toISOString().slice(0,10).replaceAll('-','');
- if(day()<'20260928'||day()>'20261231')return null;
+ if(day()<'20260928'||day()>'20270131')return null;
  for(let i=0;i<7;i++){
   t.setUTCDate(t.getUTCDate()-1);
   const expected=day(),sessions=repairSessions(expected);
