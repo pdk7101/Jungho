@@ -1,0 +1,20 @@
+import {kiwoomDailyRequest,parseKiwoomDaily,queryKiwoomDaily} from './kiwoom-kr-daily-candidate-v17.mjs';
+import assert from 'node:assert/strict';
+const symbol='005930',date='20261218';
+// Synthetic provider envelope; no live broker response or user data.
+const row={dt:date,cur_prc:'50000',open_pric:'50000',high_pric:'50100',low_pric:'49900',trde_qty:'123456'};
+const body={return_code:0,stk_cd:symbol,result_list:[row]};
+let count=0;const yes=(name,f)=>{f();count++;console.log('PASS',name)};
+yes('synthetic values',()=>{const x=parseKiwoomDaily(body,symbol,date);assert.equal(x.close,50000);assert.equal(x.volume,123456);assert.equal(x.signalEligible,false)});
+yes('signed prices',()=>assert.equal(parseKiwoomDaily({...body,result_list:[{...row,cur_prc:'-50000'}]},symbol,date).close,50000));
+yes('provider rejected',()=>assert.throws(()=>parseKiwoomDaily({...body,return_code:3},symbol,date),/provider_rejected/));
+yes('symbol mismatch',()=>assert.throws(()=>parseKiwoomDaily({...body,stk_cd:'000660'},symbol,date),/invalid_response/));
+yes('outdated',()=>assert.throws(()=>parseKiwoomDaily({...body,result_list:[{...row,dt:'20261217'}]},symbol,date),/missing_date/));
+yes('duplicate',()=>assert.throws(()=>parseKiwoomDaily({...body,result_list:[row,row]},symbol,date),/duplicate_date/));
+yes('bad OHLC',()=>assert.throws(()=>parseKiwoomDaily({...body,result_list:[{...row,high_pric:'49900'}]},symbol,date),/invalid_bar/));
+yes('bad volume',()=>assert.throws(()=>parseKiwoomDaily({...body,result_list:[{...row,trde_qty:'-1'}]},symbol,date),/invalid_bar/));
+yes('invalid date',()=>assert.throws(()=>kiwoomDailyRequest(symbol,'20260230'),/invalid_request/));
+yes('non-KRX code suffix',()=>assert.throws(()=>kiwoomDailyRequest(symbol+'_NX',date),/invalid_request/));
+const result=await queryKiwoomDaily({symbol,expected:date,accessToken:'test-only',fetchImpl:async(u,opts)=>{assert.equal(u,'https://api.kiwoom.com/api/dostk/chart');assert.equal(opts.redirect,'manual');assert.equal(opts.headers['api-id'],'ka11081');assert.equal(JSON.parse(opts.body).upd_stkpc_tp,'0');return new Response(JSON.stringify(body));}});yes('read-only request',()=>assert.equal(result.close,50000));
+await assert.rejects(queryKiwoomDaily({symbol,expected:date,accessToken:'test-only',fetchImpl:async()=>new Response(null,{status:302})}),/upstream_redirect/);console.log('PASS redirect rejected');count++;
+console.log('TOTAL',count);
