@@ -369,7 +369,7 @@ export function paintNewUSCards(doc,rows){
   add(title,'strong','us-list-ticker',r.symbol);add(title,'strong','us-card-signal-action state-'+direction.type,directionLabel(direction.type));
   add(top,'b','us-list-price',money(r.quote?.amountKRW));
   add(card,'span','us-list-source',r.quote?(r.quote.kind==='us-daily-reference-fx'?'미국 확정 일봉 × 참고환율':'참고 평가가격')+' · '+fmtDate(r.quote.date)+(r.quote.fxDate?' · 환율 '+fmtDate(r.quote.fxDate):''):'공식 참고가격 확인 대기');
-  const signal=add(card,'div','us-card-signal state-'+direction.type,'');add(signal,'span','us-card-signal-note',direction.reason+(direction.date?' · '+fmtDate(direction.date)+' 확정 일봉':'')+' · 실제 주문 아님');
+  const signal=add(card,'div','us-card-signal state-'+direction.type,'');add(signal,'span','us-card-signal-note',(r.symbol==='JEPQ'?'기술적 참고 · 정기적립 실행 여부와 별개 · ':'')+direction.reason+(direction.date?' · '+fmtDate(direction.date)+' 확정 일봉':'')+' · 실제 주문 아님');
   const m=add(card,'div','us-card-ma20','');const mh=add(m,'div','us-ma-heading','');add(mh,'b','','20일 이동평균선');add(mh,'strong','',precise(r.ma?.ma20));
   if(r.ma&&positive(r.ma.ma20)&&positive(r.quote?.amountKRW)){
    const diff=r.quote.amountKRW-r.ma.ma20,relative=diff/r.ma.ma20*100;
@@ -1278,7 +1278,7 @@ export function mountUnified(doc,win){
    const basisLine=doc.createElement('p');basisLine.className='sub';basisLine.textContent=krDisplayedBasisStatus(cardSignals);basisLine.style.margin='4px 0';historyTitle.after(basisLine);
   }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
-  if(signalOnly){const note=doc.createElement('p');note.className='sub';note.textContent='현재 국내 투자판단 · 매수/중지/보류 · 수량·실제 투자금액은 직접 결정 · 예산 충족 여부 별도 확인';root.append(note);}
+  if(signalOnly){const note=doc.createElement('p');note.className='sub';note.textContent='국내 모으기 참고 · 종목·수량·실제 투자금액은 직접 선택 · 정기적립 실행 상태 및 예산 별도 확인';root.append(note);}
   for(const h of Object.values(model.state.holdings)){
    const i=model.state.catalog[h.instrumentId];if(h.archived||i?.market!=='KR')continue;
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
@@ -1747,10 +1747,10 @@ export function krCardPriceBand(id,plan,basis,settings,date){
 export function paintKRSignalCards(doc,snapshot){
  const cards=doc.getElementById('funds'),plan=doc.getElementById('plan'),title=doc.getElementById('domestic-plan-title');
  const rows=snapshot?.rows||{};
- if(title)title.textContent='국내 ETF 투자판단 · 매수/중지/보류';
+ if(title)title.textContent='국내 ETF 모으기 · 매수/중지/보류 참고';
  if(plan){
   const values=Object.values(rows),count=t=>values.filter(r=>(r.prior?.type??r.type)===t).length,temporary=values.filter(r=>r.prior).length;
-  plan.textContent='필요 확정 종가 '+(snapshot?.expected||'확인 대기')+' · 매수 '+count('buy')+' / 중지 '+count('stop')+' / 보류 '+(values.length?count('wait'):6)+' · 직전 종가 임시 판단 '+temporary+'종목 · 수량·예산은 직접 결정.';
+  plan.textContent='필요 확정 종가 '+(snapshot?.expected||'확인 대기')+' · 매수 후보 '+count('buy')+' / 중지 '+count('stop')+' / 보류 '+(values.length?count('wait'):6)+' · 직전 종가 임시 판단 '+temporary+'종목 · 가격 구간은 예약매수 참고 · 종목·수량·예산 직접 선택 · 실제 주문 아님.';
  }
  if(!cards)return;
  for(const card of cards.querySelectorAll('.fund[data-id]')){
