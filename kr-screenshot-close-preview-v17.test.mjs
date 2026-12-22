@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {previewKRScreenshotRows as preview} from './kr-screenshot-close-preview-v17.mjs';
+const cfg={symbols:['000001','000002','000003','000004','000005','0000A6'],selectedDate:'2026-12-22',now:new Date('2026-12-22T22:00:00+09:00'),evidence:{market:'KRX',priceBasis:'regular_close',observedDate:'20261222'}};
+const run=(rows,extra={})=>preview({...cfg,rows,...extra});
+test('six synthetic rows and new code format',()=>{
+ const r=run(cfg.symbols.map(symbol=>({symbol,close:'3,680',open:3680,high:3690,low:3670,volume:0})));
+ assert.equal(r.matched,6);assert.equal(r.fullBars,6);assert.equal(r.items[0].close,3680);
+ assert.equal(r.signalEligible,false);assert.equal(r.officialConfirmed,false);assert.equal(r.regularSessionConfirmed,false);
+ assert.equal(r.items[0].requiresReview,true);
+});
+test('close only leaves missing fields null',()=>{const r=run([{symbol:'000001',close:1234}]);assert.equal(r.matched,1);assert.equal(r.fullBars,0);assert.equal(r.items[0].open,null);assert.equal(r.items[0].volume,null);});
+test('wrong row date',()=>assert.equal(run([{symbol:'000001',close:123,date:'20261221'}]).matched,0));
+test('duplicates blocked even when same',()=>assert.equal(run([{symbol:'000001',close:123},{symbol:'000001',close:123}]).matched,0));
+test('wrong market',()=>assert.throws(()=>run([{symbol:'000001',close:1}],{evidence:{...cfg.evidence,market:'US'}})));
+test('missing or wrong displayed date',()=>assert.throws(()=>run([{symbol:'000001',close:1}],{evidence:{...cfg.evidence,observedDate:null}})));
+test('after hours price not accepted',()=>assert.throws(()=>run([{symbol:'000001',close:1}],{evidence:{...cfg.evidence,priceBasis:'after_hours'}})));
+test('inconsistent OHLC blocked',()=>assert.equal(run([{symbol:'000001',close:123,high:100,low:50}]).matched,0));
+test('bad volume blocked',()=>assert.equal(run([{symbol:'000001',close:123,volume:-1}]).matched,0));
+test('unknown valid symbol never assigned',()=>assert.equal(run([{symbol:'999999',close:123}]).matched,0));
+test('future date and weekend blocked',()=>{for(const d of ['2026-12-23','2026-12-20'])assert.throws(()=>run([{symbol:'000001',close:1}],{selectedDate:d,evidence:{...cfg.evidence,observedDate:d}}))});
+test('ambiguous numeric or malformed code',()=>{for(const close of ['1,2','0','-2','1.2'])assert.equal(run([{symbol:'000001',close}]).matched,0);assert.throws(()=>run([{symbol:'1',close:1}]))});
