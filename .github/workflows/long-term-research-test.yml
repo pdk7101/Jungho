@@ -25,3 +25,4 @@ jobs:
           node scripts/verify-long-term-opportunity-candidate-v17.mjs
           node scripts/verify-long-term-backtest-candidate-v17.mjs
           node scripts/verify-long-term-history-candidate-v17.mjs
+          node scripts/verify-long-term-corporate-actions-candidate-v17.mjs
