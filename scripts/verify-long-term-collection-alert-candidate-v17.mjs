@@ -52,6 +52,15 @@ ui.reportResearch(null);assert.equal(host.hidden,true);
 ui.reportResearch({source:'RESEARCH',reason:'storage_cleanup_available',storage:{requiredBytes:30,reclaimableBytes:40}});
 assert.equal(dialog.open,true);assert.ok(banner.children[0].textContent.includes('30 B'));assert.ok(banner.children[0].textContent.includes('40 B'));
 dialog.children[2].events.click();assert.equal(host.hidden,false);ui.reportResearch(null);assert.equal(host.hidden,true);
+// Forecast is independently displayed and does not replace an active restriction.
+ui.reportStorageForecast({reason:'storage_forecast_warning',forecast:{usedPercent:82,freeBytes:180,daysToFull:5,horizonDays:7,measuredAt:1}});
+assert.equal(dialog.open,false);assert.ok(banner.children[0].textContent.includes('82%'));assert.ok(banner.children[1].textContent.includes('분석 중단이나 데이터 삭제를 의미하지 않습니다'));
+ui.reportStorageForecast({reason:'storage_forecast_critical',forecast:{usedPercent:95,freeBytes:50,daysToFull:1,horizonDays:7,measuredAt:2}});
+assert.equal(dialog.open,true);
+dialog.children[2].events.click();
+ui.reportResearch({reason:'rate_limited'});assert.equal(dialog.open,true);
+ui.reportStorageForecast(null);assert.equal(host.hidden,false);assert.ok(banner.children[0].textContent.includes('429'));
+ui.reportResearch(null);assert.equal(host.hidden,true);
 // Worker candidate exposes only the explicit existing restriction marker, even on a stale or missing row.
 const worker=readFileSync(new URL('../private-us-scheduled-worker-v17.js',import.meta.url),'utf8');
 const api=new Function(worker.replace('export default {','const worker={')+'\nreturn {dailyPayload,cachedPayload,dailyContext};')();

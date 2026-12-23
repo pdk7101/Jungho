@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {forecastStorage as forecast} from '../long-term-storage-forecast-candidate-v17.mjs';
+import {createCollectionAlertState} from '../long-term-collection-alert-candidate-v17.mjs';
+const D=86400000,now=200*D,scope='research:local';
+const s=(age,used,capacity=1000)=>({scope,verified:true,at:now-age*D,usedBytes:used,capacityBytes:capacity});
+const run=(samples,extra={})=>forecast({scope,now,samples,nextBatchBytes:20,...extra});
+assert.equal(run([s(2,200),s(0,220)]).status,'normal');
+const w=run([s(2,760),s(0,820)]);
+assert.equal(w.status,'warning');assert.equal(w.dailyGrowthBytes,30);assert.equal(w.daysToFull,5);
+
+assert.equal(w.alert.requiresAttention,false);assert.equal(w.alert.historicalOnly,false);
+const c=run([s(2,700),s(0,820)]);assert.equal(c.status,'critical');assert.equal(c.daysToFull,2);assert.equal(c.alert.requiresAttention,true);
+assert.equal(run([s(0,900)]).status,'critical');assert.equal(run([s(0,810)]).status,'warning');
+assert.equal(run([s(0,500)]).status,'insufficient_history');assert.equal(run([s(3,700)]).status,'unknown');
+assert.equal(run([s(0,100),s(0,110)]).status,'unknown');
+assert.equal(run([s(1,100),{...s(0,110),scope:'different'}]).status,'unknown');
+assert.equal(run([s(1,100),{...s(0,110),verified:false}]).status,'unknown');
+assert.equal(run([s(2,900,2000),s(0,500)]).dailyGrowthBytes,null);
+assert.equal(run([s(2,600),s(0,550)]).daysToFull,null);
+assert.equal(run([s(2,100),s(0,200)],{nextBatchBytes:900}).batchFits,false);
+assert.equal(run([s(2,100),s(0,200)],{nextBatchBytes:null}).status,'insufficient_history');
+const entry={id:'safe-cache',kind:'derived_cache',bytes:300,disposable:true,rebuildableWithoutRequests:true,dependenciesVerified:true,protected:false,pinned:false,active:false,createdAt:now-90*D,lastUsedAt:now-90*D};
+const p=run([s(2,760),s(0,820)],{manifest:{scope,revision:'r1',entries:[entry]}});
+assert.deepEqual(p.estimatedCleanup,{requiredBytes:50,reclaimableBytes:300,estimatedSufficient:true});
+assert.equal(p.automaticDeletion,false);assert.equal(p.automaticPaidRequest,false);assert.equal(p.collectionPause,false);
+assert.equal(run([s(2,760),s(0,820)],{manifest:{scope:'other',revision:'r1',entries:[entry]}}).estimatedCleanup,null);
+const a=createCollectionAlertState();a.reportResearch({reason:'rate_limited'});a.reportStorageForecast(c.alert);assert.equal(a.snapshot().popup.length,2);a.acknowledge();a.reportStorageForecast(null);assert.equal(a.snapshot().notices[0].reason,'rate_limited');a.reportStorageForecast(w.alert);assert.equal(a.snapshot().notices.length,2);assert.equal(a.snapshot().popup.length,0);
+console.log('PASS storage forecast, freshness/scope, nonblocking warning, critical popup, independent restriction, safe cleanup estimate');

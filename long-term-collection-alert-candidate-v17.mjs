@@ -1,12 +1,12 @@
 // Pure collection alert model: a 429 is a request restriction, not proof of billing or actual daily quota exhaustion.
 const dateOK=x=>typeof x==='string'&&/^\d{8}$/.test(x);
 const codeOK=x=>typeof x==='string'&&/^(?:KR:(?:KRX-ETF|KOSPI|KOSDAQ):)?[A-Z0-9.\-]{1,15}$/.test(x);
-const states={KR:'국내 주식',US_DAILY:'미국 확정 일봉',US_LIVE:'미국 시세 캐시',RESEARCH:'연구 자료 수집'};
-const reasons={rate_limited:'요청 제한(HTTP 429) — 무료 잔여량 및 제한 해제 시각 별도 확인 필요',free_capacity_unconfirmed:'무료 이용 가능 여부 미확인',request_budget_exhausted:'허용된 연구 요청 예산 소진',data_incomplete:'최신 자료 일부 미확인',data_unavailable:'자료 조회 실패',storage_capacity_unknown:'저장 공간 및 정리 가능 자료 확인 필요',storage_protected:'보호 자료 유지 — 정리 가능한 용량 부족',storage_cleanup_available:'저장 공간 부족 — 불필요한 캐시 정리 가능'};
-export function createCollectionNotice({source,reason,expectedDate=null,lastVerifiedDate=null,affected=[],needed=null,deferred=null,storage=null}={}){
+const states={KR:'국내 주식',US_DAILY:'미국 확정 일봉',US_LIVE:'미국 시세 캐시',RESEARCH:'연구 자료 수집',STORAGE:'저장 공간 사전 점검'};
+const reasons={rate_limited:'요청 제한(HTTP 429) — 무료 잔여량 및 제한 해제 시각 별도 확인 필요',free_capacity_unconfirmed:'무료 이용 가능 여부 미확인',request_budget_exhausted:'허용된 연구 요청 예산 소진',data_incomplete:'최신 자료 일부 미확인',data_unavailable:'자료 조회 실패',storage_capacity_unknown:'저장 공간 및 정리 가능 자료 확인 필요',storage_protected:'보호 자료 유지 — 정리 가능한 용량 부족',storage_cleanup_available:'저장 공간 부족 — 불필요한 캐시 정리 가능',storage_forecast_unknown:'저장 용량 또는 증가 추세 확인 필요',storage_forecast_warning:'저장 공간 사전 경고 — 정리 가능 자료 점검',storage_forecast_critical:'저장 공간 부족 임박 — 사용자 확인 필요'};
+export function createCollectionNotice({source,reason,expectedDate=null,lastVerifiedDate=null,affected=[],needed=null,deferred=null,storage=null,forecast=null}={}){
  if(!Object.hasOwn(states,source)||!Object.hasOwn(reasons,reason))throw Error('invalid collection notice');
  const codes=[...new Set(Array.isArray(affected)?affected.filter(codeOK):[])].sort().slice(0,100);
- return {source,label:states[source],reason,message:reasons[reason],expectedDate:dateOK(expectedDate)?expectedDate:null,lastVerifiedDate:dateOK(lastVerifiedDate)?lastVerifiedDate:null,affected:codes,needed:Number.isSafeInteger(needed)&&needed>=0?needed:null,deferred:Number.isSafeInteger(deferred)&&deferred>=0?deferred:null,...(storage&&Number.isSafeInteger(storage.requiredBytes)&&storage.requiredBytes>=0&&Number.isSafeInteger(storage.reclaimableBytes)&&storage.reclaimableBytes>=0?{storage:{requiredBytes:storage.requiredBytes,reclaimableBytes:storage.reclaimableBytes}}:{}),requiresAttention:['rate_limited','free_capacity_unconfirmed','request_budget_exhausted','storage_capacity_unknown','storage_protected','storage_cleanup_available'].includes(reason),historicalOnly:true,automaticPaidRequest:false};
+ return {source,label:states[source],reason,message:reasons[reason],expectedDate:dateOK(expectedDate)?expectedDate:null,lastVerifiedDate:dateOK(lastVerifiedDate)?lastVerifiedDate:null,affected:codes,needed:Number.isSafeInteger(needed)&&needed>=0?needed:null,deferred:Number.isSafeInteger(deferred)&&deferred>=0?deferred:null,...(storage&&Number.isSafeInteger(storage.requiredBytes)&&storage.requiredBytes>=0&&Number.isSafeInteger(storage.reclaimableBytes)&&storage.reclaimableBytes>=0?{storage:{requiredBytes:storage.requiredBytes,reclaimableBytes:storage.reclaimableBytes}}:{}),...(forecast&&Number.isSafeInteger(forecast.usedPercent)&&forecast.usedPercent>=0&&forecast.usedPercent<=100&&Number.isSafeInteger(forecast.freeBytes)&&forecast.freeBytes>=0&&Number.isSafeInteger(forecast.horizonDays)&&forecast.horizonDays>=1&&forecast.horizonDays<=30&&Number.isSafeInteger(forecast.measuredAt)&&forecast.measuredAt>=0?{forecast:{usedPercent:forecast.usedPercent,freeBytes:forecast.freeBytes,daysToFull:Number.isSafeInteger(forecast.daysToFull)&&forecast.daysToFull>=0?forecast.daysToFull:null,horizonDays:forecast.horizonDays,measuredAt:forecast.measuredAt}}:{}),requiresAttention:['rate_limited','free_capacity_unconfirmed','request_budget_exhausted','storage_capacity_unknown','storage_protected','storage_cleanup_available','storage_forecast_critical'].includes(reason),historicalOnly:!reason.startsWith('storage_forecast_'),automaticPaidRequest:false};
 }
 const is429=e=>e?.status===429||e?.code==='rate_limited'||/^(?:KRX Worker 응답 |Worker 응답 |shared_read_)429$/.test(String(e?.message??''));
 const validPrice=x=>Number.isFinite(x)&&x>0;
@@ -44,6 +44,15 @@ export function createCollectionAlertState(){
    const next=createCollectionNotice({...notice,source:'RESEARCH'});
    if(old&&fingerprint(old)!==fingerprint(next))acknowledged.delete(fingerprint(old));
    active.set('RESEARCH',next);return this.snapshot();
+  },
+  // Independent forecast channel: a warning must not clear a real API restriction.
+  reportStorageForecast(notice){
+   const old=active.get('STORAGE');
+   if(notice===null){active.delete('STORAGE');if(old)acknowledged.delete(fingerprint(old));return this.snapshot();}
+   if(!String(notice?.reason).startsWith('storage_forecast_'))throw Error('invalid storage forecast notice');
+   const next=createCollectionNotice({...notice,source:'STORAGE'});
+   if(old&&fingerprint(old)!==fingerprint(next))acknowledged.delete(fingerprint(old));
+   active.set('STORAGE',next);return this.snapshot();
   },
   snapshot(){const notices=[...active.values()];return {notices,popup:notices.filter(n=>n.requiresAttention&&!acknowledged.has(fingerprint(n)))};},
   acknowledge(){for(const n of active.values())if(n.requiresAttention)acknowledged.add(fingerprint(n));return this.snapshot();}
