@@ -9,7 +9,7 @@ export function allocationCandidate({symbol,budgetKRW,basePercent,verifiedClose=
  if(verifiedClose!==true||calendarConfirmed!==true) return result('보류','확정 종가 또는 거래일 미검증');
  if(risk==='high') return result('중지','위험 기준 초과');
  if(risk!=='clear') return result('보류','종목별 위험 검증 대기');
- const base=Math.floor(budgetKRW*(basePercent/100));
+ const base=Number(BigInt(budgetKRW)*BigInt(basePercent)/100n);
  const extra=opportunity===true?budgetKRW-base:0;
  return result(base+extra>0?'매수':'보류','실험용 배분; 실제 주문 아님',base,extra);
 }
