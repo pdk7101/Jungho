@@ -41,5 +41,5 @@ const doc={createElement:tag=>new Node(tag)},host=new Node('div');
 paintCorePriceView(doc,host,run());assert.match(host.text,/4\/4 확인/);assert.match(host.text,/\+16\.81%/);
 paintCorePriceView(doc,host,rows);assert.equal(host.children.length,1);assert.match(host.text,/1\/4 확인/);assert.match(host.text,/자료 대기/);assert.match(host.text,/검증 대기/);assert.match(host.text,/지연/);assert.match(host.text,/실제 투자수익률 및 매수 신호 아님/);
 const source=readFileSync(new URL('../dashboard-unified-v17.mjs',import.meta.url),'utf8');
-assert.ok(source.includes('paintCorePriceView(doc,root,corePriceRows({daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow)}))'));
+assert.ok(source.includes('paintRegisteredUSPriceView(doc,root,registeredUSPriceRows({model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,excluded,daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow)}))'));
 console.log('PASS core price view: actual saved-daily audit, four core instruments, price-only metrics, missing/stale/conflict, display and existing dashboard connection');
