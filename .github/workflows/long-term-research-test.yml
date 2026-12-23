@@ -1,0 +1,25 @@
+name: V17 research module tests
+on:
+  push:
+    branches: [dev/v17-long-term-allocation]
+    paths:
+      - 'long-term-*-candidate-v17.mjs'
+      - 'scripts/verify-long-term-*-candidate-v17.mjs'
+      - '.github/workflows/long-term-research-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node scripts/verify-long-term-allocation-candidate-v17.mjs
+          node scripts/verify-long-term-risk-candidate-v17.mjs
+          node scripts/verify-long-term-opportunity-candidate-v17.mjs
