@@ -10,3 +10,15 @@ assert.equal(r.historicalRiskVerified,false);
 for(const x of r.results)assert.ok(Math.abs(x.finalValue-x.invested)<1e-7);
 assert.throws(()=>runExperiment({datasets,sessions:sessions.slice(1),observations}));
 console.log('PASS common calendar and equal contribution experiment');
+
+const refs={SCHD:.01,AGNC:.01,JEPQ:.01,SPYM:.01};
+const six=runExperiment({datasets,sessions,observations,includeDynamic:true,volatilityReferenceBySymbol:refs});
+assert.equal(six.portfolio.length,6);
+assert.equal(six.results.length,24);
+assert.equal(six.portfolio.at(-1).basePercent,'differentiated');
+assert.ok(six.portfolio.every(x=>x.invested===sessions.length*12000));
+assert.ok(six.portfolio.every(x=>Math.abs(x.finalValue-x.invested)<1e-7));
+assert.deepEqual(six.results.filter(x=>typeof x.basePercent==='number'),r.results);
+assert.throws(()=>runExperiment({datasets,sessions,observations,volatilityReferenceBySymbol:refs}));
+assert.throws(()=>runExperiment({datasets,sessions,observations,includeDynamic:true,volatilityReferenceBySymbol:{...refs,AGNC:0}}));
+console.log('PASS six matched variants and legacy compatibility');

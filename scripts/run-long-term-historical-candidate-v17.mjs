@@ -51,10 +51,12 @@ for(const [window,from,to] of windows){
   ?[0,0.001,0.0025].flatMap(feeRate=>[0,0.15,0.30].map(withholdingRate=>({feeRate,withholdingRate})))
   :[{feeRate:0,withholdingRate:0.15}];
  for(const {feeRate,withholdingRate} of assumptions){
-  const includeDynamic=feeRate===0&&withholdingRate===0.15;
-  const result=runExperiment({datasets:subset,sessions:selected,observations,scenario,feeRate,withholdingRate,includeDynamic});
-  if(result.portfolio.length!==(includeDynamic?5:4)||result.portfolio.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown)||p.invested!==12000*selected.length))throw Error('invalid sensitivity result');
-  console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,feeRate,withholdingRate,portfolio:result.portfolio,regimeSessions:result.regimeSessions,researchOnly:true}));
+  const includeDynamic=true;
+  // Preregistered common 1% daily absolute-return reference; no fitting to the test sample.
+  const volatilityReferenceBySymbol={SCHD:.01,AGNC:.01,JEPQ:.01,SPYM:.01};
+  const result=runExperiment({datasets:subset,sessions:selected,observations,scenario,feeRate,withholdingRate,includeDynamic,volatilityReferenceBySymbol});
+  if(result.portfolio.length!==6||result.results.length!==24||result.results.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown))||result.portfolio.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown)||p.invested!==12000*selected.length))throw Error('invalid sensitivity result');
+  console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,feeRate,withholdingRate,portfolio:result.portfolio,regimeSessions:result.regimeSessions,benchmark:result.benchmark,volatilityReferenceBySymbol,...(feeRate===0&&withholdingRate===0.15?{symbols:result.results}:{}),researchOnly:true}));
  }
  }
 }

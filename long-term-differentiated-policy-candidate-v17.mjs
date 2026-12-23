@@ -1,5 +1,5 @@
 // Research hypothesis; never a live order or verified suitability decision.
-import {marketAllocationSchedule} from './long-term-experiment-candidate-v17.mjs';
+import {marketAllocationSchedule} from './long-term-market-schedule-candidate-v17.mjs';
 const venues={KR:['KRX-ETF','KOSPI','KOSDAQ'],US:['US']};
 export function selectResearchBenchmark({profile,instrument,market,policy}={}){
  if(!policy||typeof policy.benchmarkId!=='string'||!policy.benchmarkId||typeof policy.rationale!=='string'||!policy.rationale.trim())throw Error('explicit benchmark policy required');
