@@ -120,7 +120,23 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  // One-day recovery is private, exact-date, no orders, no portfolio writes.
  {
  const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
- const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ // The mobile integration entry is modular; invert only its reviewed additions
+ // before checking the historical pinned blob. Generated bundle freshness is
+ // checked separately by the integration workflow.
+ const mobile=await fs.readFile(new URL('../private-portfolio-sync-worker-mobile-v17.mjs',import.meta.url),'utf8');
+ const additions=[
+  "import {PROOF_PATH,serveKRXEvidence,storeKRXEvidence} from './kr-mobile-krx-evidence-v17.mjs';\n",
+  "import {REFERENCE_PATH,serveCacheReference} from './kr-mobile-cache-reference-v17.mjs';\n",
+  "import {INTERNAL_PATH,serveRegistryProjection} from './kr-mobile-registry-bridge-v17.mjs';\n",
+  "function queueKRXEvidence(ctx,env,plan,result){\n if(env.KR_COLLECTOR_KRX_EVIDENCE_MODE==='enabled')ctx.waitUntil(storeKRXEvidence(env.DB,result.sourceEvidence,plan).catch(()=>console.log('KRX_EVIDENCE_STORE_FAILED')));\n}\n",
+  "\n  queueKRXEvidence(ctx,env,plan,result);",
+  "\n   queueKRXEvidence(ctx,env,plan,result);",
+  " if(new URL(request.url).pathname===PROOF_PATH)return serveKRXEvidence(request,env);\n",
+  " if(new URL(request.url).pathname===REFERENCE_PATH)return serveCacheReference(request,env);\n",
+  " if(new URL(request.url).pathname===INTERNAL_PATH)return serveRegistryProjection(request,env,async()=>{\n  const r=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');\n  if(!r.ok)throw Error('watchlist_unavailable');\n  return r.json();\n });\n"
+ ];
+ let original=mobile;
+ for(const addition of additions){assert.equal(original.split(addition).length,2,'reviewed mobile addition occurs exactly once');original=original.replace(addition,'');}
  const withoutRecovery=source.replace("\n if(request.method==='OPTIONS'&&path==='/maintenance/kr-close-recovery')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'0','Vary':'Origin'}});",'').replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
  // Keep the historical one-day recovery candidate immutable. Verify the exact
  // inverse of the new owner-only addition against the previously deployed baseline.
@@ -186,3 +202,4 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
  }
+
