@@ -1,0 +1,40 @@
+name: V17 historical income and FX coverage
+on:
+  push:
+    branches: [dev/v17-long-term-allocation]
+    paths: ['.github/workflows/long-term-income-fx-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          const headers={'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY};
+          let failed=false;
+          for(const symbol of ['SCHD','AGNC','JEPQ','SPYM']){
+            try{
+              const u=new URL('https://data.alpaca.markets/v1/corporate-actions');
+              for(const [k,v] of Object.entries({symbols:symbol,types:'cash_dividend,forward_split,reverse_split',start:'2022-05-04',end:'2026-12-22',limit:'1000'}))u.searchParams.set(k,v);
+              const r=await fetch(u,{headers,signal:AbortSignal.timeout(15000),redirect:'error'});
+              if(!r.ok){console.log(symbol,'corporate actions HTTP',r.status);failed=true;continue;}
+              const j=await r.json();
+              const a=j.corporate_actions;
+              if(!a||typeof a!=='object'){console.log(symbol,'unknown response schema');failed=true;continue;}
+              console.log(symbol,'corporate action counts',JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]))),'more pages',Boolean(j.next_page_token));
+            }catch{console.log(symbol,'corporate action request failed');failed=true;}
+          }
+          try{
+            const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&cosd=2022-05-04&coed=2026-12-22',{signal:AbortSignal.timeout(20000)});
+            if(!r.ok)throw Error('HTTP '+r.status);
+            const rows=(await r.text()).trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(([d,v])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number(v)>=700&&Number(v)<=3000);
+            console.log('FRED daily reference FX rows',rows.length,'first',rows[0]?.[0],'last',rows.at(-1)?.[0]);
+            if(!rows.length)failed=true;
+          }catch{console.log('FRED FX request failed');failed=true;}
+          if(failed)process.exitCode=1;
+          JS
