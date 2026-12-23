@@ -1,6 +1,7 @@
 // New development entry point: legacy upload plus private date-only collection plan.
 import {authorized,collectorSecret,receiveCandidate} from './kr-mobile-candidate-worker-v17.mjs';
 import {readMobileGapPlan} from './kr-mobile-gap-plan-v17.mjs';
+import {readRollingMobileGapPlan} from './kr-mobile-rolling-audit-v17.mjs';
 import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
 const PATH='/collector/kr-plan';
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -17,7 +18,8 @@ export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fe
  if(!env.DB)return reply(503,{error:'candidate_db_unavailable'});
  try{
   const calendar=await calendarForRequest(env,now,fetcher);
-  const p=await readMobileGapPlan(env.DB,{now,calendar,sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});
+  const planner=env.KR_COLLECTOR_ROLLING_MODE==='enabled'?readRollingMobileGapPlan:readMobileGapPlan;
+  const p=await planner(env.DB,{now,calendar,sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});
   const blocked=!p.calendarCoverageComplete||p.invalid.length>0||p.unexpected.length>0;
   // Current close first to keep current-day capture timely, then oldest missing history.
   const target=blocked?null:p.nextSameDayCandidate??p.nextHistoricalCandidate;
