@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
    catch(Exception e){toast("저장 실패 — 인증키 형식을 확인하세요");}
   });
   date=field(box,"수동 조회일 (YYYYMMDD)",false);date.setText(TradeDates.previousWeekday(LocalDate.now(TradeDates.KST)));
-  button(box,"선택 거래일 수동 수집",()->{
+  button(box,"선택 거래일 수동 수집 (기존 6종목)",()->{
    if(!Vault.exists(this)){toast("인증키를 먼저 저장하세요");return;}
    String d=date.getText().toString();if(!TradeDates.valid(d,LocalDate.now(TradeDates.KST))){toast("오늘 이전 평일 날짜만 허용합니다");return;}
    Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build();
@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
    CollectionWorker.status(this,"수동 요청 대기 · "+d);
    WorkManager.getInstance(this).enqueueUniqueWork(CollectionWorker.MANUAL,ExistingWorkPolicy.KEEP,req);showStatus();
   });
-  info(box,"자동 수집은 Wi-Fi에서 서버가 지정한 누락일 또는 장 마감 후 당일 후보를 확인합니다. 검증 대기 저장만 수행합니다.");
+  info(box,"자동 수집은 Wi-Fi에서 서버가 지정한 거래일과 종목 목록을 확인합니다. 수동 조회는 기존 6종목 전용이며 모든 저장은 검증 대기입니다.");
   auto=new Switch(this);auto.setText("자동 수집 사용");auto.setChecked(state().getBoolean("auto_enabled",false));box.addView(auto);
   auto.setOnCheckedChangeListener((v,on)->{
    if(on&&!Vault.exists(this)){v.setChecked(false);toast("인증키를 먼저 저장하세요");return;}
