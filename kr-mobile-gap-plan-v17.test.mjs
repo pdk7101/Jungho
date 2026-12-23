@@ -48,3 +48,12 @@ test('D1 audit runs only a bound SELECT and makes no writes',async()=>{
  await assert.rejects(readMobileGapPlan({prepare(){return {bind(){return {all:async()=>({success:false})};}};}},{now:at('2026-12-24T10:00:00')}));
  sql.close();
 });
+test('same-day plan opt-in and stored candidate validation uses receive timestamp',()=>{
+ const now=at('2026-12-23T16:30:00');
+ const a=plan({now,rows:[first],sameDayEnabled:true});assert.equal(a.nextSameDayCandidate,'20261223');assert.equal(a.sameDay[0].state,'READY_CANDIDATE');
+ assert.equal(plan({now:at('2026-12-23T16:29:59'),rows:[first],sameDayEnabled:true}).nextSameDayCandidate,null);
+ const r={trade_date:'20261223',received_at:now.toISOString(),payload:JSON.stringify(normalizeCandidate({schema:'v17-kiwoom-mobile-candidate-1',date:'20261223',bars:symbols.map(symbol=>({symbol,date:'20261223',open:100,high:110,low:90,close:105,volume:10}))},now,{sameDayEnabled:true}))};
+ const b=plan({now,rows:[first,r],sameDayEnabled:true});assert.deepEqual(b.stored,['20261222','20261223']);assert.equal(b.nextSameDayCandidate,null);
+ assert.deepEqual(plan({now:at('2026-12-24T10:00:00'),rows:[first,r]}).stored,['20261222','20261223']);
+ const early={...r,received_at:at('2026-12-23T16:29:59').toISOString()};const c=plan({now,rows:[first,early],sameDayEnabled:true});assert.deepEqual(c.invalid,['20261223']);assert.equal(c.nextSameDayCandidate,null);
+});
