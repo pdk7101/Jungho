@@ -2,6 +2,7 @@
 import {createCollectionNotice} from './long-term-collection-alert-candidate-v17.mjs';
 const limitError=(msg,reason)=>Object.assign(Error(msg),{code:reason,collectionAlert:createCollectionNotice({source:'RESEARCH',reason})});
 const profiles=Object.freeze({KRX:{limit:249,providers:['KRX']},US_HISTORY:{limit:10,providers:['ALPACA','FRED']}});
+export function researchRequestLimit(profile){return Object.hasOwn(profiles,profile)?profiles[profile].limit:0;}
 export function createResearchRequestGate({profile,confirmedFree=false,requestBudget=0}={}){
  const rule=Object.hasOwn(profiles,profile)?profiles[profile]:null;
  if(!rule||confirmedFree!==true||!Number.isSafeInteger(requestBudget)||requestBudget!==rule.limit)throw limitError('research data collection disabled: confirm zero incremental cost and exact bounded request budget','free_capacity_unconfirmed');
