@@ -5,6 +5,7 @@ import {readRollingMobileGapPlan} from './kr-mobile-rolling-audit-v17.mjs';
 import {receiveSymbolRequest,PLAN_PATH,UPLOAD_PATH} from './kr-mobile-symbol-worker-v17.mjs';
 import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
 import {syncRegistrySnapshot} from './kr-mobile-registry-bridge-v17.mjs';
+import {runCrossCheck} from './kr-mobile-cross-check-v17.mjs';
 const PATH='/collector/kr-plan';
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fetch){
@@ -33,6 +34,7 @@ export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fe
 export default {fetch(request,env){return receiveMobileRequest(request,env);},
  async scheduled(event,env,ctx){
   // 11:30 UTC = 20:30 KST. Dedicated collector only.
+  if(event.cron==='15 * * * *'){ctx.waitUntil(runCrossCheck(env).catch(()=>{console.log('KR_CROSS_CHECK_FAILED');}));return;}
   if(event.cron!=='30 11 * * *')return;
   ctx.waitUntil(syncRegistrySnapshot(env).catch(()=>{console.log('KR_REGISTRY_SYNC_FAILED');}));
  }};
