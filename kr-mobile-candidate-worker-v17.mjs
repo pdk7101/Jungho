@@ -37,7 +37,7 @@ export function normalizeCandidate(body,now=new Date(),policy={}){
  }
  return {schema:SCHEMA,date:body.date,source:'self_reported_kiwoom_ka11081',verified:false,calendarConfirmed:false,regularSessionConfirmed:false,signalEligible:false,bars:SYMBOLS.map(s=>seen.get(s))};
 }
-async function readBody(request){
+export async function readBody(request){
  const declared=request.headers.get('Content-Length');
  if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>LIMIT))throw Error('size');
  if(!request.body)throw Error('empty');
