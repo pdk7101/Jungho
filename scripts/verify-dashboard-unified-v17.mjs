@@ -143,7 +143,7 @@ assert.equal(decision.plan.phase.nextSession,'20261202');
 assert.deepEqual(['robot','space','sol','reit','sofr','tr'].map(id=>decision.plan.rows[id].type),['buy','buy','stop','buy','wait','wait']);
 assert.deepEqual(['robot','space','sol','reit'].map(id=>decision.plan.rows[id].qty),[1,1,0,1]);
 assert.equal(dashboardKRPlan({...decisionInput,settings:{...decisionInput.settings,robotCap:8999}}).plan.rows.robot.type,'stop');
-for(const patch of [{history:null},{quotes:null},{settingsConfirmed:false},{now:new Date('2027-01-04T00:00:00Z')}])assert.ok(Object.values(dashboardKRPlan({...decisionInput,...patch}).plan.rows).every(x=>x.type==='wait'));
+for(const patch of [{history:null},{quotes:null},{settingsConfirmed:false},{now:new Date('2027-02-01T00:00:00Z')}])assert.ok(Object.values(dashboardKRPlan({...decisionInput,...patch}).plan.rows).every(x=>x.type==='wait'));
 assert.equal(dashboardKRPlan({...decisionInput,quotes:{...q40,'469070':{...q40['469070'],date:'20261130'}}}).plan.rows.robot.type,'wait');
 assert.equal(dashboardKRPlan({...decisionInput,history:{...h40,'469070':h40['469070'].slice(1)}}).plan.rows.robot.type,'wait');
 assert.match(read('dashboard-unified-v17.mjs'),/\{calendar,plan:isaPlan\}=dashboardKRPlan\(/);
@@ -235,7 +235,7 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(status(broken),/로봇 38\/40 · 누락 2일 \(최근 20261201\) · 충돌 1일 · 최신 일봉 누락/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],close:9001}}),/종가·일봉 일치 5\/6종목/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-02-01T00:00:00Z'),quotes}),/검증 대기/);
  assert.match(status(null),/조회 실패/);
  const intraday=new Date('2026-12-02T05:09:00Z');
  const during=(history=h,q=quotes)=>krHistoryStatus(history,{now:intraday,quotes:q});
@@ -246,7 +246,7 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
  assert.equal(guarded.calendar.confirmed,false);
  assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-02-01T05:09:00Z'),quotes}),/검증 대기/);
 }
 console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
 
