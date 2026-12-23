@@ -1,0 +1,34 @@
+name: V17 bounded domestic history adapter probe
+on:
+  workflow_dispatch:
+    inputs:
+      confirmed_free_capacity:
+        description: 'Verified no incremental provider or runner charges; no paid upgrade'
+        type: boolean
+        default: false
+      request_budget:
+        description: 'Exact research request budget; zero by default'
+        type: number
+        default: 0
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/dev/v17-long-term-allocation' && inputs.confirmed_free_capacity == true && inputs.request_budget == 249
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only historical coverage (no prices persisted)
+        env:
+          RESEARCH_FREE_CONFIRMED: ${{ inputs.confirmed_free_capacity }}
+          RESEARCH_REQUEST_BUDGET: ${{ inputs.request_budget }}
+          KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
+        run: |
+          node scripts/verify-kr-price-research-candidate-v17.mjs
+          node scripts/run-kr-history-research-probe-v17.mjs

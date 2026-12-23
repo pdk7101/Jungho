@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../us-krw.js',import.meta.url),'utf8');
+const sync=readFileSync(new URL('../portfolio-sync.js',import.meta.url),'utf8');
+const code=source.slice(source.indexOf('function fx(){'),source.indexOf('function priceKrw('));
+const now=Date.parse('2026-12-16T08:50:00Z'),when='2026-12-16T00:00:00Z';
+const a={fxRate:1352.28,fxAt:when,usd:33.04,amount:33.04*1352.28};
+const run=(enabled,rows,publicRate=1353.38)=>{
+ const window={ISA_SHARED_QUOTES:{valuationEnabled:()=>enabled,valuationData:()=>({version:1,us:rows})},ISA_US_APP:{getData:()=>({fx:{ok:true,usdKrw:publicRate,observedAt:when}})}};
+ return new Function('window','finitePositive','Date',code+'return fx();')(window,n=>Number.isFinite(Number(n))&&Number(n)>0,class extends Date{static now(){return now}});
+};
+assert.equal(run(true,{schd:a,agnc:{...a}}).rate,1352.28);
+assert.equal(Math.round(33.04*run(true,{schd:a}).rate),Math.round(a.amount));
+assert.equal(run(true,{schd:a,agnc:{...a,fxRate:1353.38}}),null);
+assert.equal(run(true,{schd:a,agnc:{...a,fxAt:'2026-12-15T00:00:00Z'}}),null);
+assert.equal(run(true,{schd:{...a,fxAt:'2026-12-10T00:00:00Z'}}),null);
+assert.equal(run(true,{schd:{...a,fxAt:'2026-12-17T00:00:00Z'}}),null);
+assert.equal(run(true,{schd:{...a,fxRate:0}}),null);
+assert.equal(run(true,{}),null);
+assert.equal(run(false,{}).rate,1353.38);
+assert.ok(sync.includes('window.ISA_US_KRW?.refreshRate?.();'));
+assert.ok(source.includes('refreshRate:showRate'));
+console.log('PASS shared FX consistency, invalid/missing/stale rates, standalone fallback and refresh wiring');

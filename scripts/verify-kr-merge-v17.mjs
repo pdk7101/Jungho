@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {mergeKR} from '../dashboard-unified-v17.mjs';
+const id='KR:KRX-ETF:329200',now=Date.parse('2026-11-30T18:00:00+09:00');
+const old={id,date:'20261127',close:4000,currency:'KRW',symbol:'329200',venue:'KRX-ETF'};
+const base={byId:{[id]:old}};
+const cache=(patch={})=>({schema:'kr-dynamic-cache-v17',cachedOnly:true,byId:{[id]:{...old,source:'KRX 공식 일별매매정보',...patch}}});
+assert.equal(mergeKR(base,cache({date:'20261130',close:4100}),now).byId[id].close,4100);
+assert.equal(mergeKR(base,cache({date:'20261126',close:3900}),now).byId[id].close,4000);
+assert.equal(mergeKR(base,cache({close:4100}),now).byId[id],undefined);
+assert.equal(mergeKR(base,cache({date:'20261201'}),now).byId[id].close,4000);
+assert.equal(mergeKR(base,cache({date:'20261130',close:-1}),now).byId[id].close,4000);
+assert.equal(mergeKR(base,null,now).byId[id].close,4000);
+assert.equal(mergeKR({byId:{}},cache({date:'20261130'}),Date.parse('2026-11-30T15:00:00+09:00')).byId[id],undefined);
+console.log('PASS dynamic Korean merge safety');

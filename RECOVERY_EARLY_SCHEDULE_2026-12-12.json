@@ -1,0 +1,27 @@
+{
+  "schema": "jungho-recovery-checkpoint-v1",
+  "recordedAtKST": "2026-12-12T17:38:00+09:00",
+  "source": "user Cloudflare screenshots; actual scheduled executions not verified",
+  "previousWorker": "9a645b91",
+  "deployedCodeVersion": "61350761",
+  "sourceCommit": "0ce57114bdf86371c01aee2c9278b1cf8174e4ef",
+  "sourcePath": "private-portfolio-sync-early-close-candidate-v17.js",
+  "configuration": {
+    "V17_EARLY_SCHEDULE_ENABLED": "true",
+    "cronUTC": [
+      "20 20 * * *",
+      "40 20,21 * * *",
+      "30 23 * * *",
+      "0 9,11,13,22 * * *"
+    ],
+    "note": "07:00 KST invocation retained due to free account trigger cap, early schedule ignores it; variable change active version ID not rechecked"
+  },
+  "verificationPending": [
+    "KR 18:00 weekend latest-close retry or repair",
+    "05:20 KST",
+    "06:40 KST winter US",
+    "08:30 KST",
+    "free quota actual usage"
+  ],
+  "privateData": "No private data backup; preserve all bindings and credentials"
+}

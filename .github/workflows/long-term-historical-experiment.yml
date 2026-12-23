@@ -1,0 +1,32 @@
+name: V17 exploratory historical experiment
+on:
+  workflow_dispatch:
+    inputs:
+      confirmed_free_capacity:
+        description: 'Verified no incremental provider or runner charges; no paid upgrade'
+        type: boolean
+        default: false
+      request_budget:
+        description: 'Exact research request budget; zero by default'
+        type: number
+        default: 0
+permissions:
+  contents: read
+jobs:
+  experiment:
+    if: github.ref == 'refs/heads/dev/v17-long-term-allocation' && inputs.confirmed_free_capacity == true && inputs.request_budget == 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          RESEARCH_FREE_CONFIRMED: ${{ inputs.confirmed_free_capacity }}
+          RESEARCH_REQUEST_BUDGET: ${{ inputs.request_budget }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: node scripts/run-long-term-historical-candidate-v17.mjs

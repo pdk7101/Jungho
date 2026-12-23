@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {evaluateKRClose as evaluate} from '../kr-close-entry-v17.mjs';
+const base={confirmed:true,bar:{close:9000,low20:8500,high20:10500,trend:{ma5:9100,ma20:9500,maRising:false}},cap:9500,basis:{qty:2,avgKRW:9400},graph:{level:'neutral'}};
+assert.equal(evaluate(base).type,'buy');
+assert.equal(evaluate(base).qty,1);
+for(const patch of [{confirmed:false},{bar:null},{cap:null},{basis:null},{graph:null},{basis:{qty:2,avgKRW:null}}])assert.equal(evaluate({...base,...patch}).type,'wait');
+assert.equal(evaluate({...base,cap:8999}).type,'stop');
+assert.equal(evaluate({...base,graph:{level:'risk'}}).type,'stop');
+assert.equal(evaluate({...base,basis:{qty:2,avgKRW:9000}}).type,'stop');
+assert.equal(evaluate({...base,basis:{qty:0}}).type,'buy');
+const trend={...base,bar:{...base.bar,close:9500,trend:{ma5:9600,ma20:9500,maRising:true}}};
+assert.equal(evaluate(trend).type,'buy');
+assert.equal(evaluate({...trend,bar:{...trend.bar,trend:{...trend.bar.trend,maRising:false}}}).type,'stop');
+for(const patch of [{low20:0},{high20:8500},{close:NaN},{trend:{ma5:0,ma20:9500,maRising:true}}])assert.equal(evaluate({...base,bar:{...base.bar,...patch}}).type,'wait');
+console.log('PASS next-session close entry boundaries');

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {planStorageRetention as plan,simulateStorageCleanup as apply,evaluateCollectionContinuation as resume} from '../long-term-storage-retention-candidate-v17.mjs';
+import {createCollectionAlertState} from '../long-term-collection-alert-candidate-v17.mjs';
+const day=86400000,now=200*day;
+const cache=(id,age,bytes=20,extra={})=>({id,bytes,kind:'derived_cache',disposable:true,rebuildableWithoutRequests:true,dependenciesVerified:true,protected:false,pinned:false,active:false,createdAt:now-age*day,lastUsedAt:now-age*day,...extra});
+const entries=[cache('new',2),cache('second',60),cache('first',90),cache('third',45),cache('KR-raw',195,10,{kind:'ohlcv'}),cache('US-raw',190,10,{kind:'ohlcv'}),cache('record',180,10,{kind:'investment_record'}),cache('evidence',175,10,{kind:'corporate_action'}),cache('pinned',170,10,{pinned:true}),cache('active',165,10,{active:true}),cache('unknown-dependency',160,10,{dependenciesVerified:false}),cache('refetch-needed',155,10,{rebuildableWithoutRequests:false}),cache('recently-used',150,10,{lastUsedAt:now-day})];
+const input={cause:'storage_capacity',now,storage:{verified:true,usedBytes:950,capacityBytes:1000,incomingBytes:80},manifest:{revision:'r1',entries}};
+const p=plan(input);
+assert.equal(p.status,'cleanup_available');assert.deepEqual(p.proposedIds,['first','second']);assert.equal(p.requiredBytes,30);assert.equal(p.reclaimableBytes,40);
+assert.equal(p.alert.requiresAttention,true);assert.equal(p.alert.storage.requiredBytes,30);
+const state=createCollectionAlertState();assert.equal(state.reportResearch(p.alert).popup[0].storage.reclaimableBytes,40);assert.equal(state.acknowledge().popup.length,0);assert.equal(state.snapshot().notices.length,1);
+for(const cause of ['rate_limited','request_budget_exhausted','free_capacity_unconfirmed','unknown']){const b=plan({...input,cause});assert.equal(b.status,'blocked');assert.deepEqual(b.proposedIds,[]);}
+assert.equal(plan({...input,storage:{...input.storage,verified:false}}).status,'blocked');
+assert.equal(plan({...input,storage:{...input.storage,incomingBytes:20}}).status,'not_needed');
+const shortage=plan({...input,storage:{...input.storage,incomingBytes:200}});assert.equal(shortage.alert.reason,'storage_protected');assert.deepEqual(shortage.proposedIds,[]);
+assert.equal(apply({input,plan:p}).applied,false);
+assert.equal(apply({input:{...input,manifest:{...input.manifest,revision:'r2'}},plan:p,confirmed:true}).applied,false);
+assert.equal(apply({input,plan:{...p,proposedIds:['KR-raw']},confirmed:true}).applied,false);
+const result=apply({input,plan:p,autoCleanupEnabled:true});assert.equal(result.simulated,true);assert.deepEqual(result.removedIds,['first','second']);assert.equal(result.remainingEntries.length,entries.length-2);assert.equal(entries.length,13);
+for(const id of entries.filter(r=>!p.proposedIds.includes(r.id)).map(r=>r.id))assert.ok(result.remainingEntries.some(r=>r.id===id));
+const measured={...input.storage,usedBytes:910};const quota={verifiedFree:true,rateLimited:false,remaining:4,needed:3};
+assert.equal(resume({storage:measured,requestCapacity:quota}).eligible,true);
+assert.equal(resume({storage:input.storage,requestCapacity:quota}).eligible,false);
+assert.equal(resume({storage:{...measured,verified:false},requestCapacity:quota}).eligible,false);
+assert.equal(resume({storage:measured,requestCapacity:{...quota,rateLimited:true}}).alert.reason,'rate_limited');
+assert.equal(resume({storage:measured,requestCapacity:{...quota,remaining:2}}).alert.reason,'request_budget_exhausted');
+assert.equal(resume({storage:measured}).eligible,false);
+console.log('storage retention: oldest disposable caches, protected KR/US raw records, alerts, stale plan, verified continuation PASS');

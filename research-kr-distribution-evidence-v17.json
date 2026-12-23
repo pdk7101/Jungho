@@ -1,0 +1,225 @@
+{
+  "reviewedOn": "20261223",
+  "from": "20260824",
+  "to": "20261222",
+  "researchOnly": true,
+  "coverageComplete": false,
+  "corporateActionCoverageComplete": false,
+  "notices": [
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260831",
+      "scheduledPayDate": "20260902",
+      "perShare": 33,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/08/27/000183/20260827000641/68659.htm"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260930",
+      "scheduledPayDate": "20261002",
+      "perShare": 33,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/09/28/000183/20260928000552/68659.htm"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20261030",
+      "scheduledPayDate": "20261103",
+      "perShare": 33,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/10/28/000353/20261028001122/68659.htm"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20261130",
+      "scheduledPayDate": "20261202",
+      "perShare": 33,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/11/26/000393/20261126001181/68659.htm"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260831",
+      "scheduledPayDate": "20260901",
+      "perShare": 168,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/08/27/000376/20260827001145/68659.htm"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260930",
+      "scheduledPayDate": "20261001",
+      "perShare": 170,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/09/28/000287/20260928000861/68659.htm"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20261030",
+      "scheduledPayDate": "20261102",
+      "perShare": 140,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/10/28/000603/20261028001589/68659.htm"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20261130",
+      "scheduledPayDate": "20261201",
+      "perShare": 110,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/11/26/000601/20261126001606/68659.htm"
+    },
+    {
+      "instrumentId": "KR:069500",
+      "recordDate": "20261030",
+      "scheduledPayDate": "20261103",
+      "perShare": 136,
+      "currency": "KRW",
+      "amountBasis": "raw_gross",
+      "source": "https://kind.krx.co.kr/external/2026/10/28/000603/20261028001589/68659.htm"
+    }
+  ],
+  "paymentReports": [
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260831",
+      "payDate": "20260902",
+      "perShare": 33,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/329200.html"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260930",
+      "payDate": "20261002",
+      "perShare": 33,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/329200.html"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20261030",
+      "payDate": "20261103",
+      "perShare": 33,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/329200.html"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20261130",
+      "payDate": "20261202",
+      "perShare": 33,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/329200.html"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260831",
+      "payDate": "20260901",
+      "perShare": 168,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/0167B0.html"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260930",
+      "payDate": "20261001",
+      "perShare": 170,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/0167B0.html"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20261030",
+      "payDate": "20261102",
+      "perShare": 140,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/0167B0.html"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20261130",
+      "payDate": "20261201",
+      "perShare": 110,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/0167B0.html"
+    },
+    {
+      "instrumentId": "KR:069500",
+      "recordDate": "20261030",
+      "payDate": "20261103",
+      "perShare": 136,
+      "currency": "KRW",
+      "sourceType": "secondary_report",
+      "source": "https://finance.koreacharts.com/etf/069500.html"
+    }
+  ],
+  "exDateReports": [
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260831",
+      "exDate": "20260828",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/329200"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20260930",
+      "exDate": "20260929",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/329200"
+    },
+    {
+      "instrumentId": "KR:329200",
+      "recordDate": "20261030",
+      "exDate": "20261029",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/329200"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260831",
+      "exDate": "20260828",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/0167b0"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20260930",
+      "exDate": "20260929",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/0167b0"
+    },
+    {
+      "instrumentId": "KR:0167B0",
+      "recordDate": "20261030",
+      "exDate": "20261029",
+      "sourceType": "secondary_report",
+      "source": "https://fintel.co.kr/sd/kr/0167b0"
+    },
+    {
+      "instrumentId": "KR:069500",
+      "recordDate": "20261030",
+      "exDate": "20261029",
+      "sourceType": "secondary_report",
+      "source": "https://www.knowingasset.com/app/calculator/dividend/069500"
+    }
+  ]
+}

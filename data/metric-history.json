@@ -1,0 +1,857 @@
+{
+  "version": 1,
+  "byId": {
+    "reit": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 1579000000000,
+        "impliedShares": 400761421,
+        "estimatedAUMKRW": 1585812942897,
+        "nav": 3957,
+        "divergencePct": -0.4296183977760881,
+        "volume": 3937548,
+        "tradingValueKRW": 15526000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 1568900000000,
+        "impliedShares": 400740741,
+        "estimatedAUMKRW": 1570903704720,
+        "nav": 3920,
+        "divergencePct": -0.12755102040816757,
+        "volume": 4905997,
+        "tradingValueKRW": 19155000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 1524900000000,
+        "impliedShares": 400762155,
+        "estimatedAUMKRW": 1525300761930,
+        "nav": 3806,
+        "divergencePct": -0.026274303730955406,
+        "volume": 6489213,
+        "tradingValueKRW": 24927000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 1510600000000,
+        "impliedShares": 400158940,
+        "estimatedAUMKRW": 1521804448820,
+        "nav": 3803,
+        "divergencePct": -0.7362608466999765,
+        "volume": 5806459,
+        "tradingValueKRW": 21843000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 1525700000000,
+        "impliedShares": 400446194,
+        "estimatedAUMKRW": 1532507584438,
+        "nav": 3827,
+        "divergencePct": -0.44421217663966894,
+        "volume": 5035759,
+        "tradingValueKRW": 19046000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 1504900000000,
+        "impliedShares": 400239362,
+        "estimatedAUMKRW": 1512504548998,
+        "nav": 3779,
+        "divergencePct": -0.5027785128340789,
+        "volume": 4387429,
+        "tradingValueKRW": 16563000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 1483700000000,
+        "impliedShares": 400458839,
+        "estimatedAUMKRW": 1480496327783,
+        "nav": 3697,
+        "divergencePct": 0.21639166892075679,
+        "volume": 4228100,
+        "tradingValueKRW": 15590000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 1461800000000,
+        "impliedShares": 400493151,
+        "estimatedAUMKRW": 1475817261435,
+        "nav": 3685,
+        "divergencePct": -0.9497964721845276,
+        "volume": 3660100,
+        "tradingValueKRW": 13441000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 1473800000000,
+        "impliedShares": 400489130,
+        "estimatedAUMKRW": 1480207824480,
+        "nav": 3696,
+        "divergencePct": -0.43290043290042934,
+        "volume": 2025850,
+        "tradingValueKRW": 7448000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 1477800000000,
+        "impliedShares": 400487805,
+        "estimatedAUMKRW": 1485008780940,
+        "nav": 3708,
+        "divergencePct": -0.4854368932038833,
+        "volume": 1691860,
+        "tradingValueKRW": 6219000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 1490000000000,
+        "impliedShares": 400537634,
+        "estimatedAUMKRW": 1492803761918,
+        "nav": 3727,
+        "divergencePct": -0.18781862087470236,
+        "volume": 1991589,
+        "tradingValueKRW": 7377000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 1506600000000,
+        "impliedShares": 400691489,
+        "estimatedAUMKRW": 1507401381618,
+        "nav": 3762,
+        "divergencePct": -0.05316321105794941,
+        "volume": 1730160,
+        "tradingValueKRW": 6468000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 1520700000000,
+        "impliedShares": 400711462,
+        "estimatedAUMKRW": 1527912804606,
+        "nav": 3813,
+        "divergencePct": -0.4720692368214041,
+        "volume": 1544372,
+        "tradingValueKRW": 5801000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 1500600000000,
+        "impliedShares": 400694259,
+        "estimatedAUMKRW": 1507411802358,
+        "nav": 3762,
+        "divergencePct": -0.4518872939925589,
+        "volume": 2431165,
+        "tradingValueKRW": 9182000000
+      }
+    ],
+    "robot": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 323300000000,
+        "impliedShares": 33800314,
+        "estimatedAUMKRW": 321745188966,
+        "nav": 9519,
+        "divergencePct": 0.4832440382393166,
+        "volume": 158696,
+        "tradingValueKRW": 1511000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 305900000000,
+        "impliedShares": 33801105,
+        "estimatedAUMKRW": 307150641135,
+        "nav": 9087,
+        "divergencePct": -0.4071750852866707,
+        "volume": 322615,
+        "tradingValueKRW": 2962000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 314500000000,
+        "impliedShares": 33799033,
+        "estimatedAUMKRW": 314837992395,
+        "nav": 9315,
+        "divergencePct": -0.10735373054213682,
+        "volume": 258878,
+        "tradingValueKRW": 2382000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 299300000000,
+        "impliedShares": 33800113,
+        "estimatedAUMKRW": 298454997790,
+        "nav": 8830,
+        "divergencePct": 0.28312570781428015,
+        "volume": 132141,
+        "tradingValueKRW": 1184000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 302500000000,
+        "impliedShares": 33798883,
+        "estimatedAUMKRW": 302331008435,
+        "nav": 8945,
+        "divergencePct": 0.05589714924538747,
+        "volume": 232638,
+        "tradingValueKRW": 2035000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 293500000000,
+        "impliedShares": 33852364,
+        "estimatedAUMKRW": 294414009708,
+        "nav": 8697,
+        "divergencePct": -0.31045187995860646,
+        "volume": 229856,
+        "tradingValueKRW": 2015000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 287700000000,
+        "impliedShares": 33847059,
+        "estimatedAUMKRW": 287056907379,
+        "nav": 8481,
+        "divergencePct": 0.22403018511967243,
+        "volume": 577763,
+        "tradingValueKRW": 4821000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 280200000000,
+        "impliedShares": 33901996,
+        "estimatedAUMKRW": 280674624884,
+        "nav": 8279,
+        "divergencePct": -0.16910254861698393,
+        "volume": 150814,
+        "tradingValueKRW": 1260000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 301500000000,
+        "impliedShares": 33952703,
+        "estimatedAUMKRW": 302416725621,
+        "nav": 8907,
+        "divergencePct": -0.30313236780060704,
+        "volume": 129213,
+        "tradingValueKRW": 1139000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 299600000000,
+        "impliedShares": 33949008,
+        "estimatedAUMKRW": 299498148576,
+        "nav": 8822,
+        "divergencePct": 0.03400589435502699,
+        "volume": 341524,
+        "tradingValueKRW": 3098000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 292000000000,
+        "impliedShares": 33953488,
+        "estimatedAUMKRW": 291932089824,
+        "nav": 8598,
+        "divergencePct": 0.02326122354034954,
+        "volume": 344660,
+        "tradingValueKRW": 3039000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 299800000000,
+        "impliedShares": 33894856,
+        "estimatedAUMKRW": 299766106464,
+        "nav": 8844,
+        "divergencePct": 0.01130710085934794,
+        "volume": 181517,
+        "tradingValueKRW": 1581000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 302200000000,
+        "impliedShares": 33897925,
+        "estimatedAUMKRW": 301793226275,
+        "nav": 8903,
+        "divergencePct": 0.13478602718184352,
+        "volume": 93315,
+        "tradingValueKRW": 816000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 282900000000,
+        "impliedShares": 33900539,
+        "estimatedAUMKRW": 283917014125,
+        "nav": 8375,
+        "divergencePct": -0.3582089552238821,
+        "volume": 145331,
+        "tradingValueKRW": 1237000000
+      }
+    ],
+    "space": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 317400000000,
+        "impliedShares": 32354740,
+        "estimatedAUMKRW": 319405993280,
+        "nav": 9872,
+        "divergencePct": -0.6280388978930351,
+        "volume": 71573,
+        "tradingValueKRW": 700000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 313500000000,
+        "impliedShares": 32352941,
+        "estimatedAUMKRW": 320455880605,
+        "nav": 9905,
+        "divergencePct": -2.170620898536091,
+        "volume": 88761,
+        "tradingValueKRW": 862000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 312800000000,
+        "impliedShares": 32297367,
+        "estimatedAUMKRW": 308665936419,
+        "nav": 9557,
+        "divergencePct": 1.3393324264936668,
+        "volume": 61418,
+        "tradingValueKRW": 591000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 302200000000,
+        "impliedShares": 32200320,
+        "estimatedAUMKRW": 304711628160,
+        "nav": 9463,
+        "divergencePct": -0.8242629187361294,
+        "volume": 55517,
+        "tradingValueKRW": 524000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 305900000000,
+        "impliedShares": 32200000,
+        "estimatedAUMKRW": 311438400000,
+        "nav": 9672,
+        "divergencePct": -1.7783291976840365,
+        "volume": 132244,
+        "tradingValueKRW": 1256000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 308900000000,
+        "impliedShares": 32294825,
+        "estimatedAUMKRW": 310869985450,
+        "nav": 9626,
+        "divergencePct": -0.6337003947641806,
+        "volume": 127617,
+        "tradingValueKRW": 1224000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 296000000000,
+        "impliedShares": 32296781,
+        "estimatedAUMKRW": 297356462667,
+        "nav": 9207,
+        "divergencePct": -0.4561746497230401,
+        "volume": 156152,
+        "tradingValueKRW": 1434000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 315900000000,
+        "impliedShares": 32300613,
+        "estimatedAUMKRW": 316416804948,
+        "nav": 9796,
+        "divergencePct": -0.16333197223356022,
+        "volume": 118778,
+        "tradingValueKRW": 1169000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 333700000000,
+        "impliedShares": 32303969,
+        "estimatedAUMKRW": 330760338591,
+        "nav": 10239,
+        "divergencePct": 0.8887586678386628,
+        "volume": 62985,
+        "tradingValueKRW": 648000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 317800000000,
+        "impliedShares": 32198582,
+        "estimatedAUMKRW": 318701564636,
+        "nav": 9898,
+        "divergencePct": -0.28288543140028155,
+        "volume": 167318,
+        "tradingValueKRW": 1659000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 307300000000,
+        "impliedShares": 32245540,
+        "estimatedAUMKRW": 311427425320,
+        "nav": 9658,
+        "divergencePct": -1.3253261544833306,
+        "volume": 91318,
+        "tradingValueKRW": 876000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 293200000000,
+        "impliedShares": 32255226,
+        "estimatedAUMKRW": 291942050526,
+        "nav": 9051,
+        "divergencePct": 0.4308916141862795,
+        "volume": 90244,
+        "tradingValueKRW": 824000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 288800000000,
+        "impliedShares": 32250140,
+        "estimatedAUMKRW": 286123242080,
+        "nav": 8872,
+        "divergencePct": 0.9355275022542742,
+        "volume": 120507,
+        "tradingValueKRW": 1076000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 274600000000,
+        "impliedShares": 32248972,
+        "estimatedAUMKRW": 278276379388,
+        "nav": 8629,
+        "divergencePct": -1.3211264341175144,
+        "volume": 49395,
+        "tradingValueKRW": 422000000
+      }
+    ],
+    "sofr": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 530500000000,
+        "impliedShares": 46352119,
+        "estimatedAUMKRW": 530360945598,
+        "nav": 11442,
+        "divergencePct": 0.026219192448873052,
+        "volume": 29136,
+        "tradingValueKRW": 333000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 528400000000,
+        "impliedShares": 46350877,
+        "estimatedAUMKRW": 529512418848,
+        "nav": 11424,
+        "divergencePct": -0.21008403361344463,
+        "volume": 53641,
+        "tradingValueKRW": 613000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 533000000000,
+        "impliedShares": 46347826,
+        "estimatedAUMKRW": 533324433782,
+        "nav": 11507,
+        "divergencePct": -0.06083253671678168,
+        "volume": 58700,
+        "tradingValueKRW": 674000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 531400000000,
+        "impliedShares": 46349760,
+        "estimatedAUMKRW": 532234294080,
+        "nav": 11483,
+        "divergencePct": -0.15675346163894766,
+        "volume": 49429,
+        "tradingValueKRW": 567000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 532800000000,
+        "impliedShares": 46350587,
+        "estimatedAUMKRW": 532614595217,
+        "nav": 11491,
+        "divergencePct": 0.03480985118788915,
+        "volume": 78369,
+        "tradingValueKRW": 898000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 532100000000,
+        "impliedShares": 46350174,
+        "estimatedAUMKRW": 532934300652,
+        "nav": 11498,
+        "divergencePct": -0.15654896503739524,
+        "volume": 53812,
+        "tradingValueKRW": 618000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 539300000000,
+        "impliedShares": 46351526,
+        "estimatedAUMKRW": 538882841276,
+        "nav": 11626,
+        "divergencePct": 0.07741269568208864,
+        "volume": 158306,
+        "tradingValueKRW": 1838000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 535800000000,
+        "impliedShares": 46349481,
+        "estimatedAUMKRW": 535104758145,
+        "nav": 11545,
+        "divergencePct": 0.12992637505413462,
+        "volume": 108899,
+        "tradingValueKRW": 1267000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 530500000000,
+        "impliedShares": 46352119,
+        "estimatedAUMKRW": 530036480765,
+        "nav": 11435,
+        "divergencePct": 0.08745080891998658,
+        "volume": 50495,
+        "tradingValueKRW": 578000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 530200000000,
+        "impliedShares": 46346154,
+        "estimatedAUMKRW": 531219617148,
+        "nav": 11462,
+        "divergencePct": -0.19193857965451588,
+        "volume": 36537,
+        "tradingValueKRW": 417000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 530200000000,
+        "impliedShares": 46346154,
+        "estimatedAUMKRW": 531034232532,
+        "nav": 11458,
+        "divergencePct": -0.15709547914121158,
+        "volume": 94821,
+        "tradingValueKRW": 1086000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 529500000000,
+        "impliedShares": 46345733,
+        "estimatedAUMKRW": 529963456855,
+        "nav": 11435,
+        "divergencePct": -0.08745080891998658,
+        "volume": 60956,
+        "tradingValueKRW": 696000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 530000000000,
+        "impliedShares": 46348929,
+        "estimatedAUMKRW": 529258420251,
+        "nav": 11419,
+        "divergencePct": 0.14011734827918954,
+        "volume": 29739,
+        "tradingValueKRW": 339000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 531600000000,
+        "impliedShares": 46346992,
+        "estimatedAUMKRW": 531321916288,
+        "nav": 11464,
+        "divergencePct": 0.05233775296580312,
+        "volume": 105950,
+        "tradingValueKRW": 1216000000
+      }
+    ],
+    "tr": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 6773400000000,
+        "impliedShares": 197850153,
+        "estimatedAUMKRW": 6781116143922,
+        "nav": 34274,
+        "divergencePct": -0.11378887786660519,
+        "volume": 1131620,
+        "tradingValueKRW": 38899000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 6516200000000,
+        "impliedShares": 197700243,
+        "estimatedAUMKRW": 6513827606364,
+        "nav": 32948,
+        "divergencePct": 0.03642102707295258,
+        "volume": 992132,
+        "tradingValueKRW": 32559000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 6659500000000,
+        "impliedShares": 197699273,
+        "estimatedAUMKRW": 6665628688468,
+        "nav": 33716,
+        "divergencePct": -0.09194447739945266,
+        "volume": 1258113,
+        "tradingValueKRW": 41978000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 6416300000000,
+        "impliedShares": 197850755,
+        "estimatedAUMKRW": 6418080641445,
+        "nav": 32439,
+        "divergencePct": -0.027744381762695447,
+        "volume": 756650,
+        "tradingValueKRW": 24595000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 6430200000000,
+        "impliedShares": 197700231,
+        "estimatedAUMKRW": 6439294223901,
+        "nav": 32571,
+        "divergencePct": -0.14122992846397064,
+        "volume": 1357012,
+        "tradingValueKRW": 43825000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 6075000000000,
+        "impliedShares": 197850513,
+        "estimatedAUMKRW": 6070647290379,
+        "nav": 30683,
+        "divergencePct": 0.07170094188964082,
+        "volume": 1304000,
+        "tradingValueKRW": 40344000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 5683600000000,
+        "impliedShares": 198000348,
+        "estimatedAUMKRW": 5680629984120,
+        "nav": 28690,
+        "divergencePct": 0.052283025444399556,
+        "volume": 2021352,
+        "tradingValueKRW": 58110000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 5674000000000,
+        "impliedShares": 198149118,
+        "estimatedAUMKRW": 5649825801534,
+        "nav": 28513,
+        "divergencePct": 0.42787500438397075,
+        "volume": 920338,
+        "tradingValueKRW": 26567000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 6113700000000,
+        "impliedShares": 199500734,
+        "estimatedAUMKRW": 6127066542608,
+        "nav": 30712,
+        "divergencePct": -0.21815576973169826,
+        "volume": 628654,
+        "tradingValueKRW": 19050000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 6036000000000,
+        "impliedShares": 200099453,
+        "estimatedAUMKRW": 6047005469660,
+        "nav": 30220,
+        "divergencePct": -0.18199867637326284,
+        "volume": 450716,
+        "tradingValueKRW": 13812000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 5798600000000,
+        "impliedShares": 199951724,
+        "estimatedAUMKRW": 5799599754620,
+        "nav": 29005,
+        "divergencePct": -0.017238407171182857,
+        "volume": 383196,
+        "tradingValueKRW": 11216000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 5757200000000,
+        "impliedShares": 199798716,
+        "estimatedAUMKRW": 5766390742476,
+        "nav": 28861,
+        "divergencePct": -0.15938463670697178,
+        "volume": 646283,
+        "tradingValueKRW": 18540000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 5840200000000,
+        "impliedShares": 199801574,
+        "estimatedAUMKRW": 5853386911904,
+        "nav": 29296,
+        "divergencePct": -0.22528672856362286,
+        "volume": 566098,
+        "tradingValueKRW": 16240000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 5533500000000,
+        "impliedShares": 199801408,
+        "estimatedAUMKRW": 5529304164992,
+        "nav": 27674,
+        "divergencePct": 0.07588350075884431,
+        "volume": 824154,
+        "tradingValueKRW": 22884000000
+      }
+    ],
+    "sol": [
+      {
+        "date": "20261029",
+        "marketCapKRW": 590100000000,
+        "impliedShares": 59098648,
+        "estimatedAUMKRW": 590395493520,
+        "nav": 9990,
+        "divergencePct": -0.05005005005005447,
+        "volume": 677284,
+        "tradingValueKRW": 6772000000
+      },
+      {
+        "date": "20261030",
+        "marketCapKRW": 568800000000,
+        "impliedShares": 59096104,
+        "estimatedAUMKRW": 568563616584,
+        "nav": 9621,
+        "divergencePct": 0.0415757197796518,
+        "volume": 819926,
+        "tradingValueKRW": 7820000000
+      },
+      {
+        "date": "20261102",
+        "marketCapKRW": 581500000000,
+        "impliedShares": 59095528,
+        "estimatedAUMKRW": 581854568688,
+        "nav": 9846,
+        "divergencePct": -0.06093845216331717,
+        "volume": 1153084,
+        "tradingValueKRW": 11286000000
+      },
+      {
+        "date": "20261103",
+        "marketCapKRW": 556600000000,
+        "impliedShares": 58899471,
+        "estimatedAUMKRW": 558366985080,
+        "nav": 9480,
+        "divergencePct": -0.31645569620253333,
+        "volume": 734562,
+        "tradingValueKRW": 6980000000
+      },
+      {
+        "date": "20261104",
+        "marketCapKRW": 559300000000,
+        "impliedShares": 58904687,
+        "estimatedAUMKRW": 560890429614,
+        "nav": 9522,
+        "divergencePct": -0.2835538752362976,
+        "volume": 956819,
+        "tradingValueKRW": 8881000000
+      },
+      {
+        "date": "20261105",
+        "marketCapKRW": 529500000000,
+        "impliedShares": 58898776,
+        "estimatedAUMKRW": 528380919496,
+        "nav": 8971,
+        "divergencePct": 0.21179355701705926,
+        "volume": 1232321,
+        "tradingValueKRW": 11165000000
+      },
+      {
+        "date": "20261106",
+        "marketCapKRW": 493900000000,
+        "impliedShares": 58902803,
+        "estimatedAUMKRW": 494665739594,
+        "nav": 8398,
+        "divergencePct": -0.1547987616099089,
+        "volume": 1073519,
+        "tradingValueKRW": 9000000000
+      },
+      {
+        "date": "20261109",
+        "marketCapKRW": 490600000000,
+        "impliedShares": 58895558,
+        "estimatedAUMKRW": 491601222626,
+        "nav": 8347,
+        "divergencePct": -0.20366598778004397,
+        "volume": 717746,
+        "tradingValueKRW": 6066000000
+      },
+      {
+        "date": "20261111",
+        "marketCapKRW": 527800000000,
+        "impliedShares": 59104143,
+        "estimatedAUMKRW": 530105058567,
+        "nav": 8969,
+        "divergencePct": -0.43483108484780875,
+        "volume": 919893,
+        "tradingValueKRW": 8129000000
+      },
+      {
+        "date": "20261113",
+        "marketCapKRW": 521000000000,
+        "impliedShares": 59103800,
+        "estimatedAUMKRW": 521945657800,
+        "nav": 8831,
+        "divergencePct": -0.18117993432227308,
+        "volume": 1020485,
+        "tradingValueKRW": 9126000000
+      },
+      {
+        "date": "20261116",
+        "marketCapKRW": 498600000000,
+        "impliedShares": 59005917,
+        "estimatedAUMKRW": 500311170243,
+        "nav": 8479,
+        "divergencePct": -0.3420214647953723,
+        "volume": 670132,
+        "tradingValueKRW": 5759000000
+      },
+      {
+        "date": "20261118",
+        "marketCapKRW": 492900000000,
+        "impliedShares": 58400474,
+        "estimatedAUMKRW": 493250403404,
+        "nav": 8446,
+        "divergencePct": -0.07103954534690704,
+        "volume": 676584,
+        "tradingValueKRW": 5676000000
+      },
+      {
+        "date": "20261119",
+        "marketCapKRW": 500400000000,
+        "impliedShares": 58594848,
+        "estimatedAUMKRW": 502450821600,
+        "nav": 8575,
+        "divergencePct": -0.40816326530612734,
+        "volume": 525107,
+        "tradingValueKRW": 4409000000
+      },
+      {
+        "date": "20261120",
+        "marketCapKRW": 475200000000,
+        "impliedShares": 58594328,
+        "estimatedAUMKRW": 475200000080,
+        "nav": 8110,
+        "divergencePct": 0,
+        "volume": 1157416,
+        "tradingValueKRW": 9420000000
+      }
+    ]
+  }
+}
