@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {instrument} from '../instrument-registry.mjs';
 import {coordinateCollection} from '../long-term-collection-management-candidate-v17.mjs';
 import {createResearchRequestGate,researchRequestLimit} from '../long-term-research-cost-guard-candidate-v17.mjs';
-import {parseKrxHistoryDate} from '../long-term-krx-history-adapter-candidate-v17.mjs';
+import {validateRecoveryResponse} from '../long-term-recovery-response-candidate-v17.mjs';
 import {planStorageRetention,simulateStorageCleanup} from '../long-term-storage-retention-candidate-v17.mjs';
 import {createCollectionAlertState} from '../long-term-collection-alert-candidate-v17.mjs';
 const DAY=86400000,now=Date.UTC(2026,11,23,6),scope='synthetic:storage',dates=['20261221','20261222'];
@@ -19,19 +19,9 @@ const cache=(id,bytes,age,extra={})=>({id,bytes,kind:'derived_cache',disposable:
 const manifest={scope,revision:'r1',entries:[cache('old-cache',180,90),cache('newer-cache',100,60),cache('raw-KR',100,120,{kind:'ohlcv'}),cache('raw-US',100,120,{kind:'ohlcv'}),cache('portfolio',100,150,{kind:'investment_record'})]};
 const initial={scope,now,samples:[sample(700)],nextBatchBytes:150,entries,calendars:{KR:calendar('KR'),US:calendar('US')},capacity:{KRX:quota('KRX'),US_HISTORY:quota('US_HISTORY')},manifest,storageWriteCostConfirmedFree:true,attemptedKeys:[]};
 const krRow=(symbol,date)=>({BAS_DD:date,ISU_SRT_CD:symbol,TDD_OPNPRC:'100',TDD_HGPRC:'120',TDD_LWPRC:'90',TDD_CLSPRC:'110',ACC_TRDVOL:'500'});
-const usRow=date=>({date,o:100,h:120,l:90,c:110,v:500});
-// This parser is a fixture boundary only: date field deliberately normalized in the synthetic response.
-// Production US response timestamps, pagination, entitlements and provenance require a separate verified adapter.
-function fixtureUS(job,payload){
- if(payload?.symbol!==job.symbol||payload.next_page_token!==null||!Array.isArray(payload.bars))return [];
- const allowed=new Set(job.missingDates),seen=new Set(),out=[];
- for(const b of payload.bars){
-  if(!allowed.has(b.date)||seen.has(b.date)||![b.o,b.h,b.l,b.c].every(x=>Number.isFinite(x)&&x>0)||b.h<Math.max(b.o,b.c)||b.l>Math.min(b.o,b.c)||b.h<b.l||!Number.isSafeInteger(b.v)||b.v<0)return [];
-  seen.add(b.date);out.push({symbol:job.symbol,market:'US',venue:'US',currency:'USD',date:b.date,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v,verified:true,priceBasis:'raw'});
- }
- // A partially received single page is not taken as proof of full requested coverage.
- return out;
-}
+// All rehearsal dates are December New York midnight (UTC 05:00); DST cases are separately exercised.
+const usRow=date=>({t:date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+'T05:00:00Z',o:100,h:120,l:90,c:110,v:500});
+const evidenceFor=job=>job.provider==='ALPACA'?{provider:'ALPACA',requestKey:job.key,priceBasis:'raw',symbol:job.symbol,from:job.from,to:job.to,timeframe:'1Day',feed:'sip',adjustment:'raw'}:{provider:'KRX',requestKey:job.key,priceBasis:'raw',venue:job.venue,date:job.date};
 const response=job=>job.profile==='KRX'?{status:200,payload:{OutBlock_1:job.codes.map(c=>krRow(c,job.date))}}:{status:200,payload:{symbol:job.symbol,next_page_token:null,bars:job.missingDates.map(usRow)}};
 function rehearse(input,fixture=response){
  const state=structuredClone(input),attempts=[],outcomes=[],alertState=createCollectionAlertState(),gates={};
@@ -43,9 +33,9 @@ function rehearse(input,fixture=response){
   const q=state.capacity[job.profile];assert.ok(q.verifiedFree&&q.rateLimited===false&&q.remaining>0);
   gates[job.profile].take(job.provider,job.key.slice(job.provider.length+1));q.remaining--;state.attemptedKeys.push(job.key);attempts.push(job.key);
   let res;try{res=fixture(job);}catch{res={status:0};}
-  let rows=[];
-  if(res.status===429)q.rateLimited=true;
-  if(res.status===200)try{rows=job.profile==='KRX'?parseKrxHistoryDate({venue:job.venue,date:job.date,codes:job.codes,payload:res.payload}).bars:fixtureUS(job,res.payload);}catch{rows=[];}
+  const checked=validateRecoveryResponse({job,calendar:state.calendars[job.profile==='KRX'?'KR':'US'],evidence:evidenceFor(job),status:res.status,payload:res.payload});
+  if(checked.reason==='rate_limited')q.rateLimited=true;
+  const rows=checked.bars;
   for(const b of rows){const m=job.missing.find(x=>x.symbol===b.symbol&&x.date===b.date);assert.ok(m);const e=state.entries.find(x=>x.instrument.id===m.id);assert.ok(e);assert.equal(e.bars.some(x=>x.date===b.date),false);e.bars.push({...b,source:'synthetic fixture only'});}
   // Only local fictional byte accounting: conservative batch estimate remains 150.
   const last=state.samples.at(-1);if(rows.length)state.samples=[...state.samples.slice(0,-1),{...last,usedBytes:last.usedBytes+rows.length*5}];
