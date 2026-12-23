@@ -1,5 +1,17 @@
-import {runExperiment} from '../long-term-experiment-candidate-v17.mjs';
+import assert from 'node:assert/strict';
+import {runExperiment,marketAllocationSchedule} from '../long-term-experiment-candidate-v17.mjs';
 import {normalizeDividends} from '../long-term-corporate-actions-candidate-v17.mjs';
+// Synthetic causality and regime checks before requesting history.
+const up=Array.from({length:61},(_,i)=>({close:100+i,verified:true}));
+const down=Array.from({length:61},(_,i)=>({close:200-i,verified:true}));
+assert.equal(marketAllocationSchedule(up).at(-1),100);
+assert.equal(marketAllocationSchedule(down).at(-1),60);
+assert.equal(marketAllocationSchedule([...up.slice(0,59),{close:1,verified:true},up[60]]).at(-1),80);
+assert.ok(marketAllocationSchedule(down).slice(0,60).every(x=>x===100));
+assert.deepEqual(marketAllocationSchedule([...down,{close:10000,verified:true}]).slice(0,61),marketAllocationSchedule(down));
+assert.equal(marketAllocationSchedule([...down.slice(0,60),{close:10000,verified:true}]).at(-1),60);
+assert.throws(()=>marketAllocationSchedule([{close:1,verified:false}]));
+console.log('dynamic schedule: 7 synthetic checks passed');
 const headers={'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY};
 const start='2022-05-04',end='2026-12-22';
 async function get(path,params){
@@ -39,9 +51,10 @@ for(const [window,from,to] of windows){
   ?[0,0.001,0.0025].flatMap(feeRate=>[0,0.15,0.30].map(withholdingRate=>({feeRate,withholdingRate})))
   :[{feeRate:0,withholdingRate:0.15}];
  for(const {feeRate,withholdingRate} of assumptions){
-  const result=runExperiment({datasets:subset,sessions:selected,observations,scenario,feeRate,withholdingRate});
-  if(result.portfolio.length!==4||result.portfolio.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown)||p.invested!==12000*selected.length))throw Error('invalid sensitivity result');
-  console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,feeRate,withholdingRate,portfolio:result.portfolio,researchOnly:true}));
+  const includeDynamic=feeRate===0&&withholdingRate===0.15;
+  const result=runExperiment({datasets:subset,sessions:selected,observations,scenario,feeRate,withholdingRate,includeDynamic});
+  if(result.portfolio.length!==(includeDynamic?5:4)||result.portfolio.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown)||p.invested!==12000*selected.length))throw Error('invalid sensitivity result');
+  console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,feeRate,withholdingRate,portfolio:result.portfolio,regimeSessions:result.regimeSessions,researchOnly:true}));
  }
  }
 }
