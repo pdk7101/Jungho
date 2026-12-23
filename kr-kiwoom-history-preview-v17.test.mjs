@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {previewKiwoomHistory as p} from './kr-kiwoom-history-preview-v17.mjs';
+const sy=['329200','0167B0','469070','0131V0','455030','278530'];
+const dates=[];let d=new Date('2026-12-22T00:00:00Z');
+while(dates.length<120){if(![0,6].includes(d.getUTCDay()))dates.push(d.toISOString().slice(0,10).replaceAll('-',''));d.setUTCDate(d.getUTCDate()-1)}
+const h='"symbol","date","open","high","low","close","volume","eventCodes","source","verified","signalEligible"';
+const row=(s,d,c=100,ev='0')=>[s,d,100,120,90,c,123,ev,'Kiwoom_ka11081_raw_candidate','False','False'].map(v=>'"'+v+'"').join(',');
+const csv=rows=>'\uFEFF'+[h,...rows].join('\r\n')+'\r\n';
+const run=(rows,extra={})=>p({csv:csv(rows),symbols:sy,expectedDate:dates[0],now:new Date('2026-12-23T10:00:00+09:00'),...extra});
+test('720 synthetic rows, calendar and no live flags',()=>{const r=run(sy.flatMap(s=>dates.map(d=>row(s,d))),{expectedDates:dates});assert.equal(r.matched,6);assert.equal(r.full120,6);assert.equal(r.items[1].calendarMatched,true);assert.equal(r.signalEligible,false);});
+test('without calendar no completeness assertion',()=>{const r=run(dates.map(d=>row(sy[0],d)));assert.equal(r.full120,1);assert.equal(r.items[0].calendarMatched,false);assert.equal(r.sourceConfirmed,false)});
+test('missing days and symbols exposed',()=>{const r=run([row(sy[0],dates[0])],{expectedDates:dates});assert.equal(r.items[0].missingDates.length,119);assert.equal(r.items[1].targetClose,null)});
+test('duplicate date rejected',()=>assert.throws(()=>run([row(sy[0],dates[0]),row(sy[0],dates[0])])));
+test('unrequested symbol rejected',()=>assert.throws(()=>run([row('999999',dates[0])])));
+test('impossible high rejected',()=>assert.throws(()=>run([row(sy[0],dates[0],121)])));
+test('future or weekend rejected',()=>{for(const d of ['20261223','20261220'])assert.throws(()=>run([row(sy[0],d)]))});
+test('corporate action markers with commas, unknown preserved',()=>{const r=run([row(sy[0],dates[0],100,'4,8'),row(sy[0],dates[1],100,'unknown')]);assert.equal(r.items[0].bars[1].eventCodes,'4,8');assert.equal(r.items[0].unknownCorporateActions,1)});
+test('cannot set production confirmation',()=>assert.throws(()=>run([row(sy[0],dates[0]).replace('"False","False"','"True","True"')])));
+test('wrong format and no current-day admission',()=>{assert.throws(()=>run([],{csv:'bad'}));assert.throws(()=>run([],{expectedDate:'20261223'}))});
