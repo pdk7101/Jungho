@@ -53,3 +53,4 @@ jobs:
           node scripts/verify-long-term-cloudflare-observation-candidate-v17.mjs
           node scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs
           node scripts/verify-long-term-core-price-view-candidate-v17.mjs
+          node scripts/verify-long-term-registered-price-view-candidate-v17.mjs
