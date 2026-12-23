@@ -8,13 +8,17 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Read-only historical coverage (no prices persisted)
         env:
           KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
-        run: node scripts/run-kr-history-research-probe-v17.mjs
+        run: |
+          node scripts/verify-kr-price-research-candidate-v17.mjs
+          node scripts/run-kr-history-research-probe-v17.mjs
