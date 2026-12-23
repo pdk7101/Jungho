@@ -6,8 +6,10 @@ import java.net.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.*;
+import java.time.LocalDate;
 final class Collector {
  static final String TOKEN="https://api.kiwoom.com/oauth2/token",CHART="https://api.kiwoom.com/api/dostk/chart",UPLOAD="https://jungho-kr-collector.pdk7101.workers.dev/collector/kr-candidate";
+ static final String PLAN="https://jungho-kr-collector.pdk7101.workers.dev/collector/kr-plan";
  static final String[] SYMBOLS={"329200","0167B0","469070","0131V0","455030","278530"};
  static class Problem extends Exception{final String status;Problem(String s){super(s);status=s;}}
  static Network wifi(Context c)throws Problem{
@@ -17,18 +19,19 @@ final class Collector {
   return n;
  }
  private static JSONObject post(Network n,String url,JSONObject body,String bearer,boolean chart)throws Exception {
-  if(!url.equals(TOKEN)&&!url.equals(CHART)&&!url.equals(UPLOAD))throw new Problem("INVALID_ENDPOINT");
-  HttpURLConnection con=(HttpURLConnection)n.openConnection(new URL(url),java.net.Proxy.NO_PROXY);
+  if(!url.equals(TOKEN)&&!url.equals(CHART)&&!url.equals(UPLOAD)&&!url.equals(PLAN))throw new Problem("INVALID_ENDPOINT");
+  if((body==null)!=url.equals(PLAN))throw new Problem("INVALID_REQUEST");
+  HttpURLConnection con=(HttpURLConnection)n.openConnection(new URL(url),Proxy.NO_PROXY);
   try{
-   con.setInstanceFollowRedirects(false);con.setConnectTimeout(20000);con.setReadTimeout(20000);con.setRequestMethod("POST");
+   con.setInstanceFollowRedirects(false);con.setConnectTimeout(20000);con.setReadTimeout(20000);con.setRequestMethod(body==null?"GET":"POST");
    con.setRequestProperty("Content-Type","application/json;charset=UTF-8");
    con.setRequestProperty("User-Agent","Jungho-V17-Kiwoom-Collector/1.1");
    if(bearer!=null)con.setRequestProperty("Authorization","Bearer "+bearer);
    if(chart)con.setRequestProperty("api-id","ka11081");
-   con.setDoOutput(true);byte[] data=body.toString().getBytes(StandardCharsets.UTF_8);con.setFixedLengthStreamingMode(data.length);
-   try(OutputStream out=con.getOutputStream()){out.write(data);}
-   int status=con.getResponseCode();if(status!=200)throw new Problem((url.equals(UPLOAD)?"UPLOAD_HTTP_":"KIWOOM_HTTP_")+status);
-   int limit=url.equals(UPLOAD)?8192:2000000;
+   if(body!=null){con.setDoOutput(true);byte[] data=body.toString().getBytes(StandardCharsets.UTF_8);con.setFixedLengthStreamingMode(data.length);
+    try(OutputStream out=con.getOutputStream()){out.write(data);}}
+   int status=con.getResponseCode();if(status!=200)throw new Problem((url.equals(PLAN)?"PLAN_HTTP_":url.equals(UPLOAD)?"UPLOAD_HTTP_":"KIWOOM_HTTP_")+status);
+   int limit=(url.equals(UPLOAD)||url.equals(PLAN))?8192:2000000;
    try(InputStream in=con.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buf=new byte[4096];int k;while((k=in.read(buf))!=-1){if(out.size()+k>limit)throw new Problem("RESPONSE_TOO_LARGE");out.write(buf,0,k);}
     return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
@@ -45,6 +48,20 @@ final class Collector {
   Object raw=b.opt(k);if(!(raw instanceof String)||!((String)raw).matches(zero?"[0-9]+":"[+-]?[0-9]+"))throw new Problem("INVALID_NUMBER");
   long v=Long.parseLong((String)raw);if(v==Long.MIN_VALUE)throw new Problem("INVALID_NUMBER");v=Math.abs(v);
   if(v>9007199254740991L||(!zero&&v==0))throw new Problem("INVALID_NUMBER");return v;
+ }
+ // Only the collector key is sent to the planner; Kiwoom secrets stay on-device.
+ static String nextDate(Context c,JSONObject keys)throws Exception{
+  JSONObject p=post(wifi(c),PLAN,null,keys.getString("collector"),false);
+  LocalDate today=LocalDate.now(TradeDates.KST);
+  if(p.length()!=8||!Boolean.TRUE.equals(p.opt("ok"))||!"v17-collector-plan-1".equals(p.opt("schema"))||!today.format(TradeDates.FORMAT).equals(p.opt("serverDate"))||!Boolean.FALSE.equals(p.opt("verified"))||!Boolean.FALSE.equals(p.opt("signalEligible")))throw new Problem("INVALID_PLAN");
+  Object status=p.opt("status"),target=p.opt("target"),kind=p.opt("kind");
+  if("wait".equals(status)||"blocked".equals(status)){
+   if(target!=JSONObject.NULL||kind!=JSONObject.NULL)throw new Problem("INVALID_PLAN");
+   if("blocked".equals(status))throw new Problem("PLAN_REVIEW_REQUIRED");
+   return null;
+  }
+  if(!"ready".equals(status)||!(target instanceof String)||!(kind instanceof String)||!TradeDates.validPlan((String)target,(String)kind,today))throw new Problem("INVALID_PLAN");
+  return (String)target;
  }
  static void run(Context c,JSONObject keys,String day)throws Exception{
   Network n=wifi(c);
