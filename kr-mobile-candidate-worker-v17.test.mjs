@@ -24,3 +24,29 @@ test('future, weekend, impossible date rejected',async()=>{for(const date of ['2
 test('oversized body, invalid JSON',async()=>{assert.equal((await call(request('x'.repeat(9000))))[0],413);assert.equal((await call(request('{')))[0],400);});
 test('candidate insert, canonical duplicate, conflict; portfolio untouched',async()=>{const {sql,adapter}=db(),e={...env,KR_COLLECTOR_MODE:'candidate',DB:adapter};let [status,r]=await call(request(),e);assert.equal(status,200);assert.equal(r.stored,true);assert.equal(r.duplicate,false);const b=batch();b.bars.reverse();[status,r]=await call(request(b),e);assert.equal(status,200);assert.equal(r.duplicate,true);b.bars[0].close=106;assert.equal((await call(request(b),e))[0],409);const row=sql.prepare('SELECT payload FROM kr_mobile_candidate_v17').get();assert.equal(JSON.parse(row.payload).verified,false);assert.equal(JSON.parse(row.payload).bars[5].close,105);assert.equal(sql.prepare('SELECT payload FROM portfolio_sync').get().payload,'untouched');sql.close();});
 test('candidate cannot store without DB',async()=>assert.equal((await call(request(),{...env,KR_COLLECTOR_MODE:'candidate'}))[0],503));
+const enabled={...env,KR_COLLECTOR_CLOSE_MODE:'scheduled_candidate'};
+const kst=s=>new Date(s+'+09:00');
+function dated(date){const b=batch();b.date=date;b.bars.forEach(x=>x.date=date);return b;}
+async function datedCall(date,time,e=enabled,b=dated(date)){const r=await receiveCandidate(request(b),e,kst(time));return [r.status,await r.json()];}
+test('same-day strictly opt-in at 16:30 KST and preview remains non-writing',async()=>{
+ assert.equal((await datedCall('20261223','2026-12-23T16:30:00',env))[0],400);
+ assert.equal((await datedCall('20261223','2026-12-23T16:29:59'))[0],400);
+ const [s,b]=await datedCall('20261223','2026-12-23T16:30:00',{...enabled,DB:{prepare(){throw Error('forbidden');}}});
+ assert.equal(s,200);assert.equal(b.stored,false);assert.equal(b.verified,false);assert.equal(b.signalEligible,false);
+});
+test('scheduled candidate blocks holidays, future dates, unknown coverage and special hours',async()=>{
+ for(const [date,time] of [['20261225','2026-12-25T18:00:00'],['20261225','2026-12-28T18:00:00'],['20261231','2026-12-31T18:00:00'],['20270101','2027-01-02T18:00:00'],['20270201','2027-02-01T18:00:00'],['20261224','2026-12-23T18:00:00'],['20261119','2026-11-19T17:29:59']]){
+  assert.equal((await datedCall(date,time))[0],400,date);
+ }
+ assert.equal((await datedCall('20261119','2026-11-19T17:30:00'))[0],200);
+ assert.equal((await datedCall('20270104','2027-01-04T16:30:00'))[0],200);
+});
+test('same-day storage remains immutable candidate, next-day retry is idempotent',async()=>{
+ const {sql,adapter}=db(), e={...enabled,KR_COLLECTOR_MODE:'candidate',DB:adapter};
+ let [s,b]=await datedCall('20261223','2026-12-23T16:30:00',e);assert.equal(s,200);assert.equal(b.stored,true);assert.equal(b.duplicate,false);
+ [s,b]=await datedCall('20261223','2026-12-24T08:00:00',e);assert.equal(s,200);assert.equal(b.duplicate,true);
+ const changed=dated('20261223');changed.bars[0].close=106;assert.equal((await datedCall('20261223','2026-12-24T08:00:00',e,changed))[0],409);
+ const p=JSON.parse(sql.prepare('SELECT payload FROM kr_mobile_candidate_v17').get().payload);
+ assert.equal(p.calendarConfirmed,false);assert.equal(p.regularSessionConfirmed,false);assert.equal(p.signalEligible,false);assert.equal(p.bars[0].close,105);
+ assert.equal(sql.prepare('SELECT payload FROM portfolio_sync').get().payload,'untouched');sql.close();
+});
