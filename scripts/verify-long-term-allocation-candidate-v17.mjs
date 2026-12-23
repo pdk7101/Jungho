@@ -38,3 +38,44 @@ for(const instrument of [
 }
 assert.equal(f({...b,symbol:'CONY',instrument:{symbol:'CONY',market:'US',currency:'USD',assetType:'ETF',registered:true}}).baseKRW,0);
 console.log('PASS explicit KR/US instrument registration, evidence and hold boundaries');
+
+import {runRegisteredExperiment} from '../long-term-registered-experiment-candidate-v17.mjs';
+import {simulateIntegrated} from '../long-term-integrated-candidate-v17.mjs';
+// Synthetic calendar fixtures, intentionally different across markets; not real exchange dates.
+const days=Array.from({length:29},(_,i)=>'202601'+String(i+1).padStart(2,'0'));
+const krDays=days.filter((_,i)=>![5,12,19,26].includes(i));
+const usDays=days.filter((_,i)=>![2,9,16,23].includes(i));
+const fx=[{date:'20251229',rate:1400,verified:true},...days.map(date=>({date,rate:1400,verified:true}))];
+const quote=(sessions,price)=>sessions.map(date=>({date,open:price,close:price,verified:true}));
+const marketFixture=(market,sessions)=>({calendar:{market,sessions,verified:true,source:'synthetic'},benchmark:{market,source:'synthetic',bars:quote(sessions,100)}});
+const markets={KR:marketFixture('KR',krDays),US:marketFixture('US',usDays)};
+const kr={symbol:'000001',instrument:{symbol:'000001',market:'KR',currency:'KRW',assetType:'EQUITY',registered:true},contributionKRW:4000,withholdingRate:.1,feeRate:0,wholeShares:true,thresholds:{minDrawdown:.03,maxDrawdown:.1,minRecovery:.005},dataset:{id:'KR:000001',currency:'KRW',source:'synthetic',splitConsistent:true,splitFree:true,recordsVerified:true,from:krDays[0],to:krDays.at(-1),bars:quote(krDays,10000),records:[{exDate:krDays[3],payDate:krDays[4],perShare:1000}]}};
+const us={...kr,symbol:'NEWTEST',instrument:{symbol:'NEWTEST',market:'US',currency:'USD',assetType:'ETF',registered:true},wholeShares:false,dataset:{...kr.dataset,id:'US:NEWTEST',currency:'USD',from:usDays[0],to:usDays.at(-1),bars:quote(usDays,10),records:[]}};
+const args={entries:[kr,us],markets,observations:fx};
+const both=runRegisteredExperiment(args);
+assert.equal(both.crossMarketAggregate,false);
+assert.deepEqual(both.results.map(r=>r.sessions),[krDays,usDays]);
+const [k,u]=both.results.map(r=>r.variants[0]);
+assert.equal(k.invested,100000);
+assert.equal(k.history[1].shares,0);
+assert.equal(k.history[2].shares,1);
+assert.equal(k.history[3].receivable,900);
+assert.equal(k.dividends,900);
+assert.equal(k.finalValue,100900);
+assert.ok(k.history.every(h=>h.fx===1&&Number.isInteger(h.shares)&&h.cash>=0));
+assert.equal(k.referenceFxOnly,false);
+assert.ok(u.history.every(h=>h.fx===1400&&h.cash>=0));
+assert.ok(Math.abs(u.finalValue-u.invested)<1e-7);
+assert.equal(u.referenceFxOnly,true);
+assert.equal(both.results[0].variants.at(-1).finalValue,k.finalValue);
+const feeTest=runRegisteredExperiment({...args,entries:[{...kr,feeRate:.01}]}).results[0].variants[0];
+assert.ok(feeTest.fees>0&&Math.abs(feeTest.finalValue-(feeTest.invested+feeTest.dividends-feeTest.fees))<1e-7);
+const legacy={bars:quote(usDays,10).map(b=>({...b,eligible:true,opportunity:false})),records:[],observations:fx,basePercent:100,contributionKRW:4000};
+assert.deepEqual(simulateIntegrated(legacy),simulateIntegrated({...legacy,currency:'USD',wholeShares:false}));
+assert.throws(()=>runRegisteredExperiment({...args,observations:[]}));
+assert.throws(()=>runRegisteredExperiment({...args,entries:[kr,kr]}));
+assert.throws(()=>runRegisteredExperiment({...args,entries:[{...kr,dataset:{...kr.dataset,bars:kr.dataset.bars.slice(1)}}]}));
+assert.throws(()=>runRegisteredExperiment({...args,entries:[{...kr,dataset:{...kr.dataset,splitFree:false}}]}));
+assert.throws(()=>runRegisteredExperiment({...args,markets:{...markets,KR:{...markets.KR,benchmark:markets.US.benchmark}}}));
+assert.throws(()=>runRegisteredExperiment({...args,markets:{...markets,KR:{...markets.KR,calendar:{...markets.KR.calendar,verified:false}}}}));
+console.log('PASS registered KRW/USD experiment, distinct calendars, whole-share cash, dividends, fees and validation gates');
