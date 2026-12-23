@@ -18,7 +18,7 @@ final class Collector {
  }
  private static JSONObject post(Network n,String url,JSONObject body,String bearer,boolean chart)throws Exception {
   if(!url.equals(TOKEN)&&!url.equals(CHART)&&!url.equals(UPLOAD))throw new Problem("INVALID_ENDPOINT");
-  HttpURLConnection con=(HttpURLConnection)n.openConnection(new URL(url),Proxy.NO_PROXY);
+  HttpURLConnection con=(HttpURLConnection)n.openConnection(new URL(url),java.net.Proxy.NO_PROXY);
   try{
    con.setInstanceFollowRedirects(false);con.setConnectTimeout(20000);con.setReadTimeout(20000);con.setRequestMethod("POST");
    con.setRequestProperty("Content-Type","application/json;charset=UTF-8");
