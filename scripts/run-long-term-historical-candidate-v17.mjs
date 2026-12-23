@@ -30,4 +30,12 @@ const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&
 if(!r.ok)throw Error('FX HTTP '+r.status);
 const observations=(await r.text()).trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(([d,v])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number(v)>=700&&Number(v)<=3000).map(([d,v])=>({date:date(d),rate:Number(v),verified:true}));
 console.log('EXPLORATORY ONLY: calendar agreement not independent; dividend completeness and FX vintage unverified; zero fees, assumed 15% withholding');
-for(const scenario of ['A','B','C']) console.log(JSON.stringify(runExperiment({datasets,sessions,observations,scenario})));
+const windows=[['full','20220504','20261222'],['early','20220504','20231229'],['middle','20240101','20251231'],['recent','20260101','20261222']];
+for(const [window,from,to] of windows){
+ const selected=sessions.filter(d=>d>=from&&d<=to);
+ const subset=Object.fromEntries(Object.entries(datasets).map(([s,d])=>[s,{...d,bars:d.bars.filter(b=>b.date>=from&&b.date<=to),records:d.records.filter(r=>r.exDate>=from&&r.exDate<=to)}]));
+ for(const scenario of ['A','B','C']){
+ const result=runExperiment({datasets:subset,sessions:selected,observations,scenario});
+ console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,portfolio:result.portfolio,researchOnly:true}));
+ }
+}
