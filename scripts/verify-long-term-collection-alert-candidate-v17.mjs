@@ -49,6 +49,9 @@ details.events.click();assert.equal(dialog.open,true);
 ui.observe(source,{payload:recovered});assert.equal(host.hidden,true);assert.equal(dialog.open,false);
 ui.reportResearch(caught.collectionAlert);assert.equal(dialog.open,true);dialog.children[2].events.click();assert.equal(host.hidden,false);
 ui.reportResearch(null);assert.equal(host.hidden,true);
+ui.reportResearch({source:'RESEARCH',reason:'storage_cleanup_available',storage:{requiredBytes:30,reclaimableBytes:40}});
+assert.equal(dialog.open,true);assert.ok(banner.children[0].textContent.includes('30 B'));assert.ok(banner.children[0].textContent.includes('40 B'));
+dialog.children[2].events.click();assert.equal(host.hidden,false);ui.reportResearch(null);assert.equal(host.hidden,true);
 // Worker candidate exposes only the explicit existing restriction marker, even on a stale or missing row.
 const worker=readFileSync(new URL('../private-us-scheduled-worker-v17.js',import.meta.url),'utf8');
 const api=new Function(worker.replace('export default {','const worker={')+'\nreturn {dailyPayload,cachedPayload,dailyContext};')();

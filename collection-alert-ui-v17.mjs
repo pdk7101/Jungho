@@ -11,7 +11,7 @@ export function mountCollectionAlerts(host,doc=document){
  const h=make('h2','자료 수집 제한 안내');h.id='data-collection-alert-title';const body=make('div');
  const close=make('button','확인 (제한 해제 아님)');close.type='button';
  dialog.append(h,body,close);host.append(list,details,dialog);
- const text=n=>n.label+' · '+n.message+' · 최신 필요일 '+(n.expectedDate??'미확인')+' / 마지막 확인 기준 '+(n.lastVerifiedDate??'미확인')+(n.affected.length?' · 확인 필요: '+n.affected.join(', '):'');
+ const text=n=>n.label+' · '+n.message+' · 최신 필요일 '+(n.expectedDate??'미확인')+' / 마지막 확인 기준 '+(n.lastVerifiedDate??'미확인')+(n.affected.length?' · 확인 필요: '+n.affected.join(', '):'')+(n.storage?' · 필요 공간 '+n.storage.requiredBytes.toLocaleString('ko-KR')+' B / 정리 가능 '+n.storage.reclaimableBytes.toLocaleString('ko-KR')+' B':'');
  function paint(s,force=false){
   host.hidden=!s.notices.length;
   list.replaceChildren(...s.notices.map(n=>make('p',text(n))));
