@@ -29,13 +29,19 @@ for(const symbol of ['SCHD','AGNC','JEPQ','SPYM']){
 const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&cosd=2022-04-25&coed='+end,{signal:AbortSignal.timeout(20000)});
 if(!r.ok)throw Error('FX HTTP '+r.status);
 const observations=(await r.text()).trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(([d,v])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number(v)>=700&&Number(v)<=3000).map(([d,v])=>({date:date(d),rate:Number(v),verified:true}));
-console.log('EXPLORATORY ONLY: calendar agreement not independent; dividend completeness and FX vintage unverified; zero fees, assumed 15% withholding');
+console.log('EXPLORATORY ONLY: calendar agreement not independent; dividend completeness and FX vintage unverified; baseline zero fees, assumed 15% withholding; sensitivity fees 0/0.1/0.25%, withholding 0/15/30%; hypothetical rates only');
 const windows=[['full','20220504','20261222'],['early','20220504','20231229'],['middle','20240101','20251231'],['recent','20260101','20261222']];
 for(const [window,from,to] of windows){
  const selected=sessions.filter(d=>d>=from&&d<=to);
  const subset=Object.fromEntries(Object.entries(datasets).map(([s,d])=>[s,{...d,bars:d.bars.filter(b=>b.date>=from&&b.date<=to),records:d.records.filter(r=>r.exDate>=from&&r.exDate<=to)}]));
  for(const scenario of ['A','B','C']){
- const result=runExperiment({datasets:subset,sessions:selected,observations,scenario});
- console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,portfolio:result.portfolio,researchOnly:true}));
+ const assumptions=(window==='full'||window==='recent')
+  ?[0,0.001,0.0025].flatMap(feeRate=>[0,0.15,0.30].map(withholdingRate=>({feeRate,withholdingRate})))
+  :[{feeRate:0,withholdingRate:0.15}];
+ for(const {feeRate,withholdingRate} of assumptions){
+  const result=runExperiment({datasets:subset,sessions:selected,observations,scenario,feeRate,withholdingRate});
+  if(result.portfolio.length!==4||result.portfolio.some(p=>!Number.isFinite(p.finalValue)||!Number.isFinite(p.maxDrawdown)||p.invested!==12000*selected.length))throw Error('invalid sensitivity result');
+  console.log(JSON.stringify({window,first:selected[0],last:selected.at(-1),sessions:selected.length,scenario,feeRate,withholdingRate,portfolio:result.portfolio,researchOnly:true}));
+ }
  }
 }
