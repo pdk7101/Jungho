@@ -236,7 +236,12 @@ const mobileHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'
 const mobileSummary=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
 assert.match(mobileHtml,/<h1>투자 현황<\/h1>/);
 assert.ok(!mobileHtml.includes('기존 KRX 조회 실패 · 통합 조회 별도'));
-assert.ok(mobileHtml.includes('저장 시세 기준'));
+// A stale quote must remain distinguishable from a verified same-day price.
+assert.match(mobileHtml,/직전 확정 종가 참고[^\n]*당일 체결가 미확인/);
+assert.match(mobileHtml,/당일 검증 시세 기준/);
+assert.match(mobileHtml,/verifiedKRHistory\?\.expectedDate===auditedState.expected&&auditedState.ready>0/);
+assert.ok(mobileHtml.includes('직접 조회 실패 · 서버 저장 확정 일봉 사용'));
+assert.ok(mobileHtml.includes('미확인 종목은 기존 참고 일봉 유지'));
 assert.ok(mobileHtml.includes('최신 KRX 공식 조회 실패'));
 assert.ok(mobileSummary.includes('전체 평가 합계'));
 assert.ok(!mobileSummary.includes('과거 참고 합계 (토스 실계좌 미연결)'));
