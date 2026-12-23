@@ -15,3 +15,6 @@ This branch is development-only. No production deployment, secret changes, D1 mo
 5. Roll back on any error: restore previous versions, bindings and cron; leave auxiliary data intact, disable new opt-ins. Production activation and APK update are separate later decisions. Actual device automatic execution is pending; manual V1 success is not proof of background collection.
 
 No source evidence is reconstructed from historical cache equality; existing candidate data and original history stay unmodified.
+
+## Explicit deployment block
+A previously supplied private Worker snapshot contains eight additional repair/scheduling/US-valuation functions absent from the repository baseline. This snapshot has not been established as the currently active version; do not publish it or deploy the generated repository bundle over production. Obtain the active version read-only and reconcile its functionality before staging. Candidate artifacts are build/compatibility evidence only.

@@ -3,6 +3,9 @@ on:
   push:
     branches: ['development/v17-mobile-integration']
   workflow_dispatch:
+concurrency:
+  group: v17-mobile-integration-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
