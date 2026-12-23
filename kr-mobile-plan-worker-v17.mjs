@@ -4,6 +4,7 @@ import {readMobileGapPlan} from './kr-mobile-gap-plan-v17.mjs';
 import {readRollingMobileGapPlan} from './kr-mobile-rolling-audit-v17.mjs';
 import {receiveSymbolRequest,PLAN_PATH,UPLOAD_PATH} from './kr-mobile-symbol-worker-v17.mjs';
 import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
+import {syncRegistrySnapshot} from './kr-mobile-registry-bridge-v17.mjs';
 const PATH='/collector/kr-plan';
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fetch){
@@ -29,4 +30,9 @@ export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fe
   return reply(200,{ok:true,schema:'v17-collector-plan-1',serverDate:p.today,status:blocked?'blocked':target?'ready':'wait',target,kind,signalEligible:false,verified:false});
  }catch{return reply(503,{error:'plan_unavailable'});}
 }
-export default {fetch(request,env){return receiveMobileRequest(request,env);}};
+export default {fetch(request,env){return receiveMobileRequest(request,env);},
+ async scheduled(event,env,ctx){
+  // 11:30 UTC = 20:30 KST. Dedicated collector only.
+  if(event.cron!=='30 11 * * *')return;
+  ctx.waitUntil(syncRegistrySnapshot(env).catch(()=>{console.log('KR_REGISTRY_SYNC_FAILED');}));
+ }};
