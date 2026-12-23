@@ -39,3 +39,4 @@ jobs:
           node scripts/verify-long-term-storage-forecast-candidate-v17.mjs
           node scripts/verify-long-term-priority-recovery-candidate-v17.mjs
           node scripts/verify-long-term-collection-management-candidate-v17.mjs
+          node scripts/verify-long-term-operational-rehearsal-candidate-v17.mjs

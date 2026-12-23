@@ -69,7 +69,8 @@ export function planPriorityRecovery({entries,calendars,capacity={},storage,atte
    if(reason){const d={...job,reason};deferred.push(d);rejected.push(d);}else{planned.push(job);count++;}
   }
   if(rejected.length){
-   const reason=['rate_limited','free_capacity_unconfirmed','request_budget_exhausted','storage_capacity_unknown','storage_protected'].find(r=>rejected.some(x=>x.reason===r))??'data_incomplete';
+   // A 429 remains visible even when the only missing job has already been attempted.
+   const reason=quota?.rateLimited===true?'rate_limited':['rate_limited','free_capacity_unconfirmed','request_budget_exhausted','storage_capacity_unknown','storage_protected'].find(r=>rejected.some(x=>x.reason===r))??'data_incomplete';
    alerts.push({profile,notice:createCollectionNotice({source:'RESEARCH',reason,needed:jobs.length,deferred:rejected.length,affected:rejected.flatMap(j=>j.missing.map(m=>m.symbol))})});
   }
  }
