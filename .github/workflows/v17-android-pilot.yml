@@ -22,14 +22,20 @@ jobs:
           cache-disabled: true
       - name: Build and unit test
         working-directory: mobile-app-v17
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
       - name: Hash APK
-        working-directory: mobile-app-v17/app/build/outputs/apk/debug
-        run: sha256sum app-debug.apk > SHA256SUMS.txt
+        working-directory: mobile-app-v17/app/build/outputs/apk/release
+        run: |
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          test -n "$AAPT"
+          "$AAPT" dump badging app-release-unsigned.apk > manifest-check.txt
+          if grep -q application-debuggable manifest-check.txt; then exit 1; fi
+          sha256sum app-release-unsigned.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: v17-collector-pilot
+          name: v17-collector-release-unsigned
           path: |
-            mobile-app-v17/app/build/outputs/apk/debug/app-debug.apk
-            mobile-app-v17/app/build/outputs/apk/debug/SHA256SUMS.txt
+            mobile-app-v17/app/build/outputs/apk/release/app-release-unsigned.apk
+            mobile-app-v17/app/build/outputs/apk/release/SHA256SUMS.txt
+            mobile-app-v17/app/build/outputs/apk/release/manifest-check.txt
           retention-days: 3
