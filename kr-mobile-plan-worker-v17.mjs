@@ -1,11 +1,12 @@
 // New development entry point: legacy upload plus private date-only collection plan.
 import {authorized,collectorSecret,receiveCandidate} from './kr-mobile-candidate-worker-v17.mjs';
 import {readMobileGapPlan} from './kr-mobile-gap-plan-v17.mjs';
+import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
 const PATH='/collector/kr-plan';
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-export async function receiveMobileRequest(request,env,now=new Date()){
+export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fetch){
  const url=new URL(request.url);
- if(url.pathname!==PATH)return receiveCandidate(request,env,now);
+ if(url.pathname!==PATH)return receiveCandidate(request,env,now,fetcher);
  if(url.search)return reply(404,{error:'path'});
  if(request.method!=='GET')return reply(405,{error:'method'});
  if(request.headers.has('Origin'))return reply(403,{error:'native_client_only'});
@@ -15,7 +16,8 @@ export async function receiveMobileRequest(request,env,now=new Date()){
  if(!await authorized(request,secret))return reply(401,{error:'authorization'});
  if(!env.DB)return reply(503,{error:'candidate_db_unavailable'});
  try{
-  const p=await readMobileGapPlan(env.DB,{now,sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});
+  const calendar=await calendarForRequest(env,now,fetcher);
+  const p=await readMobileGapPlan(env.DB,{now,calendar,sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});
   const blocked=!p.calendarCoverageComplete||p.invalid.length>0||p.unexpected.length>0;
   // Current close first to keep current-day capture timely, then oldest missing history.
   const target=blocked?null:p.nextSameDayCandidate??p.nextHistoricalCandidate;
