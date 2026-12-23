@@ -93,3 +93,148 @@
 - [long-term-collection-management-candidate-v17.mjs](https://github.com/pdk7101/Jungho/blob/7a30f902b0f51ee3d6e20e22d4d7d4b11fb9b4c1/long-term-collection-management-candidate-v17.mjs)
 - [long-term-collection-alert-candidate-v17.mjs](https://github.com/pdk7101/Jungho/blob/7a30f902b0f51ee3d6e20e22d4d7d4b11fb9b4c1/long-term-collection-alert-candidate-v17.mjs)
 - [scripts/verify-long-term-operational-rehearsal-candidate-v17.mjs](https://github.com/pdk7101/Jungho/blob/7a30f902b0f51ee3d6e20e22d4d7d4b11fb9b4c1/scripts/verify-long-term-operational-rehearsal-candidate-v17.mjs)
+
+
+# v0.2 증보: 최초 개발부터 V17까지의 확인된 연혁
+
+기준: 2026-12-23 KST. `a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc`에서 도달 가능한 커밋 메타데이터 1452건(초기 저장소 2026-10-29부터)을 확인해 주요 단계별 대표 커밋과 당시 기록을 선별했다. 커밋 수는 개발 시간이나 독립 기능 수를 의미하지 않는다. 별도 브랜치 및 저장소 생성 이전 작업은 이번 범위 밖이다. 실제 배포 상태는 당시 문서 기록의 범위이며 현재 실측 결과가 아니다.
+
+## 01  출발점과 개발 요구사항
+
+2026년 10월 29일 초기 저장소를 만든 뒤 키움 ISA의 국내 ETF 6종목을 관리하는 웹 대시보드를 개발했다. 투자자가 보유한 종목별 가격과 신호를 한 곳에서 비교하고, 무료 공개 자료로 주기적으로 갱신하며, 미확인 가격은 임의로 만들지 않는 것이 출발점이었다.
+
+초기 구현: 반응형 대시보드, 갱신 버튼, 색상별 신호, 20거래일 수집기, GitHub Pages 배포 및 예약 갱신. 40개 일봉 기반 20일 이동평균, 5일 이동평균·골든/데드크로스·거래량을 추가했다.
+
+다음 확장: ETF 순자산·시장가치·괴리율·유동성·위험 표시 및 과거 기록, 가격 밴드와 종목별 판단 조건. 이는 당시 구현 및 연구 기능이며 투자 수익이나 성과를 보장하지 않는다.
+
+설계의 교훈: 원본 가격의 시각/거래일을 보관하고, 일부 부가 지표의 수집 실패가 전체 화면을 멈추지 않도록 분리한다. 장중 참고 가격과 확정 종가를 혼동하지 않는다.
+
+근거 커밋: [f7b02c88](https://github.com/pdk7101/Jungho/commit/f7b02c8897099e5a4e2ddcfb0f578c0dfbda28a1), [adbeae73](https://github.com/pdk7101/Jungho/commit/adbeae731274d03b9cb03e0a0c3059d442ecd072), [3a5989d0](https://github.com/pdk7101/Jungho/commit/3a5989d0e32c6ad88781a1fae0e379c22ea31fba), [05c64dbe](https://github.com/pdk7101/Jungho/commit/05c64dbeaf0e8199a92f53bef38ef46b3b7fe6d1), [fc712e81](https://github.com/pdk7101/Jungho/commit/fc712e81f362b5a24f5b177e19dd2b95e05811f7), [bb9f1e27](https://github.com/pdk7101/Jungho/commit/bb9f1e2728255c7e1070fe0c34caa479a09b9462), [011c2bce](https://github.com/pdk7101/Jungho/commit/011c2bce732663caef190c3494be8ca3a33b4853), [06c97055](https://github.com/pdk7101/Jungho/commit/06c970551555be7dfa521b01bf45060488fafe30), [f3684683](https://github.com/pdk7101/Jungho/commit/f36846836220cc189b93ab82f8f2bec38090dfe1)
+
+## 02  미국 주식·원화·배당 기록 확대
+
+2026년 10월 30일~11월 중순: 미국 관심 종목을 국내 ISA 대시보드와 나란히 구성하고, 미국 확정 일봉·배당·분할 자료의 수집 및 별도 갱신을 개발했다. 환율 관측값의 검증과 원화 우선 화면을 도입했다.
+
+개인별 수량, 원화 평단, 매입원금 등은 공개 자료와 분리하고 확인된 기록만 사용하도록 했다. 증권사별·시장별 총액과 손익률, 세후 수령 분배금/누적 배당 기록을 보강했다. 동일 배당을 두 번 합산하지 않도록 기록의 기준과 집계를 분리하는 방향으로 발전했다.
+
+초기 매수 준비 기능은 자동 주문과 별개로 시세 및 예산에 따른 체크리스트와 참고 신호를 제공한다. 감시·중단·보류 상태를 실제 증권사 체결 여부로 표시하지 않는다.
+
+핵심 효과: 국내·미국 포트폴리오 정보를 원화 중심으로 비교할 수 있는 기반을 마련했다. 개인 보유 세부값, 증권사 인증정보와 실제 배당금은 출판용 문서에서 제외한다.
+
+근거 커밋: [3e03aab2](https://github.com/pdk7101/Jungho/commit/3e03aab24d33f41d8dd6561e70191d088d4b8684), [50389fcf](https://github.com/pdk7101/Jungho/commit/50389fcf10c92c315f581855b8ab8efae56615ff), [dca73a28](https://github.com/pdk7101/Jungho/commit/dca73a2838dada004a4df69b37c3334626dbb8ef), [843233d3](https://github.com/pdk7101/Jungho/commit/843233d3f55d088d826738b91159de8dbc339101), [aabee083](https://github.com/pdk7101/Jungho/commit/aabee083d6d2e595d9e4fc69f7d640f326d64ef1), [91796128](https://github.com/pdk7101/Jungho/commit/9179612808584bbb825a1b0824e75dc413bfbc35), [6af40835](https://github.com/pdk7101/Jungho/commit/6af4083522cbcb12b35731bb92524f0862b191fd), [f060cfd8](https://github.com/pdk7101/Jungho/commit/f060cfd82fbbf7a7715fee654c1f226aa0335a34), [b582b3b4](https://github.com/pdk7101/Jungho/commit/b582b3b49853a4ba3c8bc422143e2eabcd877662), [866432a6](https://github.com/pdk7101/Jungho/commit/866432a62444bccf1c25419b9870699c6f2a6a33)
+
+## 03  공급처 검증과 기기 간 동기화
+
+2026년 11월 중순~26일: 공식 국내 시세와 미국 시세를 검증하고 공급처 장애, 가격 시각 불일치, 시세 누락 등을 구분하는 방향으로 개선했다. 국내 일봉은 KRX 공식 자료 활용, 당일 종가 및 대체 공급처는 별도 검증 대상을 유지했다.
+
+증권사 읽기 전용 조회는 실제 계좌 기록의 자동 복사와 구분했다. 기기별 인증·접근 제한을 고려하고, 읽기용 계정과 기록 수정 권한을 분리하는 방향을 채택했다.
+
+Cloudflare D1 기반 개인 투자기록의 독립적인 인증 동기화 Worker와 선택적 양방향 동기화를 구성했다. 최초 기기 선택, 기록 버전, 동시 수정 및 충돌 보호가 핵심이다. 공통 평가값과 기기별 공식 증권사 잔고를 다른 정보로 보존한다.
+
+의의: 모바일·노트북에서 동일 기준으로 볼 수 있는 기반을 마련하고, 연결이 끊겨도 기존 투자기록이나 정상 참고값을 삭제하지 않도록 설계했다. 모든 환경의 공식 증권사 연결 성공을 의미하지 않는다.
+
+근거 커밋: [d2cfce68](https://github.com/pdk7101/Jungho/commit/d2cfce68bef6b08fed99ff361e3daac3e6395a27), [faac4e9e](https://github.com/pdk7101/Jungho/commit/faac4e9eed74e91419d5dafcad207795449e83cb), [3961605b](https://github.com/pdk7101/Jungho/commit/3961605b29bc5bba59865aa2c1db68eef88f8410), [601d2f7a](https://github.com/pdk7101/Jungho/commit/601d2f7a50d4b2317d9e9f030a304c2cd8f5774d), [296258f6](https://github.com/pdk7101/Jungho/commit/296258f68d4ecaec1f9ef7c937fb2e679ae1d87b), [751998b1](https://github.com/pdk7101/Jungho/commit/751998b18db838068777433fdbc3b61645575c6d), [7fd060ae](https://github.com/pdk7101/Jungho/commit/7fd060ae3b89d706703f1b6eecc4868ff95201a6), [47f9d0c5](https://github.com/pdk7101/Jungho/commit/47f9d0c5a88142835bd37105e53e1e049375b532), [a2eecb4f](https://github.com/pdk7101/Jungho/commit/a2eecb4f58f33b33a2e01fece3fb193dbd728750)
+
+## 04  V17 등록형 구조와 자동 수집
+
+2026년 11월 26~29일: 고정 종목 목록의 한계를 개선하기 위해 시장:거래소:종목코드의 공통 종목 식별자와 계좌별 보유 식별자를 도입했다. 같은 종목을 두 계좌에 보유하더라도 보유기록은 분리하고 시세 수집은 중복하지 않는 구조다.
+
+미국 예약 수집기와 D1 공유 캐시를 분리하고, 실제 거래 달력, 공급처 제한, 오래된 시세 보존, 읽기 전용 조회를 설계했다. 노트북을 꺼도 클라우드에서 자동 수집하도록 하는 것이 사용자 요구사항이며 실제 무료 한도·운영 성공 확인은 별도다.
+
+신규 종목 등록 및 조회, 수량/평단 미확인(null), 모바일 등록 미리보기, 충돌 안전 저장 및 복구 후보를 개발했다. 검증되지 않은 신규 종목의 투자 판단을 자동으로 만들어 내지 않는다.
+
+국내 자료 보관은 일봉 OHLCV의 날짜·가격·거래량을 검증한 D1 저장과 거래일 기반 이동평균·거래량 분석을 도입했다. 장중 참고 자료와 확정 종가 기반 판단을 분리한다.
+
+근거 커밋: [97075705](https://github.com/pdk7101/Jungho/commit/9707570507b46930357b2c603b47c65185453b03), [1776d470](https://github.com/pdk7101/Jungho/commit/1776d47007e33a3168e56201fe8805028ade8a2f), [37bfccbe](https://github.com/pdk7101/Jungho/commit/37bfccbe7c40712fa7fc0bdf563983dd927d2485), [98736e6b](https://github.com/pdk7101/Jungho/commit/98736e6b9c28c5f519ad5e08ac8f97b2e6e7a240), [c7af4239](https://github.com/pdk7101/Jungho/commit/c7af4239f77d3d74599e964ebfce9c969e35283d), [698bd27d](https://github.com/pdk7101/Jungho/commit/698bd27d34fbfc9edd0f67d88f3dfdc133cfb803), [f0f868c6](https://github.com/pdk7101/Jungho/commit/f0f868c6b837cb9b75efaf77c659c34794727045), [dee59f52](https://github.com/pdk7101/Jungho/commit/dee59f525bbfd12a3e146ec2b1f8f2e74f18af87), [8c04ea89](https://github.com/pdk7101/Jungho/commit/8c04ea899966d9743c1fa32ef1a5cc07db0835f6), [d7bb05ad](https://github.com/pdk7101/Jungho/commit/d7bb05ad86b25807bdf8a67fffede591432c3ad8), [1d405a95](https://github.com/pdk7101/Jungho/commit/1d405a95f7f4a8db40d302480c3f5177aa75bd04)
+
+## 05  안정화·백업·회귀 복구
+
+2026년 11월 27일~12월 3일: 기존 투자 기록을 보호하기 위해 원본 저장 키 보존, 백업 체크섬, 복구 준비, 서버 버전 충돌 검증을 개발했다. 체크섬은 손상 검출 수단이며 암호화나 인증을 대신하지 않는다.
+
+11월 30일 운영 회귀 사례: 통합 수집과 운영 반영 과정에서 장애가 발견되어 정상 기준으로 롤백했다. 이후 정상 기능의 커밋·검증 기록을 보존하고, 변경 영향 범위와 기존 결과의 동등성을 회귀 시험으로 확인하는 기준을 강화했다.
+
+12월 2~3일: 기존 미국 일봉 재사용, 누락된 국내 일봉의 선별 수집, 백업 및 로컬 복원 검증, PC·휴대폰 간 기록 확인, 실제 국내 일봉 복구와 임시 복구 기능 제거 등 단계적 검증 기록이 남아 있다. 이는 당시 프로젝트 문서에 기록된 결과이며 현재 운영 상태를 다시 실측한 것은 아니다.
+
+교훈: 단순 HTTP 성공 또는 CI 통과와 실제 최신 시세 확인·사용자 화면 확인을 별개로 기록한다. 장애가 나면 직전 정상 버전으로 복구하는 것을 우선하고, 실제 자료 및 인증정보에는 최소 변경 원칙을 적용한다.
+
+근거 커밋: [b72c6f9f](https://github.com/pdk7101/Jungho/commit/b72c6f9febd722e11c785d70ddf8bd22ebb923a5), [665d91b9](https://github.com/pdk7101/Jungho/commit/665d91b977ea426360b2c9be1a88f64f98c6f274), [103f38b9](https://github.com/pdk7101/Jungho/commit/103f38b9b794a8f8e2dbbb884343f03f1e2bfc74), [09fea934](https://github.com/pdk7101/Jungho/commit/09fea9341add8336aebface4ee1b33722823339c), [7935ed50](https://github.com/pdk7101/Jungho/commit/7935ed5037de4061ba86057184c5b6d1f133b9d9), [095d4c01](https://github.com/pdk7101/Jungho/commit/095d4c011c47a50b038bfc8db706cf544eda8848), [ab905a93](https://github.com/pdk7101/Jungho/commit/ab905a93633d38af3ade89664f284ac3cdb648a7), [7e4e2f2b](https://github.com/pdk7101/Jungho/commit/7e4e2f2b041e84d35f3e364c2b2c6c5c6808b9d3)
+
+## 06  모바일·PC 통합과 사용성 개선
+
+2026년 12월 3~13일: 국내·미국 카드의 평가와 판단 표시를 정리하고, 데이터와 기준일이 확인되지 않을 때 이전 자료를 명확하게 구분해 표시했다. 주말·거래일 누락의 보충은 기존 일정·정상 데이터의 재사용을 우선하였다.
+
+PC와 모바일의 화면 구성과 아이콘 문제를 분리하여 접근했다. GitHub Pages 배포 및 버전 지정된 manifest·PNG 아이콘을 사용한 모바일 홈 화면 표시 개선을 진행했다. 새 기능이 기존 차트와 카드의 가독성을 떨어뜨리지 않도록 회귀 검증을 추가했다.
+
+신규 종목을 기존 대시보드에 편입하고 계좌 합산, 증권사별/시장별 관리, 배당 영수 이력, 반응형 차트와 통합 종목 선택을 개선했다. 공통 날짜별 배당 기록을 기존 원장과 정합하도록 연결하고 중복 입력창을 줄였다.
+
+가격 밴드와 데이터 기준일, 차트 너비 및 모바일 상태 표시를 정리했다. 표시 기능 변경은 투자 판단 규칙이나 기존 기초기록 변경과 구분한다.
+
+근거 커밋: [f7df21cb](https://github.com/pdk7101/Jungho/commit/f7df21cbc766870354fe490a9ee90dc4457a1fbc), [900fa5e9](https://github.com/pdk7101/Jungho/commit/900fa5e9e7231c717ac1b63ed021d0c222b015ca), [40633238](https://github.com/pdk7101/Jungho/commit/406332388d8f21f97cbe871df857bafe8dd45cf0), [0dbba63e](https://github.com/pdk7101/Jungho/commit/0dbba63e8cab58eae89a37cde595c9684221fbc0), [65b0983a](https://github.com/pdk7101/Jungho/commit/65b0983a7fde9b8420f31cb6a365dce40768c5a7), [96c3538f](https://github.com/pdk7101/Jungho/commit/96c3538f8374c6844ba5f7fa8de79a9e4ca69e21), [fac3a57f](https://github.com/pdk7101/Jungho/commit/fac3a57f9a9c476fe4f9db263e219de39ac6e55e), [36afe3ed](https://github.com/pdk7101/Jungho/commit/36afe3ed7be96e8fe40f17aced68cbfef728db97), [a34b0aa9](https://github.com/pdk7101/Jungho/commit/a34b0aa9e961145d405cec83ccb3f7b00b77aedd), [ce5a5665](https://github.com/pdk7101/Jungho/commit/ce5a56656ee3268b7dad84928be9eb56140e7bff)
+
+## 07  일봉·거래일·기존 연결 개선
+
+2026년 12월 11~22일: KRX의 기존 시장별 조회 응답에서 검증된 OHLCV를 재사용하여 불필요한 재조회 없이 자료를 보관하고, 누락된 날짜·종목 위주로 복구 계획을 세웠다. 공식 자료와 이전 정상값의 기준일이 다른 경우 신호를 분리했다.
+
+국내 시장별 거래일 기준, 이전 거래일 종가 연속성, 미국 일봉 상태 및 공통 환율을 맞추는 릴리스 기록이 있다. 종목 목록의 제거는 기록을 파기하는 방식이 아닌 복원 가능한 방향으로 개선했다.
+
+12월 18일 국내 누락 날짜 읽기 전용 조회와 실제 화면 검증 후 임시 진단을 제거했다. 12월 19일 기기별 기존 연결 복구 개선을 배포했고, 12월 22일 축적 전략 후보 표시 방식 및 2027년 1월 거래 달력 검토가 기록돼 있다.
+
+주의: 2027년 이후 모든 일정 자동 갱신이나 모든 실제 공급처의 무료 호출 가능성을 입증한 단계는 아니다. 거래일 새로 검증, 시세 권한, 공급처 장애 및 기기 연결은 계속 관리한다.
+
+근거 커밋: [4fcfb326](https://github.com/pdk7101/Jungho/commit/4fcfb326d5c8fea00238755fbfb122e97d8dc7e7), [069d9bcf](https://github.com/pdk7101/Jungho/commit/069d9bcf297a38027d7125b10860a243a310924c), [9c9d3c2e](https://github.com/pdk7101/Jungho/commit/9c9d3c2e21db89603577e2d728aee4e8b744bcb0), [4d283445](https://github.com/pdk7101/Jungho/commit/4d283445eb80feb357b68c3ae5dc9a63988c9be5), [7aba5986](https://github.com/pdk7101/Jungho/commit/7aba59866efe1d4f6d9eb62a888ad0e216017dcf), [66c530f7](https://github.com/pdk7101/Jungho/commit/66c530f7c83bac031d867abdaad6b656e7e7e817), [0072155c](https://github.com/pdk7101/Jungho/commit/0072155cb6858353cd01994498f4770ea3c906c9), [e59b86ab](https://github.com/pdk7101/Jungho/commit/e59b86ab3b230ee11fc643fb0d9c84289337a6e3), [188a7ef2](https://github.com/pdk7101/Jungho/commit/188a7ef2cf022a123b1f72fbb8b95beea825114c), [d9b857c0](https://github.com/pdk7101/Jungho/commit/d9b857c0df860fb17f4cb797877a5c87c3717725), [3d602b9c](https://github.com/pdk7101/Jungho/commit/3d602b9c7af046a54724d0368e7010d1ebecd30a), [4deb068e](https://github.com/pdk7101/Jungho/commit/4deb068e1aeec747f944218ba3e63a2222681c2d), [b6ad8f18](https://github.com/pdk7101/Jungho/commit/b6ad8f18545465129aa87e1ce221f2f1fc52b780)
+
+## 08  장기투자 연구와 자료 관리 통합
+
+2026년 12월 23일: 장기 적립금 배분·종목별 위험 근거·기회매수 연구, 현금흐름과 다음 거래일 시점 백테스트를 개발 후보로 분리했다. 기업행위·배당 지급 시차·환율·시장 달력, 국내·미국 및 등록 종목 실험을 확장했다.
+
+비용 보호 정책을 추가한 이후 저장 공간과 API 호출 한도를 구별하고, 안전한 캐시 정리 후보 선정·저장 용량 예상·누락 자료 우선순위·통합 판단 및 사용자 알림까지 연결했다. 합성 종합 운영 테스트에서 알려진 429 경고가 사라지는 결함을 발견하고 수정했다.
+
+이 기능들은 개발 브랜치의 연구/계획 후보로 검증된 것이며 기존 운영 앱 전체에 배포된 상태가 아니다. 실제 자동 정리/수집을 위해서는 운영 저장소 측정과 비용, 공급처 응답·페이지, 예약/감사, 실제 기기 알림 검증이 남아 있다.
+
+이번 연혁은 과거 근거를 보충하는 문서 단계로 프로그램 로직·운영 환경·실제 투자 기록에는 변경을 가하지 않는다.
+
+근거 커밋: [4adc3d95](https://github.com/pdk7101/Jungho/commit/4adc3d95fc5d3318066b7a0a2f5e5af074ea0130), [659bde96](https://github.com/pdk7101/Jungho/commit/659bde96e3110cd248fbf646f66250a3ee7705a0), [b9dd1138](https://github.com/pdk7101/Jungho/commit/b9dd1138d69ced689daaa2a0da9e0ec3191caacd), [5ad7a148](https://github.com/pdk7101/Jungho/commit/5ad7a148d58811d00c937f2401c7d3e08a6f5f67), [fc527410](https://github.com/pdk7101/Jungho/commit/fc527410a70af5e22aee5af5667627c611062b21), [8f380db0](https://github.com/pdk7101/Jungho/commit/8f380db09ff098da8ece45aa54cc060d436069c8), [d1fa9759](https://github.com/pdk7101/Jungho/commit/d1fa9759e9b481b56d0d2c4ffe5f6125d833264d), [0ebbbaca](https://github.com/pdk7101/Jungho/commit/0ebbbaca634879ec09770969896931149167e099), [a03ab84c](https://github.com/pdk7101/Jungho/commit/a03ab84c776189282d62977d7081b851c772d6d3), [b027314d](https://github.com/pdk7101/Jungho/commit/b027314dc3ccfe0f1c49bb73693699a16d523fc7), [89e677d7](https://github.com/pdk7101/Jungho/commit/89e677d7b6b777a5ffe58dc5ba2fb976d788253b), [7a30f902](https://github.com/pdk7101/Jungho/commit/7a30f902b0f51ee3d6e20e22d4d7d4b11fb9b4c1)
+
+## 역사적 소스 인덱스
+
+### 초기 화면·자료 수집
+- [index.html](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/index.html)
+- [scripts/update-quotes.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/scripts/update-quotes.js)
+- [scripts/update-metrics.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/scripts/update-metrics.js)
+- [scripts/update-us.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/scripts/update-us.js)
+- [live-prices.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/live-prices.js)
+
+### 원화·계좌·배당
+- [us-krw.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/us-krw.js)
+- [account-summary.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/account-summary.js)
+- [portfolio-totals.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/portfolio-totals.js)
+- [kr-dividends.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/kr-dividends.js)
+- [payout-unified-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/payout-unified-v17.mjs)
+
+### 동기화·복구
+- [portfolio-sync.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/portfolio-sync.js)
+- [private-portfolio-sync-worker.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/private-portfolio-sync-worker.js)
+- [portfolio-recovery-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/portfolio-recovery-v17.mjs)
+- [portfolio-recovery-sandbox-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/portfolio-recovery-sandbox-v17.mjs)
+
+### 종목 등록·계좌 통합
+- [instrument-registry.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/instrument-registry.mjs)
+- [legacy-registry-preview.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/legacy-registry-preview.mjs)
+- [registry-cloud-client-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/registry-cloud-client-v17.mjs)
+- [registry-consolidated-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/registry-consolidated-v17.mjs)
+- [dashboard-unified-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/dashboard-unified-v17.mjs)
+
+### 공급처·거래일·일봉
+- [private-us-collector-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/private-us-collector-v17.mjs)
+- [private-us-scheduled-worker-v17.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/private-us-scheduled-worker-v17.js)
+- [private-krx-etf-worker.js](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/private-krx-etf-worker.js)
+- [kr-calendar-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/kr-calendar-v17.mjs)
+- [kr-history-store-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/kr-history-store-v17.mjs)
+- [kr-history-backfill-v17.mjs](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/kr-history-backfill-v17.mjs)
+
+### 검증 및 운영 기록
+- [ARCHITECTURE_V17.md](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/ARCHITECTURE_V17.md)
+- [SUCCESS_BASELINES.md](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/SUCCESS_BASELINES.md)
+- [PROJECT_HANDOFF.md](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/PROJECT_HANDOFF.md)
+- [RECOVERY_RUNBOOK.md](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/RECOVERY_RUNBOOK.md)
+- [V17_DEPLOYMENT_CHECKLIST.md](https://github.com/pdk7101/Jungho/blob/a3d25f590b6435e7f6ef1ff2a7a8e2da264081dc/V17_DEPLOYMENT_CHECKLIST.md)
