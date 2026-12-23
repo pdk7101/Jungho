@@ -1,7 +1,8 @@
 // Separate opt-in V2 registry-aware candidate path. Legacy date-only storage is never modified.
 import {authorized,collectorSecret,candidateDateAllowed,readBody} from './kr-mobile-candidate-worker-v17.mjs';
 import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
-import {parseSymbolRegistry,registryForDay,validDay} from './kr-mobile-symbol-registry-v17.mjs';
+import {registryForDay,validDay} from './kr-mobile-symbol-registry-v17.mjs';
+import {registryForRequest} from './kr-mobile-registry-bridge-v17.mjs';
 export const PLAN_PATH='/collector/kr-symbol-plan',UPLOAD_PATH='/collector/kr-symbol-candidate';
 export const TABLE_V2='kr_mobile_candidate_sets_v17';
 export const SQL_CREATE_V2='CREATE TABLE IF NOT EXISTS kr_mobile_candidate_sets_v17 (trade_date TEXT PRIMARY KEY,registry_id TEXT NOT NULL,payload TEXT NOT NULL,received_at TEXT NOT NULL)';
@@ -83,7 +84,7 @@ export async function receiveSymbolRequest(request,env,now=new Date(),fetcher=fe
  if(!env.DB)return reply(503,{error:'candidate_db_unavailable'});
  if(!plan&&!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply(415,{error:'content_type'});
  let revisions,calendar;
- try{revisions=await parseSymbolRegistry(env.KR_COLLECTOR_SYMBOL_REGISTRY);calendar=await calendarForRequest(env,now,fetcher);}catch{return reply(503,{error:'registry_or_calendar_unavailable'});}
+ try{revisions=await registryForRequest(env,now);calendar=await calendarForRequest(env,now,fetcher);}catch{return reply(503,{error:'registry_or_calendar_unavailable'});}
  const sameDayEnabled=env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate';
  if(plan){try{return reply(200,await readSymbolPlan(env.DB,now,calendar,revisions,sameDayEnabled));}catch{return reply(503,{error:'symbol_plan_unavailable'});}}
  let batch;
