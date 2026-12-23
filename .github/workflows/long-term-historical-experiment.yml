@@ -1,0 +1,22 @@
+name: V17 exploratory historical experiment
+on:
+  push:
+    branches: [dev/v17-long-term-allocation]
+    paths: ['.github/workflows/long-term-historical-experiment.yml','scripts/run-long-term-historical-candidate-v17.mjs']
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: node scripts/run-long-term-historical-candidate-v17.mjs
