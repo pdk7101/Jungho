@@ -1,4 +1,5 @@
 // Opt-in endpoint for Android Kiwoom candidate bars. Never accesses portfolio tables.
+import {KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
 const PATH='/collector/kr-candidate';
 const SYMBOLS=['329200','0167B0','469070','0131V0','455030','278530'];
 const LIMIT=8192;
@@ -12,13 +13,22 @@ const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(
 const isoDay=d=>d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6);
 const kstDay=now=>new Date(now.getTime()+9*3600000).toISOString().slice(0,10).replaceAll('-','');
 const integer=(v,min)=>Number.isSafeInteger(v)&&v>=min;
-function validDate(day,now){
- if(typeof day!=='string'||!/^\d{8}$/.test(day)||day>=kstDay(now)||day<'20000101')return false;
+// Scheduling eligibility, not proof of a final exchange close. Server clock only.
+export function candidateDateAllowed(day,now,{sameDayEnabled=false,calendar=KR_REVIEWED_SCHEDULE_2026}={}){
+ if(!(now instanceof Date)||!Number.isFinite(+now)||typeof day!=='string'||!/^\d{8}$/.test(day)||day>kstDay(now)||day<'20000101')return false;
  const d=new Date(isoDay(day)+'T00:00:00Z');
- return Number.isFinite(+d)&&d.toISOString().slice(0,10)===isoDay(day)&&![0,6].includes(d.getUTCDay());
+ if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==isoDay(day)||[0,6].includes(d.getUTCDay()))return false;
+ // Preserve the original historical-only behavior unless explicitly enabled.
+ if(sameDayEnabled!==true)return day<kstDay(now);
+ if(calendar?.verified!==true||typeof calendar.source!=='string'||!calendar.source.trim()||!calendar.sessions||!Object.hasOwn(calendar.sessions,day))return false;
+ const s=calendar.sessions[day];
+ if(!s||!Number.isInteger(s.open)||!Number.isInteger(s.ready)||s.open<0||s.open>=s.ready||s.ready>1439)return false;
+ if(day<kstDay(now))return true;
+ const kst=new Date(+now+9*3600000);
+ return kst.getUTCHours()*60+kst.getUTCMinutes()>=s.ready;
 }
-export function normalizeCandidate(body,now=new Date()){
- if(!exact(body,['schema','date','bars'])||body.schema!==SCHEMA||!validDate(body.date,now)||!Array.isArray(body.bars)||body.bars.length!==SYMBOLS.length)throw Error('invalid_batch');
+export function normalizeCandidate(body,now=new Date(),policy={}){
+ if(!exact(body,['schema','date','bars'])||body.schema!==SCHEMA||!candidateDateAllowed(body.date,now,policy)||!Array.isArray(body.bars)||body.bars.length!==SYMBOLS.length)throw Error('invalid_batch');
  const seen=new Map();
  for(const b of body.bars){
   if(!exact(b,['symbol','date','open','high','low','close','volume'])||!SYMBOLS.includes(b.symbol)||seen.has(b.symbol)||b.date!==body.date||![b.open,b.high,b.low,b.close].every(v=>integer(v,1))||!integer(b.volume,0)||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)||b.high<b.low)throw Error('invalid_bar');
@@ -59,7 +69,7 @@ export async function receiveCandidate(request,env,now=new Date()){
  if(!await authorized(request,secret))return reply(401,{error:'authorization'});
  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply(415,{error:'content_type'});
  let batch;
- try{batch=normalizeCandidate(await readBody(request),now);}catch(e){return reply(e.message==='size'?413:400,{error:'invalid_candidate'});}
+ try{batch=normalizeCandidate(await readBody(request),now,{sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});}catch(e){return reply(e.message==='size'?413:400,{error:'invalid_candidate'});}
  const result={ok:true,mode,date:batch.date,received:batch.bars.length,verified:false,signalEligible:false};
  if(mode==='preview')return reply(200,{...result,stored:false});
  if(!env.DB)return reply(503,{error:'candidate_db_unavailable'});
