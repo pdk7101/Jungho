@@ -1,9 +1,0 @@
-# Collection-limit notice candidate (2026-12-23)
-Development branch only; not deployed. No new data calls, cron, provider, billing change, D1/KV write, notification service, or personal data storage.
-- Registry preview: inspect existing cached US quote and daily responses, KRX direct-close response, HTTP 429 and explicit provider markers. Show an accessible modal once per source/reason/expected date, with persistent banner until data recovery; acknowledgment only closes the dialog. Modal can be reopened from the banner. No automatic paid fetch or order.
-- HTTP 429 is a rate restriction, not proof that paid usage or the daily free quota was exhausted. Unknown quota, exhausted research request budget and generic missing/stale data remain separate reasons.
-- Upstream US daily/live candidate response retains existing known rate-limited marker even if cached values remain present. No change to scheduled collection behavior. Existing shared KR cache may not transmit upstream 429; don't fabricate a quota reason from missing values.
-- Offline research planner and request guard emit structured notices. UI accepts research reports via reportResearch; the research planner is not yet wired to the production collector or registry UI, so these alerts require later integration.
-- Current-data calculations require verified corresponding dates. Missing current prices do not suppress independent risk evaluation. Previous dated prices are reference only, not current quotes or executable signals.
-- Data notices contain only source, reason, affected identifiers and dated reference; no credentials. State is page memory; no background alerts when closed, no cross-device notification or persistence. No user account settings changed.
-- Tests use synthetic DOM and payloads, not the live page: popup once, acknowledge without recovery, persistent warning, recovery, stale reference dates, explicit 429 propagation, no-cost guard and risk independence.

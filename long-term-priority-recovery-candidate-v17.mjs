@@ -41,7 +41,7 @@ export function planPriorityRecovery({entries,calendars,capacity={},storage,atte
    cached.set(b.date,sig);
   }
   const missing=dates.filter(d=>!cached.has(d)||conflicts.has(d));
-  coverage.push({id:i.id,eligibleSessions:dates.length,cachedSessions:dates.length-missing.length,missingSessions:missing.length,historyScope:listing?'reviewed_listing':'latest_only'});
+  coverage.push({id:i.id,eligibleSessions:dates.length,cachedSessions:dates.length-missing.length,missingSessions:missing.length,historyScope:listing?'reviewed_listing':'latest_only',latestDate:c.expectedDate,latestStatus:!dates.includes(c.expectedDate)?'not_applicable':missing.includes(c.expectedDate)?'missing':'verified'});
   const miss=d=>({id:i.id,symbol:i.symbol,date:d,priority:(d===c.expectedDate?0:3)+roles[e.role]});
   if(i.market==='KR'){
    for(const date of missing){const venue=venues[i.venue];add('KRX:'+venue+':'+date,{profile:'KRX',provider:'KRX',venue,date},[miss(date)]);}
@@ -60,15 +60,16 @@ export function planPriorityRecovery({entries,calendars,capacity={},storage,atte
   const jobs=sorted.filter(g=>g.profile===profile);if(!jobs.length)continue;
   const quota=capacity?.[profile],gate=evaluateCollectionContinuation({storage,requestCapacity:quota?{...quota,needed:1}:null});
   const used=attemptedKeys.filter(k=>attemptProfile(k)===profile).length;
-  const limit=gate.eligible?Math.max(0,Math.min(researchRequestLimit(profile)-used,quota.remaining)):0;
+  const localRemaining=Math.max(0,researchRequestLimit(profile)-used);
+  const limit=gate.eligible?Math.min(localRemaining,quota.remaining):0;
   let count=0;const rejected=[];
   for(const job of jobs){
    const prior=wasAttempted(job,attemptedKeys);
-   const reason=prior?'already_attempted':!gate.eligible?gate.alert.reason:count>=limit?'request_budget_exhausted':null;
+   const reason=prior?'already_attempted':!gate.eligible&&['rate_limited','free_capacity_unconfirmed','request_budget_exhausted'].includes(gate.alert.reason)?gate.alert.reason:localRemaining===0?'request_budget_exhausted':!gate.eligible?gate.alert.reason:count>=limit?'request_budget_exhausted':null;
    if(reason){const d={...job,reason};deferred.push(d);rejected.push(d);}else{planned.push(job);count++;}
   }
   if(rejected.length){
-   const reason=!gate.eligible?gate.alert.reason:rejected.some(x=>x.reason==='request_budget_exhausted')?'request_budget_exhausted':'data_incomplete';
+   const reason=['rate_limited','free_capacity_unconfirmed','request_budget_exhausted','storage_capacity_unknown','storage_protected'].find(r=>rejected.some(x=>x.reason===r))??'data_incomplete';
    alerts.push({profile,notice:createCollectionNotice({source:'RESEARCH',reason,needed:jobs.length,deferred:rejected.length,affected:rejected.flatMap(j=>j.missing.map(m=>m.symbol))})});
   }
  }

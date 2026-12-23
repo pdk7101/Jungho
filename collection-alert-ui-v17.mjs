@@ -1,7 +1,7 @@
 import {createCollectionAlertState} from './long-term-collection-alert-candidate-v17.mjs';
 // No network, new storage or order capability. Popups acknowledge only; persistent banner stays until recovery.
 export function mountCollectionAlerts(host,doc=document){
- if(!host)return {observe(){},reportResearch(){},reportStorageForecast(){}};
+ if(!host)return {observe(){},reportResearch(){},reportStorageForecast(){},reportManagement(){}};
  const state=createCollectionAlertState();
  const make=(tag,text)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  const list=make('div');list.setAttribute('role','status');list.setAttribute('aria-live','polite');
@@ -27,5 +27,5 @@ export function mountCollectionAlerts(host,doc=document){
  close.addEventListener('click',acknowledge);
  dialog.addEventListener('cancel',e=>{e.preventDefault();acknowledge();});
  details.addEventListener('click',()=>paint(state.snapshot(),true));
- return {observe(source,result){paint(state.update(source,result));},reportResearch(notice){paint(state.reportResearch(notice));},reportStorageForecast(notice){paint(state.reportStorageForecast(notice));}};
+ return {observe(source,result){paint(state.update(source,result));},reportResearch(notice){paint(state.reportResearch(notice));},reportStorageForecast(notice){paint(state.reportStorageForecast(notice));},reportManagement(notices){paint(state.reportManagement(notices));}};
 }
