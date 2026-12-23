@@ -44,3 +44,4 @@ jobs:
           node scripts/verify-long-term-cloudflare-metering-candidate-v17.mjs
           node scripts/verify-long-term-reservation-audit-candidate-v17.mjs
           node scripts/verify-long-term-durable-reservation-candidate-v17.mjs
+          node scripts/verify-long-term-account-reservation-candidate-v17.mjs
