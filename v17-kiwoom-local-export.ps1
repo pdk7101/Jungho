@@ -55,27 +55,7 @@ try {
     $o=Get-Int $x.open_pric $true; $h=Get-Int $x.high_pric $true; $l=Get-Int $x.low_pric $true; $c=Get-Int $x.cur_prc $true; $v=Get-Int $x.trde_qty $false
     if ($h -lt [Math]::Max($o,$c) -or $l -gt [Math]::Min($o,$c) -or $h -lt $l) { throw 'Invalid bar' }
     $events = [string]$x.upd_stkpc_tp
-    if ($events -notmatch '^[0-9]+(,[0-9]+)*'Kiwoom_ka11081_raw_candidate';verified=$false;signalEligible=$false})
-   }
-   if (-not $seen.ContainsKey($ExpectedDate)) { throw 'Missing requested date' }
-   $selected = @($tmp | Sort-Object date -Descending | Select-Object -First $HistoryRows)
-   foreach ($item in $selected) { $rows.Add($item) }
-   Write-Host ($symbol+' rows: '+$selected.Count+' target close: '+$selected[0].close)
-  } catch { $failures.Add($symbol); Write-Host ($symbol+' FAILED (no rows from this symbol exported)') }
-  Start-Sleep -Milliseconds 500
- }
- if ($rows.Count -eq 0) { throw 'No valid data exported.' }
- $folder = [Environment]::GetFolderPath('DesktopDirectory')
- if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw 'Desktop folder unavailable.' }
- $path = Join-Path $folder ('V17-KIWOOM-'+$ExpectedDate+'-'+[guid]::NewGuid().ToString('N')+'.csv')
- $rows | Export-Csv -LiteralPath $path -NoTypeInformation -Encoding UTF8 -NoClobber
- Write-Host ('CSV: '+$path)
- Write-Host ('Valid symbols: '+($Symbols.Count-$failures.Count)+'/'+$Symbols.Count+'; rows: '+$rows.Count)
- Write-Host 'Candidate only. Do not import into production without verification.'
-} finally {
- Remove-Variable a,s,app,sec,body,r,headers,q -ErrorAction SilentlyContinue
-}
-) { $events = 'unknown' }
+    if ($events -notmatch '^[0-9]+(,[0-9]+)*$') { $events = 'unknown' }
     $tmp.Add([pscustomobject]@{symbol=$symbol;date=$dt;open=$o;high=$h;low=$l;close=$c;volume=$v;eventCodes=$events;source='Kiwoom_ka11081_raw_candidate';verified=$false;signalEligible=$false})
    }
    if (-not $seen.ContainsKey($ExpectedDate)) { throw 'Missing requested date' }
