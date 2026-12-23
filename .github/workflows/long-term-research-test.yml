@@ -8,6 +8,8 @@ on:
       - 'long-term-cloudflare-dashboard-review-v17.mjs'
       - 'scripts/review-cloudflare-dashboard-v17.mjs'
       - 'scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs'
+      - 'long-term-core-price-view-v17.mjs'
+      - 'dashboard-unified-v17.mjs'
       - '.github/workflows/long-term-research-test.yml'
 permissions:
   contents: read
@@ -50,3 +52,4 @@ jobs:
           node scripts/verify-long-term-account-reservation-candidate-v17.mjs
           node scripts/verify-long-term-cloudflare-observation-candidate-v17.mjs
           node scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs
+          node scripts/verify-long-term-core-price-view-candidate-v17.mjs
