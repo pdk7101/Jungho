@@ -1,5 +1,6 @@
 // Opt-in endpoint for Android Kiwoom candidate bars. Never accesses portfolio tables.
 import {KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
+import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
 const PATH='/collector/kr-candidate';
 const SYMBOLS=['329200','0167B0','469070','0131V0','455030','278530'];
 const LIMIT=8192;
@@ -61,7 +62,7 @@ export function collectorSecret(env){
  const secret=env.KR_COLLECTOR_TOKEN;
  return typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret)&&![env.PORTFOLIO_SYNC_TOKEN,env.KRX_QUOTE_TOKEN,env.KIWOOM_APP_KEY,env.KIWOOM_APP_SECRET].includes(secret)?secret:null;
 }
-export async function receiveCandidate(request,env,now=new Date()){
+export async function receiveCandidate(request,env,now=new Date(),fetcher=fetch){
  const url=new URL(request.url);
  if(url.pathname!==PATH||url.search)return reply(404,{error:'path'});
  if(request.method!=='POST')return reply(405,{error:'method'});
@@ -72,8 +73,12 @@ export async function receiveCandidate(request,env,now=new Date()){
  if(!secret)return reply(503,{error:'collector_config'});
  if(!await authorized(request,secret))return reply(401,{error:'authorization'});
  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply(415,{error:'content_type'});
- let batch;
- try{batch=normalizeCandidate(await readBody(request),now,{sameDayEnabled:env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate'});}catch(e){return reply(e.message==='size'?413:400,{error:'invalid_candidate'});}
+ let batch,body;
+ try{body=await readBody(request);}catch(e){return reply(e.message==='size'?413:400,{error:'invalid_candidate'});}
+ const sameDayEnabled=env.KR_COLLECTOR_CLOSE_MODE==='scheduled_candidate';
+ let calendar;
+ try{if(sameDayEnabled)calendar=await calendarForRequest(env,now,fetcher);}catch{return reply(503,{error:'calendar_unavailable'});}
+ try{batch=normalizeCandidate(body,now,{sameDayEnabled,calendar});}catch{return reply(400,{error:'invalid_candidate'});}
  const result={ok:true,mode,date:batch.date,received:batch.bars.length,verified:false,signalEligible:false};
  if(mode==='preview')return reply(200,{...result,stored:false});
  if(!env.DB)return reply(503,{error:'candidate_db_unavailable'});
