@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {buildCloudflareObservationRequests as build,observeCloudflareReadOnly as observe,prepareReviewedMetering as prepare} from '../long-term-cloudflare-observation-candidate-v17.mjs';
+import {initializeAccountReservationRehearsal as init} from '../long-term-account-reservation-candidate-v17.mjs';
+import {instrument} from '../instrument-registry.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const now=Date.UTC(2026,11,23,5),accountScope='synthetic-account',db='synthetic-kr',id='11111111-1111-1111-1111-111111111111';
+const config={accountScope,accountId:'a'.repeat(32),targets:[{databaseScope:db,databaseId:id}]};
+const permission={accountScope,readOnlyConfirmed:true,noIncrementalCostConfirmed:true,maxRequests:2,reviewedAt:now};
+const inventory={success:true,errors:[],result:[{uuid:id,file_size:200},{uuid:'22222222-2222-2222-2222-222222222222',file_size:100}],result_info:{count:2,total_count:2,page:1,per_page:100}};
+const graph={errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:100,rowsWritten:20}}],workersInvocationsAdaptive:[{sum:{requests:4}}]}]}}};
+const calls=[];
+const fixture=async r=>{calls.push(r);return {status:200,body:r.kind==='database_list'?inventory:graph};};
+const run=(extra={})=>observe({config,now,permission,transport:fixture,clock:()=>now,...extra});
+assert.equal((await run({permission:null})).status,'blocked');assert.equal(calls.length,0);
+const observed=await run();assert.equal(observed.status,'observed_not_authorized');assert.equal(observed.observation.accountUpperBoundVerified,false);
+assert.equal(observed.observation.inventory.storageBytes,300);assert.equal(observed.observation.analytics.rowsWritten,20);assert.equal(calls.length,2);
+assert.deepEqual(calls,build(config,now));assert.equal(calls[0].method,'GET');assert.equal(calls[1].method,'POST');assert.ok(calls[1].body.query.startsWith('query '));assert.ok(!calls[1].body.query.includes('mutation'));assert.ok(!JSON.stringify(observed).includes(config.accountId));
+assert.throws(()=>build({...config,accountId:'bad?token=secret'},now));
+let count=0;
+const truncated=await run({transport:async()=>{count++;return {status:200,body:{...inventory,result_info:{...inventory.result_info,total_count:3}}};}});
+assert.equal(truncated.reason,'inventory_incomplete');assert.equal(count,1);
+assert.equal((await run({transport:async()=>({status:429})})).reason,'rate_limited');
+const failed=await run({transport:async()=>{throw Error('secret fixture');}});assert.equal(failed.attempts,1);assert.ok(!JSON.stringify(failed).includes('secret fixture'));
+for(const broken of [{...graph,errors:[{message:'partial'}]},{errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[],workersInvocationsAdaptive:[]}]}}}]){
+ const result=await run({transport:async r=>({status:200,body:r.kind==='database_list'?inventory:broken})});assert.equal(result.reason,'analytics_incomplete');
+}
+assert.equal((await run({clock:()=>now+16*60000})).reason,'observation_expired');
+const policy={accountScope,plan:'workers_free',reviewed:true,reviewedAt:now,limits:{accountStorageBytes:1000,databaseStorageBytes:800,rowsReadPerDay:1000,rowsWrittenPerDay:100,workerRequestsPerDay:100,workerCpuMsPerInvocation:20,d1QueriesPerInvocation:50}};
+const account={accountScope,plan:'workers_free',verified:true,scopeKind:'entire_account',upperBoundIncludesReserved:true,observedAt:now,usageThrough:now,utcDay:'2026-12-23',storageBytes:330,rowsRead:120,rowsWritten:30,workerRequests:5};
+const review={source:'reviewed_independent_upper_bound',accountScope,reviewed:true,coverage:'entire_account_storage_daily_and_reserved',reviewedAt:now,account};
+const measurements=[{accountScope,databaseScope:db,observedAt:now,verified:true,source:'reviewed_dashboard_measurement',usedBytes:220}];
+const quota=profile=>({profile,verifiedFree:true,rateLimited:false,remaining:10,observedAt:now});
+const capacity={KRX:quota('KRX'),US_HISTORY:quota('US_HISTORY')};
+const input={observation:observed.observation,config,now,policy,review,measurements,capacity};
+assert.equal(prepare({...input,review:null}).reason,'independent_review_required');
+assert.equal(prepare({...input,config:{...config,accountId:'b'.repeat(32)}}).reason,'independent_review_required');
+assert.equal(prepare({...input,review:{...review,account:{...account,rowsRead:99}}}).reason,'review_below_observed_usage');
+assert.equal(prepare({...input,measurements:[{...measurements[0],usedBytes:199}]}).reason,'database_review_incomplete');
+assert.equal(prepare({...input,policy:{...policy,plan:'workers_paid'}}).reason,'metering_unconfirmed');
+assert.equal(prepare({...input,capacity:{}}).reason,'provider_review_incomplete');
+const result=prepare(input);assert.equal(result.status,'reviewed_metering_candidate');assert.equal(result.collectionAuthorization,false);assert.equal(result.meter.account.storageBytes,330);
+const date='20261222',i=instrument({market:'KR',venue:'KOSPI',symbol:'005930',name:'fixture'});
+const targetConfig={accountScope,targets:[{databaseScope:db,collection:{entries:[{instrument:i,role:'held',active:true,bars:[],listingEvidence:{instrumentId:i.id,date,reviewed:true,source:'https://example.invalid/listing'}}],calendars:{KR:{market:'KR',verified:true,actualSessionsConfirmed:true,sessions:[date],expectedDate:date}}}}]};
+const dir=mkdtempSync(join(tmpdir(),'v17-observation-'));let ledger;
+try{
+ ledger=init(join(dir,'fixture.account-reservation-test.sqlite'),targetConfig,{now,meter:result.meter});
+ const estimate={accountScope,databaseScope:db,action:'collect',reviewedAt:now,conservativeUpperBound:true,storageGrowthBytes:100,rowsRead:10,rowsWritten:10,workerRequests:1,workerCpuMs:5,d1Queries:5};
+ const reserved=ledger.reserve({expectedRevision:0,now,databaseScope:db,jobKey:'KRX:KOSPI:'+date,estimate,auditEstimate:{...estimate,action:'reservation_audit',storageGrowthBytes:10,rowsRead:5,rowsWritten:4,workerRequests:1,workerCpuMs:2,d1Queries:4}});
+ assert.equal(reserved.status,'reserved_simulation');assert.equal(reserved.collectionAuthorization,false);
+}finally{ledger?.close();rmSync(dir,{recursive:true,force:true});}
+console.log('PASS read-only Cloudflare observation contract: bounded fixture transport, incomplete/error/429, independent attestation and local account ledger integration; no real API request');
