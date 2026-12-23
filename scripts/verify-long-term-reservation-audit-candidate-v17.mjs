@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {createReservationRehearsal as create} from '../long-term-reservation-audit-candidate-v17.mjs';
+import {instrument} from '../instrument-registry.mjs';
+const now=Date.UTC(2026,11,23,6),scope={accountScope:'synthetic-account',databaseScope:'synthetic-db'};
+const policy={accountScope:scope.accountScope,plan:'workers_free',reviewed:true,reviewedAt:now,limits:{accountStorageBytes:5000,databaseStorageBytes:1000,rowsReadPerDay:1000,rowsWrittenPerDay:100,workerRequestsPerDay:100,workerCpuMsPerInvocation:10,d1QueriesPerInvocation:50}};
+const account={accountScope:scope.accountScope,plan:'workers_free',verified:true,scopeKind:'entire_account',upperBoundIncludesReserved:true,observedAt:now,usageThrough:now,utcDay:'2026-12-23',storageBytes:4500,rowsRead:100,rowsWritten:10,workerRequests:5};
+const measurement={...scope,observedAt:now,verified:true,source:'existing_d1_query_meta',usedBytes:800};
+const estimate={...scope,action:'collect',reviewedAt:now,conservativeUpperBound:true,storageGrowthBytes:100,rowsRead:10,rowsWritten:10,workerRequests:1,workerCpuMs:5,d1Queries:5};
+const metering={scope,now,policy,account,measurement};
+const date='20261222';
+const entry=(market,symbol)=>{const i=instrument({market,venue:market==='KR'?'KOSPI':'US',symbol,name:symbol});return {instrument:i,role:'held',active:true,bars:[],listingEvidence:{instrumentId:i.id,date,reviewed:true,source:'https://example.invalid/listing'}};};
+const calendar=market=>({market,verified:true,actualSessionsConfirmed:true,sessions:[date],expectedDate:date});
+const quota=profile=>({profile,verifiedFree:true,rateLimited:false,remaining:10,observedAt:now});
+const collection={entries:[entry('US','SCHD'),entry('US','JEPQ'),entry('KR','005930')],calendars:{KR:calendar('KR'),US:calendar('US')},capacity:{KRX:quota('KRX'),US_HISTORY:quota('US_HISTORY')}};
+const keys=['ALPACA:SCHD:'+date+':'+date,'ALPACA:JEPQ:'+date+':'+date,'KRX:KOSPI:'+date];
+const reserve=(s,key,rev=s.snapshot().revision,extra={})=>s.reserve({expectedRevision:rev,now,jobKey:key,estimate,...extra});
+const finish=(s,id,outcome)=>s.finish({expectedRevision:s.snapshot().revision,now,id,outcome});
+const s=create({metering,collection});
+const rev=s.snapshot().revision;
+const simultaneous=await Promise.all(keys.slice(0,2).map(job=>Promise.resolve().then(()=>reserve(s,job,rev))));
+assert.deepEqual(simultaneous.map(x=>x.status),['reserved_simulation','revision_conflict']);
+assert.equal(simultaneous[0].collectionAuthorization,false);
+assert.equal(reserve(s,keys[0]).status,'duplicate');
+assert.equal(reserve(s,keys[1]).status,'reserved_simulation');
+assert.equal(reserve(s,keys[2]).status,'metering_blocked'); // two reservations exhaust physical DB headroom
+assert.equal(finish(s,1,'unknown').status,'recorded_simulation');
+assert.equal(finish(s,1,'verified').status,'invalid_outcome');
+assert.equal(reserve(s,keys[2]).status,'metering_blocked'); // crash/unknown never refunds
+const copy=s.snapshot();copy.records[0].cost.storageGrowthBytes=0;assert.equal(s.snapshot().records[0].cost.storageGrowthBytes,100);
+const r=create({metering,collection});assert.equal(reserve(r,keys[0]).status,'reserved_simulation');
+assert.equal(finish(r,1,'rate_limited').status,'recorded_simulation');
+assert.equal(reserve(r,keys[1]).status,'not_planned');
+assert.equal(reserve(r,keys[2]).status,'reserved_simulation'); // KR independent
+assert.deepEqual(r.snapshot().limitedProfiles,['US_HISTORY']);
+const q=create({metering:{...metering,account:{...account,rowsWritten:85}},collection});
+assert.equal(reserve(q,keys[0]).status,'reserved_simulation');
+assert.equal(reserve(q,keys[1]).reason,'usage_budget_exhausted');
+const c=create({metering,collection:{...collection,capacity:{...collection.capacity,US_HISTORY:{...quota('US_HISTORY'),remaining:1}}}});
+assert.equal(reserve(c,keys[1]).status,'reserved_simulation');assert.equal(reserve(c,keys[0]).status,'not_planned');
+const expired=create({metering,collection});assert.equal(reserve(expired,keys[0],0,{now:now+16*60000}).status,'metering_blocked');
+assert.equal(reserve(expired,keys[0],0,{now:now-1}).status,'invalid_clock');
+assert.equal(reserve(expired,'arbitrary',0).status,'not_planned');
+assert.equal(reserve(expired,keys[0],0,{estimate:{...estimate,conservativeUpperBound:false}}).status,'metering_blocked');
+assert.equal(expired.snapshot().records.length,0);
+assert.equal(s.snapshot().actualStorageWrites,0);assert.equal(r.snapshot().actualNetworkRequests,0);
+console.log('PASS reservation CAS rehearsal, duplicate/unknown, storage/row/provider limits, 429 isolation, stale evidence and no real execution');
