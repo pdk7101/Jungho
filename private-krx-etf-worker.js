@@ -1,3 +1,4 @@
+import {captureKRXEvidence} from './kr-mobile-krx-evidence-v17.mjs';
 /* Private, owner-authenticated KRX daily ETF data bridge.
  * This Worker is NOT a public market data service. Never cache, log or publish prices.
  * Cloudflare secrets: KRX_AUTH_KEY, KRX_VIEW_TOKEN (minimum 20 random characters).
@@ -157,8 +158,8 @@ function extractDynamic(group,day,body){
  }
  return [...found.values()];
 }
-async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
- const byId={},errors=[],historyRows=[];let requests=0,rateLimited=false;
+async function dynamicCloses({groups,days,key,fetchImpl=fetch,captureEvidence=false}){
+ const byId={},errors=[],historyRows=[],sourceEvidence=[];let requests=0,rateLimited=false;
  for(const group of groups){
   const pending=new Set(group.codes);let retriedCandidate=false;
   for(let index=0;index<days.length;index++){
@@ -170,6 +171,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
     const r=await fetchImpl(url,{headers:{AUTH_KEY:key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(index===0&&retriedCandidate?15000:10000)});
     if(!r.ok){console.log('KRX_UPSTREAM_FAILURE',group.venue,day,'http',r.status);errors.push({venue:group.venue,date:day,status:r.status});if(r.status===429)rateLimited=true;if([401,403,429].includes(r.status))break;continue;}
     const body=await r.json();
+    if(captureEvidence){try{if(!r.redirected)sourceEvidence.push(...await captureKRXEvidence({group,date:day,body,fetchedAt:new Date(),url}));}catch{console.log('KRX_EVIDENCE_CAPTURE_FAILED');}}
     const rows=extractDynamic({...group,codes:[...pending]},day,body);
     if(day===days[0]&&rows.length<pending.size){
      const sourceRows=body.OutBlock_1;
@@ -189,7 +191,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }
- return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows,historyRepair:'dates-v1'};
+ return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows,historyRepair:'dates-v1',...(captureEvidence?{sourceEvidence}:{})};
 }
 async function dynamicRequest(request,env,origin){
  if(env.KRX_DYNAMIC_ENABLED!=='true')return reply(503,{error:'dynamic_route_disabled'},origin);
@@ -201,7 +203,7 @@ async function dynamicRequest(request,env,origin){
   groups=dynamicPlan(JSON.parse(raw+decoder.decode()));
  }catch(_){return reply(400,{error:'invalid_request'},origin);}
  finally{await reader.cancel().catch(()=>{});}
- return reply(200,await dynamicCloses({groups,days:candidateDays(),key:String(env.KRX_AUTH_KEY)}),origin);
+ return reply(200,await dynamicCloses({groups,days:candidateDays(),key:String(env.KRX_AUTH_KEY),captureEvidence:env.KRX_MOBILE_EVIDENCE_ENABLED==='true'}),origin);
 }
 // Authenticated history repair: at most two exact completed candidate dates per call.
 // candidateDays excludes today's date before the conservative close gate.
@@ -279,3 +281,4 @@ export default {
   }
  }
 };
+
