@@ -3,6 +3,7 @@ import android.content.*;
 import androidx.annotation.NonNull;
 import androidx.work.*;
 import java.time.LocalDate;
+import org.json.JSONObject;
 public class CollectionWorker extends Worker {
  static final String PREF="v17_status",MANUAL="v17-manual",AUTO="v17-periodic";
  private static final Object LOCK=new Object();
@@ -14,18 +15,24 @@ public class CollectionWorker extends Worker {
   synchronized(LOCK){
    if(isStopped()||(automatic&&!prefs.getBoolean("auto_enabled",false)))return Result.success();
    LocalDate today=LocalDate.now(TradeDates.KST);
-   String date=automatic?TradeDates.previousWeekday(today):getInputData().getString("date");
-   if(date==null||!TradeDates.valid(date,today)){status(c,"INVALID_DATE");return Result.failure();}
-   if(automatic&&prefs.getBoolean("done_"+date,false))return Result.success();
+   String date=automatic?null:getInputData().getString("date");
+   if(!automatic&&(date==null||!TradeDates.valid(date,today))){status(c,"INVALID_DATE");return Result.failure();}
    if(!Vault.exists(c)){status(c,"KEYS_REQUIRED");return Result.failure();}
    try{
     Collector.wifi(c);
+    JSONObject keys=Vault.read(c);
+    if(automatic){
+     // Server storage is authoritative; never skip based on stale local done flags.
+     date=Collector.nextDate(c,keys);
+     if(date==null){status(c,"자동 대기 · 수집 대상 없음");return Result.success();}
+     if(isStopped()||!prefs.getBoolean("auto_enabled",false))return Result.success();
+    }
     status(c,"수집 중 · "+date);
-    Collector.run(c,Vault.read(c),date);
-    prefs.edit().putBoolean("done_"+date,true).putString("last_saved",date).putString("status","저장 성공 · "+date+" · 6종목 (검증 대기)").apply();
+    Collector.run(c,keys,date);
+    prefs.edit().putString("last_saved",date).putString("status","저장 성공 · "+date+" · 6종목 (검증 대기)").apply();
     return Result.success();
-   }catch(Collector.Problem e){status(c,date+" · "+e.status);return automatic?Result.success():Result.failure();}
-   catch(Exception e){status(c,date+" · NETWORK_OR_LOCAL_ERROR");return automatic?Result.success():Result.failure();}
+   }catch(Collector.Problem e){status(c,(date==null?"자동 계획":date)+" · "+e.status);return automatic?Result.success():Result.failure();}
+   catch(Exception e){status(c,(date==null?"자동 계획":date)+" · NETWORK_OR_LOCAL_ERROR");return automatic?Result.success():Result.failure();}
   }
  }
 }
