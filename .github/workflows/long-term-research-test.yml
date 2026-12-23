@@ -28,3 +28,4 @@ jobs:
           node scripts/verify-long-term-corporate-actions-candidate-v17.mjs
           node scripts/verify-long-term-dividend-ledger-candidate-v17.mjs
           node scripts/verify-long-term-fx-candidate-v17.mjs
+          node scripts/verify-long-term-integrated-candidate-v17.mjs
