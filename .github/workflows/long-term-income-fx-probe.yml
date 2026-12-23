@@ -17,7 +17,7 @@ jobs:
           node --input-type=module <<'JS'
           const headers={'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY};
           let failed=false;
-          for(const symbol of ['SCHD','AGNC','JEPQ','SPYM']){
+          for(const symbol of ['SCHD','AGNC','JEPQ','SPYM','SPLG']){
             try{
               const u=new URL('https://data.alpaca.markets/v1/corporate-actions');
               for(const [k,v] of Object.entries({symbols:symbol,types:'cash_dividend,forward_split,reverse_split',start:'2022-05-04',end:'2026-12-22',limit:'1000'}))u.searchParams.set(k,v);
@@ -26,6 +26,7 @@ jobs:
               const j=await r.json();
               const a=j.corporate_actions;
               if(!a||typeof a!=='object'){console.log(symbol,'unknown response schema');failed=true;continue;}
+              if(['SCHD','SPYM','SPLG'].includes(symbol)) console.log(symbol,'dividend schema',JSON.stringify((a.cash_dividends||[]).slice(0,1)),'split records',JSON.stringify(a.forward_splits||[]));
               console.log(symbol,'corporate action counts',JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]))),'more pages',Boolean(j.next_page_token));
             }catch{console.log(symbol,'corporate action request failed');failed=true;}
           }
