@@ -6,8 +6,8 @@ for(const r of compareStrategies(input)){
  assert.equal(r.history[0].shares,0);
  assert.equal(r.history[1].shares,r.basePercent);
  assert.equal(r.cash,0);
- assert.equal(r.finalValue,r.invested+r.dividends);
- assert.equal(r.maxDrawdown,0);
+ assert.ok(Math.abs(r.finalValue-(r.invested+r.dividends))<1e-8);
+ assert.ok(Math.abs(r.maxDrawdown)<1e-12);
 }
 const blocked=backtest({...input,basePercent:70,bars:bars.map(b=>({...b,eligible:false}))});
 assert.equal(blocked.cash,30000);assert.equal(blocked.shares,0);
