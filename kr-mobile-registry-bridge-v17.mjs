@@ -7,7 +7,7 @@ const DAY=86400000, MAX=4000;
 const day=t=>new Date(t+9*3600000).toISOString().slice(0,10).replaceAll('-','');
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-function bridgeSecret(env){
+export function bridgeSecret(env){
  const s=env.KR_COLLECTOR_REGISTRY_READ_TOKEN;
  return typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)&&!['KR_COLLECTOR_TOKEN','PORTFOLIO_SYNC_TOKEN','KRX_QUOTE_TOKEN','US_QUOTE_TOKEN','V17_PREVIEW_READ_TOKEN','V17_REGISTRY_WRITE_TOKEN','V17_POSITION_WRITE_TOKEN','V17_POSITION_READ_TOKEN','KIWOOM_APP_KEY','KIWOOM_APP_SECRET'].some(k=>env[k]===s)?s:null;
 }
