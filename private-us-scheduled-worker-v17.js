@@ -409,9 +409,10 @@ function dailyPayload(symbols,records,now){
  const expectedDate=dailyContext(now),bySymbol={};
  for(const symbol of symbols){
   const q=records[symbol]?.q;
-  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait'};continue;}
+  const issue=records[symbol]?.expected===expectedDate&&records[symbol]?.error==='rate_limited'?{collectionIssue:'rate_limited'}:{};
+  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait',...issue};continue;}
   const status=q.date===expectedDate?q.status:'stale';
-  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
+  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...issue,...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
  }
  return {schema:'us-private-daily-v17',expectedDate,bySymbol,cachedOnly:true};
 }
@@ -422,7 +423,7 @@ function cachedPayload(symbols,records,now){
   const received=Date.parse(q?.receivedAt||''),trade=Date.parse(q?.tradeAt||'');
   const usable=q?.symbol===symbol&&positive(q.usd)&&Number.isFinite(received)&&Number.isFinite(trade)&&
    received<=now&&now-received<=7*60000&&trade<=now&&now-trade<=45*60000;
-  bySymbol[symbol]=usable?{...q,attemptAt:r.attemptAt}:{symbol,error:r?.error==='upstream_429'?'upstream_status_429':'invalid_or_outdated_trade'};
+  bySymbol[symbol]=usable?{...q,attemptAt:r.attemptAt,...(r?.error==='upstream_429'?{collectionIssue:'rate_limited'}:{})}:{symbol,error:r?.error==='upstream_429'?'upstream_status_429':'invalid_or_outdated_trade'};
  }
  // Old browser and sync Worker can read the same envelope without changing account records.
  for(const [id,symbol] of Object.entries(LEGACY))quotes[id]=bySymbol[symbol]||{error:'invalid_or_outdated_trade'};

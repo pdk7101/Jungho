@@ -1,4 +1,5 @@
 // Offline batch coordinator. All datasets and metadata are caller-supplied; no external requests.
+import {createCollectionNotice} from './long-term-collection-alert-candidate-v17.mjs';
 import {resolveResearchInstrument} from './long-term-instrument-registry-candidate-v17.mjs';
 import {runRegisteredExperiment} from './long-term-registered-experiment-candidate-v17.mjs';
 export function proposeResearchBenchmark({symbol,instrument}={}){
@@ -57,5 +58,6 @@ export function planKRXMissingGroups({sessions,entries,confirmedFree=false,remai
  }
  const needed=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.venue.localeCompare(b.venue));
  const limit=confirmedFree===true?Math.min(249,remainingFreeRequests):0;
- return {needed:needed.length,planned:needed.slice(0,limit),deferred:needed.slice(limit),networkRequests:0,researchOnly:true};
+ const deferred=needed.slice(limit);
+ return {needed:needed.length,planned:needed.slice(0,limit),deferred,networkRequests:0,researchOnly:true,collectionAlert:deferred.length?createCollectionNotice({source:'RESEARCH',reason:confirmedFree===true?'request_budget_exhausted':'free_capacity_unconfirmed',needed:needed.length,deferred:deferred.length,expectedDate:sessions.at(-1),affected:deferred.flatMap(x=>x.codes)}):null};
 }

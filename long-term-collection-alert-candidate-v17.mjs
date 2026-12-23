@@ -1,0 +1,51 @@
+// Pure collection alert model: a 429 is a request restriction, not proof of billing or actual daily quota exhaustion.
+const dateOK=x=>typeof x==='string'&&/^\d{8}$/.test(x);
+const codeOK=x=>typeof x==='string'&&/^(?:KR:(?:KRX-ETF|KOSPI|KOSDAQ):)?[A-Z0-9.\-]{1,15}$/.test(x);
+const states={KR:'국내 주식',US_DAILY:'미국 확정 일봉',US_LIVE:'미국 시세 캐시',RESEARCH:'연구 자료 수집'};
+const reasons={rate_limited:'요청 제한(HTTP 429) — 무료 잔여량 및 제한 해제 시각 별도 확인 필요',free_capacity_unconfirmed:'무료 이용 가능 여부 미확인',request_budget_exhausted:'허용된 연구 요청 예산 소진',data_incomplete:'최신 자료 일부 미확인',data_unavailable:'자료 조회 실패'};
+export function createCollectionNotice({source,reason,expectedDate=null,lastVerifiedDate=null,affected=[],needed=null,deferred=null}={}){
+ if(!Object.hasOwn(states,source)||!Object.hasOwn(reasons,reason))throw Error('invalid collection notice');
+ const codes=[...new Set(Array.isArray(affected)?affected.filter(codeOK):[])].sort().slice(0,100);
+ return {source,label:states[source],reason,message:reasons[reason],expectedDate:dateOK(expectedDate)?expectedDate:null,lastVerifiedDate:dateOK(lastVerifiedDate)?lastVerifiedDate:null,affected:codes,needed:Number.isSafeInteger(needed)&&needed>=0?needed:null,deferred:Number.isSafeInteger(deferred)&&deferred>=0?deferred:null,requiresAttention:['rate_limited','free_capacity_unconfirmed','request_budget_exhausted'].includes(reason),historicalOnly:true,automaticPaidRequest:false};
+}
+const is429=e=>e?.status===429||e?.code==='rate_limited'||/^(?:KRX Worker 응답 |Worker 응답 |shared_read_)429$/.test(String(e?.message??''));
+const validPrice=x=>Number.isFinite(x)&&x>0;
+export function observeCollection({source,payload,error,previous=null}={}){
+ const records=source==='KR'?payload?.byId:payload?.bySymbol;
+ const rows=Object.entries(records||{});
+ const expected=source==='KR'?payload?.asOfCandidate:source==='US_DAILY'?payload?.expectedDate:null;
+ const dates=rows.map(([,q])=>validPrice(q?.close)&&dateOK(q.date)?q.date:null).filter(Boolean).sort();
+ // Earliest current usable dated row is conservative; with no rows, retain prior known reference date.
+ const last=dates[0]??previous?.lastVerifiedDate??null;
+ const explicitRate=rows.some(([,q])=>q?.error==='upstream_status_429'||q?.collectionIssue==='rate_limited')||payload?.collectionIssues?.some?.(x=>x.status===429)===true;
+ const missing=rows.filter(([,q])=>source==='US_LIVE'?!validPrice(q?.usd):!validPrice(q?.close)||!dateOK(q.date)||dateOK(expected)&&q.date!==expected||source==='US_DAILY'&&q.status!=='ready').map(([id])=>id);
+ const rate=is429(error)||explicitRate;
+ const reason=rate?'rate_limited':error?'data_unavailable':source==='US_LIVE'?(previous&&(missing.length||!rows.length)?'data_incomplete':null):dateOK(expected)&&(!rows.length||missing.length)?'data_incomplete':previous&&!dateOK(expected)?'data_unavailable':null;
+ if(!reason)return {notice:null,lastVerifiedDate:last};
+ const notice=createCollectionNotice({source,reason,expectedDate:expected??previous?.expectedDate,lastVerifiedDate:last,affected:missing.length?missing:rows.filter(([,q])=>q?.error==='upstream_status_429'||q?.collectionIssue==='rate_limited').map(([id])=>id)});
+ return {notice,lastVerifiedDate:last};
+}
+export function createCollectionAlertState(){
+ const active=new Map(),acknowledged=new Set(),lastDates=new Map();
+ const fingerprint=n=>[n.source,n.reason,n.expectedDate??''].join('|');
+ return {
+  update(source,{payload,error}={}){
+   const old=active.get(source);
+   const result=observeCollection({source,payload,error,previous:old??(lastDates.has(source)?{lastVerifiedDate:lastDates.get(source)}:null)});
+   if(result.lastVerifiedDate)lastDates.set(source,result.lastVerifiedDate);
+   if(result.notice)active.set(source,result.notice);else active.delete(source);
+   if(old&&(!result.notice||fingerprint(old)!==fingerprint(result.notice)))acknowledged.delete(fingerprint(old));
+   return this.snapshot();
+  },
+  // Explicit input from offline research planner/gate; acknowledge never authorizes requests.
+  reportResearch(notice){
+   const old=active.get('RESEARCH');
+   if(notice===null){active.delete('RESEARCH');if(old)acknowledged.delete(fingerprint(old));return this.snapshot();}
+   const next=createCollectionNotice({...notice,source:'RESEARCH'});
+   if(old&&fingerprint(old)!==fingerprint(next))acknowledged.delete(fingerprint(old));
+   active.set('RESEARCH',next);return this.snapshot();
+  },
+  snapshot(){const notices=[...active.values()];return {notices,popup:notices.filter(n=>n.requiresAttention&&!acknowledged.has(fingerprint(n)))};},
+  acknowledge(){for(const n of active.values())if(n.requiresAttention)acknowledged.add(fingerprint(n));return this.snapshot();}
+ };
+}

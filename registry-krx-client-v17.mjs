@@ -16,7 +16,7 @@ export function validateKrResponse(payload,plan){
   if(q?.id===id&&q.venue===i.venue&&q.symbol===i.symbol&&q.currency==='KRW'&&typeof q.close==='number'&&Number.isFinite(q.close)&&q.close>0&&/^\d{8}$/.test(q.date)&&q.date<=payload.asOfCandidate)byId[id]={...q};
   else byId[id]={error:'official_close_unconfirmed'};
  }
- return {byId,asOfCandidate:payload.asOfCandidate};
+ return {byId,asOfCandidate:payload.asOfCandidate,collectionIssues:Array.isArray(payload.errors)?payload.errors.filter(e=>e?.status===429).map(e=>({status:429})):[]};
 }
 export function krxClient({url,token,fetchImpl=fetch}){
  const origin=workerOrigin(url);

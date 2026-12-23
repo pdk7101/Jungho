@@ -1,3 +1,4 @@
+import {mountCollectionAlerts} from './collection-alert-ui-v17.mjs';
 import {mountKRClosePreview} from './kr-close-file-page-v17.mjs';
 import {ACCOUNT_NAMES,initialPreview,previewAdd,previewRows,previewCounts,removedList,changeRemovedList,effectiveRemovedList} from './registry-ui-preview.mjs?v=remove20261215';
 import {watchClient,sharedRegistryRead,sharedOwnerWrite} from './registry-cloud-client-v17.mjs';
@@ -6,6 +7,7 @@ import {inputNumber,editNewBasis,valueNewPosition,newPositionTotals,validFx} fro
 import {positionClient} from './registry-position-client-v17.mjs';
 import {readLegacyBasis,confirmedLegacy,consolidated,loadPublishedReference,mergeReferenceDaily} from './registry-consolidated-v17.mjs';
 const $=id=>document.getElementById(id);
+const collectionAlerts=mountCollectionAlerts($('collection-alerts'));
 let model=initialPreview(),client=null,quotes=null,busy=false,canWrite=false,krClient=null,krQuotes=null,dailyQuotes=null;
 let legacyBasis={},legacyConfirmed=false,legacyAuto=false,registryConfirmed=false,autoFx=null,publicDaily=null;
 let sharedRead=null,ownerWrite=null,autoPosition=null,lastAutoRead=0,autoDisabled=false;
@@ -162,8 +164,8 @@ async function refreshPositions(){
 function krStatus(value){$('kr-status').textContent=value}
 async function refreshKr(){
  if(!krClient)return;
- try{krQuotes=await krClient.closes(model);const all=Object.values(krQuotes.byId),count=all.filter(q=>q.close>0).length;krStatus('공식 종가 확인 '+count+'/'+all.length+' · 거래일별 자료 · 당일 실시간 아님');}
- catch(_){krQuotes=null;krStatus('KRX 조회 실패 · 인증·승인·제한 확인 필요');}
+ try{krQuotes=await krClient.closes(model);collectionAlerts.observe('KR',{payload:krQuotes});const all=Object.values(krQuotes.byId),count=all.filter(q=>q.close>0).length;krStatus('공식 종가 확인 '+count+'/'+all.length+' · 거래일별 자료 · 당일 실시간 아님');}
+ catch(error){collectionAlerts.observe('KR',{error});krQuotes=null;krStatus('KRX 조회 실패 · 인증·승인·제한 확인 필요');}
 }
 function cloudStatus(value){$('cloud-status').textContent=value}
 async function refreshReference(){try{const p=await loadPublishedReference();autoFx=p.fx;publicDaily=p.daily;}catch(_){autoFx=null;publicDaily=null;}}
@@ -171,6 +173,8 @@ async function refreshQuotes(){
  await refreshReference();
  const [live,daily]=await Promise.allSettled([client.quotes(),client.daily()]);
  quotes=live.status==='fulfilled'?live.value:null;dailyQuotes=daily.status==='fulfilled'?daily.value:null;
+ collectionAlerts.observe('US_LIVE',live.status==='fulfilled'?{payload:live.value}:{error:live.reason});
+ collectionAlerts.observe('US_DAILY',daily.status==='fulfilled'?{payload:daily.value}:{error:daily.reason});
  return live.status==='fulfilled';
 }
 $('connection').addEventListener('submit',async e=>{
