@@ -290,3 +290,12 @@ PC와 모바일의 화면 구성과 아이콘 문제를 분리하여 접근했�
 - 상태와 revision을 단일 트랜잭션에 저장하며 체크섬으로 우발적 손상을 검사한다. 고정 등록 목록과 로컬 파일에 한정되고 512개 예약/2048개 이벤트 상한에 도달하면 차단한다. 측정 근거는 호출자 확인 계약이며 실제 회계/요금 검증은 아니다. 운영용 영속 감사 로그, 외부 측정/대사 자체의 비용, 장기 보관·규모 확장 및 미확인 예약의 수동 대사, 실제 Cloudflare 분산 예약 어댑터가 남아 있다.
 - 새 모듈 long-term-account-reservation-candidate-v17.mjs, 검증 scripts/verify-long-term-account-reservation-candidate-v17.mjs. 기존 23개 + 신규 1개 로컬 테스트 통과. CI 기준 77804f9f72b794cf58c7ca400898196ca4110db2. 시장 API 호출·운영 DB 변경·삭제·유료 전환·main 배포 없음.
 - 다음 단계: 실제 운영 서비스의 읽기 전용 측정/한도 확인 경로와 예약 원장의 운영 후보 어댑터 설계 및 격리 통합 검증.
+
+
+## 운영 연결 준비: Cloudflare 읽기 전용 관측 계약 (2026-12-23)
+- 공식 D1 API의 계정별 DB 목록 GET과 GraphQL Analytics의 D1 일일 행 및 Workers 요청량 조회를 고정 요청 2개로 구성했다. GraphQL POST는 query만 포함하며 실제 SQL/변경 mutation이 아니다. 읽기 권한 및 추가 비용 미발생 확인 없이는 요청 계획을 실행하지 않는다. 주입형 transport만 사용하며 기본 fetch, 인증정보 저장, 자동 재시도는 없다.
+- 목록의 전체 페이지 완료, 모든 DB 파일 크기, 중복/누락·등록 DB 일치, 계정 범위 지문, GraphQL 오류·빈 그룹, UTC 및 측정 시각을 검증한다. 공개 분석 통계는 표본 추정 또는 지연 가능성이 있어 자체적으로 정확한 계정 상한을 입증하지 않는다.
+- 별도의 검토된 계정 전체 보수적 상한(예약 포함), DB별 최신 측정, 무료 플랜 및 공급처별 잔여량 근거가 없으면 예약 원장 입력을 생성하지 않는다. 확인값이 관측값보다 낮거나 범위가 다르면 차단한다. 계정 ID나 토큰을 결과에 기록하지 않으며 별도 로컬 원장과 합성 자료로 통합 검증했다.
+- 참고 공식 문서: https://developers.cloudflare.com/api/d1/methods/list/ ; https://developers.cloudflare.com/d1/observability/metrics-analytics/ ; https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/ ; https://developers.cloudflare.com/analytics/graphql-api/sampling/ ; https://developers.cloudflare.com/d1/platform/pricing/ ; https://developers.cloudflare.com/workers/platform/pricing/ .
+- 구현 long-term-cloudflare-observation-candidate-v17.mjs, 검증 scripts/verify-long-term-cloudflare-observation-candidate-v17.mjs. 기존 24개 + 신규 1개 로컬 통과. CI 기준 94349a028ec105dda1cc9b210785db8d51e49bd4.
+- 실제 대시보드 접속은 로그인 화면까지 확인했다. 사용자 계정의 플랜·사용량·잔여량 실측, 실제 GraphQL 스키마/권한·응답 및 운영용 transport·분산 저장 구조는 검증하지 않았다. 실제 시장/Cloudflare API 호출, 운영 DB 변경·삭제·유료 전환·main 배포 없음. 다음 단계는 보안 로그인 후 대시보드 읽기 전용 실측 범위를 확인하고 실제 측정 자료와 보수적 상한의 차이를 검증하는 것이다.
