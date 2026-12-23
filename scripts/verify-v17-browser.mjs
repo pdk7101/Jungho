@@ -134,8 +134,13 @@ const checks={
  if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
  $('account').value='toss-us';$('account').dispatchEvent(new Event('change'));
  $('symbol').value='QQQM';$('name').value='Synthetic test';
+ // Required initial basis is now part of registration. Check rejection before supplying it.
+ $('registration').requestSubmit();
+ if(!$('counts').textContent.includes('15/100'))throw Error('incomplete registration accepted');
+ $('initial-qty').value='1';$('initial-avg').value='5000';
  $('registration').requestSubmit();
  if(!$('counts').textContent.includes('16/100'))throw Error('registration');
+ if(!$('new-totals').textContent.includes('5,000원'))throw Error('initial basis total');
  const card=[...document.querySelectorAll('article')].find(x=>x.textContent.includes('QQQM'));
  if(!card)throw Error('new card missing');
  const fields=card.querySelectorAll('form input');
