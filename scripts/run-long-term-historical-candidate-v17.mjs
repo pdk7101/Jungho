@@ -1,0 +1,33 @@
+import {runExperiment} from '../long-term-experiment-candidate-v17.mjs';
+import {normalizeDividends} from '../long-term-corporate-actions-candidate-v17.mjs';
+const headers={'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY};
+const start='2022-05-04',end='2026-12-22';
+async function get(path,params){
+ const u=new URL(path,'https://data.alpaca.markets');
+ for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
+ const r=await fetch(u,{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw Error('market data HTTP '+r.status);
+ const j=await r.json();if(j.next_page_token)throw Error('unexpected pagination');return j;
+}
+const date=s=>s.slice(0,10).replaceAll('-','');
+const datasets={};let sessions;
+for(const symbol of ['SCHD','AGNC','JEPQ','SPYM']){
+ const j=await get('/v2/stocks/bars',{symbols:symbol,start,end:end+'T23:59:59Z',timeframe:'1Day',adjustment:'split',feed:'sip',limit:10000,asof:end});
+ const bars=j.bars[symbol].map(b=>({date:date(b.t),open:b.o,close:b.c,verified:true}));
+ if(bars.length!==1164||bars[0].date!==date(start)||bars.at(-1).date!==date(end))throw Error('unexpected coverage '+symbol);
+ sessions??=bars.map(b=>b.date);
+ const records=[];
+ for(const alias of symbol==='SPYM'?['SPYM','SPLG']:[symbol]){
+ const a=(await get('/v1/corporate-actions',{symbols:alias,types:'cash_dividend,forward_split,reverse_split',start,end,limit:1000})).corporate_actions;
+ if((a.reverse_splits||[]).length||(a.forward_splits||[]).length!==(symbol==='SCHD'?1:0))throw Error('unexpected split '+alias);
+ if(symbol==='SCHD'&&(!a.forward_splits.some(s=>s.ex_date==='2024-10-11'&&s.new_rate===3&&s.old_rate===1)||!a.cash_dividends.some(r=>r.ex_date==='2022-06-22'&&r.rate===0.7038)))throw Error('split basis mismatch');
+ for(const r of a.cash_dividends||[])records.push({symbol:r.symbol,exDate:date(r.ex_date),payDate:date(r.payable_date),perShare:r.rate,verified:true});
+ }
+ datasets[symbol]={bars,records:normalizeDividends({symbol,records,amountBasis:'raw'}),splitConsistent:true};
+ console.log(symbol,'bars',bars.length,'dividends',datasets[symbol].records.length);
+}
+const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&cosd=2022-04-25&coed='+end,{signal:AbortSignal.timeout(20000)});
+if(!r.ok)throw Error('FX HTTP '+r.status);
+const observations=(await r.text()).trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(([d,v])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number(v)>=700&&Number(v)<=3000).map(([d,v])=>({date:date(d),rate:Number(v),verified:true}));
+console.log('EXPLORATORY ONLY: calendar agreement not independent; dividend completeness and FX vintage unverified; zero fees, assumed 15% withholding');
+console.log(JSON.stringify(runExperiment({datasets,sessions,observations})));
