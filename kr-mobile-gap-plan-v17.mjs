@@ -16,17 +16,17 @@ function kst(now){
  return {today:dayKey(d),minute:d.getUTCHours()*60+d.getUTCMinutes()};
 }
 function sessionValid(s){return s&&Number.isInteger(s.open)&&Number.isInteger(s.ready)&&s.open>=0&&s.open<s.ready&&s.ready<=1439;}
-function rowValid(row,now){
+function rowValid(row,now,calendar){
  try{
   const payload=JSON.parse(row.payload);
-  const normalized=normalizeCandidate({schema:payload.schema,date:payload.date,bars:payload.bars},now);
-  if(JSON.stringify(payload)!==JSON.stringify(normalized)||row.trade_date!==normalized.date)return false;
   if(typeof row.received_at!=='string'||!Number.isFinite(Date.parse(row.received_at)))return false;
   const at=new Date(row.received_at);
-  return +at<=+now && kst(at).today>row.trade_date;
+  if(+at>+now)return false;
+  const normalized=normalizeCandidate({schema:payload.schema,date:payload.date,bars:payload.bars},at,{sameDayEnabled:true,calendar});
+  return JSON.stringify(payload)===JSON.stringify(normalized)&&row.trade_date===normalized.date;
  }catch{return false;}
 }
-export function planMobileGaps({now=new Date(),start=PILOT_START,calendar=KR_REVIEWED_SCHEDULE_2026,rows}={}){
+export function planMobileGaps({now=new Date(),start=PILOT_START,calendar=KR_REVIEWED_SCHEDULE_2026,sameDayEnabled=false,rows}={}){
  const {today,minute}=kst(now);
  const first=dateOf(start),last=dateOf(today);
  if(start<PILOT_START||first>last||(+last-+first)/86400000>=LIMIT_DAYS)throw Error('invalid_range');
@@ -45,12 +45,20 @@ export function planMobileGaps({now=new Date(),start=PILOT_START,calendar=KR_REV
   const s=calendar.sessions[date];
   if(s===null){closed.push(date);if(row)unexpected.push(date);continue;}
   if(!sessionValid(s)){unknown.push(date);if(row)unexpected.push(date);continue;}
-  if(date===today){if(row)unexpected.push(date);sameDay.push({date,state:minute<s.ready?'WAIT_CLOSE':'RECEIVER_SAME_DAY_DISABLED'});continue;}
-  if(row){(rowValid(row,now)?stored:invalid).push(date);}else pending.push(date);
+  if(date===today){
+   if(row){
+    const valid=rowValid(row,now,calendar);
+    (valid?stored:invalid).push(date);
+    sameDay.push({date,state:valid?'STORED_CANDIDATE':'INVALID_CANDIDATE'});
+   }else sameDay.push({date,state:minute<s.ready?'WAIT_CLOSE':sameDayEnabled===true?'READY_CANDIDATE':'RECEIVER_SAME_DAY_DISABLED'});
+   continue;
+  }
+  if(row){(rowValid(row,now,calendar)?stored:invalid).push(date);}else pending.push(date);
  }
  return {start,today,stored,pending,closed,unknown,invalid,unexpected,sameDay,
   // One historical batch per run, oldest first; fail closed on integrity/coverage conflicts.
   nextHistoricalCandidate:unknown.length||invalid.length||unexpected.length?null:pending[0]??null,
+  nextSameDayCandidate:unknown.length||invalid.length||unexpected.length||sameDay[0]?.state!=='READY_CANDIDATE'?null:today,
   calendarCoverageComplete:unknown.length===0,signalEligible:false,verified:false};
 }
 export async function readMobileGapPlan(db,options={}){
