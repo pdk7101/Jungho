@@ -48,7 +48,7 @@ async function readBody(request){
  }finally{reader.releaseLock();}
  return JSON.parse(text);
 }
-async function authorized(request,secret){
+export async function authorized(request,secret){
  const h=request.headers.get('Authorization')||'';
  if(!/^Bearer [a-f0-9]{64}$/.test(h))return false;
  const enc=new TextEncoder();
@@ -57,6 +57,10 @@ async function authorized(request,secret){
  for(let i=0;i<aa.length;i++)diff|=aa[i]^bb[i];
  return diff===0;
 }
+export function collectorSecret(env){
+ const secret=env.KR_COLLECTOR_TOKEN;
+ return typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret)&&![env.PORTFOLIO_SYNC_TOKEN,env.KRX_QUOTE_TOKEN,env.KIWOOM_APP_KEY,env.KIWOOM_APP_SECRET].includes(secret)?secret:null;
+}
 export async function receiveCandidate(request,env,now=new Date()){
  const url=new URL(request.url);
  if(url.pathname!==PATH||url.search)return reply(404,{error:'path'});
@@ -64,8 +68,8 @@ export async function receiveCandidate(request,env,now=new Date()){
  if(request.headers.has('Origin'))return reply(403,{error:'native_client_only'});
  const mode=env.KR_COLLECTOR_MODE;
  if(!['preview','candidate'].includes(mode))return reply(503,{error:'collector_disabled'});
- const secret=env.KR_COLLECTOR_TOKEN;
- if(typeof secret!=='string'||!(/^[a-f0-9]{64}$/).test(secret)||[env.PORTFOLIO_SYNC_TOKEN,env.KRX_QUOTE_TOKEN,env.KIWOOM_APP_KEY,env.KIWOOM_APP_SECRET].includes(secret))return reply(503,{error:'collector_config'});
+ const secret=collectorSecret(env);
+ if(!secret)return reply(503,{error:'collector_config'});
  if(!await authorized(request,secret))return reply(401,{error:'authorization'});
  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply(415,{error:'content_type'});
  let batch;
