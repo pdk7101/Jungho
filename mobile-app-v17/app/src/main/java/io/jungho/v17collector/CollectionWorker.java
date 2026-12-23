@@ -21,15 +21,17 @@ public class CollectionWorker extends Worker {
    try{
     Collector.wifi(c);
     JSONObject keys=Vault.read(c);
+    Collector.SymbolPlan plan=null;
     if(automatic){
      // Server storage is authoritative; never skip based on stale local done flags.
-     date=Collector.nextDate(c,keys);
-     if(date==null){status(c,"자동 대기 · 수집 대상 없음");return Result.success();}
+     plan=Collector.nextPlan(c,keys);
+     if(plan==null){status(c,"자동 대기 · 수집 대상 없음");return Result.success();}
+     date=plan.date;
      if(isStopped()||!prefs.getBoolean("auto_enabled",false))return Result.success();
     }
     status(c,"수집 중 · "+date);
-    Collector.run(c,keys,date);
-    prefs.edit().putString("last_saved",date).putString("status","저장 성공 · "+date+" · 6종목 (검증 대기)").apply();
+    int count=Collector.run(c,keys,date,plan);
+    prefs.edit().putString("last_saved",date).putString("status","저장 성공 · "+date+" · "+count+"종목 (검증 대기)").apply();
     return Result.success();
    }catch(Collector.Problem e){status(c,(date==null?"자동 계획":date)+" · "+e.status);return automatic?Result.success():Result.failure();}
    catch(Exception e){status(c,(date==null?"자동 계획":date)+" · NETWORK_OR_LOCAL_ERROR");return automatic?Result.success():Result.failure();}
