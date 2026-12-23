@@ -26,16 +26,16 @@ function rowValid(row,now,calendar){
   return JSON.stringify(payload)===JSON.stringify(normalized)&&row.trade_date===normalized.date;
  }catch{return false;}
 }
-export function planMobileGaps({now=new Date(),start=PILOT_START,calendar=KR_REVIEWED_SCHEDULE_2026,sameDayEnabled=false,rows}={}){
+export function planMobileGaps({now=new Date(),start=PILOT_START,end,calendar=KR_REVIEWED_SCHEDULE_2026,sameDayEnabled=false,rows}={}){
  const {today,minute}=kst(now);
- const first=dateOf(start),last=dateOf(today);
- if(start<PILOT_START||first>last||(+last-+first)/86400000>=LIMIT_DAYS)throw Error('invalid_range');
+ const through=end??today,first=dateOf(start),last=dateOf(through);
+ if(start<PILOT_START||through>today||first>last||(+last-+first)/86400000>=LIMIT_DAYS)throw Error('invalid_range');
  if(!Array.isArray(rows))throw Error('missing_candidate_rows');
  const pending=[],stored=[],closed=[],unknown=[],invalid=[],unexpected=[],sameDay=[];
  const index=new Map();
  for(const row of rows){
   const date=row?.trade_date;
-  if(typeof date!=='string'||date<start||date>today||index.has(date))throw Error('invalid_or_duplicate_row');
+  if(typeof date!=='string'||date<start||date>through||index.has(date))throw Error('invalid_or_duplicate_row');
   dateOf(date);index.set(date,row);
  }
  const usable=calendar?.verified===true&&typeof calendar.source==='string'&&calendar.source.trim()&&calendar.sessions;
@@ -55,17 +55,17 @@ export function planMobileGaps({now=new Date(),start=PILOT_START,calendar=KR_REV
   }
   if(row){(rowValid(row,now,calendar)?stored:invalid).push(date);}else pending.push(date);
  }
- return {start,today,stored,pending,closed,unknown,invalid,unexpected,sameDay,
+ return {start,today,through,stored,pending,closed,unknown,invalid,unexpected,sameDay,
   // One historical batch per run, oldest first; fail closed on integrity/coverage conflicts.
   nextHistoricalCandidate:unknown.length||invalid.length||unexpected.length?null:pending[0]??null,
   nextSameDayCandidate:unknown.length||invalid.length||unexpected.length||sameDay[0]?.state!=='READY_CANDIDATE'?null:today,
   calendarCoverageComplete:unknown.length===0,signalEligible:false,verified:false};
 }
 export async function readMobileGapPlan(db,options={}){
- const now=options.now??new Date(),start=options.start??PILOT_START,{today}=kst(now);
+ const now=options.now??new Date(),start=options.start??PILOT_START,{today}=kst(now),end=options.end??today;
  // Validate range before any database call.
- planMobileGaps({...options,now,start,rows:[]});
- const response=await db.prepare('SELECT trade_date, payload, received_at FROM kr_mobile_candidate_v17 WHERE trade_date >= ? AND trade_date <= ? ORDER BY trade_date').bind(start,today).all();
+ planMobileGaps({...options,now,start,end,rows:[]});
+ const response=await db.prepare('SELECT trade_date, payload, received_at FROM kr_mobile_candidate_v17 WHERE trade_date >= ? AND trade_date <= ? ORDER BY trade_date').bind(start,end).all();
  if(response?.success!==true||!Array.isArray(response.results))throw Error('candidate_read_failed');
- return planMobileGaps({...options,now,start,rows:response.results});
+ return planMobileGaps({...options,now,start,end,rows:response.results});
 }
