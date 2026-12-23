@@ -1,3 +1,4 @@
+import {createResearchRequestGate} from '../long-term-research-cost-guard-candidate-v17.mjs';
 import assert from 'node:assert/strict';
 import {parseKrxHistoryDate,fetchKrxHistoryDate} from '../long-term-krx-history-adapter-candidate-v17.mjs';
 import {KR_REVIEWED_SCHEDULE_2026} from '../kr-calendar-v17.mjs';
@@ -28,13 +29,14 @@ const dates=[...extra,...Object.entries(KR_REVIEWED_SCHEDULE_2026.sessions).filt
 assert.equal(dates.length,83);
 assert.equal(dates[0],'20260824');
 const groups={ETF:['329200','0167B0','469070','0131V0','455030','278530','0229F0','228810','069500','229200'],KOSPI:['003280'],KOSDAQ:['321370']};
+const gate=createResearchRequestGate({profile:'KRX',confirmedFree:process.env.RESEARCH_FREE_CONFIRMED==='true',requestBudget:Number(process.env.RESEARCH_REQUEST_BUDGET||0)});
 const key=(process.env.KRX_AUTH_KEY||'').trim();
 if(!key)throw Error('existing repository KRX credential unavailable; no new credentials requested');
 const history=Object.fromEntries(Object.values(groups).flat().map(c=>[c,[]]));
 let calls=0;const failures=[];
 for(const date of dates){
  for(const [venue,codes] of Object.entries(groups)){
-  assert.ok(++calls<=249);
+  calls=gate.take('KRX',venue+':'+date);
   // Existing official endpoints only; serialized requests, no retries, no raw prices or payload logging.
   const batch=await fetchKrxHistoryDate({venue,date,codes,key});
   for(const bar of batch.bars)history[bar.symbol].push(bar);

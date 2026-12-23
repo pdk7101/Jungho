@@ -33,3 +33,4 @@ jobs:
 
           node scripts/verify-long-term-kr-distribution-staging-candidate-v17.mjs
           node scripts/verify-kr-price-research-candidate-v17.mjs
+          node scripts/verify-long-term-research-cost-candidate-v17.mjs

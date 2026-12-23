@@ -1,3 +1,4 @@
+import {createResearchRequestGate} from '../long-term-research-cost-guard-candidate-v17.mjs';
 import assert from 'node:assert/strict';
 import {runExperiment,marketAllocationSchedule} from '../long-term-experiment-candidate-v17.mjs';
 import {normalizeDividends} from '../long-term-corporate-actions-candidate-v17.mjs';
@@ -12,11 +13,14 @@ assert.deepEqual(marketAllocationSchedule([...down,{close:10000,verified:true}])
 assert.equal(marketAllocationSchedule([...down.slice(0,60),{close:10000,verified:true}]).at(-1),60);
 assert.throws(()=>marketAllocationSchedule([{close:1,verified:false}]));
 console.log('dynamic schedule: 7 synthetic checks passed');
+const gate=createResearchRequestGate({profile:'US_HISTORY',confirmedFree:process.env.RESEARCH_FREE_CONFIRMED==='true',requestBudget:Number(process.env.RESEARCH_REQUEST_BUDGET||0)});
+if(!process.env.ALPACA_API_KEY||!process.env.ALPACA_SECRET_KEY)throw Error('existing Alpaca credentials unavailable');
 const headers={'APCA-API-KEY-ID':process.env.ALPACA_API_KEY,'APCA-API-SECRET-KEY':process.env.ALPACA_SECRET_KEY};
 const start='2022-05-04',end='2026-12-22';
 async function get(path,params){
  const u=new URL(path,'https://data.alpaca.markets');
  for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
+ gate.take('ALPACA',u.href);
  const r=await fetch(u,{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error('market data HTTP '+r.status);
  const j=await r.json();if(j.next_page_token)throw Error('unexpected pagination');return j;
@@ -38,6 +42,7 @@ for(const symbol of ['SCHD','AGNC','JEPQ','SPYM']){
  datasets[symbol]={bars,records:normalizeDividends({symbol,records,amountBasis:'raw'}),splitConsistent:true};
  console.log(symbol,'bars',bars.length,'dividends',datasets[symbol].records.length);
 }
+gate.take('FRED','DEXKOUS');
 const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXKOUS&cosd=2022-04-25&coed='+end,{signal:AbortSignal.timeout(20000)});
 if(!r.ok)throw Error('FX HTTP '+r.status);
 const observations=(await r.text()).trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(([d,v])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number(v)>=700&&Number(v)<=3000).map(([d,v])=>({date:date(d),rate:Number(v),verified:true}));

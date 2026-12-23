@@ -1,12 +1,12 @@
 name: V17 historical income and FX coverage
 on:
-  push:
-    branches: [dev/v17-long-term-allocation]
-    paths: ['.github/workflows/long-term-income-fx-probe.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   probe:
+    # Historical one-off probe retired; use the guarded historical workflow instead.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
