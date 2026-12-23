@@ -2,7 +2,7 @@ name: V17 exploratory historical experiment
 on:
   push:
     branches: [dev/v17-long-term-allocation]
-    paths: ['.github/workflows/long-term-historical-experiment.yml','scripts/run-long-term-historical-candidate-v17.mjs']
+    paths: ['.github/workflows/long-term-historical-experiment.yml','scripts/run-long-term-historical-candidate-v17.mjs','long-term-experiment-candidate-v17.mjs']
 permissions:
   contents: read
 jobs:
