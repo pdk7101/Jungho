@@ -1,7 +1,7 @@
 name: V17 Android pilot build
 on:
   push:
-    branches: ['development/v17-android-collector-pilot']
+    branches: ['development/v17-android-collector-pilot', 'development/v17-mobile-auto-plan']
     paths: ['mobile-app-v17/**', '.github/workflows/v17-android-pilot.yml']
   workflow_dispatch:
 permissions:
@@ -12,6 +12,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test candidate planner
+        if: github.ref == 'refs/heads/development/v17-mobile-auto-plan'
+        run: node --test kr-mobile-candidate-worker-v17.test.mjs kr-mobile-gap-plan-v17.test.mjs kr-mobile-plan-worker-v17.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
