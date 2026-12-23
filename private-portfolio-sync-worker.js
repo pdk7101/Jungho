@@ -1,3 +1,4 @@
+import {REFERENCE_PATH,serveCacheReference} from './kr-mobile-cache-reference-v17.mjs';
 import {INTERNAL_PATH,serveRegistryProjection} from './kr-mobile-registry-bridge-v17.mjs';
 // Bounded initial history backfill; page 0 is collected by the existing scheduled task.
 function krBackfillPage({counts=null,completedPages=[],expected=null,attemptedPages=[]}={}){
@@ -633,6 +634,7 @@ export default {async scheduled(event,env,ctx){
   }
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
+ if(new URL(request.url).pathname===REFERENCE_PATH)return serveCacheReference(request,env);
  if(new URL(request.url).pathname===INTERNAL_PATH)return serveRegistryProjection(request,env,async()=>{
   const r=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
   if(!r.ok)throw Error('watchlist_unavailable');
