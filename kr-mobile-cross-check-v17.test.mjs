@@ -67,3 +67,13 @@ test('unavailable source records unavailable, invalid candidate never calls sour
  assert.equal((await runCrossCheck(x.env,new Date(+now+3600000)))[0].status,'invalid_candidate');
  assert.equal(x.rc.length,0);x.close();
 });
+test('cross-check source match metadata remains non-promoted; unavailable evidence cannot be substituted',async()=>{
+ const {captureKRXEvidence,PROOF_PATH,PROOF_SCHEMA}=await import('./kr-mobile-krx-evidence-v17.mjs');
+ const x=setup(),group={venue:'KRX-ETF',codes:keys};
+ const proofs=await captureKRXEvidence({group,date,body:{OutBlock_1:bars.map(b=>({BAS_DD:date,ISU_SRT_CD:b.symbol,TDD_OPNPRC:b.open,TDD_HGPRC:b.high,TDD_LWPRC:b.low,TDD_CLSPRC:b.close,ACC_TRDVOL:b.volume}))},fetchedAt:at,url:'https://data-dbg.krx.co.kr/svc/apis/etp/etf_bydd_trd?basDd='+date});
+ const e={...x.env,KR_COLLECTOR_PROVENANCE_MODE:'enabled',V17_REGISTRY:{async fetch(r){return new URL(r.url).pathname===PROOF_PATH?Response.json({schema:PROOF_SCHEMA,date,proofs,conflicts:[]}):x.env.V17_REGISTRY.fetch(r);}}};
+ assert.equal((await runCrossCheck(e,now))[0].status,'cache_match');
+ const v=JSON.parse(x.candidate.prepare('SELECT evidence FROM kr_mobile_cross_check_v17').get().evidence);
+ assert.equal(v.provenance.status,'source_match_session_unconfirmed');assert.equal(v.provenance.sourceConfirmed,true);assert.equal(v.verified,false);assert.equal(v.signalEligible,false);
+ x.close();
+});
