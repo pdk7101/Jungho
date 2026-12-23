@@ -16,7 +16,7 @@ export function opportunityCandidate({bars,expected,verifiedClose=false,calendar
  return {opportunity,reason:opportunity?'hypothesis_met':'hypothesis_not_met',drawdown,recovery,researchOnly:true};
 }
 export function researchDecision(input={}){
- const riskInput={...input.riskInput,symbol:input.symbol,paused:input.paused};
+ const riskInput={...input.riskInput,symbol:input.symbol,instrument:input.instrument,paused:input.paused};
  const risk=assessRisk(riskInput).risk;
  const signal=opportunityCandidate({...input,riskInput});
  return {...allocationCandidate({...input,risk,opportunity:signal.opportunity}),signal};
