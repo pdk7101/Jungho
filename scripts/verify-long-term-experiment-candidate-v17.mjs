@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {runExperiment} from '../long-term-experiment-candidate-v17.mjs';
+const sessions=Array.from({length:25},(_,i)=>'202611'+String(i+1).padStart(2,'0'));
+const bars=sessions.map(date=>({date,open:10,close:10,verified:true}));
+const observations=sessions.map(date=>({date,rate:1400,verified:true}));observations.unshift({date:'20261029',rate:1400,verified:true});
+const datasets=Object.fromEntries(['SCHD','AGNC','JEPQ','SPYM'].map(s=>[s,{bars,records:[],splitConsistent:true}]));
+const r=runExperiment({datasets,sessions,observations});
+assert.equal(r.results.length,16);
+assert.equal(r.historicalRiskVerified,false);
+for(const x of r.results)assert.ok(Math.abs(x.finalValue-x.invested)<1e-7);
+assert.throws(()=>runExperiment({datasets,sessions:sessions.slice(1),observations}));
+console.log('PASS common calendar and equal contribution experiment');
