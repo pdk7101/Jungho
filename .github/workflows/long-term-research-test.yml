@@ -30,3 +30,5 @@ jobs:
           node scripts/verify-long-term-fx-candidate-v17.mjs
           node scripts/verify-long-term-integrated-candidate-v17.mjs
           node scripts/verify-long-term-experiment-candidate-v17.mjs
+
+          node scripts/verify-long-term-kr-distribution-staging-candidate-v17.mjs
