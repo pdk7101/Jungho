@@ -12,6 +12,7 @@ import v17_android_kiwoom_batch as batch
 
 # Planned isolated Worker. Do not execute until the owner deploys preview mode.
 URL = "https://jungho-kr-collector.pdk7101.workers.dev/collector/kr-candidate"
+USER_AGENT = "Jungho-V17-Kiwoom-Collector/1.1"
 
 def payload(result):
     if not result.get("ok") or result.get("collected") != len(batch.SYMBOLS) or result.get("referenceMatches") not in (None, len(batch.SYMBOLS)):
@@ -21,7 +22,7 @@ def payload(result):
 def upload(body, token):
     if not re.fullmatch(r"[a-f0-9]{64}",token):
         raise ValueError("INVALID_COLLECTOR_KEY")
-    req=urllib.request.Request(URL,data=json.dumps(body,separators=(",",":")).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+token},method="POST")
+    req=urllib.request.Request(URL,data=json.dumps(body,separators=(",",":")).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+token,"User-Agent":USER_AGENT},method="POST")
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),batch.NoRedirect())
     with opener.open(req,timeout=20) as response:
         raw=response.read(8193)
