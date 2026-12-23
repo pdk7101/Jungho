@@ -1,3 +1,4 @@
+import {PROOF_PATH,serveKRXEvidence,storeKRXEvidence} from './kr-mobile-krx-evidence-v17.mjs';
 import {REFERENCE_PATH,serveCacheReference} from './kr-mobile-cache-reference-v17.mjs';
 import {INTERNAL_PATH,serveRegistryProjection} from './kr-mobile-registry-bridge-v17.mjs';
 // Bounded initial history backfill; page 0 is collected by the existing scheduled task.
@@ -146,6 +147,9 @@ async function fetchDynamicKR(env,plan){
  const p=await res.json();
  if(p?.schema!=='krx-dynamic-close-v17'||p.realTime!==false||!date8(p.asOfCandidate)||!p.byId)throw Error('dynamic_response_unconfirmed');
  return p;
+}
+function queueKRXEvidence(ctx,env,plan,result){
+ if(env.KR_COLLECTOR_KRX_EVIDENCE_MODE==='enabled')ctx.waitUntil(storeKRXEvidence(env.DB,result.sourceEvidence,plan).catch(()=>console.log('KRX_EVIDENCE_STORE_FAILED')));
 }
 // Separate cache: only validated requested instruments, monotonic source dates.
 async function storeDynamicKR(env,plan,p,now=Date.now()){
@@ -566,6 +570,7 @@ export default {async scheduled(event,env,ctx){
   if(!plan.instruments.length)return;
   const result=await fetchDynamicKR(env,plan);
   const saved=await storeDynamicKR(env,plan,result);
+  queueKRXEvidence(ctx,env,plan,result);
   console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
  })().catch(()=>console.log('KR_DYNAMIC_SCHEDULED_ERROR')));
  ctx.waitUntil((async()=>{
@@ -584,6 +589,7 @@ export default {async scheduled(event,env,ctx){
    const candidate=unifiedKRHistory(result);
    const saved=await storeDynamicKR(env,plan,result,now);
    body=candidate;usedUnified=true;
+   queueKRXEvidence(ctx,env,plan,result);
    console.log('KR_DYNAMIC_SCHEDULED',result.asOfCandidate,saved.requested,saved.validated,saved.candidateMatched);
    }catch(_){console.log('KR_UNIFIED_FALLBACK');}
   }
@@ -634,6 +640,7 @@ export default {async scheduled(event,env,ctx){
   }
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
+ if(new URL(request.url).pathname===PROOF_PATH)return serveKRXEvidence(request,env);
  if(new URL(request.url).pathname===REFERENCE_PATH)return serveCacheReference(request,env);
  if(new URL(request.url).pathname===INTERNAL_PATH)return serveRegistryProjection(request,env,async()=>{
   const r=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
