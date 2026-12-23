@@ -2,6 +2,7 @@
 // No external data fetching, order submission, or cross-market valuation on different close times.
 import {resolveResearchInstrument} from './long-term-instrument-registry-candidate-v17.mjs';
 import {simulateIntegrated} from './long-term-integrated-candidate-v17.mjs';
+import {requireKoreanCorporateEvidence} from './long-term-kr-corporate-evidence-candidate-v17.mjs';
 import {marketAllocationSchedule} from './long-term-experiment-candidate-v17.mjs';
 const sourceOK=x=>typeof x==='string'&&x.trim().length>0;
 const dateOK=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -28,6 +29,7 @@ export function runRegisteredExperiment({entries,markets,observations}={}){
   if(wholeShares&&dataset.splitFree!==true)throw Error('whole share simulation requires split-free data window');
   const selected=sessions.filter(d=>d>=dataset.from&&d<=dataset.to);
   if(selected.length<22||!barsOK(dataset.bars,selected))throw Error('missing verified instrument sessions');
+  if(profile.market==='KR')requireKoreanCorporateEvidence({dataset,sessions:selected});
   if(dataset.records.some(r=>!selected.includes(r.exDate)))throw Error('distribution ex-date outside supplied instrument sessions');
   const scheduleByDate=new Map(sessions.map((d,i)=>[d,i]));
   const marketSchedule=marketAllocationSchedule(benchmark.bars);

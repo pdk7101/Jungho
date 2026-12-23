@@ -39,6 +39,7 @@ for(const instrument of [
 assert.equal(f({...b,symbol:'CONY',instrument:{symbol:'CONY',market:'US',currency:'USD',assetType:'ETF',registered:true}}).baseKRW,0);
 console.log('PASS explicit KR/US instrument registration, evidence and hold boundaries');
 
+import {reviewKoreanCorporateEvidence} from '../long-term-kr-corporate-evidence-candidate-v17.mjs';
 import {runRegisteredExperiment} from '../long-term-registered-experiment-candidate-v17.mjs';
 import {simulateIntegrated} from '../long-term-integrated-candidate-v17.mjs';
 // Synthetic calendar fixtures, intentionally different across markets; not real exchange dates.
@@ -50,6 +51,10 @@ const quote=(sessions,price)=>sessions.map(date=>({date,open:price,close:price,v
 const marketFixture=(market,sessions)=>({calendar:{market,sessions,verified:true,source:'synthetic'},benchmark:{market,source:'synthetic',bars:quote(sessions,100)}});
 const markets={KR:marketFixture('KR',krDays),US:marketFixture('US',usDays)};
 const kr={symbol:'000001',instrument:{symbol:'000001',market:'KR',currency:'KRW',assetType:'EQUITY',registered:true},contributionKRW:4000,withholdingRate:.1,feeRate:0,wholeShares:true,thresholds:{minDrawdown:.03,maxDrawdown:.1,minRecovery:.005},dataset:{id:'KR:000001',currency:'KRW',source:'synthetic',splitConsistent:true,splitFree:true,recordsVerified:true,from:krDays[0],to:krDays.at(-1),bars:quote(krDays,10000),records:[{exDate:krDays[3],payDate:krDays[4],perShare:1000}]}};
+// Synthetic attestation URLs are fixtures, not actual supporting evidence.
+const fakeSource='https://example.invalid/synthetic-fixture';
+const cover={instrumentId:kr.dataset.id,verified:true,complete:true,from:kr.dataset.from,to:kr.dataset.to,reviewedOn:'20260131',source:fakeSource};
+kr.dataset.corporateEvidence={distributions:{...cover,records:[{instrumentId:kr.dataset.id,status:'paid_confirmed',verified:true,exDate:krDays[3],recordDate:krDays[3],payDate:krDays[4],perShare:1000,currency:'KRW',amountBasis:'raw_gross',exDateSource:fakeSource,paymentSource:fakeSource}]},actions:{...cover,events:[]}};
 const us={...kr,symbol:'NEWTEST',instrument:{symbol:'NEWTEST',market:'US',currency:'USD',assetType:'ETF',registered:true},wholeShares:false,dataset:{...kr.dataset,id:'US:NEWTEST',currency:'USD',from:usDays[0],to:usDays.at(-1),bars:quote(usDays,10),records:[]}};
 const args={entries:[kr,us],markets,observations:fx};
 const both=runRegisteredExperiment(args);
@@ -79,3 +84,14 @@ assert.throws(()=>runRegisteredExperiment({...args,entries:[{...kr,dataset:{...k
 assert.throws(()=>runRegisteredExperiment({...args,markets:{...markets,KR:{...markets.KR,benchmark:markets.US.benchmark}}}));
 assert.throws(()=>runRegisteredExperiment({...args,markets:{...markets,KR:{...markets.KR,calendar:{...markets.KR.calendar,verified:false}}}}));
 console.log('PASS registered KRW/USD experiment, distinct calendars, whole-share cash, dividends, fees and validation gates');
+
+const scope={id:kr.dataset.id,from:kr.dataset.from,to:kr.dataset.to,sessions:krDays};
+const evidence=kr.dataset.corporateEvidence;
+assert.equal(reviewKoreanCorporateEvidence({...scope,evidence}).ready,true);
+assert.equal(reviewKoreanCorporateEvidence({...scope,evidence:{...evidence,distributions:{...evidence.distributions,complete:false}}}).ready,false);
+assert.equal(reviewKoreanCorporateEvidence({...scope,evidence:{...evidence,actions:{...evidence.actions,events:[{type:'split'}]}}}).ready,false);
+assert.equal(reviewKoreanCorporateEvidence({...scope,evidence:{...evidence,distributions:{...evidence.distributions,records:[{...evidence.distributions.records[0],status:'scheduled'}]}}}).ready,false);
+assert.equal(reviewKoreanCorporateEvidence({...scope,evidence:{...evidence,distributions:{...evidence.distributions,records:[]}}}).ready,true); // only explicitly complete review allows zero
+assert.throws(()=>runRegisteredExperiment({...args,entries:[{...kr,dataset:{...kr.dataset,corporateEvidence:undefined}}]}));
+assert.throws(()=>runRegisteredExperiment({...args,entries:[{...kr,dataset:{...kr.dataset,records:[]}}]}));
+console.log('PASS KR corporate evidence coverage, payment confirmation, split and mismatch gates');
