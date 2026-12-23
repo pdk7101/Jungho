@@ -217,8 +217,14 @@ const unifiedEnv={...scheduledEnv,KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIF
  return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:'20261130',byId,errors:[],historyRows:[{id:'reit',code:'329200',date:'20261130',open:100,high:110,low:90,close:105,volume:10}]});
 }},DB:{prepare(sql){return {bind(...args){return {...this,args}},async first(){return null},async run(){unifiedWrites.push(sql);return {success:true}}}},async batch(items){unifiedWrites.push('history batch');return items.map(()=>({success:true}))}}};
 const unifiedJobs=[];
-await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
-await Promise.all(unifiedJobs);
+// Freeze wall clock for this historical synthetic provider response. The 14-day
+// production freshness gate must remain unchanged.
+const realNow=Date.now;
+try{
+ Date.now=()=>Date.parse('2026-11-30T11:00:00Z');
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
+ await Promise.all(unifiedJobs);
+}finally{Date.now=realNow;}
 assert.deepEqual(unifiedCalls,['/api/krx-dynamic-close']);
 assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')));
 assert.ok(unifiedWrites.includes('history batch'));
@@ -253,7 +259,14 @@ console.log('PASS: mobile headline and account label regression contract');
  // The new block is independently exercised by verify-shared-registry-v17.mjs.
  const ownerDispatch=" if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){\n  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});\n  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});\n  return ownerWrite(request,env,path);\n }\n";
  assert.equal(workerSource.split(ownerDispatch).length,2,'exact owner dispatch occurs once');
- const legacyRoute=workerSource.slice(workerSource.indexOf(routeStart)).replace(ownerDispatch,'');
+ const mobileEntry=fs.readFileSync(new URL('../private-portfolio-sync-worker-mobile-v17.mjs',import.meta.url),'utf8');
+ const routeAdditions=[
+  " if(new URL(request.url).pathname===PROOF_PATH)return serveKRXEvidence(request,env);\n",
+  " if(new URL(request.url).pathname===REFERENCE_PATH)return serveCacheReference(request,env);\n",
+  " if(new URL(request.url).pathname===INTERNAL_PATH)return serveRegistryProjection(request,env,async()=>{\n  const r=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');\n  if(!r.ok)throw Error('watchlist_unavailable');\n  return r.json();\n });\n"
+ ];
+ let legacyRoute=mobileEntry.slice(mobileEntry.indexOf(routeStart)).replace(ownerDispatch,'');
+ for(const addition of routeAdditions){assert.equal(legacyRoute.split(addition).length,2,'reviewed mobile route addition occurs exactly once');legacyRoute=legacyRoute.replace(addition,'');}
  assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),legacyRoute);
  for(const path of ['/owner/capabilities','/owner/registry','/owner/positions']){
   const denied=await worker.fetch(request('POST',preview,previewToken,path),env);
