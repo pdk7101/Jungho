@@ -1,3 +1,4 @@
+import {INTERNAL_PATH,serveRegistryProjection} from './kr-mobile-registry-bridge-v17.mjs';
 // Bounded initial history backfill; page 0 is collected by the existing scheduled task.
 function krBackfillPage({counts=null,completedPages=[],expected=null,attemptedPages=[]}={}){
  if(typeof expected!=='string'||!/^\d{8}$/.test(expected)||!counts||!Array.isArray(completedPages)||!Array.isArray(attemptedPages))return null;
@@ -632,6 +633,11 @@ export default {async scheduled(event,env,ctx){
   }
  })().catch(()=>console.log('KR_SCHEDULED_ERROR')));
 },async fetch(request,env){
+ if(new URL(request.url).pathname===INTERNAL_PATH)return serveRegistryProjection(request,env,async()=>{
+  const r=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
+  if(!r.ok)throw Error('watchlist_unavailable');
+  return r.json();
+ });
  const previewOrigin='https://jungho-v17-preview.pages.dev';
  if(request.headers.get('Origin')===previewOrigin){
   const headers={'Access-Control-Allow-Origin':previewOrigin,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Vary':'Origin','Cache-Control':'no-store'};
@@ -700,3 +706,4 @@ export default {async scheduled(event,env,ctx){
   return response(200,{revision:rev,data:body.data,updatedAt:stamp,quoteCapabilities:{...quoteCapabilities(env),valuation:true}});
  }catch(_){return response(503,{error:'database'})}
 }};
+
