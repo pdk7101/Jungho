@@ -1,7 +1,10 @@
 import {simulateIntegrated} from './long-term-integrated-candidate-v17.mjs';
 const budgets={SCHD:4000,AGNC:3000,JEPQ:2000,SPYM:3000};
-export function runExperiment({datasets,sessions,observations,withholdingRate=0.15,feeRate=0}={}){
+export function runExperiment({datasets,sessions,observations,withholdingRate=0.15,feeRate=0,scenario='B'}={}){
  if(!Array.isArray(sessions)||sessions.length<22||!datasets)throw Error('missing common calendar');
+ const rules={A:[0.03,0.10,0.005],B:[0.05,0.15,0.01],C:[0.10,0.20,0.02]};
+ if(!Object.hasOwn(rules,scenario))throw Error('unknown scenario');
+ const [low,high,recovery]=rules[scenario];
  const results=[]; const histories=new Map();
  for(const [symbol,contributionKRW] of Object.entries(budgets)){
   const d=datasets[symbol];
@@ -11,7 +14,7 @@ export function runExperiment({datasets,sessions,observations,withholdingRate=0.
     const prior=d.bars.slice(Math.max(0,i-20),i);
     const peak=Math.max(...prior.map(x=>x.close));
     const drawdown=1-b.close/peak;
-    return {...b,eligible:true,opportunity:i>=20&&drawdown>=0.05&&drawdown<=0.15&&b.close/prior.at(-1).close-1>=0.01};
+    return {...b,eligible:true,opportunity:i>=20&&drawdown>=low&&drawdown<=high&&b.close/prior.at(-1).close-1>=recovery};
    });
    const r=simulateIntegrated({bars,observations,records:d.records,basePercent,contributionKRW,withholdingRate,feeRate});
    if(!histories.has(basePercent))histories.set(basePercent,[]); histories.get(basePercent).push(r.history);
@@ -28,5 +31,5 @@ export function runExperiment({datasets,sessions,observations,withholdingRate=0.
   const invested=contribution*sessions.length;
   return {basePercent,invested,finalValue:prev,maxDrawdown,returnOnContributions:prev/invested-1};
  });
- return {results,portfolio,researchOnly:true,priceOnly:true,historicalRiskVerified:false,referenceFxOnly:true};
+ return {scenario,results,portfolio,researchOnly:true,priceOnly:true,historicalRiskVerified:false,referenceFxOnly:true};
 }
