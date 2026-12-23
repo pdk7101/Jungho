@@ -2,11 +2,13 @@
 import {authorized,collectorSecret,receiveCandidate} from './kr-mobile-candidate-worker-v17.mjs';
 import {readMobileGapPlan} from './kr-mobile-gap-plan-v17.mjs';
 import {readRollingMobileGapPlan} from './kr-mobile-rolling-audit-v17.mjs';
+import {receiveSymbolRequest,PLAN_PATH,UPLOAD_PATH} from './kr-mobile-symbol-worker-v17.mjs';
 import {calendarForRequest} from './kr-mobile-calendar-source-v17.mjs';
 const PATH='/collector/kr-plan';
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function receiveMobileRequest(request,env,now=new Date(),fetcher=fetch){
  const url=new URL(request.url);
+ if([PLAN_PATH,UPLOAD_PATH].includes(url.pathname))return receiveSymbolRequest(request,env,now,fetcher);
  if(url.pathname!==PATH)return receiveCandidate(request,env,now,fetcher);
  if(url.search)return reply(404,{error:'path'});
  if(request.method!=='GET')return reply(405,{error:'method'});
