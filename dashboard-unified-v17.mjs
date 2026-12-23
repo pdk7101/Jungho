@@ -1,7 +1,7 @@
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
 import {resolveKRCalendar,krHistorySessions,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
 import {validateKRBar} from './kr-history-store-v17.mjs';
-import {corePriceRows,paintCorePriceView} from './long-term-core-price-view-v17.mjs';
+import {registeredUSPriceRows,paintRegisteredUSPriceView,registeredKRPriceRows,paintRegisteredKRPriceView} from './long-term-core-price-view-v17.mjs';
 // Combined reference view, independently calculated from confirmed per-position records.
 // Never adds to old account totals, writes storage, or creates orders.
 import {aliases} from './legacy-registry-preview.mjs';
@@ -1197,7 +1197,8 @@ export function mountUnified(doc,win){
   paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,now:decisionNow});
   const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
   const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
-  paintCorePriceView(doc,root,corePriceRows({daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow)}));
+  paintRegisteredUSPriceView(doc,root,registeredUSPriceRows({model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,excluded,daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow)}));
+  paintRegisteredKRPriceView(doc,root,registeredKRPriceRows({model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,excluded,history:decisionHistory,quotes:kr,phase:completedKRHistoryPhase(decisionNow)}));
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
   const isaBasis={},isaQuotes={};
   for(const h of Object.values(model.state.holdings)){
