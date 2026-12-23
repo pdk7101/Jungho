@@ -17,3 +17,15 @@ assert.equal(summarizeKRPriceResearch({...input,entries:[{...input.entries[0],ba
 assert.equal(summarizeKRPriceResearch({...input,entries:[{...input.entries[0],policy:undefined}]})[0].diagnostic,'explicit_benchmark_required');
 assert.throws(()=>summarizeKRPriceResearch({...input,entries:[{...input.entries[0],instrument:{...instrument,venue:'KOSDAQ'}}]}));
 console.log('PASS KR raw price coverage, venue policy, calibration and corporate gate');
+
+const listingEvidence={instrumentId:'KR:000001',date:sessions[6],reviewed:true,source:'https://example.invalid/listing'};
+const listed={...input.entries[0],listingEvidence,bars:input.entries[0].bars.slice(6)};
+const listedResult=summarizeKRPriceResearch({...input,entries:[listed]})[0];
+assert.equal(listedResult.expected,77);
+assert.equal(listedResult.preListingExcluded,6);
+assert.equal(listedResult.priceCoverageComplete,true);
+assert.equal(listedResult.postWarmupSessions,16);
+assert.equal(summarizeKRPriceResearch({...input,entries:[{...listed,bars:listed.bars.slice(1)}]})[0].priceCoverageComplete,false);
+assert.equal(summarizeKRPriceResearch({...input,entries:[{...listed,listingEvidence:undefined}]})[0].priceCoverageComplete,false);
+assert.throws(()=>summarizeKRPriceResearch({...input,entries:[{...listed,listingEvidence:{...listingEvidence,instrumentId:'KR:000002'}}]}));
+console.log('PASS explicit listing date and post-listing gap protection');

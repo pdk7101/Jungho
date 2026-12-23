@@ -50,7 +50,7 @@ const benchmarks={
 const policyFor={'003280':'KR:069500','321370':'KR:229200','069500':'KR:069500','229200':'KR:229200'};
 const entries=Object.entries(groups).flatMap(([venue,codes])=>codes.map(symbol=>({
  instrument:{registered:true,symbol,market:'KR',currency:'KRW',assetType:venue==='ETF'?'ETF':'EQUITY',venue:venue==='ETF'?'KRX-ETF':venue},
- bars:history[symbol],...(policyFor[symbol]?{policy:{benchmarkId:policyFor[symbol],rationale:'local market ETF proxy, not a total-return index',volatilityReference:.01}}:{})
+ bars:history[symbol],...(symbol==='0229F0'?{listingEvidence:{instrumentId:'KR:0229F0',date:'20260901',reviewed:true,source:'https://securities.koreainvestment.com/pension/nwEtcinfo/Notice.jsp?cmd=A_NW_33030View&num=47729&subFlag=1'}}:{}),...(policyFor[symbol]?{policy:{benchmarkId:policyFor[symbol],rationale:'local market ETF proxy, not a total-return index',volatilityReference:.01}}:{})
 })));
 const result=summarizeKRPriceResearch({sessions:dates,entries,benchmarks});
 console.log(JSON.stringify({calls,first:dates[0],last:dates.at(-1),sessions:dates.length,calendarStatus:'planned schedule cross-checked with actual rows',results:result,missingBatches:failures.length,missingCounts:Object.fromEntries(Object.keys(history).map(s=>[s,dates.length-history[s].length])),totalReturnBacktestReady:false,researchOnly:true}));
