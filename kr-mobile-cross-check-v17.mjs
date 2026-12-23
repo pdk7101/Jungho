@@ -1,3 +1,4 @@
+import {PROOF_PATH,compareKRXEvidence} from './kr-mobile-krx-evidence-v17.mjs';
 // Compare against the independent existing daily-history cache; NOT an exchange certification.
 import {normalizeCandidate} from './kr-mobile-candidate-worker-v17.mjs';
 import {normalizeSymbolBatch} from './kr-mobile-symbol-worker-v17.mjs';
@@ -23,7 +24,7 @@ export function compareCacheBars(candidate,ref){
  return {status:mismatches.length?'cache_mismatch':missing.length?'cache_missing':'cache_match',matched,missing,mismatches,referenceBars:[...index.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol))};
 }
 async function compareRow(env,kind,row,now,calendar){
- let status='invalid_candidate',details=clean(),candidateHash=null;
+ let status='invalid_candidate',details=clean(),candidateHash=null,provenance=null;
  try{
   candidateHash=await hash(row.payload);
   const p=JSON.parse(row.payload),at=new Date(row.received_at);
@@ -45,8 +46,15 @@ async function compareRow(env,kind,row,now,calendar){
   const result=compareCacheBars(p,await r.json());
   details={matched:result.matched,missing:result.missing,mismatches:result.mismatches,referenceHash:await hash(JSON.stringify(result.referenceBars))};
   status=result.status;
+  if(env.KR_COLLECTOR_PROVENANCE_MODE==='enabled'){
+   provenance={status:'source_unavailable',sourceConfirmed:false,regularSessionConfirmed:false,priceBasisConfirmed:false,signalEligible:false};
+   try{
+    const proof=await env.V17_REGISTRY.fetch(new Request('https://v17-registry.internal'+PROOF_PATH+'?'+query,{method:'GET',redirect:'manual',headers:{Authorization:'Bearer '+secret,Accept:'application/json'}}));
+    if(proof.ok)provenance=compareKRXEvidence(p,await proof.json(),now);
+   }catch{}
+  }
  }catch{}
- const evidence={schema:'v17-kr-cache-cross-check-1',candidateHash,...details,verified:false,signalEligible:false};
+ const evidence={schema:'v17-kr-cache-cross-check-1',candidateHash,...details,...(provenance?{provenance}:{}),verified:false,signalEligible:false};
  const r=await env.DB.prepare(UPSERT).bind(kind,row.trade_date,now.toISOString(),status,JSON.stringify(evidence)).run();
  if(r?.success===false)throw Error('audit_write');
  return status;
