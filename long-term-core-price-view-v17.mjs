@@ -61,9 +61,14 @@ export function registeredKRPriceRows(input={}){
   const q=quotes?.byId?.[i.id];
   if(q?.id!==i.id||q.symbol!==i.symbol||q.venue!==i.venue||q.currency!=="KRW"||!positive(q.close)||!dateOK(q.date))return empty("unavailable");
   if(q.date<expected)return empty("stale",q.date);
-  if(q.date!==expected||!cacheOK||!Array.isArray(history.bySymbol?.[i.symbol]))return empty("unavailable");
+  if(q.date!==expected||!cacheOK)return empty("unavailable");
+  const legacyVenue=i.venue==="KRX-ETF"&&["329200","0167B0","469070","0131V0","455030","278530"].includes(i.symbol);
+  const legacy=legacyVenue||!Object.hasOwn(history,"byId")?history.bySymbol?.[i.symbol]:null;
+  const registered=history.byId?.[i.id];
+  const rows=[...(Array.isArray(legacy)?legacy:[]),...(Array.isArray(registered)?registered:[])];
+  if(!rows.length)return empty("unavailable");
   const map=new Map();
-  for(const row of history.bySymbol[i.symbol]){
+  for(const row of rows){
    if(!needed.has(row?.date))continue;
    const b=validateKRBar(row,expected);
    if(!b||b.symbol!==i.symbol)return empty("unverified",q.date);
