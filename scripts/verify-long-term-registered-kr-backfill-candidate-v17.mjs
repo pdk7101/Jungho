@@ -47,7 +47,7 @@ assert.equal(await registeredKRBackfill(env,plan,expected,sessions,now),'daily_l
 const f=fixture();let stopCalls=0;
 const limited={...env,DB:f.db,KRX_SERVICE:{async fetch(req){stopCalls++;const q=await req.json();return new Response(JSON.stringify({schema:'krx-registered-history-repair-v17',...q,rows:[],status:'http_429',requests:1}));}}};
 assert.equal(await registeredKRBackfill(limited,plan,expected,sessions,now),'http_429');
-assert.equal(await registeredKRBackfill(limited,plan,expected,sessions,now),'daily_limit');assert.equal(stopCalls,1);
+assert.equal(await registeredKRBackfill(limited,plan,expected,sessions,now),'rate_limited');assert.equal(stopCalls,1);
 const bad=fixture();const wrong={...env,DB:bad.db,KRX_SERVICE:{async fetch(req){const q=await req.json();return new Response(JSON.stringify({schema:good.schema,...q,status:'ok',requests:1,rows:[{...good.rows[0],date:old}]}));}}};
 assert.equal(await registeredKRBackfill(wrong,plan,expected,sessions,now),'invalid_response');
 assert.equal(bad.sql.prepare('SELECT COUNT(*) n FROM kr_registered_history_v17').get().n,0);
