@@ -38,3 +38,6 @@ IEUM_INVEST_DEVELOPMENT_STANDARD.md (436877dd72a3d0f944cab152325dbad53fce3e55). 
 - Android 날짜 경계 테스트 추가: efc7210ad99fb0b63c7099bf3ed7efac8385caf4.
 - Android Actions 실행 51586053896: 조회 시 in_progress. 성공 여부 미확정.
 - 운영 배포 및 기존 앱 삭제 금지 유지.
+
+- Android Actions 51586053896 최종 conclusion=success 확인. 운영 설치 및 서명 연속성은 미검증.
+- 거래일 검증 설계 등록 df01d893d6c787ca301041108a5461798d56bd12. 구현 전.
