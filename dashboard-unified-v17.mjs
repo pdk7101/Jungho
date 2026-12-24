@@ -160,7 +160,7 @@ export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
   bySymbol[a.symbol]=[...old,...phase.sessions.filter(date=>!dates.has(date)).map(date=>({...map.get(date),code:a.symbol}))].sort((a,b)=>a.date.localeCompare(b.date));
   changed=true;
  }
- return changed?{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol}:history;
+ return changed?{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol,...(history?.schema==='kr-history-cache-v17'&&history.cachedOnly===true&&Object.hasOwn(history,'byId')?{byId:history.byId}:{})}:history;
 }
 export function auditedKRChartSnapshot(history,quotes,calculate,now=new Date()){
  const phase=completedKRHistoryPhase(now);
