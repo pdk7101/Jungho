@@ -1,3 +1,4 @@
+import {budgetEnv} from './history-budget-fixture-v17.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
@@ -35,7 +36,7 @@ await storeKRHistory(db,[bar],expected);
 await db.prepare('CREATE TABLE kr_registered_history_v17 (id TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(id,trade_date))').run();
 for(const r of stored)await db.prepare('INSERT INTO kr_registered_history_v17 VALUES(?,?,?,?,?,?,?)').bind(r.id,r.trade_date,100,110,90,101,1000).run();
 let serviceCalls=0;
-const env={DB:db,KR_REGISTERED_BACKFILL_AUTHORIZED:'true',KR_HISTORY_BACKFILL_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KRX_QUOTE_URL:'https://fixture.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(24),KRX_SERVICE:{async fetch(req){serviceCalls++;assert.deepEqual(await req.json(),input);return new Response(JSON.stringify(good));}}};
+const env={...budgetEnv('KR_BACKFILL',now),DB:db,KR_REGISTERED_BACKFILL_AUTHORIZED:'true',KR_HISTORY_BACKFILL_AUTHORIZED:'true',KR_HISTORY_SCHEDULED_AUTHORIZED:'true',KRX_QUOTE_URL:'https://fixture.pdk7101.workers.dev',KRX_QUOTE_TOKEN:'x'.repeat(24),KRX_SERVICE:{async fetch(req){serviceCalls++;assert.deepEqual(await req.json(),input);return new Response(JSON.stringify(good));}}};
 assert.equal(await registeredKRBackfill({...env,KR_REGISTERED_BACKFILL_AUTHORIZED:'false'},plan,expected,sessions,now),'disabled');
 assert.equal(await registeredKRBackfill(env,plan,expected,sessions.slice(1),now),'calendar_unconfirmed');
 const outcomes=await Promise.all([registeredKRBackfill(env,plan,expected,sessions,now),registeredKRBackfill(env,plan,expected,sessions,now)]);
