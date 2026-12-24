@@ -157,8 +157,23 @@ function extractDynamic(group,day,body){
  }
  return [...found.values()];
 }
+// Reuse the already-fetched dated official response; no extra provider request.
+function extractRegisteredHistory(group,day,body){
+ const wanted=new Set(group.codes),found=new Map(),blocked=new Set();
+ for(const r of body.OutBlock_1){
+  const codes=[...new Set([r.ISU_SRT_CD,r.ISU_CD,r.ISU_SHORT_CD,r.SRT_CD].map(x=>String(x??'').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/,'')).filter(x=>wanted.has(x)))];
+  if(codes.length!==1||String(r.BAS_DD??'').replace(/-/g,'')!==day)continue;
+  const code=codes[0],id='KR:'+group.venue+':'+code;
+  const open=pos(r.TDD_OPNPRC),high=pos(r.TDD_HGPRC),low=pos(r.TDD_LWPRC),close=pos(r.TDD_CLSPRC),volume=nonNeg(r.ACC_TRDVOL);
+  if(!open||!high||!low||!close||high<Math.max(open,close)||low>Math.min(open,close)||low>high||!Number.isSafeInteger(volume)||blocked.has(id))continue;
+  const bar={id,venue:group.venue,code,date:day,open,high,low,close,volume};
+  if(found.has(id)&&JSON.stringify(found.get(id))!==JSON.stringify(bar)){found.delete(id);blocked.add(id);continue;}
+  found.set(id,bar);
+ }
+ return [...found.values()];
+}
 async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
- const byId={},errors=[],historyRows=[];let requests=0,rateLimited=false;
+ const byId={},errors=[],historyRows=[],registeredHistoryRows=[];let requests=0,rateLimited=false;
  for(const group of groups){
   const pending=new Set(group.codes);let retriedCandidate=false;
   for(let index=0;index<days.length;index++){
@@ -178,6 +193,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
     }
     if(index===0&&retriedCandidate)console.log('KRX_CANDIDATE_RETRY_RESULT',group.venue,day,pending.size,rows.length);
     if(group.venue==='KRX-ETF')historyRows.push(...match(day,body));
+    registeredHistoryRows.push(...extractRegisteredHistory(group,day,body));
     for(const q of rows){byId[q.id]=q;pending.delete(q.symbol);}
    }catch(err){
     const timeout=err?.name==='TimeoutError'||err?.name==='AbortError';
@@ -189,7 +205,7 @@ async function dynamicCloses({groups,days,key,fetchImpl=fetch}){
   }
   for(const symbol of pending)byId['KR:'+group.venue+':'+symbol]={symbol,venue:group.venue,error:'official_close_unconfirmed'};
  }
- return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows,historyRepair:'dates-v1'};
+ return {schema:'krx-dynamic-close-v17',source:'KRX 공식 일별매매정보',asOfCandidate:days[0],byId,errors,requests,realTime:false,historyRows,registeredHistoryRows,historyRepair:'dates-v1'};
 }
 async function dynamicRequest(request,env,origin){
  if(env.KRX_DYNAMIC_ENABLED!=='true')return reply(503,{error:'dynamic_route_disabled'},origin);
