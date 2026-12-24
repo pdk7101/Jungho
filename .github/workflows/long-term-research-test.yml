@@ -58,3 +58,4 @@ jobs:
           node scripts/verify-long-term-registered-price-view-candidate-v17.mjs
 
           node scripts/verify-long-term-registered-kr-history-candidate-v17.mjs
+          node scripts/verify-long-term-registered-kr-backfill-candidate-v17.mjs
