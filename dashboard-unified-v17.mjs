@@ -1,3 +1,4 @@
+import {accumulationResearchRows,paintAccumulationResearch} from './long-term-accumulation-view-v17.mjs';
 import {mountCollectionAlerts} from './collection-alert-ui-v17.mjs';
 import {createCollectionNotice} from './long-term-collection-alert-candidate-v17.mjs';
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
@@ -1036,8 +1037,8 @@ export function mountUnified(doc,win){
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
  let historyAlerts=null,alertHistory=null,alertDaily=null;
+ const accumulationUiState={};
  try{if(status?.parentElement){const host=doc.createElement('section');host.hidden=true;host.id='v17-history-collection-alerts';status.after(host);historyAlerts=mountCollectionAlerts(host,doc);}}catch(_){/* status text remains available */}
-
 
  let replayOpen=false,replayDetailOpen=false,cardSignals=null;
  // Production-only editor: reuse existing owner-write capability and revision checks.
@@ -1203,8 +1204,15 @@ export function mountUnified(doc,win){
   paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,now:decisionNow});
   const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
   const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
-  paintRegisteredUSPriceView(doc,root,registeredUSPriceRows({model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,excluded,daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow)}));
-  paintRegisteredKRPriceView(doc,root,registeredKRPriceRows({model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,excluded,history:decisionHistory,quotes:kr,phase:completedKRHistoryPhase(decisionNow)}));
+  const researchRegistryConfirmed=result.registryConfirmed&&!result.ambiguous,krPhase=completedKRHistoryPhase(decisionNow);
+  const usPriceRows=registeredUSPriceRows({model,registryConfirmed:researchRegistryConfirmed,excluded,daily,expected:closeContext(decisionNow).expected,audit:(q,symbol)=>auditSavedUS(q,symbol,decisionNow),includeSeries:true});
+  const krPriceRows=registeredKRPriceRows({model,registryConfirmed:researchRegistryConfirmed,excluded,history:decisionHistory,quotes:kr,phase:krPhase,includeSeries:true});
+  paintRegisteredUSPriceView(doc,root,usPriceRows);
+  paintRegisteredKRPriceView(doc,root,krPriceRows);
+  // Research only, reuse the very same audited rows; never call an order engine.
+  try{const fx=validFx(reference?.fx,+decisionNow)?{...reference.fx,verified:true}:null;
+   paintAccumulationResearch(doc,root,accumulationResearchRows({usRows:usPriceRows,krRows:krPriceRows,krPhase,fx,now:+decisionNow}),accumulationUiState);
+  }catch(_){/* Keep existing portfolio and price comparison visible. */}
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
   const isaBasis={},isaQuotes={};
   for(const h of Object.values(model.state.holdings)){
