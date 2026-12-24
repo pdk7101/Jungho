@@ -13,7 +13,7 @@ function priceMetrics(closes){
  return values.every(Number.isFinite)?{return20:values[0],drawdown20:values[1],maGap20:values[2]}:null;
 }
 
-function usPriceRow(symbol,{daily,expected,audit}){
+function usPriceRow(symbol,{daily,expected,audit,includeSeries=false}){
   const q=daily?.bySymbol?.[symbol];
   const empty=(status,date=null)=>({symbol,status,date,return20:null,drawdown20:null,maGap20:null});
   if(!dateOK(expected)||daily?.schema!=='us-private-daily-v17'||daily.cachedOnly!==true||daily.expectedDate!==expected||q?.symbol!==symbol)return empty('unavailable');
@@ -24,7 +24,7 @@ function usPriceRow(symbol,{daily,expected,audit}){
   const closes=q.bars.map(b=>b?.close);
   if(closes.some(c=>!positive(c))||closes.at(-1)!==q.close)return empty('unverified',q.date);
   const metrics=priceMetrics(closes);
-  return metrics?{symbol,status:"ready",date:q.date,...metrics}:empty("unverified",q.date);
+  return metrics?{symbol,status:"ready",date:q.date,...metrics,...(includeSeries?{series:q.bars.map(b=>({date:b.date,close:b.close}))}: {})}:empty("unverified",q.date);
 }
 export function corePriceRows(input={}){return CORE_US.map(symbol=>usPriceRow(symbol,input));}
 
@@ -44,7 +44,7 @@ function registeredInstruments({model,registryConfirmed=false,excluded=new Set()
 }
 export function registeredUSPriceRows(input={}){
  const rank=s=>CORE_US.includes(s)?CORE_US.indexOf(s):CORE_US.length;
- return registeredInstruments(input,"US").sort((a,b)=>rank(a.symbol)-rank(b.symbol)).map(i=>({id:i.id,...usPriceRow(i.symbol,input)}));
+ return registeredInstruments(input,"US").sort((a,b)=>rank(a.symbol)-rank(b.symbol)).map(i=>({id:i.id,...(input.includeSeries?{market:i.market,currency:i.currency,venue:i.venue,name:i.name}:{}),...usPriceRow(i.symbol,input)}));
 }
 export function registeredKRPriceRows(input={}){
  const {history,quotes,phase}=input,selected=registeredInstruments(input,"KR"),counts=new Map();
@@ -54,7 +54,7 @@ export function registeredKRPriceRows(input={}){
  const cacheOK=history?.schema==="kr-history-cache-v17"&&history.cachedOnly===true;
  const needed=new Set(calendarOK?sessions:[]);
  return selected.map(i=>{
-  const base={id:i.id,symbol:i.symbol,name:i.name};
+  const base={id:i.id,symbol:i.symbol,name:i.name,...(input.includeSeries?{market:i.market,currency:i.currency,venue:i.venue}:{})};
   const empty=(status,date=null)=>({...base,status,date,...emptyMetrics});
   if(counts.get(i.symbol)>1)return empty("unverified");
   if(!calendarOK)return empty("unavailable");
@@ -78,7 +78,7 @@ export function registeredKRPriceRows(input={}){
   if(sessions.some(d=>!map.has(d)))return empty("unavailable",q.date);
   if(map.get(expected).close!==q.close)return empty("unverified",q.date);
   const metrics=priceMetrics(sessions.map(d=>map.get(d).close));
-  return metrics?{...base,status:"ready",date:expected,...metrics}:empty("unverified",q.date);
+  return metrics?{...base,status:"ready",date:expected,...metrics,...(input.includeSeries&&(legacyVenue||Array.isArray(registered))?{series:sessions.map(date=>({date,close:map.get(date).close}))}: {})}:empty("unverified",q.date);
  });
 }
 export function paintRegisteredUSPriceView(doc,host,rows){
