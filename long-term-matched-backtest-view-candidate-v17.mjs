@@ -17,7 +17,7 @@ export function parseMatchedBacktest(text){
  const data=JSON.parse(text);if(data?.schema!=='v17-matched-backtest'||typeof data.instrumentId!=='string'||!Array.isArray(data.bars)||data.bars.length>2500||!Array.isArray(data.riskSnapshots)||data.riskSnapshots.length>2500)throw Error('file_format');
  return data;
 }
-export function compareRegisteredBacktest({row,data,contributionKRW,thresholds,feeRate,withholdingRate,wholeShares,now=Date.now()}={}){
+export function compareRegisteredBacktest({row,data,contributionKRW,thresholds,feeRate,withholdingRate,wholeShares,now=Date.now(),auditOnly=false}={}){
  const base={instrumentId:row?.id??null,status:'held',reason:'identity_unconfirmed',results:[],researchOnly:true,actualOrder:false,actualOrderPrice:null,actualQuantity:null};
  const no=reason=>({...base,reason});
  if(!idOK(row)||!int(now))return no('identity_unconfirmed');
@@ -28,7 +28,7 @@ export function compareRegisteredBacktest({row,data,contributionKRW,thresholds,f
  const resolved=resolveResearchInstrument({symbol:row.symbol,instrument:profile});
  if(!resolved)return no('asset_type_required');
  const {minDrawdown:low,maxDrawdown:high,minRecovery:recovery}=thresholds||{};
- if(![low,high,recovery].every(Number.isFinite)||low<=0||high<low||high>=1||recovery<0||recovery>=1||!Number.isSafeInteger(contributionKRW)||contributionKRW<=0||!Number.isFinite(feeRate)||feeRate<0||feeRate>=1||!Number.isFinite(withholdingRate)||withholdingRate<0||withholdingRate>1||typeof wholeShares!=='boolean')return no('assumptions_required');
+ if(!auditOnly&&(![low,high,recovery].every(Number.isFinite)||low<=0||high<low||high>=1||recovery<0||recovery>=1||!Number.isSafeInteger(contributionKRW)||contributionKRW<=0||!Number.isFinite(feeRate)||feeRate<0||feeRate>=1||!Number.isFinite(withholdingRate)||withholdingRate<0||withholdingRate>1||typeof wholeShares!=='boolean'))return no('assumptions_required');
  const sessions=d.calendar?.sessions,bars=d.bars;
  if(d.calendar?.verified!==true||d.calendar.market!==row.market||d.calendar.complete!==true||!source(d.calendar.source)||!Array.isArray(sessions)||sessions.length<22||sessions.length>2500||!sessions.every((s,i)=>Number.isFinite(date(s))&&date(s)+D<=now&&(!i||s>sessions[i-1])))return no('calendar_required');
  // Cross-check all dates within the app's bounded reviewed calendar coverage.
@@ -79,12 +79,13 @@ export function compareRegisteredBacktest({row,data,contributionKRW,thresholds,f
   // 20 prior closes + current closing recovery. Run next-open only; no current-bar fill.
   const prior=bars.slice(Math.max(0,i-20),i),drawdown=i>=20?1-b.close/Math.max(...prior.map(x=>x.close)):null;
   const eligible=i>=20&&risk==='clear';
-  const opportunity=eligible&&drawdown>=low&&drawdown<=high&&b.close/prior.at(-1).close-1>=recovery;
+  const opportunity=!auditOnly&&eligible&&drawdown>=low&&drawdown<=high&&b.close/prior.at(-1).close-1>=recovery;
   if(i<bars.length-1&&eligible)eligibleSignals++;
   if(i<bars.length-1&&opportunity)signals++;
   return {date:b.date,open:b.open,close:b.close,verified:true,eligible,opportunity};
  });
  if(!eligibleSignals)return {...no('risk_history_required'),riskCounts,signals};
+ if(auditOnly)return {...base,status:'audit_ready',reason:'historical_evidence_gates',from:sessions[0],to:sessions.at(-1),sessions:sessions.length,eligibleSignals,riskCounts,coverageIncomplete:riskCounts.unknown>0,attestationOnly:true,referenceFxOnly:row.currency==='USD'};
  let results;
  try{results=ratios.map(basePercent=>{
   const r=simulateIntegrated({bars:prepared,observations,records:d.distributions,basePercent,contributionKRW,withholdingRate,feeRate,currency:row.currency,wholeShares});
@@ -94,3 +95,5 @@ export function compareRegisteredBacktest({row,data,contributionKRW,thresholds,f
  if(results.some(x=>![x.invested,x.finalValue,x.returnOnContributions,x.maxDrawdown,x.cash,x.reserve,x.dividends,x.fees].every(Number.isFinite)))return no('simulation_failed');
  return {...base,status:'research_ready',reason:'matched_hypotheses',from:sessions[0],to:sessions.at(-1),sessions:sessions.length,warmupSessions:20,signals,eligibleSignals,riskCounts,results,coverageIncomplete:riskCounts.unknown>0,referenceFxOnly:row.currency==='USD',attestationOnly:true,wholeShares,feeRate,withholdingRate,contributionKRW};
 }
+
+export const auditRegisteredBacktestData=({row,data,now=Date.now()}={})=>compareRegisteredBacktest({row,data,now,auditOnly:true});
