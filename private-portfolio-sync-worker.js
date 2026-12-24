@@ -1,3 +1,78 @@
+// BEGIN V17_HISTORY_BUDGET_RUNTIME (verified for parity in CI)
+const historyBudgetRuntime=(()=>{
+const FRESH=15*60*1000, REVIEW=30*86400000;
+const int=n=>Number.isSafeInteger(n)&&n>=0;
+const pos=n=>int(n)&&n>0;
+const key=s=>typeof s==='string'&&/^[A-Za-z0-9:_-]{1,80}$/.test(s);
+const fresh=(t,now,age=FRESH)=>int(t)&&int(now)&&t<=now&&now-t<=age;
+const day=t=>new Date(t).toISOString().slice(0,10);
+const limits=['accountStorageBytes','databaseStorageBytes','rowsReadPerDay','rowsWrittenPerDay','workerRequestsPerDay','workerCpuMsPerInvocation','d1QueriesPerInvocation'];
+const usage=['rowsRead','rowsWritten','workerRequests'];
+// One previously executed query's metadata, not a new query or an account-level usage total.
+function normalizeExistingD1Meta({accountScope,databaseScope,observedAt,meta,verified=false}={}){
+ if(!key(accountScope)||!key(databaseScope)||!int(observedAt)||verified!==true||!int(meta?.size_after)||!int(meta?.rows_read)||!int(meta?.rows_written))return null;
+ return {accountScope,databaseScope,observedAt,verified:true,source:'existing_d1_query_meta',usedBytes:meta.size_after,queryRowsRead:meta.rows_read,queryRowsWritten:meta.rows_written,accountUsageVerified:false};
+}
+const fail=reason=>({status:'blocked',reason,nonStorageBudgetConfirmed:false,storageFits:null,sample:null,eligible:false,automaticPaidRequest:false,actualQueries:0});
+function evaluateCloudflareBudget({scope,now,policy,account,measurement,estimate,action='collect'}={}){
+ if(!key(scope?.accountScope)||!key(scope?.databaseScope)||!int(now)||now>8640000000000000||!['collect','cleanup'].includes(action))return fail('measurement_unconfirmed');
+ const {accountScope,databaseScope}=scope;
+ // Reviewed quota values are independent from observed usage, not assumed from public pricing.
+ if(policy?.accountScope!==accountScope||policy.plan!=='workers_free'||policy.reviewed!==true||!fresh(policy.reviewedAt,now,REVIEW)||!limits.every(k=>pos(policy.limits?.[k])))return fail('free_plan_or_policy_unconfirmed');
+ if(account?.accountScope!==accountScope||account.plan!=='workers_free'||account.verified!==true||account.scopeKind!=='entire_account'||account.upperBoundIncludesReserved!==true||!fresh(account.observedAt,now)||!fresh(account.usageThrough,now)||account.usageThrough>account.observedAt||account.utcDay!==day(now)||day(account.usageThrough)!==day(now)||!int(account.storageBytes)||!usage.every(k=>int(account[k])))return fail('account_usage_unconfirmed');
+ if(measurement?.accountScope!==accountScope||measurement.databaseScope!==databaseScope||measurement.verified!==true||!['existing_d1_query_meta','reviewed_dashboard_measurement'].includes(measurement.source)||!fresh(measurement.observedAt,now)||!int(measurement.usedBytes)||measurement.usedBytes>account.storageBytes)return fail('database_measurement_unconfirmed');
+ if(estimate?.action!==action||estimate.accountScope!==accountScope||estimate.databaseScope!==databaseScope||estimate.conservativeUpperBound!==true||!fresh(estimate.reviewedAt,now)||!usage.every(k=>int(estimate[k]))||!int(estimate.storageGrowthBytes)||!pos(estimate.workerCpuMs)||!pos(estimate.d1Queries)||!pos(estimate.rowsWritten)||action==='collect'&&!pos(estimate.storageGrowthBytes))return fail('operation_cost_unconfirmed');
+ const l=policy.limits;
+ const remaining={rowsRead:l.rowsReadPerDay-account.rowsRead,rowsWritten:l.rowsWrittenPerDay-account.rowsWritten,workerRequests:l.workerRequestsPerDay-account.workerRequests};
+ const accountFree=l.accountStorageBytes-account.storageBytes,dbFree=l.databaseStorageBytes-measurement.usedBytes;
+ // Report an effective database ceiling that honors BOTH account and per-database headroom.
+ // Do not use a single DB measurement as overall free storage, nor assume deletion reclaims physical bytes.
+ const headroom=Math.max(0,Math.min(accountFree,dbFree));
+ const effectiveCapacity=measurement.usedBytes+headroom;
+ if(!int(effectiveCapacity)||effectiveCapacity===0)return fail('database_measurement_unconfirmed');
+ const sample={scope:databaseScope,at:Math.min(account.usageThrough,measurement.observedAt),verified:true,usedBytes:measurement.usedBytes,capacityBytes:effectiveCapacity};
+ const exhausted=usage.filter(k=>remaining[k]<estimate[k]);
+ if(estimate.workerCpuMs>l.workerCpuMsPerInvocation)exhausted.push('workerCpuMs');
+ if(estimate.d1Queries>l.d1QueriesPerInvocation)exhausted.push('d1Queries');
+ // A zero-growth cleanup may be planned at a full database, but cannot repair exhausted read/write quotas.
+ const storageFits=estimate.storageGrowthBytes<=headroom&&((accountFree>=0&&dbFree>=0)||action==='cleanup'&&estimate.storageGrowthBytes===0);
+ const nonStorageBudgetConfirmed=exhausted.length===0;
+ return {status:nonStorageBudgetConfirmed&&storageFits?'eligible':'blocked',reason:!nonStorageBudgetConfirmed?'usage_budget_exhausted':!storageFits?'storage_capacity':'ok',nonStorageBudgetConfirmed,storageFits,sample,remaining,exhausted,accountFreeBytes:Math.max(0,accountFree),databaseFreeBytes:Math.max(0,dbFree),eligible:nonStorageBudgetConfirmed&&storageFits,automaticPaidRequest:false,actualQueries:0};
+}
+const HISTORY_OPERATIONS=Object.freeze({KR_BACKFILL:{calls:1,provider:'KRX'},KR_REGISTERED_WRITE:{calls:0,provider:null},US_DAILY:{calls:6,provider:'ALPACA'},KR_REPAIR_META_CLEANUP:{calls:0,provider:null,action:'cleanup'}});
+function historyBudgetDecision(env,operation,now){
+ const deny=reason=>({eligible:false,reason,operation});
+ const spec=Object.hasOwn(HISTORY_OPERATIONS,operation)?HISTORY_OPERATIONS[operation]:null;
+ if(!spec)return deny('operation_unconfirmed');
+ let proof;try{proof=JSON.parse(env.V17_HISTORY_BUDGETS||'{}')[operation];}catch(_){return deny('measurement_unconfirmed');}
+ if(!proof||proof.schema!=='v17-history-operation-budget'||proof.operation!==operation||typeof proof.reservationId!=='string'||!/^[A-Za-z0-9:_-]{8,80}$/.test(proof.reservationId)||proof.scope?.accountScope!==env.V17_HISTORY_ACCOUNT_SCOPE||proof.scope?.databaseScope!==env.V17_HISTORY_DATABASE_SCOPE)return deny('measurement_unconfirmed');
+ const action=spec.action||'collect';
+ if(spec.calls){
+  const p=proof.provider;
+  if(p?.name!==spec.provider||p.verifiedFree!==true||p.rateLimited!==false||!Number.isSafeInteger(p.observedAt)||p.observedAt>now||now-p.observedAt>15*60000||!Number.isSafeInteger(p.remaining)||p.remaining<spec.calls)return deny(p?.rateLimited===true?'rate_limited':'provider_capacity_unconfirmed');
+ }
+ const decision=evaluateCloudflareBudget({scope:proof.scope,policy:proof.policy,account:proof.account,measurement:proof.measurement,estimate:proof.estimate,action,now});
+ if(!decision.eligible)return deny(decision.reason);
+ // Reserve room even for the claim ledger's own metadata write.
+ if(action==='cleanup'&&proof.estimate.storageGrowthBytes===0)return deny('operation_cost_unconfirmed');
+ // A conservative 10% margin is a project policy, not a provider quota.
+ const l=proof.policy.limits,a=proof.account,e=proof.estimate,m=proof.measurement;
+ if(action==='collect'&&[ [a.storageBytes+e.storageGrowthBytes,l.accountStorageBytes],[m.usedBytes+e.storageGrowthBytes,l.databaseStorageBytes] ].some(([used,limit])=>used>limit*0.9))return deny('storage_headroom');
+ if([ [a.rowsRead+e.rowsRead,l.rowsReadPerDay],[a.rowsWritten+e.rowsWritten,l.rowsWrittenPerDay],[a.workerRequests+e.workerRequests,l.workerRequestsPerDay] ].some(([used,limit])=>used>limit*0.9))return deny('usage_budget_exhausted');
+ return {eligible:true,reason:'ok',operation,reservationId:proof.reservationId};
+}
+// Do not expose the attestation, reservation identifier, scoped IDs, or account counters to clients.
+function publicHistoryBudget(decision){return {operation:decision.operation,eligible:decision.eligible,reason:decision.reason};}
+return {historyBudgetDecision,publicHistoryBudget};
+})();
+// END V17_HISTORY_BUDGET_RUNTIME
+// Single-use attestation across concurrent invocations within this database.
+async function claimHistoryBudget(env,decision,now){
+ if(!decision.eligible)return false;
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS v17_history_budget_claim (id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL)').run();
+ const claim=await env.DB.prepare('INSERT OR IGNORE INTO v17_history_budget_claim(id,claimed_at) VALUES(?,?)').bind(decision.operation+':'+decision.reservationId,now).run();
+ return claim?.meta?.changes===1;
+}
 // Bounded initial history backfill; page 0 is collected by the existing scheduled task.
 function krBackfillPage({counts=null,completedPages=[],expected=null,attemptedPages=[]}={}){
  if(typeof expected!=='string'||!/^\d{8}$/.test(expected)||!counts||!Array.isArray(completedPages)||!Array.isArray(attemptedPages))return null;
@@ -159,7 +234,13 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
  }
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_dynamic_close_v17 (id TEXT PRIMARY KEY, trade_date TEXT NOT NULL, close REAL NOT NULL, updated_at TEXT NOT NULL)').run();
  for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
- try{await storeRegisteredKRHistory(env,plan,p,now);}catch(_){console.log('KR_REGISTERED_HISTORY_UNAVAILABLE');}
+ try{
+  if(env.V17_HISTORY_BUDGET_GUARD==='true'){
+   const review=historyBudgetRuntime.historyBudgetDecision(env,'KR_REGISTERED_WRITE',now);
+   if(p.registeredHistoryRows?.length&&review.eligible&&await claimHistoryBudget(env,review,now))await storeRegisteredKRHistory(env,plan,p,now);
+   else if(p.registeredHistoryRows?.length)console.log('KR_REGISTERED_HISTORY_DEFER',review.eligible?'reservation_used':review.reason);
+  }else await storeRegisteredKRHistory(env,plan,p,now);
+ }catch(_){console.log('KR_REGISTERED_HISTORY_UNAVAILABLE');}
  return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
 }
 // Independent, venue-keyed history. Never rewrite the legacy symbol-only table.
@@ -207,6 +288,8 @@ function registeredRepairSelection(plan,sessions,stored,attempts){
 async function registeredKRBackfill(env,plan,expected,sessions,now){
  if(env.KR_REGISTERED_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true')return 'disabled';
  if(!Array.isArray(plan?.instruments)||plan.instruments.length>100||JSON.stringify(sessions)!==JSON.stringify(repairSessions(expected)))return 'calendar_unconfirmed';
+ const review=historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',now);
+ if(!review.eligible)return review.reason;
  const today=new Date(now+9*3600000).toISOString().slice(0,10).replaceAll('-','');
  if(!sessions||expected>today)return 'calendar_unconfirmed';
  const db=env.DB,cfg=quoteConfig(env,'krx');
@@ -226,6 +309,7 @@ async function registeredKRBackfill(env,plan,expected,sessions,now){
  if(!selection)return 'complete_or_cooldown';
  const claim=await db.prepare('INSERT OR IGNORE INTO kr_registered_repair_attempt_v17(day,venue,trade_date) VALUES(?,?,?)').bind(today,selection.venue,selection.date).run();
  if(claim?.meta?.changes!==1)return 'daily_limit';
+ if(!await claimHistoryBudget(env,review,now))return 'reservation_used';
  const response=await cfg.service.fetch(new Request(cfg.url+'/api/krx-registered-history-repair',{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(selection)}));
  if(!response.ok)return 'service_http';
  const p=await response.json();
@@ -234,6 +318,16 @@ async function registeredKRBackfill(env,plan,expected,sessions,now){
  if(!p.rows.length||new Set(p.rows.map(q=>q?.id)).size!==p.rows.length||p.rows.some(q=>q?.date!==selection.date||q?.venue!==selection.venue||q?.id!=='KR:'+selection.venue+':'+q?.code||!selection.symbols.includes(q?.code)||!validateKRBar(q,expected)))return 'invalid_response';
  await storeRegisteredKRHistory(env,{instruments:selection.symbols.map(symbol=>({venue:selection.venue,symbol}))},{asOfCandidate:expected,registeredHistoryRows:p.rows},now,new Set([selection.date]));
  return 'processed';
+}
+async function cleanupRegisteredRepairMetadata(env,now,blockedReason){
+ if(env.KR_REGISTERED_REPAIR_CLEANUP_AUTHORIZED!=='true'||blockedReason!=='storage_capacity')return 'not_authorized';
+ const review=historyBudgetRuntime.historyBudgetDecision(env,'KR_REPAIR_META_CLEANUP',now);
+ if(!review.eligible)return review.reason;
+ if(!await claimHistoryBudget(env,review,now))return 'reservation_used';
+ const cutoff=new Date(now+9*3600000-100*86400000).toISOString().slice(0,10).replaceAll('-','');
+ // No raw price, portfolio, registry, or position table is eligible.
+ const result=await env.DB.prepare('DELETE FROM kr_registered_repair_attempt_v17 WHERE day IN (SELECT day FROM kr_registered_repair_attempt_v17 WHERE day<? ORDER BY day LIMIT 30)').bind(cutoff).run();
+ return Number.isSafeInteger(result?.meta?.changes)?'remeasure_required':'unavailable';
 }
 async function readRegisteredKRHistory(db,now=Date.now()){
  const start=new Date(now-100*86400000).toISOString().slice(0,10).replaceAll('-','');
@@ -471,7 +565,10 @@ async function readKRCache(path,request,env,reply){
    }
    let byId={};
    try{byId=await readRegisteredKRHistory(env.DB);}catch(_){/* Old deployment or unavailable new table: keep legacy history readable. */}
-   return reply(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol,byId});
+   const collectionBudget=[];
+   if(env.KR_REGISTERED_BACKFILL_AUTHORIZED==='true')collectionBudget.push(historyBudgetRuntime.publicHistoryBudget(historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',Date.now())));
+   if(env.V17_HISTORY_BUDGET_GUARD==='true')collectionBudget.push(historyBudgetRuntime.publicHistoryBudget(historyBudgetRuntime.historyBudgetDecision(env,'KR_REGISTERED_WRITE',Date.now())));
+   return reply(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol,byId,...(collectionBudget.length?{collectionBudget}:{})});
   }catch(_){return reply(503,{error:'history_cache_unavailable'});}
  }
  if(path==='/quote/kr-dynamic'){
@@ -710,7 +807,11 @@ export default {async scheduled(event,env,ctx){
        // No new cron: only the existing 22:00 KST weekday slot, after the
        // original repair and only when current/legacy provider outcomes are safe.
        if(legacySafe&&p.hour==='22'&&registeredPlan&&Array.isArray(body.errors)&&body.errors.length===0&&env.KR_REGISTERED_BACKFILL_AUTHORIZED==='true'){
-        try{console.log('KR_REGISTERED_BACKFILL',await registeredKRBackfill(env,registeredPlan,body.latestExpected,sessions,now));}
+        try{
+         const outcome=await registeredKRBackfill(env,registeredPlan,body.latestExpected,sessions,now);
+         console.log('KR_REGISTERED_BACKFILL',outcome);
+         if(outcome==='storage_capacity')console.log('KR_REGISTERED_REPAIR_CLEANUP',await cleanupRegisteredRepairMetadata(env,now,outcome));
+        }
         catch(_){console.log('KR_REGISTERED_BACKFILL','unavailable');}
        }
       }
