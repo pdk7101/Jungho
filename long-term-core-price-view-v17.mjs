@@ -24,7 +24,7 @@ function usPriceRow(symbol,{daily,expected,audit,includeSeries=false}){
   const closes=q.bars.map(b=>b?.close);
   if(closes.some(c=>!positive(c))||closes.at(-1)!==q.close)return empty('unverified',q.date);
   const metrics=priceMetrics(closes);
-  return metrics?{symbol,status:"ready",date:q.date,...metrics,...(includeSeries?{series:q.bars.map(b=>({date:b.date,close:b.close}))}: {})}:empty("unverified",q.date);
+  return metrics?{symbol,status:"ready",date:q.date,...metrics,...(includeSeries?{series:q.bars.map(b=>({date:b.date,close:b.close})),historyPreview:{basis:'US_SPLIT_ADJUSTED_CACHE',bars:q.bars.map(({date,open,high,low,close})=>({date,open,high,low,close}))}}: {})}:empty("unverified",q.date);
 }
 export function corePriceRows(input={}){return CORE_US.map(symbol=>usPriceRow(symbol,input));}
 
@@ -78,7 +78,7 @@ export function registeredKRPriceRows(input={}){
   if(sessions.some(d=>!map.has(d)))return empty("unavailable",q.date);
   if(map.get(expected).close!==q.close)return empty("unverified",q.date);
   const metrics=priceMetrics(sessions.map(d=>map.get(d).close));
-  return metrics?{...base,status:"ready",date:expected,...metrics,...(input.includeSeries&&(legacyVenue||Array.isArray(registered))?{series:sessions.map(date=>({date,close:map.get(date).close}))}: {})}:empty("unverified",q.date);
+  return metrics?{...base,status:"ready",date:expected,...metrics,...(input.includeSeries&&(legacyVenue||Array.isArray(registered))?{series:sessions.map(date=>({date,close:map.get(date).close})),historyPreview:{basis:'KR_RAW_CACHE',bars:sessions.map(date=>{const {open,high,low,close}=map.get(date);return {date,open,high,low,close};})}}: {})}:empty("unverified",q.date);
  });
 }
 export function paintRegisteredUSPriceView(doc,host,rows){
