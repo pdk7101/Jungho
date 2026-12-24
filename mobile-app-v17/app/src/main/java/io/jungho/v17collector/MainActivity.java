@@ -45,16 +45,16 @@ public class MainActivity extends Activity {
    try{Vault.save(this,app.getText().toString(),secret.getText().toString(),collector.getText().toString());app.setText("");secret.setText("");collector.setText("");CollectionWorker.status(this,"인증키 저장 완료");showStatus();toast("인증키 3개 저장 완료");}
    catch(Exception e){toast("저장 실패 — 인증키 형식을 확인하세요");}
   });
-  date=field(box,"수동 조회일 (YYYYMMDD)",false);date.setText(TradeDates.previousWeekday(LocalDate.now(TradeDates.KST)));
+  date=field(box,"수동 조회일 (YYYYMMDD)",false);date.setText(TradeDates.candidate(java.time.ZonedDateTime.now(TradeDates.KST)));
   button(box,"선택 거래일 수동 수집",()->{
    if(!Vault.exists(this)){toast("인증키를 먼저 저장하세요");return;}
-   String d=date.getText().toString();if(!TradeDates.valid(d,LocalDate.now(TradeDates.KST))){toast("오늘 이전 평일 날짜만 허용합니다");return;}
+   String d=date.getText().toString();if(!TradeDates.validCandidate(d,java.time.ZonedDateTime.now(TradeDates.KST))){toast("이전 평일 또는 오후 6시 이후 당일 평일만 허용합니다");return;}
    Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build();
    OneTimeWorkRequest req=new OneTimeWorkRequest.Builder(CollectionWorker.class).setConstraints(constraints).setInputData(new Data.Builder().putString("date",d).build()).build();
    CollectionWorker.status(this,"수동 요청 대기 · "+d);
    WorkManager.getInstance(this).enqueueUniqueWork(CollectionWorker.MANUAL,ExistingWorkPolicy.KEEP,req);showStatus();
   });
-  info(box,"자동 수집은 전일(직전 평일) 데이터를 Wi-Fi에서 확인합니다. 휴장일 보완 및 당일 종가 수집은 후속 기능입니다.");
+  info(box,"자동 수집은 오후 6시 이후 당일 평일, 그 전에는 직전 평일을 Wi-Fi에서 조회합니다. 휴장일 및 확정 여부는 서버 검증이 필요합니다.");
   auto=new Switch(this);auto.setText("자동 수집 사용");auto.setChecked(state().getBoolean("auto_enabled",false));box.addView(auto);
   auto.setOnCheckedChangeListener((v,on)->{
    if(on&&!Vault.exists(this)){v.setChecked(false);toast("인증키를 먼저 저장하세요");return;}
