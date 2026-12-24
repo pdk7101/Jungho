@@ -79,3 +79,4 @@ jobs:
           node scripts/verify-long-term-matched-backtest-view-candidate-v17.mjs
 
           node scripts/verify-long-term-backtest-data-intake-candidate-v17.mjs
+          node scripts/verify-long-term-raw-history-intake-candidate-v17.mjs
