@@ -48,6 +48,7 @@ function historyBudgetDecision(env,operation,now){
  if(!proof||proof.schema!=='v17-history-operation-budget'||proof.operation!==operation||typeof proof.reservationId!=='string'||!/^[A-Za-z0-9:_-]{8,80}$/.test(proof.reservationId)||proof.scope?.accountScope!==env.V17_HISTORY_ACCOUNT_SCOPE||proof.scope?.databaseScope!==env.V17_HISTORY_DATABASE_SCOPE)return deny('measurement_unconfirmed');
  const action=spec.action||'collect';
  if(spec.calls){
+  if(proof.statusLedgerCostIncluded!==true)return deny('operation_cost_unconfirmed');
   const p=proof.provider;
   if(p?.name!==spec.provider||p.verifiedFree!==true||p.rateLimited!==false||!Number.isSafeInteger(p.observedAt)||p.observedAt>now||now-p.observedAt>15*60000||!Number.isSafeInteger(p.remaining)||p.remaining<spec.calls)return deny(p?.rateLimited===true?'rate_limited':'provider_capacity_unconfirmed');
  }
@@ -59,16 +60,40 @@ function historyBudgetDecision(env,operation,now){
  const l=proof.policy.limits,a=proof.account,e=proof.estimate,m=proof.measurement;
  if(action==='collect'&&[ [a.storageBytes+e.storageGrowthBytes,l.accountStorageBytes],[m.usedBytes+e.storageGrowthBytes,l.databaseStorageBytes] ].some(([used,limit])=>used>limit*0.9))return deny('storage_headroom');
  if([ [a.rowsRead+e.rowsRead,l.rowsReadPerDay],[a.rowsWritten+e.rowsWritten,l.rowsWrittenPerDay],[a.workerRequests+e.workerRequests,l.workerRequestsPerDay] ].some(([used,limit])=>used>limit*0.9))return deny('usage_budget_exhausted');
- return {eligible:true,reason:'ok',operation,reservationId:proof.reservationId};
+ return {eligible:true,reason:'ok',operation,reservationId:proof.reservationId,...(spec.calls?{providerObservedAt:proof.provider.observedAt}:{})};
 }
 // Do not expose the attestation, reservation identifier, scoped IDs, or account counters to clients.
 function publicHistoryBudget(decision){return {operation:decision.operation,eligible:decision.eligible,reason:decision.reason};}
 return {historyBudgetDecision,publicHistoryBudget};
 })();
 // END V17_HISTORY_BUDGET_RUNTIME
+// Persist only the last real provider restriction for each protected operation.
+const HISTORY_RATE_TABLE='CREATE TABLE IF NOT EXISTS v17_history_rate_limit (operation TEXT PRIMARY KEY, observed_at INTEGER NOT NULL)';
+async function readHistoryRateLimit(db,operation){
+ // A missing table on a pre-upgrade database is explicitly distinguished from a read failure.
+ const exists=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='v17_history_rate_limit'").all();
+ if(!Array.isArray(exists.results))throw Error('rate_status_unconfirmed');
+ if(!exists.results.length)return null;
+ const res=await db.prepare('SELECT observed_at FROM v17_history_rate_limit WHERE operation=?').bind(operation).all();
+ if(!Array.isArray(res.results)||res.results.length>1||res.results.length&&!Number.isSafeInteger(res.results[0].observed_at))throw Error('rate_status_unconfirmed');
+ return res.results[0]?.observed_at??null;
+}
+async function noteHistoryRateLimit(db,operation,now){
+ await db.prepare(HISTORY_RATE_TABLE).run();
+ await db.prepare('INSERT INTO v17_history_rate_limit(operation,observed_at) VALUES(?,?) ON CONFLICT(operation) DO UPDATE SET observed_at=MAX(observed_at,excluded.observed_at)').bind(operation,now).run();
+}
+async function historyRateDecision(env,review){
+ if(!['KR_BACKFILL','US_DAILY'].includes(review.operation))return review;
+ try{
+  const last=await readHistoryRateLimit(env.DB,review.operation);
+  if(last!==null&&(!review.eligible||!Number.isSafeInteger(review.providerObservedAt)||review.providerObservedAt<=last))return {eligible:false,operation:review.operation,reason:'rate_limited'};
+  return review;
+ }catch(_){return {eligible:false,operation:review.operation,reason:'rate_status_unconfirmed'};}
+}
 // Single-use attestation across concurrent invocations within this database.
 async function claimHistoryBudget(env,decision,now){
  if(!decision.eligible)return false;
+ if(!(await historyRateDecision(env,decision)).eligible)return false;
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS v17_history_budget_claim (id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL)').run();
  const claim=await env.DB.prepare('INSERT OR IGNORE INTO v17_history_budget_claim(id,claimed_at) VALUES(?,?)').bind(decision.operation+':'+decision.reservationId,now).run();
  return claim?.meta?.changes===1;
@@ -288,7 +313,9 @@ function registeredRepairSelection(plan,sessions,stored,attempts){
 async function registeredKRBackfill(env,plan,expected,sessions,now){
  if(env.KR_REGISTERED_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true')return 'disabled';
  if(!Array.isArray(plan?.instruments)||plan.instruments.length>100||JSON.stringify(sessions)!==JSON.stringify(repairSessions(expected)))return 'calendar_unconfirmed';
- const review=historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',now);
+ let review=historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',now);
+ if(!review.eligible)return review.reason;
+ review=await historyRateDecision(env,review);
  if(!review.eligible)return review.reason;
  const today=new Date(now+9*3600000).toISOString().slice(0,10).replaceAll('-','');
  if(!sessions||expected>today)return 'calendar_unconfirmed';
@@ -311,10 +338,10 @@ async function registeredKRBackfill(env,plan,expected,sessions,now){
  if(claim?.meta?.changes!==1)return 'daily_limit';
  if(!await claimHistoryBudget(env,review,now))return 'reservation_used';
  const response=await cfg.service.fetch(new Request(cfg.url+'/api/krx-registered-history-repair',{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(selection)}));
- if(!response.ok)return 'service_http';
+ if(!response.ok){if(response.status===429){await noteHistoryRateLimit(env.DB,'KR_BACKFILL',Date.now());return 'http_429';}return 'service_http';}
  const p=await response.json();
  if(p?.schema!=='krx-registered-history-repair-v17'||p.date!==selection.date||p.venue!==selection.venue||JSON.stringify(p.symbols)!==JSON.stringify(selection.symbols)||p.requests!==1||!Array.isArray(p.rows)||p.rows.length>selection.symbols.length)return 'invalid_response';
- if(p.status!=='ok')return ['empty','http_401','http_403','http_429','unavailable'].includes(p.status)?p.status:'invalid_response';
+ if(p.status!=='ok'){if(p.status==='http_429')await noteHistoryRateLimit(env.DB,'KR_BACKFILL',Date.now());return ['empty','http_401','http_403','http_429','unavailable'].includes(p.status)?p.status:'invalid_response';}
  if(!p.rows.length||new Set(p.rows.map(q=>q?.id)).size!==p.rows.length||p.rows.some(q=>q?.date!==selection.date||q?.venue!==selection.venue||q?.id!=='KR:'+selection.venue+':'+q?.code||!selection.symbols.includes(q?.code)||!validateKRBar(q,expected)))return 'invalid_response';
  await storeRegisteredKRHistory(env,{instruments:selection.symbols.map(symbol=>({venue:selection.venue,symbol}))},{asOfCandidate:expected,registeredHistoryRows:p.rows},now,new Set([selection.date]));
  return 'processed';
@@ -566,7 +593,7 @@ async function readKRCache(path,request,env,reply){
    let byId={};
    try{byId=await readRegisteredKRHistory(env.DB);}catch(_){/* Old deployment or unavailable new table: keep legacy history readable. */}
    const collectionBudget=[];
-   if(env.KR_REGISTERED_BACKFILL_AUTHORIZED==='true')collectionBudget.push(historyBudgetRuntime.publicHistoryBudget(historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',Date.now())));
+   if(env.KR_REGISTERED_BACKFILL_AUTHORIZED==='true')collectionBudget.push(historyBudgetRuntime.publicHistoryBudget(await historyRateDecision(env,historyBudgetRuntime.historyBudgetDecision(env,'KR_BACKFILL',Date.now()))));
    if(env.V17_HISTORY_BUDGET_GUARD==='true')collectionBudget.push(historyBudgetRuntime.publicHistoryBudget(historyBudgetRuntime.historyBudgetDecision(env,'KR_REGISTERED_WRITE',Date.now())));
    return reply(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol,byId,...(collectionBudget.length?{collectionBudget}:{})});
   }catch(_){return reply(503,{error:'history_cache_unavailable'});}
