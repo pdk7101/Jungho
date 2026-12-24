@@ -41,3 +41,6 @@ IEUM_INVEST_DEVELOPMENT_STANDARD.md (436877dd72a3d0f944cab152325dbad53fce3e55). 
 
 - Android Actions 51586053896 최종 conclusion=success 확인. 운영 설치 및 서명 연속성은 미검증.
 - 거래일 검증 설계 등록 df01d893d6c787ca301041108a5461798d56bd12. 구현 전.
+
+## 문서 통합 v1.1
+기존 v0.19(39쪽), v0.20(40쪽)의 모든 페이지가 v0.21(41쪽)에 동일하게 포함됨을 렌더 해시로 확인. 개발기술서 v1.1 53쪽, 교육용교재 v1.1 4쪽 생성. PDF는 사용자 다운로드용이며 GitHub에 PDF 원본을 업로드한 것은 아님. 개발기술서 내 기존 41쪽의 렌더 일치 확인. 거래일 모듈 26340cf71e0e2da9ad05d3c579ee906bca22118e, 테스트 989ddf73cf41c7fcdb1ab9138e021deef653e17b, 통합 workflow 9f0153c910980812182448cdefddb4ffa6adea51. 서버 테스트 실행 및 공식 일정 연동 미완료.
