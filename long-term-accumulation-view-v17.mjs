@@ -3,6 +3,7 @@
 import {tradingDate} from './scripts/us-close-calendar.mjs';
 import {allocationCandidate} from './long-term-allocation-candidate-v17.mjs';
 import {assessRisk} from './long-term-risk-candidate-v17.mjs';
+import {evaluateRegisteredOpportunity,parseRiskReviews} from './long-term-registered-opportunity-view-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -35,7 +36,7 @@ export function accumulationResearchRows({usRows=[],krRows=[],krPhase,fx=null,no
   const risk=assessRisk({symbol:row.symbol,instrument:profile,asOf:now,paused:excluded});
   // No verified fundamental evidence or capital approval is assumed from a price history.
   const actual=allocationCandidate({symbol:row.symbol,instrument:profile,verifiedClose:false,calendarConfirmed:false,risk:risk.risk,paused:excluded});
-  const base={id:row.id,symbol:row.symbol,name:row.name,market:row.market,currency:row.currency,date:row.date??null,status:row.status,excluded,risk:risk.risk,decision:excluded?'excluded':'research_only',actualOrder:false,actualAllocationKRW:null,actualDirection:actual.direction,band:null,nextSession:null,fxRate:null};
+  const base={id:row.id,symbol:row.symbol,venue:row.venue,name:row.name,market:row.market,currency:row.currency,date:row.date??null,status:row.status,excluded,risk:risk.risk,decision:excluded?'excluded':'research_only',actualOrder:false,actualAllocationKRW:null,actualDirection:actual.direction,band:null,nextSession:null,fxRate:null};
   const series=row.series;
   if(excluded||row.status!=='ready'||!Array.isArray(series)||series.length!==40||series.at(-1)?.date!==row.date||!series.every((b,i)=>validDate(b.date)&&positive(b.close)&&(!i||b.date>series[i-1].date))){out.push(base);continue;}
   const validSessions=row.market==='KR'?krPhase?.confirmed===true&&krPhase.expected===row.date&&Array.isArray(krPhase.sessions)&&krPhase.sessions.length===40&&krPhase.sessions.every((d,i)=>d===series[i].date):series.every((b,i)=>tradingDate(b.date)&&(!i||nextUS(series[i-1].date)===b.date));
@@ -48,7 +49,7 @@ export function accumulationResearchRows({usRows=[],krRows=[],krPhase,fx=null,no
   const lower=Math.min(...recent),upper=Math.min(mean,close),peak=Math.max(...recent),previous=recent.at(-2);
   if(![lower,upper,mean,peak,close,previous].every(positive)||lower>upper){out.push({...base,status:'unverified'});continue;}
   const rate=fx?.verified===true&&validFx(fx,now)?fx.rate:null;
-  out.push({...base,status:'ready',nextSession:next,band:{lower,upper,close,mean,peak,drawdown:(close/peak-1)*100,recovery:(close/previous-1)*100},fxRate:row.market==='US'?rate:null,fxDate:row.market==='US'&&rate?fx.date:null});
+  out.push({...base,status:'ready',series:series.map(b=>({date:b.date,close:b.close})),nextSession:next,band:{lower,upper,close,mean,peak,drawdown:(close/peak-1)*100,recovery:(close/previous-1)*100},fxRate:row.market==='US'?rate:null,fxDate:row.market==='US'&&rate?fx.date:null});
  }
  return out;
 }
@@ -64,12 +65,44 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  const budgetLabel=add(controls,'label','가상 적립 예산 (원)');const amount=add(budgetLabel,'input');amount.type='number';amount.min='1';amount.step='1';amount.inputMode='numeric';amount.placeholder='금액 입력';amount.style.width='100%';
  select.value=rows.some(r=>r.id===uiState.instrumentId)?uiState.instrumentId:'';
  amount.value=typeof uiState.budget==='string'?uiState.budget:'';
+ const details=add(section,'details');add(details,'summary','기회매수 조건 연구');
+ add(details,'p','검토자가 확인한 종목별 위험 및 기업행위 JSON을 불러와 가설을 비교합니다. 파일의 출처를 자동 검증하지 않으며 실제 주문은 실행하지 않습니다.','sub');
+ const fields=add(details,'div');fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+ const inputs={};
+ for(const [key,title] of [['minDrawdown','최소 하락폭 (%)'],['maxDrawdown','최대 하락폭 (%)'],['minRecovery','최소 회복률 (%)'],['cap','참고 상한 (종목 통화)']]){
+  const el=add(add(fields,'label',title),'input');el.type='number';el.step='any';el.min='0';el.style.width='100%';inputs[key]=el;
+ }
+ const ratio=add(add(fields,'label','가설 기본 적립 비율'),'select');ratio.style.width='100%';
+ add(ratio,'option','비율 선택').value='';
+ for(const v of ACCUMULATION_VARIANTS)add(ratio,'option',v+':'+(100-v)).value=String(v);
+ inputs.ratio=ratio;
+ const file=add(add(details,'label','검토 자료 JSON (일시 사용)'),'input');file.type='file';file.accept='.json,application/json';
+ const fileState=add(details,'p',uiState.riskReviews?'검토 자료 입력됨':'검토 자료 미입력','sub');
+ const decision=add(details,'div');decision.setAttribute('aria-live','polite');
+ const conditions=uiState.conditions??=Object.create(null);
+ function restore(){for(const [k,el] of Object.entries(inputs))el.value=conditions[select.value]?.[k]??'';}
+ restore();
+ const read=el=>el.value.trim()?Number(el.value):NaN;
+ function reviewUpdate(row){
+  decision.replaceChildren();
+  if(!row)return;
+  const result=evaluateRegisteredOpportunity({row,review:uiState.riskReviews?.[row.id],thresholds:{minDrawdown:read(inputs.minDrawdown)/100,maxDrawdown:read(inputs.maxDrawdown)/100,minRecovery:read(inputs.minRecovery)/100},budgetKRW:read(amount),basePercent:read(ratio),cap:read(inputs.cap)});
+  const labels={excluded:'중단 대상',risk_high:'위험 기준 초과 · 중지',asset_type_unconfirmed:'자산 유형 검토 대기',risk_review_required:'위험 자료 검토 대기',corporate_review_required:'기업행위 검토 대기',price_unconfirmed:'확정 가격·거래일 대기',invalid_hypothesis:'기회 조건 직접 입력 대기',budget_ratio_required:'가상 예산·비율 입력 대기',cap_required:'참고 상한 입력 대기',cap_below_observation:'입력 상한이 관찰 구간 미만',hypothesis_met:'연구 조건 충족',hypothesis_not_met:'연구 조건 미충족'};
+  add(decision,'p',labels[result.reason]||'검토 보류','sub');
+  if(result.riskMissing.length)add(decision,'p','미확인 항목: '+result.riskMissing.join(', '),'sub');
+  if(result.riskHigh.length)add(decision,'p','위험 항목: '+result.riskHigh.join(', '),'sub');
+  if(result.scenario){const x=result.scenario;add(decision,'p','가상 기본 '+number(x.baseKRW)+'원 · 기회 '+number(x.extraKRW)+'원 · 미사용 '+number(x.unspentKRW)+'원');add(decision,'p','참고 상한 '+number(result.referenceCeiling,2)+' '+row.currency+' · 실제 예약가 아님','sub');}
+ }
+ let uploadSeq=0;
+ file.addEventListener('change',async()=>{const seq=++uploadSeq;uiState.riskReviews=null;const f=file.files?.[0];try{if(!f||f.size>65536)throw Error('size');const parsed=parseRiskReviews(await f.text());if(seq!==uploadSeq)return;uiState.riskReviews=parsed;fileState.textContent='검토 자료 '+Object.keys(parsed).length+'종목 입력됨 (출처 자동 검증 없음)';}catch{if(seq!==uploadSeq)return;fileState.textContent='검토 자료 미입력 또는 형식 오류';}update();});
+ for(const el of Object.values(inputs))el.addEventListener(el===ratio?'change':'input',()=>{if(select.value)conditions[select.value]=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));update();});
  const result=add(section,'div');result.setAttribute('aria-live','polite');
  const number=(n,d=0)=>n.toLocaleString('ko-KR',{maximumFractionDigits:d});
  const percent=n=>(n>0?'+':'')+n.toFixed(2)+'%';
  function update(){
   uiState.instrumentId=select.value;uiState.budget=amount.value;result.replaceChildren();
   const row=rows.find(r=>r.id===select.value);
+  reviewUpdate(row);
   if(!row){add(result,'p','비교할 등록 종목을 선택하세요.','sub');return;}
   if(row.excluded){add(result,'p','기존 장기 적립 대상 제외 또는 중단 · 계산 보류','sub');return;}
   if(!row.band){add(result,'p','확정 40거래일 자료 또는 다음 거래일 확인 대기 · 가격 기반 분석 보류','sub');return;}
@@ -86,7 +119,7 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
   for(const v of variants){add(grid,'span',v.basePercent+':'+(100-v.basePercent));add(grid,'span',number(v.baseKRW)+'원');add(grid,'span',number(v.reserveKRW)+'원');}
   add(result,'p','비율은 비교 가설이며 우선순위 없음. 기회 조건 검증과 실제 배분·수량 산정은 별도 단계입니다.','sub');
  }
- select.addEventListener('change',update);amount.addEventListener('input',update);update();
+ select.addEventListener('change',()=>{restore();update();});amount.addEventListener('input',update);update();
  const old=host.querySelector?.('#'+section.id);if(old)old.replaceWith(section);else host.append(section);
  return section;
 }
