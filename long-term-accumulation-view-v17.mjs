@@ -5,6 +5,7 @@ import {allocationCandidate} from './long-term-allocation-candidate-v17.mjs';
 import {assessRisk} from './long-term-risk-candidate-v17.mjs';
 import {evaluateRegisteredOpportunity,parseRiskReviews} from './long-term-registered-opportunity-view-v17.mjs';
 import {rehearseOrderPrice} from './long-term-order-price-candidate-v17.mjs';
+import {reviewOverview,createReviewDraft,applySelectedReview,exportReviewBundle,REVIEW_ASSET_TYPES} from './long-term-review-management-candidate-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -85,6 +86,35 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  const orderResult=add(orderDetails,'div');orderResult.setAttribute('aria-live','polite');
  const file=add(add(details,'label','검토 자료 JSON (일시 사용)'),'input');file.type='file';file.accept='.json,application/json';
  const fileState=add(details,'p',uiState.riskReviews?'검토 자료 입력됨':'검토 자료 미입력','sub');
+ const management=add(details,'details');add(management,'summary','검토 자료 관리·갱신');
+ add(management,'p','화면 갱신 또는 입력 시 상태를 확인합니다. 공식 자료를 자동 인증하지 않습니다. 양식은 미검증 상태로 생성되고 교체 버튼을 누를 때만 반영됩니다. 실제 계좌번호·인증키는 입력하지 마세요.','sub');
+ const overview=add(management,'div');overview.setAttribute('aria-live','polite');
+ const editorControls=add(management,'div');editorControls.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+ const asset=add(add(editorControls,'label','자산 유형 (신규 등록 종목)'),'select');asset.style.width='100%';add(asset,'option','유형 직접 선택').value='';
+ for(const a of REVIEW_ASSET_TYPES)add(asset,'option',a).value=a;
+ const broker=add(add(editorControls,'label','예약 검토 증권사 (선택)'),'select');broker.style.width='100%';add(broker,'option','위험 검토만').value='';add(broker,'option','키움').value='KIWOOM';add(broker,'option','토스').value='TOSS';
+ const editor=add(add(management,'label','검토 자료 양식·편집 (Unix 밀리초, 날짜 YYYYMMDD)'),'textarea');editor.rows=8;editor.style.cssText='width:100%;box-sizing:border-box;';editor.maxLength=65536;editor.placeholder='선택 종목 양식을 생성하거나 기존 자료를 열어 편집';
+ const actions=add(management,'div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:5px;';
+ const btn=(label,fn)=>{const b=add(actions,'button',label);b.type='button';b.addEventListener('click',fn);return b;};
+ const editMessage=add(management,'p','','sub');editMessage.setAttribute('aria-live','polite');
+ const selected=()=>rows.find(r=>r.id===select.value);
+ btn('미검증 양식 만들기',()=>{try{editor.value=createReviewDraft(selected(),asset.value,broker.value?{accountAlias:account.value,broker:broker.value}:{});editMessage.textContent='새 양식 생성 · 아직 반영하지 않음';}catch{editMessage.textContent='종목·자산 유형 또는 계좌 별칭·증권사를 확인하세요.';}});
+ btn('선택 종목 자료 열기',()=>{const r=uiState.riskReviews?.[select.value];if(!r){editMessage.textContent='저장된 검토 자료 없음';return;}editor.value=exportReviewBundle({[r.instrumentId]:r});editMessage.textContent='선택 종목 자료 열림 · 편집만으로 반영되지 않음';});
+ btn('선택 종목 자료 교체',()=>{try{uiState.riskReviews=applySelectedReview(editor.value,selected(),uiState.riskReviews);++uploadSeq;fileState.textContent='검토 자료 '+Object.keys(uiState.riskReviews).length+'종목 입력됨 (출처 자동 검증 없음)';editMessage.textContent='선택 종목 자료만 교체됨 · 검토 상태 다시 확인';update();}catch{editMessage.textContent='교체 실패: 선택 종목 ID·형식·용량 확인. 기존 자료 유지.';}});
+ btn('전체 자료 복사용 열기',()=>{try{editor.value=exportReviewBundle(uiState.riskReviews??{});editMessage.textContent='전체 자료를 복사해 JSON으로 따로 보관할 수 있습니다. 자동 저장 없음.';}catch{editMessage.textContent='자료 용량 또는 형식 확인 필요';}});
+ btn('상태 새로 확인',()=>update());
+ const reviewNames={assetType:'자산 유형',riskReview:'위험 검토 일자',corporateAction:'기업행위',dividendGrowth:'배당 성장',earningsQuality:'이익의 질',fundDiversification:'펀드 분산',bookValue:'장부가치',leverage:'레버리지',rateExposure:'금리 노출',dividendCoverage:'배당 충당',nav:'순자산가치',totalReturn:'총수익률',distributionQuality:'분배금의 질',techConcentration:'기술주 집중도',earnings:'실적',valuation:'가치평가',diversification:'분산',cashFlow:'현금흐름',disclosure:'공시',fundStructure:'펀드 구조',assetQuality:'자산의 질',distributionCoverage:'분배 충당',executionScope:'계좌 및 거래일',tick:'호가',fee:'수수료',fx:'환율'};
+ const stateNames={current:'유효',due_soon:'갱신 임박',missing:'검토 대기',expired:'만료',high:'위험 중지',excluded:'제외',unconfirmed:'미확인'};
+ function paintOverview(){
+  overview.replaceChildren();const all=reviewOverview(rows,uiState.riskReviews);
+  add(overview,'p',Object.entries(all.counts).map(([k,v])=>stateNames[k]+' '+v+'종목').join(' · '),'sub');
+  const selectedStatus=all.items.find(x=>x.instrumentId===select.value);
+  if(!selectedStatus)return;
+  add(overview,'p','선택 종목 위험·기업행위 상태: '+stateNames[selectedStatus.state],'sub');
+  for(const x of selectedStatus.items){const end=x.expiresAt===null||!Number.isFinite(new Date(x.expiresAt).getTime())?'':' · '+new Date(x.expiresAt).toISOString().replace('T',' ').slice(0,16)+' UTC';add(overview,'p',(reviewNames[x.key]||x.key)+' · '+stateNames[x.state]+end,'sub');}
+  if(!selectedStatus.execution.length)add(overview,'p','계좌별 예약 검토 자료 없음','sub');
+  for(const e of selectedStatus.execution)add(overview,'p',(e.accountAlias||'계좌 별칭 미확인')+' · 예약 자료 유효기간만: '+e.items.map(x=>(reviewNames[x.key]||x.key)+' '+stateNames[x.state]).join(' / '),'sub');
+ }
  const decision=add(details,'div');decision.setAttribute('aria-live','polite');
  const conditions=uiState.conditions??=Object.create(null);
  function restore(){for(const [k,el] of Object.entries(inputs))el.value=conditions[select.value]?.[k]??'';}
@@ -117,7 +147,7 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  function update(){
   uiState.instrumentId=select.value;uiState.budget=amount.value;result.replaceChildren();
   const row=rows.find(r=>r.id===select.value);
-  reviewUpdate(row);
+  paintOverview();reviewUpdate(row);
   if(!row){add(result,'p','비교할 등록 종목을 선택하세요.','sub');return;}
   if(row.excluded){add(result,'p','기존 장기 적립 대상 제외 또는 중단 · 계산 보류','sub');return;}
   if(!row.band){add(result,'p','확정 40거래일 자료 또는 다음 거래일 확인 대기 · 가격 기반 분석 보류','sub');return;}
@@ -134,7 +164,7 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
   for(const v of variants){add(grid,'span',v.basePercent+':'+(100-v.basePercent));add(grid,'span',number(v.baseKRW)+'원');add(grid,'span',number(v.reserveKRW)+'원');}
   add(result,'p','비율은 비교 가설이며 우선순위 없음. 기회 조건 검증과 실제 배분·수량 산정은 별도 단계입니다.','sub');
  }
- select.addEventListener('change',()=>{restore();update();});amount.addEventListener('input',update);update();
+ select.addEventListener('change',()=>{restore();editor.value='';asset.value='';broker.value='';editMessage.textContent='';update();});amount.addEventListener('input',update);update();
  const old=host.querySelector?.('#'+section.id);if(old)old.replaceWith(section);else host.append(section);
  return section;
 }
