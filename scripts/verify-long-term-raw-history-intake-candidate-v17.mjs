@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {normalizeSavedRawHistory as normalize,buildRawHistoryDraft,rawCoverage} from '../long-term-raw-history-intake-candidate-v17.mjs';
+import {auditRegisteredBacktestData} from '../long-term-matched-backtest-view-candidate-v17.mjs';
+import {paintAccumulationResearch} from '../long-term-accumulation-view-v17.mjs';
+const now=Date.parse('2026-12-24T10:00:00Z'),date='20261223';
+const row=(market,venue,symbol)=>({id:market+':'+venue+':'+symbol,market,venue,symbol,name:symbol,currency:market==='KR'?'KRW':'USD',status:'unavailable'});
+const etf=row('KR','KRX-ETF','469070'),kospi=row('KR','KOSPI','123456'),kosdaq=row('KR','KOSDAQ','654321'),us=row('US','US','SCHD'),newUS=row('US','US','TEST'),paused=row('US','US','CONY'),missing=row('KR','KOSPI','222222');
+const rows=[etf,kospi,kosdaq,us,newUS,paused,missing,etf];
+const path={'KRX-ETF':'etp/etf_bydd_trd',KOSPI:'sto/stk_bydd_trd',KOSDAQ:'sto/ksq_bydd_trd'};
+const payload=s=>({BAS_DD:date,ISU_CD:s,TDD_OPNPRC:'100',TDD_HGPRC:'101',TDD_LWPRC:'99',TDD_CLSPRC:'100',ACC_TRDVOL:'123'});
+const kr=r=>({schema:'v17-raw-provider-response',provider:'KRX',priceBasis:'raw',retrievedAt:now,source:'https://data-dbg.krx.co.kr/svc/apis/'+path[r.venue],venue:r.venue,date,codes:[r.symbol],payload:{OutBlock_1:[payload(r.symbol)]}});
+const alp=r=>({schema:'v17-raw-provider-response',provider:'ALPACA',priceBasis:'raw',retrievedAt:now,source:'https://data.alpaca.markets/v2/stocks/'+r.symbol+'/bars',symbol:r.symbol,adjustment:'raw',feed:'sip',timeframe:'1Day',from:date,to:date,payload:{symbol:r.symbol,bars:[{t:'2026-12-23T05:00:00Z',o:100,h:101,l:99,c:100,v:50}],next_page_token:null}});
+const texts=[kr(etf),{...kr(kospi),codes:[kospi.symbol,missing.symbol]},kr(kosdaq),alp(us),alp(newUS)].map(x=>JSON.stringify(x));
+const x=normalize({rows,texts,now});
+assert.equal(Object.keys(x.datasets).length,5);assert.equal(x.missing[0].instrumentId,missing.id);assert.equal(x.providerCalls,0);
+assert.deepEqual(rawCoverage(rows,x.datasets),{KR:{registered:4,rawImported:3},US:{registered:2,rawImported:2}});
+assert.equal(x.datasets[newUS.id].bars[0].date,date);assert.equal(x.datasets[kospi.id].bars[0].verified,false);
+const draft=JSON.parse(buildRawHistoryDraft(newUS,x.datasets));assert.equal(draft.cacheReference.basis,'SAVED_RAW_PROVIDER_DRAFT');assert.equal(draft.bars.length,1);assert.equal(draft.bars[0].verified,false);assert.equal(draft.rawPrices,false);assert.equal(draft.calendar.verified,false);
+assert.equal(auditRegisteredBacktestData({row:newUS,data:draft,now}).status,'held');
+const repeated=normalize({rows,texts:[texts[0]],existing:x.datasets,now});assert.equal(repeated.datasets[etf.id].bars.length,1);assert.equal(Object.keys(repeated.datasets).length,5);
+const conflict=kr(etf);conflict.payload.OutBlock_1[0].TDD_CLSPRC='101';assert.throws(()=>normalize({rows,texts:[JSON.stringify(conflict)],existing:x.datasets,now}),/conflict/);assert.equal(x.datasets[etf.id].bars[0].close,100);
+for(const r of [{...alp(us),adjustment:'split'},{...alp(us),payload:{...alp(us).payload,next_page_token:'next'}},{...alp(us),source:'https://example.invalid/v2/stocks/SCHD/bars'},alp(paused),{...kr(etf),date:'20261224'}, {...kr(etf),codes:['999999']}])assert.throws(()=>normalize({rows,texts:[JSON.stringify(r)],existing:x.datasets,now}));
+assert.throws(()=>normalize({rows,texts:[texts[0],'broken'],existing:x.datasets,now}));assert.equal(Object.keys(x.datasets).length,5);
+const ds=Array.from({length:40},(_,i)=>{const d=new Date(Date.UTC(2026,10,1+i));return d.toISOString().slice(0,10).replaceAll('-','');});
+const split={...newUS,status:'ready',date:ds.at(-1),historyPreview:{basis:'US_SPLIT_ADJUSTED_CACHE',bars:ds.map(date=>({date,open:10,high:11,low:9,close:10}))}};
+assert.equal(JSON.parse(buildRawHistoryDraft(split,x.datasets)).bars.length,1); // never mix split-adjusted cache with raw file
+class Node{constructor(tag){this.tag=tag;this.children=[];this.style={};this.textContent='';this.value='';this.listeners={};}append(x){this.children.push(x);x.parent=this;}setAttribute(){}replaceChildren(){this.children=[];}addEventListener(e,f){this.listeners[e]=f;}querySelector(){return null;}get text(){return this.textContent+' '+this.children.map(n=>n.text).join(' ');}find(fn){if(fn(this))return this;for(const c of this.children){const v=c.find(fn);if(v)return v;}}}
+const ui={instrumentId:newUS.id,rawHistoryData:x.datasets},panel=paintAccumulationResearch({createElement:t=>new Node(t)},new Node('root'),rows,ui);
+assert.match(panel.text,/국내 원시 응답 후보 3\/4종목/);assert.match(panel.text,/미국 원시 응답 후보 2\/2종목/);
+panel.find(n=>n.tag==='button'&&n.textContent==='선택 종목 원시 자료 검토용 양식 만들기').listeners.click();
+assert.ok(panel.find(n=>n.tag==='textarea'&&n.value.includes('SAVED_RAW_PROVIDER_DRAFT')));
+panel.find(n=>n.tag==='button'&&n.textContent==='선택 종목 과거 자료 검증만 실행').listeners.click();assert.match(panel.text,/선택 종목 검토 JSON 필요/);
+assert.equal(ui.backtestDatasets[newUS.id],undefined);
+console.log('PASS saved raw history intake: market/venue scoped, source and timestamps, grouped KR, US SIP raw, missing/conflicts/page blocked, no split mixing, audit without simulation, UI no writes');
