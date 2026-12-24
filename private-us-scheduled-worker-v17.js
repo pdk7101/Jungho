@@ -48,6 +48,7 @@ function historyBudgetDecision(env,operation,now){
  if(!proof||proof.schema!=='v17-history-operation-budget'||proof.operation!==operation||typeof proof.reservationId!=='string'||!/^[A-Za-z0-9:_-]{8,80}$/.test(proof.reservationId)||proof.scope?.accountScope!==env.V17_HISTORY_ACCOUNT_SCOPE||proof.scope?.databaseScope!==env.V17_HISTORY_DATABASE_SCOPE)return deny('measurement_unconfirmed');
  const action=spec.action||'collect';
  if(spec.calls){
+  if(proof.statusLedgerCostIncluded!==true)return deny('operation_cost_unconfirmed');
   const p=proof.provider;
   if(p?.name!==spec.provider||p.verifiedFree!==true||p.rateLimited!==false||!Number.isSafeInteger(p.observedAt)||p.observedAt>now||now-p.observedAt>15*60000||!Number.isSafeInteger(p.remaining)||p.remaining<spec.calls)return deny(p?.rateLimited===true?'rate_limited':'provider_capacity_unconfirmed');
  }
@@ -59,16 +60,40 @@ function historyBudgetDecision(env,operation,now){
  const l=proof.policy.limits,a=proof.account,e=proof.estimate,m=proof.measurement;
  if(action==='collect'&&[ [a.storageBytes+e.storageGrowthBytes,l.accountStorageBytes],[m.usedBytes+e.storageGrowthBytes,l.databaseStorageBytes] ].some(([used,limit])=>used>limit*0.9))return deny('storage_headroom');
  if([ [a.rowsRead+e.rowsRead,l.rowsReadPerDay],[a.rowsWritten+e.rowsWritten,l.rowsWrittenPerDay],[a.workerRequests+e.workerRequests,l.workerRequestsPerDay] ].some(([used,limit])=>used>limit*0.9))return deny('usage_budget_exhausted');
- return {eligible:true,reason:'ok',operation,reservationId:proof.reservationId};
+ return {eligible:true,reason:'ok',operation,reservationId:proof.reservationId,...(spec.calls?{providerObservedAt:proof.provider.observedAt}:{})};
 }
 // Do not expose the attestation, reservation identifier, scoped IDs, or account counters to clients.
 function publicHistoryBudget(decision){return {operation:decision.operation,eligible:decision.eligible,reason:decision.reason};}
 return {historyBudgetDecision,publicHistoryBudget};
 })();
 // END V17_HISTORY_BUDGET_RUNTIME
+// Persist only the last real provider restriction for each protected operation.
+const HISTORY_RATE_TABLE='CREATE TABLE IF NOT EXISTS v17_history_rate_limit (operation TEXT PRIMARY KEY, observed_at INTEGER NOT NULL)';
+async function readHistoryRateLimit(db,operation){
+ // A missing table on a pre-upgrade database is explicitly distinguished from a read failure.
+ const exists=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='v17_history_rate_limit'").all();
+ if(!Array.isArray(exists.results))throw Error('rate_status_unconfirmed');
+ if(!exists.results.length)return null;
+ const res=await db.prepare('SELECT observed_at FROM v17_history_rate_limit WHERE operation=?').bind(operation).all();
+ if(!Array.isArray(res.results)||res.results.length>1||res.results.length&&!Number.isSafeInteger(res.results[0].observed_at))throw Error('rate_status_unconfirmed');
+ return res.results[0]?.observed_at??null;
+}
+async function noteHistoryRateLimit(db,operation,now){
+ await db.prepare(HISTORY_RATE_TABLE).run();
+ await db.prepare('INSERT INTO v17_history_rate_limit(operation,observed_at) VALUES(?,?) ON CONFLICT(operation) DO UPDATE SET observed_at=MAX(observed_at,excluded.observed_at)').bind(operation,now).run();
+}
+async function historyRateDecision(env,review){
+ if(!['KR_BACKFILL','US_DAILY'].includes(review.operation))return review;
+ try{
+  const last=await readHistoryRateLimit(env.DB,review.operation);
+  if(last!==null&&(!review.eligible||!Number.isSafeInteger(review.providerObservedAt)||review.providerObservedAt<=last))return {eligible:false,operation:review.operation,reason:'rate_limited'};
+  return review;
+ }catch(_){return {eligible:false,operation:review.operation,reason:'rate_status_unconfirmed'};}
+}
 // Single-use attestation across concurrent invocations within this database.
 async function claimHistoryBudget(env,decision,now){
  if(!decision.eligible)return false;
+ if(!(await historyRateDecision(env,decision)).eligible)return false;
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS v17_history_budget_claim (id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL)').run();
  const claim=await env.DB.prepare('INSERT OR IGNORE INTO v17_history_budget_claim(id,claimed_at) VALUES(?,?)').bind(decision.operation+':'+decision.reservationId,now).run();
  return claim?.meta?.changes===1;
@@ -476,7 +501,7 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
   const old=records[symbol]?.q;
   const usable=q&&(!old||q.date>=old.date)?q:null;
   await store.save(symbol,expected,now,usable,result.status===429?'rate_limited':q?null:'unavailable');
-  if(result.status===429){await store.defer(now+30*60000);break;}
+  if(result.status===429){await store.defer(now+30*60000);return {attempted,status:'provider-rate-limit'};}
  }
  return {attempted,status:'collected'};
 }
@@ -594,10 +619,12 @@ export default {
   if(!session(now).open){
    if(env.US_DAILY_AUTHORIZED==='true'&&env.DB&&env.ALPACA_API_KEY&&env.ALPACA_SECRET_KEY)ctx.waitUntil((async()=>{
     if(env.V17_HISTORY_BUDGET_GUARD==='true'){
-     const review=historyBudgetRuntime.historyBudgetDecision(env,'US_DAILY',now);
+     let review=historyBudgetRuntime.historyBudgetDecision(env,'US_DAILY',now);
+     if(review.eligible)review=await historyRateDecision(env,review);
      if(!review.eligible||!await claimHistoryBudget(env,review,now)){console.log('US_DAILY_BUDGET_DEFER',review.eligible?'reservation_used':review.reason);return;}
     }
-    const state=await registryFromDB(env.DB);return collectDaily({symbols:activeUS(state.catalog,state.holdings),store:dailyStore(env.DB),fetchDaily:alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY),fetchSplit:env.US_SPLIT_DAILY_AUTHORIZED==='true'?alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY,fetch,'split'):null,now});})());
+    const state=await registryFromDB(env.DB);const outcome=await collectDaily({symbols:activeUS(state.catalog,state.holdings),store:dailyStore(env.DB),fetchDaily:alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY),fetchSplit:env.US_SPLIT_DAILY_AUTHORIZED==='true'?alpacaDaily(env.ALPACA_API_KEY,env.ALPACA_SECRET_KEY,fetch,'split'):null,now});
+    if(outcome.status==='provider-rate-limit'&&env.V17_HISTORY_BUDGET_GUARD==='true')await noteHistoryRateLimit(env.DB,'US_DAILY',Date.now());return outcome;})());
    return;
   }
   if(!env.DB||!env.FINNHUB_API_KEY)throw Error('missing collector bindings');
@@ -621,7 +648,7 @@ export default {
     if(env.US_DAILY_AUTHORIZED!=='true')return response(503,{error:'daily_source_not_authorized'});
     const daily=dailyStore(env.DB); // Scheduled collector initializes storage; GET never creates tables.
     const payload=dailyPayload(activeUS(registry.catalog,registry.holdings),await daily.load(),Date.now());
-    if(env.V17_HISTORY_BUDGET_GUARD==='true')payload.collectionBudget=[historyBudgetRuntime.publicHistoryBudget(historyBudgetRuntime.historyBudgetDecision(env,'US_DAILY',Date.now()))];
+    if(env.V17_HISTORY_BUDGET_GUARD==='true')payload.collectionBudget=[historyBudgetRuntime.publicHistoryBudget(await historyRateDecision(env,historyBudgetRuntime.historyBudgetDecision(env,'US_DAILY',Date.now())))];
     return response(200,payload);
    }
    const store=d1Store(env.DB);
