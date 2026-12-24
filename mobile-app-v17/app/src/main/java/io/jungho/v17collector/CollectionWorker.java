@@ -13,9 +13,9 @@ public class CollectionWorker extends Worker {
   boolean automatic=getInputData().getBoolean("auto",false);
   synchronized(LOCK){
    if(isStopped()||(automatic&&!prefs.getBoolean("auto_enabled",false)))return Result.success();
-   LocalDate today=LocalDate.now(TradeDates.KST);
-   String date=automatic?TradeDates.previousWeekday(today):getInputData().getString("date");
-   if(date==null||!TradeDates.valid(date,today)){status(c,"INVALID_DATE");return Result.failure();}
+   java.time.ZonedDateTime now=java.time.ZonedDateTime.now(TradeDates.KST);
+   String date=automatic?TradeDates.candidate(now):getInputData().getString("date");
+   if(date==null||!TradeDates.validCandidate(date,now)){status(c,"INVALID_DATE");return Result.failure();}
    if(automatic&&prefs.getBoolean("done_"+date,false))return Result.success();
    if(!Vault.exists(c)){status(c,"KEYS_REQUIRED");return Result.failure();}
    try{
