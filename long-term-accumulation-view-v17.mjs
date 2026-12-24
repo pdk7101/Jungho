@@ -9,6 +9,7 @@ import {reviewOverview,createReviewDraft,applySelectedReview,exportReviewBundle,
 import {compareRegisteredBacktest,auditRegisteredBacktestData} from './long-term-matched-backtest-view-candidate-v17.mjs';
 import {mergeBacktestFiles,intakeOverview,buildBacktestDraft} from './long-term-backtest-data-intake-candidate-v17.mjs';
 import {normalizeSavedRawHistory,buildRawHistoryDraft,rawCoverage} from './long-term-raw-history-intake-candidate-v17.mjs';
+import {exportExistingHistory} from './long-term-cache-export-candidate-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -58,7 +59,7 @@ export function accumulationResearchRows({usRows=[],krRows=[],krPhase,fx=null,no
  }
  return out;
 }
-export function paintAccumulationResearch(doc,host,rows,uiState={}){
+export function paintAccumulationResearch(doc,host,rows,uiState={},cacheContext={}){
  const section=doc.createElement('section');section.id='v17-accumulation-research';section.setAttribute('aria-label','등록 종목 적립 연구');
  const add=(parent,tag,content,cls)=>{const el=doc.createElement(tag);if(content!==undefined)el.textContent=content;if(cls)el.className=cls;parent.append(el);return el;};
  add(section,'h3','장기 적립 · 가격과 예산 시나리오');
@@ -132,6 +133,11 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  const draftButton=add(backtest,'button','선택 종목 캐시 기반 미검증 양식 만들기');draftButton.type='button';
  const draftArea=add(backtest,'textarea');draftArea.rows=5;draftArea.readOnly=true;draftArea.style.cssText='width:100%;box-sizing:border-box;';draftArea.placeholder='양식 생성 후 복사하여 공식 자료 확인·보완';
  draftButton.addEventListener('click',()=>{try{draftArea.value=buildBacktestDraft(selected());}catch{draftArea.value='선택 종목 또는 제외 상태를 확인하세요.';}});
+ const cacheDetails=add(backtest,'details');add(cacheDetails,'summary','현재 수집된 일봉 내보내기');
+ const cacheState=add(cacheDetails,'p','기존 화면 자료만 사용 · 계좌, 수량, 원장, 인증키 제외 · 미국 분할 보정 일봉은 원시 가격으로 취급하지 않음','sub');
+ const cacheBtn=add(cacheDetails,'button','등록 종목 일봉 JSON 내보내기');cacheBtn.type='button';
+ const cacheArea=add(cacheDetails,'textarea');cacheArea.readOnly=true;cacheArea.rows=5;cacheArea.style.cssText='width:100%;box-sizing:border-box;';cacheArea.placeholder='내보내기 버튼을 누르면 검토용 JSON 생성';
+ cacheBtn.addEventListener('click',()=>{try{const bundle=exportExistingHistory({...cacheContext,rows});cacheArea.value=JSON.stringify(bundle,null,2);const g=bundle.counts;cacheState.textContent='국내 '+g.KR.available+'/'+g.KR.registered+' · 미국 '+g.US.available+'/'+g.US.registered+'종목 자료 포함 · 미검증 참고용';const w=doc.defaultView;if(w?.Blob&&w?.URL?.createObjectURL&&doc.body){const a=doc.createElement('a');const url=w.URL.createObjectURL(new w.Blob([cacheArea.value],{type:'application/json'}));a.href=url;a.download='V17_price_cache_'+new Date(bundle.exportedAt).toISOString().slice(0,10)+'.json';try{doc.body.append(a);a.click();}finally{a.remove();w.setTimeout(()=>w.URL.revokeObjectURL(url),1000);}}}catch{cacheState.textContent=cacheArea.value?'파일 저장 불가 · 아래 JSON 복사 가능':'자료 내보내기 보류';}});
  const rawDetails=add(backtest,'details');add(rawDetails,'summary','저장된 원시 일봉 응답 가져오기 · 검토');
  add(rawDetails,'p','기존에 저장한 KRX·Alpaca 원시 응답 JSON을 불러옵니다. 프로그램이 신규 API를 호출하지 않으며, 원시 가격·공식 출처·분배·위험 자료는 독립 검토 후 사용해야 합니다.','sub');
  const rawFile=add(add(rawDetails,'label','저장 원시 응답 JSON (여러 파일, 총 16MB)'),'input');rawFile.type='file';rawFile.accept='.json,application/json';rawFile.multiple=true;
