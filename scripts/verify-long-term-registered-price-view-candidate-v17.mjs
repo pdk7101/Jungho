@@ -43,5 +43,5 @@ class Node{constructor(){this.children=[];this.style={};this.textContent='';}app
 const doc={createElement:()=>new Node()},host=new Node();
 paintRegisteredUSPriceView(doc,host,us());paintRegisteredKRPriceView(doc,host,kr());assert.equal(host.children.length,2);assert.match(host.text,/등록 미국 종목/);assert.match(host.text,/등록 국내 종목/);assert.match(host.text,/분할·배당 미보정/);assert.match(host.text,/123456/);assert.match(host.text,/TEST/);
 paintRegisteredKRPriceView(doc,host,kr({history:missing}));assert.equal(host.children.length,2);assert.match(host.text,/1\/2 확인/);
-const source=readFileSync(new URL('../dashboard-unified-v17.mjs',import.meta.url),'utf8');assert.match(source,/paintRegisteredKRPriceView\(doc,root,registeredKRPriceRows\(/);assert.match(source,/paintRegisteredUSPriceView\(doc,root,registeredUSPriceRows\(/);
+const source=readFileSync(new URL('../dashboard-unified-v17.mjs',import.meta.url),'utf8');assert.match(source,/paintRegisteredKRPriceView\(doc,root,krPriceRows\)/);assert.match(source,/paintRegisteredUSPriceView\(doc,root,usPriceRows\)/);
 console.log('PASS dynamic registered KR/US views, new instruments, cross-account dedup, visibility, stale/missing/conflict, verified cache, display');
