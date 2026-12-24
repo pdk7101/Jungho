@@ -1347,6 +1347,8 @@ export function mountUnified(doc,win){
    const krCache=mergeKR(commonKR(common),dynamic);
    const krDetails=Object.entries(krCache.byId||{}).map(([id,q])=>id+' '+(q?.date||'날짜 미확인'));
    status.textContent+=' · 국내 저장 가격일: '+(krDetails.join(' / ')||'미확인');
+   const budgetWarnings=historyBudgetWarnings(history,daily);
+   if(budgetWarnings.length)status.textContent+=' · '+budgetWarnings.join(' / ');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
   }catch(e){registryConfirmed=false;positionConfirmed=false;status.textContent='통합 조회 중단 · '+(e?.message==='sync_required'?'기존 동기화 연결 확인 필요':/^shared_read_\d{3}$/.test(e?.message||'')?'종목 목록 HTTP '+e.message.slice(-3):'종목 목록 또는 연결 확인 실패')+' · 기존 투자현황 유지';}
   finally{busy=false;refresh.disabled=false;render();}
@@ -1801,3 +1803,18 @@ export function paintKRSignalCards(doc,snapshot){
 }
 
 if(typeof window!=='undefined'&&typeof document!=='undefined')mountUnified(document,window);
+
+// Existing authenticated cache response only; no extra metering requests from the browser.
+export function historyBudgetWarnings(history,daily){
+ const labels={KR_BACKFILL:'국내 누락 일봉',KR_REGISTERED_WRITE:'국내 등록 일봉',US_DAILY:'미국 확정 일봉'};
+ const messages={rate_limited:'공급처 요청 제한',provider_capacity_unconfirmed:'공급처 무료 잔여량 미확인',usage_budget_exhausted:'Cloudflare 사용량 안전 한도 도달',storage_capacity:'저장 공간 부족',storage_headroom:'저장 공간 90% 안전 한도 도달'};
+ const seen=new Set(),out=[];
+ for(const [payload,schema,operations] of [[history,'kr-history-cache-v17',['KR_BACKFILL','KR_REGISTERED_WRITE']],[daily,'us-private-daily-v17',['US_DAILY']]]){
+  if(payload?.schema!==schema||payload.cachedOnly!==true||!Array.isArray(payload.collectionBudget))continue;
+  for(const review of payload.collectionBudget){
+   if(review?.eligible!==false||!operations.includes(review.operation)||seen.has(review.operation))continue;
+   seen.add(review.operation);out.push(labels[review.operation]+' 수집 보류: '+(Object.hasOwn(messages,review.reason)?messages[review.reason]:'무료 이용 또는 사용량 미확인')+' · 기존 자료 보존');
+  }
+ }
+ return out;
+}
