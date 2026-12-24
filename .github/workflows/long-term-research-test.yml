@@ -10,6 +10,7 @@ on:
       - 'scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs'
       - 'long-term-core-price-view-v17.mjs'
       - 'long-term-accumulation-view-v17.mjs'
+      - 'long-term-registered-opportunity-view-v17.mjs'
       - 'dashboard-unified-v17.mjs'
       - 'private-krx-etf-worker.js'
       - 'private-portfolio-sync-worker.js'
@@ -68,3 +69,5 @@ jobs:
           node scripts/verify-long-term-history-budget-runtime-candidate-v17.mjs
           node scripts/verify-long-term-cloudflare-history-bridge-candidate-v17.mjs
           node scripts/verify-long-term-accumulation-view-candidate-v17.mjs
+
+          node scripts/verify-long-term-registered-opportunity-view-candidate-v17.mjs
