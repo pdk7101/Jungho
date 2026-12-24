@@ -1211,7 +1211,7 @@ export function mountUnified(doc,win){
   paintRegisteredKRPriceView(doc,root,krPriceRows);
   // Research only, reuse the very same audited rows; never call an order engine.
   try{const fx=validFx(reference?.fx,+decisionNow)?{...reference.fx,verified:true}:null;
-   paintAccumulationResearch(doc,root,accumulationResearchRows({usRows:usPriceRows,krRows:krPriceRows,krPhase,fx,now:+decisionNow}),accumulationUiState);
+   paintAccumulationResearch(doc,root,accumulationResearchRows({usRows:usPriceRows,krRows:krPriceRows,krPhase,fx,now:+decisionNow}),accumulationUiState,{history:decisionHistory,daily,krPhase,usPriceRows,now:+decisionNow});
   }catch(_){/* Keep existing portfolio and price comparison visible. */}
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
   const isaBasis={},isaQuotes={};
