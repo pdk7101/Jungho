@@ -44,3 +44,6 @@ IEUM_INVEST_DEVELOPMENT_STANDARD.md (436877dd72a3d0f944cab152325dbad53fce3e55). 
 
 ## 문서 통합 v1.1
 기존 v0.19(39쪽), v0.20(40쪽)의 모든 페이지가 v0.21(41쪽)에 동일하게 포함됨을 렌더 해시로 확인. 개발기술서 v1.1 53쪽, 교육용교재 v1.1 4쪽 생성. PDF는 사용자 다운로드용이며 GitHub에 PDF 원본을 업로드한 것은 아님. 개발기술서 내 기존 41쪽의 렌더 일치 확인. 거래일 모듈 26340cf71e0e2da9ad05d3c579ee906bca22118e, 테스트 989ddf73cf41c7fcdb1ab9138e021deef653e17b, 통합 workflow 9f0153c910980812182448cdefddb4ffa6adea51. 서버 테스트 실행 및 공식 일정 연동 미완료.
+
+## 거래일 모듈 실제 단위 테스트
+2026-12-24 Node.js v22.16.0 독립 환경에서 node --test ieum-trading-calendar-v17.test.mjs 실행: 10 pass, 0 fail. 로컬 git blob 해시와 GitHub 원본 일치: 모듈 d8dd67dffadc6ec368afa1390a08a36a2693329e, 테스트 b2c0628294cf7cb4a71b3ecdefb9e43670e0556d. 합성 일정 사용. 공식 일정 연동, 기존 후보 서버 9개 테스트 및 운영 배포는 미완료.
