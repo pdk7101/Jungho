@@ -4,6 +4,7 @@ import {tradingDate} from './scripts/us-close-calendar.mjs';
 import {allocationCandidate} from './long-term-allocation-candidate-v17.mjs';
 import {assessRisk} from './long-term-risk-candidate-v17.mjs';
 import {evaluateRegisteredOpportunity,parseRiskReviews} from './long-term-registered-opportunity-view-v17.mjs';
+import {rehearseOrderPrice} from './long-term-order-price-candidate-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -76,6 +77,12 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  add(ratio,'option','비율 선택').value='';
  for(const v of ACCUMULATION_VARIANTS)add(ratio,'option',v+':'+(100-v)).value=String(v);
  inputs.ratio=ratio;
+ const orderDetails=add(details,'details');add(orderDetails,'summary','예약가격·비용 모의 계산');
+ add(orderDetails,'p','검토 JSON에 계좌 별칭별 executionReviews 항목이 필요합니다. 실제 계좌번호는 입력하지 마세요. 정수 주식 수량만 직접 입력하며 주문은 실행하지 않습니다.','sub');
+ const orderFields=add(orderDetails,'div');orderFields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+ const account=add(add(orderFields,'label','계좌 별칭'),'input');account.type='text';account.maxLength=32;account.style.width='100%';inputs.account=account;
+ const quantity=add(add(orderFields,'label','검토할 수량 (정수 주)'),'input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.style.width='100%';inputs.quantity=quantity;
+ const orderResult=add(orderDetails,'div');orderResult.setAttribute('aria-live','polite');
  const file=add(add(details,'label','검토 자료 JSON (일시 사용)'),'input');file.type='file';file.accept='.json,application/json';
  const fileState=add(details,'p',uiState.riskReviews?'검토 자료 입력됨':'검토 자료 미입력','sub');
  const decision=add(details,'div');decision.setAttribute('aria-live','polite');
@@ -84,9 +91,17 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  restore();
  const read=el=>el.value.trim()?Number(el.value):NaN;
  function reviewUpdate(row){
-  decision.replaceChildren();
+  decision.replaceChildren();orderResult.replaceChildren();
   if(!row)return;
-  const result=evaluateRegisteredOpportunity({row,review:uiState.riskReviews?.[row.id],thresholds:{minDrawdown:read(inputs.minDrawdown)/100,maxDrawdown:read(inputs.maxDrawdown)/100,minRecovery:read(inputs.minRecovery)/100},budgetKRW:read(amount),basePercent:read(ratio),cap:read(inputs.cap)});
+  const opportunityInput={row,review:uiState.riskReviews?.[row.id],thresholds:{minDrawdown:read(inputs.minDrawdown)/100,maxDrawdown:read(inputs.maxDrawdown)/100,minRecovery:read(inputs.minRecovery)/100},budgetKRW:read(amount),basePercent:read(ratio),cap:read(inputs.cap)};
+  const result=evaluateRegisteredOpportunity(opportunityInput);
+  const reviews=opportunityInput.review?.executionReviews;
+  const matches=Array.isArray(reviews)?reviews.filter(r=>r?.accountAlias===account.value):[];
+  const rehearsal=rehearseOrderPrice({opportunityInput,accountAlias:account.value,quantity:read(quantity),executionReview:matches.length===1?matches[0]:null});
+  const orderLabels={account_quantity_required:'계좌 별칭·수량 직접 입력 대기',execution_review_required:'해당 계좌 예약주문 조건 검토 대기',tick_review_required:'호가 검토 대기',fee_review_required:'전체 비용 상한 확인 대기',fx_review_required:'환율 상한 확인 대기',currency_mismatch:'통화 조건 불일치',tick_range_unconfirmed:'호가표 범위 확인 대기',no_tick_in_observation:'관찰 범위 내 호가 없음',hypothetical_budget_insufficient:'가상 예산 부족',amount_overflow:'계산 범위 초과',reviewed_hypothesis:'모의 계산 완료 (주문 아님)'};
+  add(orderResult,'p',orderLabels[rehearsal.reason]||'기회매수 연구 조건 확인 대기','sub');
+  if(rehearsal.estimate){const x=rehearsal.estimate;add(orderResult,'p','모의 호가 '+number(x.limitNative,4)+' '+x.currency+' · 입력 수량 '+x.requestedQuantity+'주');add(orderResult,'p','모의 원화 환산 '+number(x.grossKRW)+'원 · 비용 상한 '+number(x.feeUpperKRW)+'원 · 합계 '+number(x.totalUpperKRW)+'원 · 가상 잔액 '+number(x.remainingKRW)+'원','sub');}
+
   const labels={excluded:'중단 대상',risk_high:'위험 기준 초과 · 중지',asset_type_unconfirmed:'자산 유형 검토 대기',risk_review_required:'위험 자료 검토 대기',corporate_review_required:'기업행위 검토 대기',price_unconfirmed:'확정 가격·거래일 대기',invalid_hypothesis:'기회 조건 직접 입력 대기',budget_ratio_required:'가상 예산·비율 입력 대기',cap_required:'참고 상한 입력 대기',cap_below_observation:'입력 상한이 관찰 구간 미만',hypothesis_met:'연구 조건 충족',hypothesis_not_met:'연구 조건 미충족'};
   add(decision,'p',labels[result.reason]||'검토 보류','sub');
   if(result.riskMissing.length)add(decision,'p','미확인 항목: '+result.riskMissing.join(', '),'sub');
