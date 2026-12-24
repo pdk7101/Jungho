@@ -6,8 +6,9 @@ import {assessRisk} from './long-term-risk-candidate-v17.mjs';
 import {evaluateRegisteredOpportunity,parseRiskReviews} from './long-term-registered-opportunity-view-v17.mjs';
 import {rehearseOrderPrice} from './long-term-order-price-candidate-v17.mjs';
 import {reviewOverview,createReviewDraft,applySelectedReview,exportReviewBundle,REVIEW_ASSET_TYPES} from './long-term-review-management-candidate-v17.mjs';
-import {compareRegisteredBacktest} from './long-term-matched-backtest-view-candidate-v17.mjs';
+import {compareRegisteredBacktest,auditRegisteredBacktestData} from './long-term-matched-backtest-view-candidate-v17.mjs';
 import {mergeBacktestFiles,intakeOverview,buildBacktestDraft} from './long-term-backtest-data-intake-candidate-v17.mjs';
+import {normalizeSavedRawHistory,buildRawHistoryDraft,rawCoverage} from './long-term-raw-history-intake-candidate-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -131,13 +132,25 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  const draftButton=add(backtest,'button','선택 종목 캐시 기반 미검증 양식 만들기');draftButton.type='button';
  const draftArea=add(backtest,'textarea');draftArea.rows=5;draftArea.readOnly=true;draftArea.style.cssText='width:100%;box-sizing:border-box;';draftArea.placeholder='양식 생성 후 복사하여 공식 자료 확인·보완';
  draftButton.addEventListener('click',()=>{try{draftArea.value=buildBacktestDraft(selected());}catch{draftArea.value='선택 종목 또는 제외 상태를 확인하세요.';}});
+ const rawDetails=add(backtest,'details');add(rawDetails,'summary','저장된 원시 일봉 응답 가져오기 · 검토');
+ add(rawDetails,'p','기존에 저장한 KRX·Alpaca 원시 응답 JSON을 불러옵니다. 프로그램이 신규 API를 호출하지 않으며, 원시 가격·공식 출처·분배·위험 자료는 독립 검토 후 사용해야 합니다.','sub');
+ const rawFile=add(add(rawDetails,'label','저장 원시 응답 JSON (여러 파일, 총 16MB)'),'input');rawFile.type='file';rawFile.accept='.json,application/json';rawFile.multiple=true;
+ const rawState=add(rawDetails,'p','저장 응답 미입력','sub');rawState.setAttribute('aria-live','polite');
+ const rawSummary=add(rawDetails,'div');rawSummary.setAttribute('aria-live','polite');
+ const rawDraft=add(rawDetails,'button','선택 종목 원시 자료 검토용 양식 만들기');rawDraft.type='button';
+ const rawArea=add(rawDetails,'textarea');rawArea.readOnly=true;rawArea.rows=5;rawArea.style.cssText='width:100%;box-sizing:border-box;';
+ rawDraft.addEventListener('click',()=>{try{rawArea.value=buildRawHistoryDraft(selected(),uiState.rawHistoryData);rawState.textContent='검토용 양식 생성 · 기존 검토 자료 변경 없음';}catch{rawArea.value='';rawState.textContent='종목·가격 충돌을 확인하세요. 기존 자료 유지.';}});
+ rawFile.addEventListener('change',async()=>{const seq=uiState.rawImportSeq=(uiState.rawImportSeq??0)+1;try{const fs=Array.from(rawFile.files??[]);if(!fs.length||fs.length>100||fs.some(f=>f.size>4*1024*1024)||fs.reduce((n,f)=>n+f.size,0)>16*1024*1024)throw Error('size');const texts=await Promise.all(fs.map(f=>f.text()));if(seq!==uiState.rawImportSeq)return;const x=normalizeSavedRawHistory({rows:uiState.backtestRows,texts,existing:uiState.rawHistoryData});uiState.rawHistoryData=x.datasets;rawState.textContent='저장 응답 정리 '+Object.keys(x.datasets).length+'종목 · 응답 누락 '+x.missing.length+'건 · 원문 인증 아님';}catch{if(seq!==uiState.rawImportSeq)return;rawState.textContent='응답 범위·종목·날짜·페이지·가격 충돌 확인 필요 · 기존 자료 유지';}update();});
+ const auditBtn=add(rawDetails,'button','선택 종목 과거 자료 검증만 실행');auditBtn.type='button';const auditResult=add(rawDetails,'p','검토 JSON 입력 후 확인','sub');auditResult.setAttribute('aria-live','polite');
+ const auditLabels={dataset_required:'선택 종목 검토 JSON 필요',asset_type_required:'자산 유형 확인 필요',calendar_required:'실제 거래일 자료 확인 필요',price_required:'원시 일봉 확인 필요',corporate_required:'기업행위·분배 전체 확인 필요',distribution_required:'실제 분배금 및 공개 시점 확인 필요',fx_required:'당시 공개된 환율 확인 필요',risk_format:'과거 위험 기록 ID·날짜 확인 필요',risk_history_required:'당시 위험 검토 이력 부족',excluded:'제외',identity_unconfirmed:'종목 확인 필요'};
+ auditBtn.addEventListener('click',()=>{const row=selected(),x=auditRegisteredBacktestData({row,data:uiState.backtestDatasets?.[row?.id]});auditResult.textContent=x.status==='audit_ready'?'자료 검토 조건 통과 (원문 자동 인증 아님) · '+x.sessions+'거래일 · 위험 미확인 '+x.riskCounts.unknown+'일':auditLabels[x.reason]||'자료 검토 보류';});
  const testFile=add(add(backtest,'label','종목별 과거 검토 JSON (여러 파일, 각 4MB / 전체 16MB)'),'input');testFile.type='file';testFile.accept='.json,application/json';testFile.multiple=true;
  const testFileState=add(backtest,'p',Object.keys(datasets).length?'종목별 과거 자료 입력됨':'과거 자료 미입력','sub');
  const runTest=add(backtest,'button','백테스트 비교 실행');runTest.type='button';runTest.addEventListener('click',()=>testUpdate(selected(),true));
  const testResult=add(backtest,'div');testResult.setAttribute('aria-live','polite');
- testFile.addEventListener('change',async()=>{const seq=uiState.backtestImportSeq=(uiState.backtestImportSeq??0)+1;try{const files=Array.from(testFile.files??[]);if(!files.length||files.length>100||files.some(f=>f.size>4*1024*1024)||files.reduce((n,f)=>n+f.size,0)>16*1024*1024)throw Error('size');const texts=await Promise.all(files.map(f=>f.text()));if(seq!==uiState.backtestImportSeq)return;const merged=mergeBacktestFiles({rows:uiState.backtestRows,existing:uiState.backtestDatasets,texts});for(const id of Object.keys(runs))if(runs[id].data!==merged[id])delete runs[id];uiState.backtestDatasets=merged;uiState.backtestData=null;testFileState.textContent='등록 '+Object.keys(merged).length+'종목 자료 입력됨 (원문 자동 인증 없음)';}catch{if(seq!==uiState.backtestImportSeq)return;testFileState.textContent='자료 형식·등록 종목·용량 확인 필요 · 기존 자료 유지';}update();});
+ testFile.addEventListener('change',async()=>{const seq=uiState.backtestImportSeq=(uiState.backtestImportSeq??0)+1;try{const files=Array.from(testFile.files??[]);if(!files.length||files.length>100||files.some(f=>f.size>4*1024*1024)||files.reduce((n,f)=>n+f.size,0)>16*1024*1024)throw Error('size');const texts=await Promise.all(files.map(f=>f.text()));if(seq!==uiState.backtestImportSeq)return;const merged=mergeBacktestFiles({rows:uiState.backtestRows,existing:uiState.backtestDatasets,texts});for(const id of Object.keys(runs))if(runs[id].data!==merged[id])delete runs[id];uiState.backtestDatasets=merged;uiState.backtestData=null;auditResult.textContent='자료 변경됨 · 다시 확인';testFileState.textContent='등록 '+Object.keys(merged).length+'종목 자료 입력됨 (원문 자동 인증 없음)';}catch{if(seq!==uiState.backtestImportSeq)return;testFileState.textContent='자료 형식·등록 종목·용량 확인 필요 · 기존 자료 유지';}update();});
  function paintIntake(row){
-  intake.replaceChildren();const x=intakeOverview(rows,uiState.backtestDatasets);
+  intake.replaceChildren();rawSummary.replaceChildren();const raw=rawCoverage(rows,uiState.rawHistoryData);for(const [k,v] of Object.entries(raw))add(rawSummary,'p',(k==='KR'?'국내':'미국')+' 원시 응답 후보 '+v.rawImported+'/'+v.registered+'종목','sub');const n=uiState.rawHistoryData?.[row?.id]?.bars?.length??0;if(row)add(rawSummary,'p','선택 종목 저장 원시 일봉 후보 '+n+'개 · 백테스트 검토 자료와 별도','sub');const x=intakeOverview(rows,uiState.backtestDatasets);
   for(const [k,g] of Object.entries(x.groups))add(intake,'p',(k==='KR'?'국내':'미국')+' 등록 '+g.total+' · 기존 일봉 '+g.cache+' · 과거 자료 입력 '+g.imported+' · 미입력 '+g.missing+' · 제외 '+g.excluded,'sub');
   const e=x.entries.find(v=>v.id===row?.id);if(e&&!e.excluded){add(intake,'p','선택 종목: 기존 일봉 '+e.cacheCount+'개'+(e.cacheBasis==='US_SPLIT_ADJUSTED_CACHE'?' (분할 보정)':'')+' · 입력 일봉 '+e.importedBars+'개 · 위험 이력 '+e.riskSnapshots+'일','sub');add(intake,'p','입력 건수는 검증 완료를 뜻하지 않음'+(e.needsRawPrices?' · 원시 일봉 필요':'')+(e.needsFx?' · 당시 환율 필요':''),'sub');}
  }
@@ -208,7 +221,7 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
   for(const v of variants){add(grid,'span',v.basePercent+':'+(100-v.basePercent));add(grid,'span',number(v.baseKRW)+'원');add(grid,'span',number(v.reserveKRW)+'원');}
   add(result,'p','비율은 비교 가설이며 우선순위 없음. 기회 조건 검증과 실제 배분·수량 산정은 별도 단계입니다.','sub');
  }
- select.addEventListener('change',()=>{restore();editor.value='';draftArea.value='';asset.value='';broker.value='';editMessage.textContent='';update();});amount.addEventListener('input',update);update();
+ select.addEventListener('change',()=>{restore();editor.value='';draftArea.value='';rawArea.value='';auditResult.textContent='검토 JSON 입력 후 확인';asset.value='';broker.value='';editMessage.textContent='';update();});amount.addEventListener('input',update);update();
  const old=host.querySelector?.('#'+section.id);if(old)old.replaceWith(section);else host.append(section);
  return section;
 }
