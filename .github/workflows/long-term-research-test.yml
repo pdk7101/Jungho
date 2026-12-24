@@ -19,6 +19,8 @@ on:
       - 'long-term-cloudflare-history-bridge-v17.mjs'
       - 'scripts/cloudflare-history-bridge-v17.mjs'
       - 'collection-alert-ui-v17.mjs'
+      - 'scripts/build-v17-validation-bundle.mjs'
+      - '.github/workflows/pages.yml'
       - '.github/workflows/long-term-research-test.yml'
 permissions:
   contents: read
@@ -81,3 +83,6 @@ jobs:
           node scripts/verify-long-term-backtest-data-intake-candidate-v17.mjs
           node scripts/verify-long-term-raw-history-intake-candidate-v17.mjs
           node scripts/verify-long-term-cache-export-candidate-v17.mjs
+          node scripts/build-v17-validation-bundle.mjs
+          node --input-type=module -e "import('./v17-validation-bundle/preview/dashboard-unified-v17.mjs').then(m=>{if(typeof m.auditSavedUS!=='function')throw Error('Preview dashboard module unavailable')})"
+          node --input-type=module -e "import('./v17-validation-bundle/preview/long-term-cache-export-candidate-v17.mjs').then(m=>{if(typeof m.exportExistingHistory!=='function')throw Error('Preview export unavailable')})"
