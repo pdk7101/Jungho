@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareRegisteredBacktest as compare,parseMatchedBacktest} from '../long-term-matched-backtest-view-candidate-v17.mjs';
+import {compareRegisteredBacktest as compare,parseMatchedBacktest,auditRegisteredBacktestData} from '../long-term-matched-backtest-view-candidate-v17.mjs';
 import {tradingDate} from './us-close-calendar.mjs';
 import {completedKRHistoryPhase} from '../dashboard-unified-v17.mjs';
 import {resolveResearchInstrument} from '../long-term-instrument-registry-candidate-v17.mjs';
@@ -17,6 +17,7 @@ function fixture(market,venue,symbol){
  return {row,data,contributionKRW:10000,thresholds:{minDrawdown:.04,maxDrawdown:.15,minRecovery:.01},feeRate:.001,withholdingRate:.15,wholeShares:false,now};
 }
 const kr=fixture('KR','KRX-ETF','469070'),dates=krDates,r=compare(kr);
+const audit=auditRegisteredBacktestData({row:kr.row,data:kr.data,now});assert.equal(audit.status,'audit_ready');assert.deepEqual(audit.results,[]);assert.equal(audit.actualOrder,false);assert.equal(auditRegisteredBacktestData({row:kr.row,data:{...kr.data,riskSnapshots:[]},now}).reason,'risk_history_required');
 assert.equal(r.status,'research_ready');assert.deepEqual(r.results.map(v=>v.basePercent),[100,80,70,60]);assert.equal(r.signals,1);assert.equal(r.eligibleSignals,19);assert.ok(r.results.every(v=>v.invested===dates.length*10000&&v.history[20].shares===0&&v.history[21].shares>0&&v.history[20].value===210000));
 assert.ok(r.results.every(v=>v.fees>0&&v.maxDrawdown>=0&&v.cash>=v.reserve));
 const changed=structuredClone(kr.data);changed.bars[30].open=1000;changed.bars[30].close=1000;changed.bars[30].high=1001;changed.bars[30].low=999;
