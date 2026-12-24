@@ -332,3 +332,12 @@ PC와 모바일의 화면 구성과 아이콘 문제를 분리하여 접근했�
 - 내일 2단계: 기존 long-term-allocation / opportunity / risk 모듈을 화면 입력과 연결한다. 사용자 입력 예산·실험 비중(100:0, 80:20, 70:30, 60:40 등)을 비교할 뿐 고정 매수 비율을 확정하지 않는다. 증거가 부족하면 보류로 표시하고 CONY 신규 적립 중단 원칙을 유지한다.
 - 내일 3단계: 분배금·환율·기업행위·실제 거래일을 검증한 자료로 백테스트를 연결한다. 신규 등록 종목 유형과 근거 입력은 공통 구조로 확장하고 실제 자료가 부족할 때 가상 값을 실제 성과로 표시하지 않는다. 이후 종목 발굴 및 산업 선택 단계로 이동한다.
 - 오늘의 사전 점검은 저장소 소스 읽기만 수행했다. 이 체크포인트 문서는 추가 PDF를 생성하지 않고 다음 개발 버전의 누적 기록에 포함할 예정이다.
+
+
+## v0.10 — registered KR daily history (2026-12-24)
+
+- Development branch only: reuse the existing authenticated KRX daily-close response for registered KRX-ETF, KOSPI, and KOSDAQ OHLCV; no additional provider calls. Keep the legacy history and repair response unchanged.
+- Validate requested venue/code, source date, OHLCV and conflicts. Store in separate ID/date-keyed `kr_registered_history_v17`; insert-only, no overwrite of existing bars. Older upstream responses still support existing valuation. History write failures do not interrupt existing close storage.
+- Owner-only history cache adds `byId`, capped to recent 100 calendar days, 8,000 rows and 60 bars per ID. Preserve old six ETF histories and use ID-specific history for newly registered KR price comparisons; preserve `byId` when merging legacy history. No production changes, paid plan, orders or historical data deletion.
+- Verification: 29 local scripts and GitHub Actions run 51488367993 completed successfully (commit d3b35b5c9722e9db5c68eb596c673aaeb5b1999e). Offline fixtures cover all three venues, same upstream call count, 429 stop, invalid/conflicting data, SQLite preservation, and venue identity.
+- Pending before deployment: bounded targeted 40-session historical backfill, retention/cost monitoring for the new store, actual KRX approval/service binding and private operational verification. Not a live-data or real-deployment confirmation.
