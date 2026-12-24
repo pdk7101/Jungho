@@ -12,4 +12,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test kr-mobile-candidate-worker-v17.test.mjs
+      - run: node --test kr-mobile-candidate-worker-v17.test.mjs ieum-trading-calendar-v17.test.mjs
