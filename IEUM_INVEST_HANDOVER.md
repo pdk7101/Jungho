@@ -1,0 +1,34 @@
+# IEUM INVEST 개발 인수인계 기록
+기준일 2026-12-24 / 문서 v1.0
+창안자·기획자·개발 책임자 박정호 (Park Jungho) / AI 지원 이음(ChatGPT)
+Copyright © 2026 Park Jungho. All Rights Reserved. 자체 권리 범위에 한함.
+
+## 공통 기준
+IEUM_INVEST_DEVELOPMENT_STANDARD.md (436877dd72a3d0f944cab152325dbad53fce3e55). 모든 기기 동일 기준. 기존 투자기록과 인증키 보호, 추가 비용 방지, 검증 후 배포. 공식 RGB 로고와 프로젝트명 및 저작권을 PDF 표지에 사용.
+
+## 개발 환경 및 브랜치
+- 저장소 pdk7101/Jungho. 운영 브랜치와 개발 브랜치 분리.
+- 브랜드: development/ieum-invest-brand-20261224 (a57ffb005ca0efe99acbbcdddfbbfd95dccbcfe1).
+- Android 및 수집 서버: development/v17-android-collector-pilot.
+- Cloudflare Workers 및 D1, Android Java/WorkManager, Kiwoom REST API, GitHub Actions. PC 상시 가동 불필요 목표.
+- 운영 Worker 실제 버전은 아직 대조하지 못함. 덮어쓰기 금지.
+
+## 완료된 소스 변경 (운영 배포와 구분)
+- Android RGB 로고 e71e4242968ca721fba307690384d73798a8d2a4, manifest 732f5f2a350ee982ec41d06889eca7295efab151, UI 31e72f77dd778360c626b46b35fe8d39532438c2.
+- versionCode 2 / versionName 0.2.0-dev: 9743ced98a4e7b7fbc51195459dd43fed6ad40d9.
+- 날짜 처리 TradeDates ac73483787ee6494ab52c934bc376434afaeee42, CollectionWorker 95080b6bf892a706f598ae51b7af29bc20331a68, MainActivity 572d6cb3338931fdadb91e55b16a45af5223edfd.
+- 서버 날짜 제한 d13fb45ee64abad8789a2f5d1bb9159979f7f402, 테스트 073db7dd6f744f99b3d4cdec64dcd50bbd43b7f1.
+- 오후 18:00 KST 이후 평일 당일 후보 수집 허용. 실제 휴장일 및 확정 종가 검증 미완료. verified=false, signalEligible=false 유지.
+- 기존 Android는 Wi-Fi 기반 WorkManager 1시간 주기, 6개 고정 종목. 신규 종목 자동 연동 미완료.
+- 기존 앱 TOKEN_8050 오류 관찰. 원인 확정 전 인증키 변경 금지.
+
+## 다음 작업 순서
+1. Node 22 이상 환경에서 node --test kr-mobile-candidate-worker-v17.test.mjs 실행. Android TradeDates 경계 테스트 추가 및 빌드 검증.
+2. 운영 후보 Worker 버전 대조, Kiwoom 인증 오류 원인 확인, 실제 거래일 및 종가 검증.
+3. 국내/미국/신규 종목 동적 연동, 데이터 한도 및 오류 알림.
+4. 기존 APK 서명 확인, 안전한 업데이트 경로 구현. 기존 앱 삭제 금지(키 보존).
+5. 운영 배포 및 실제 수집 검증. 미검증 종가로 투자 신호 생성 금지.
+6. 개발 PDF 갱신. 기존 문서: IEUM_INVEST_개발환경_기술기록_v1.0.pdf, IEUM_INVEST_개발기술기록_20261224_v0.2.0-dev.pdf (별도 보관 여부 확인 필요).
+
+## 인수인계 한계
+이 문서는 현재 확인 가능한 개발 상태 요약이며 과거 채팅 전문, 전체 소스 스냅샷, 운영 설정 백업이 아니다. 테스트 실행 및 배포 성공을 주장하지 않는다. 삭제 전 PDF 원본을 별도 저장하고 필요한 과거 대화 및 파일을 확인한다. 인증키는 문서에 포함하지 않는다.
