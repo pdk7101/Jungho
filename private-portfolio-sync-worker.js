@@ -158,7 +158,47 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
  }
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_dynamic_close_v17 (id TEXT PRIMARY KEY, trade_date TEXT NOT NULL, close REAL NOT NULL, updated_at TEXT NOT NULL)').run();
  for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
+ try{await storeRegisteredKRHistory(env,plan,p,now);}catch(_){console.log('KR_REGISTERED_HISTORY_UNAVAILABLE');}
  return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
+}
+// Independent, venue-keyed history. Never rewrite the legacy symbol-only table.
+const REGISTERED_KR_TABLE='CREATE TABLE IF NOT EXISTS kr_registered_history_v17 (id TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(id,trade_date))';
+async function storeRegisteredKRHistory(env,plan,p,now){
+ if(env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true'||!Array.isArray(p.registeredHistoryRows))return;
+ if(p.registeredHistoryRows.length>300)throw Error('registered_history_limit');
+ const allowed=new Set(plan.instruments.map(i=>'KR:'+i.venue+':'+i.symbol)),unique=new Map(),conflicts=new Set();
+ for(const row of p.registeredHistoryRows){
+  if(!row||row.id!=='KR:'+row.venue+':'+row.code||!allowed.has(row.id))continue;
+  const b=validateKRBar(row,p.asOfCandidate);
+  if(!b)continue;
+  const day=Date.parse(isoDay(b.date)+'T00:00:00+09:00');
+  if(!Number.isFinite(day)||day>now||now-day>14*86400000)continue;
+  const k=row.id+':'+b.date,v={id:row.id,...b};
+  if(unique.has(k)&&JSON.stringify(unique.get(k))!==JSON.stringify(v))conflicts.add(k);
+  else unique.set(k,v);
+ }
+ for(const k of conflicts)unique.delete(k);
+ if(!unique.size)return;
+ const db=env.DB;
+ await db.prepare(REGISTERED_KR_TABLE).run();
+ await db.prepare('CREATE INDEX IF NOT EXISTS kr_registered_history_date_v17 ON kr_registered_history_v17(trade_date)').run();
+ const bars=[...unique.values()];
+ for(let i=0;i<bars.length;i+=50)await db.batch(bars.slice(i,i+50).map(b=>db.prepare('INSERT INTO kr_registered_history_v17(id,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,trade_date) DO NOTHING').bind(b.id,b.date,b.open,b.high,b.low,b.close,b.volume)));
+}
+async function readRegisteredKRHistory(db,now=Date.now()){
+ const start=new Date(now-100*86400000).toISOString().slice(0,10).replaceAll('-','');
+ const end=new Date(now+9*3600000).toISOString().slice(0,10).replaceAll('-','');
+ const res=await db.prepare('SELECT id,trade_date AS date,open,high,low,close,volume FROM kr_registered_history_v17 WHERE trade_date>=? AND trade_date<=? ORDER BY trade_date DESC LIMIT 8001').bind(start,end).all();
+ if(!Array.isArray(res.results)||res.results.length>8000)throw Error('registered_history_read_limit');
+ const byId={};
+ for(const {id,...q} of res.results){
+  const match=/^KR:(KRX-ETF|KOSPI|KOSDAQ):([0-9A-Z]{6})$/.exec(id);
+  if(!match||!validateKRBar({...q,code:match[2]},end))continue;
+  const list=byId[id]||(byId[id]=[]);
+  if(list.length<60)list.push({...q,code:match[2]});
+ }
+ for(const list of Object.values(byId))list.reverse();
+ return byId;
 }
 function krScheduledPlan(payload){
  if(payload?.schema!=='watchlist-v17'||!payload.catalog||!payload.holdings||Object.keys(payload.catalog).length>100||Object.keys(payload.holdings).length>300)throw Error('registry_unconfirmed');
@@ -379,7 +419,9 @@ async function readKRCache(path,request,env,reply){
     const result=await env.DB.prepare('SELECT trade_date AS date,open,high,low,close,volume FROM kr_daily_history_v17 WHERE symbol=? ORDER BY trade_date DESC LIMIT 60').bind(symbol).all();
     bySymbol[symbol]=(result.results||[]).map(q=>({...q,code:symbol})).reverse();
    }
-   return reply(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol});
+   let byId={};
+   try{byId=await readRegisteredKRHistory(env.DB);}catch(_){/* Old deployment or unavailable new table: keep legacy history readable. */}
+   return reply(200,{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol,byId});
   }catch(_){return reply(503,{error:'history_cache_unavailable'});}
  }
  if(path==='/quote/kr-dynamic'){
