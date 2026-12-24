@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {exportExistingHistory} from '../long-term-cache-export-candidate-v17.mjs';
+import {paintAccumulationResearch} from '../long-term-accumulation-view-v17.mjs';
+const now=Date.parse('2026-12-24T05:00:00Z');
+const row=(market,venue,symbol)=>({id:market+':'+venue+':'+symbol,market,venue,symbol,currency:market==='KR'?'KRW':'USD',status:'unavailable'});
+const etf=row('KR','KRX-ETF','469070'),kospi=row('KR','KOSPI','123456'),kosdaq=row('KR','KOSDAQ','234567'),missing=row('KR','KOSPI','345678'),us=row('US','US','SCHD'),fresh=row('US','US','TEST'),paused=row('US','US','CONY'),usMissing=row('US','US','OTHER');
+const rows=[etf,kospi,kosdaq,missing,us,fresh,paused,usMissing,etf];
+const dates=[];for(let t=Date.parse('2026-12-23T00:00:00Z');dates.length<45;t-=86400000){const d=new Date(t);if(![0,6].includes(d.getUTCDay()))dates.unshift(d.toISOString().slice(0,10).replaceAll('-',''));}
+const sessions=dates.slice(-40),expected=sessions.at(-1);
+const bars=dates.map((date,i)=>({date,open:100+i,high:102+i,low:99+i,close:101+i,volume:10,secret:'DONT EXPORT'}));
+const kr=r=>bars.map(b=>({...b,code:r.symbol}));
+const history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{[etf.symbol]:kr(etf),[missing.symbol]:kr(missing)},byId:{[kospi.id]:kr(kospi),[kosdaq.id]:kr(kosdaq).slice(-4),'KR:KOSPI:999999':kr(kospi)},token:'SECRET'};
+const q=r=>({symbol:r.symbol,date:expected,currency:'USD',status:'ready',source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',bars:bars.slice(-40)});
+const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:expected,bySymbol:Object.fromEntries([us,fresh,paused].map(r=>[r.symbol,q(r)]))};
+const usPriceRows=[us,fresh,paused].map(r=>({...r,status:'ready',date:expected,historyPreview:{basis:'US_SPLIT_ADJUSTED_CACHE',bars:bars.slice(-40)}}));
+const options={rows,history,daily,usPriceRows,now,krPhase:{confirmed:true,expected,sessions}};
+const bundle=exportExistingHistory(options);
+assert.deepEqual(bundle.counts,{KR:{registered:4,available:3,excluded:0},US:{registered:3,available:2,excluded:1}});
+const e=id=>bundle.entries.find(x=>x.instrumentId===id);
+assert.equal(e(etf.id).bars.length,45);assert.equal(e(kospi.id).bars.length,45);assert.equal(e(kosdaq.id).missingSessions.length,36);
+assert.equal(e(missing.id).status,'missing');assert.equal(e(fresh.id).basis,'US_SPLIT_ADJUSTED_CACHE');assert.equal(e(paused.id).status,'excluded');
+assert.ok(bundle.entries.every(x=>x.rawPrices===false&&x.calendarVerified===false&&x.verified===false));
+assert.equal(bundle.providerCalls,0);assert.equal(bundle.actualOrder,false);
+assert.doesNotMatch(JSON.stringify(bundle),/SECRET|DONT EXPORT|999999|account|quantity|holdings/);
+const broken=structuredClone(options);broken.history.byId[etf.id]=kr(etf);broken.history.byId[etf.id][0].high+=10;
+assert.equal(exportExistingHistory(broken).entries.find(x=>x.instrumentId===etf.id).status,'conflict');
+broken.daily.bySymbol.TEST.bars[0]={...broken.daily.bySymbol.TEST.bars[0],close:999};assert.equal(exportExistingHistory(broken).entries.find(x=>x.instrumentId===fresh.id).status,'missing');
+assert.equal(exportExistingHistory({...options,krPhase:{confirmed:false}}).counts.KR.available,0);
+assert.equal(exportExistingHistory({...options,usPriceRows:[]}).counts.US.available,0);
+assert.equal(exportExistingHistory({...options,rows:[]}).entries.length,0);
+class Node{constructor(tag){this.tag=tag;this.children=[];this.style={};this.textContent='';this.value='';this.listeners={};}append(x){this.children.push(x);x.parent=this;}setAttribute(){}replaceChildren(){this.children=[];}addEventListener(e,f){this.listeners[e]=f;}querySelector(){return null;}find(fn){if(fn(this))return this;for(const c of this.children){const v=c.find(fn);if(v)return v;}}}
+const ui={};const panel=paintAccumulationResearch({createElement:t=>new Node(t)},new Node('root'),rows,ui,options);
+panel.find(n=>n.tag==='button'&&n.textContent==='등록 종목 일봉 JSON 내보내기').listeners.click();
+const json=panel.find(n=>n.tag==='textarea'&&n.value.includes('v17-existing-price-cache-export')).value;
+assert.deepEqual(JSON.parse(json),bundle);assert.deepEqual(Object.keys(ui.backtestDatasets),[]);
+console.log('PASS existing cache export: dynamic KR/US, legacy scope, partial and conflicting periods, split basis, sanitized fields, no network/order/storage, UI export');
