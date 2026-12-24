@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){
   super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
   ScrollView sc=new ScrollView(this);sc.setFitsSystemWindows(true);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(22),dp(28),dp(22),dp(24));sc.addView(box);setContentView(sc);
-  TextView title=new TextView(this);title.setText("V17 주가 수집기");title.setTextSize(27);title.setTypeface(null,Typeface.BOLD);box.addView(title);
+  ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ieum_invest_icon);logo.setContentDescription("IEUM INVEST");box.addView(logo,new LinearLayout.LayoutParams(dp(80),dp(80)));
+  TextView title=new TextView(this);title.setText("IEUM INVEST 주가 수집기");title.setTextSize(27);title.setTypeface(null,Typeface.BOLD);box.addView(title);
   info(box,"수집·전송 전용 · 주문 없음 · D1 검증 대기 저장");
   configured=new TextView(this);configured.setTextSize(17);box.addView(configured);
   status=new TextView(this);status.setTextSize(18);status.setPadding(0,dp(14),0,dp(18));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);box.addView(status);
