@@ -65,7 +65,7 @@ async function targetedKRHistory(env,expected,sessions){
  if(!Array.isArray(res?.results))throw Error('repair_inventory_unavailable');
  const plan=missingRepairDates(sessions,res.results);
  console.log('KR_HISTORY_TARGETED_PLAN',expected,plan.missing.length,plan.request.length);
- if(!plan.request.length)return;
+ if(!plan.request.length)return true;
  const cfg=quoteConfig(env,'krx');
  if(!cfg?.service?.fetch)throw Error('repair_service_required');
  const query=new URLSearchParams({dates:plan.request.join(',')});
@@ -82,6 +82,7 @@ async function targetedKRHistory(env,expected,sessions){
   const reason=['empty','timeout','http_401','http_403','http_429','unavailable'].includes(e?.reason)?e.reason:'unknown';
   console.log('KR_HISTORY_TARGETED_REASON',allowed.has(e?.day)?e.day:'unknown',reason);
  }
+ return body.errors.every(e=>e?.reason==='empty');
 }
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
@@ -163,16 +164,16 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
 }
 // Independent, venue-keyed history. Never rewrite the legacy symbol-only table.
 const REGISTERED_KR_TABLE='CREATE TABLE IF NOT EXISTS kr_registered_history_v17 (id TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(id,trade_date))';
-async function storeRegisteredKRHistory(env,plan,p,now){
+async function storeRegisteredKRHistory(env,plan,p,now,allowedDates=null){
  if(env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true'||!Array.isArray(p.registeredHistoryRows))return;
  if(p.registeredHistoryRows.length>300)throw Error('registered_history_limit');
  const allowed=new Set(plan.instruments.map(i=>'KR:'+i.venue+':'+i.symbol)),unique=new Map(),conflicts=new Set();
  for(const row of p.registeredHistoryRows){
   if(!row||row.id!=='KR:'+row.venue+':'+row.code||!allowed.has(row.id))continue;
   const b=validateKRBar(row,p.asOfCandidate);
-  if(!b)continue;
+  if(!b||allowedDates&&!allowedDates.has(b.date))continue;
   const day=Date.parse(isoDay(b.date)+'T00:00:00+09:00');
-  if(!Number.isFinite(day)||day>now||now-day>14*86400000)continue;
+  if(!Number.isFinite(day)||day>now||now-day>(allowedDates?101:14)*86400000)continue;
   const k=row.id+':'+b.date,v={id:row.id,...b};
   if(unique.has(k)&&JSON.stringify(unique.get(k))!==JSON.stringify(v))conflicts.add(k);
   else unique.set(k,v);
@@ -184,6 +185,55 @@ async function storeRegisteredKRHistory(env,plan,p,now){
  await db.prepare('CREATE INDEX IF NOT EXISTS kr_registered_history_date_v17 ON kr_registered_history_v17(trade_date)').run();
  const bars=[...unique.values()];
  for(let i=0;i<bars.length;i+=50)await db.batch(bars.slice(i,i+50).map(b=>db.prepare('INSERT INTO kr_registered_history_v17(id,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,trade_date) DO NOTHING').bind(b.id,b.date,b.open,b.high,b.low,b.close,b.volume)));
+}
+// One optional backfill request per KST calendar day. Never request the legacy
+// six ETFs here: the established exact-date repair continues to own those rows.
+function registeredRepairSelection(plan,sessions,stored,attempts){
+ const known=new Set(stored.map(r=>r.id+':'+r.trade_date));
+ const recent=new Set(attempts.map(r=>r.venue+':'+r.trade_date));
+ const groups=new Map();
+ for(const i of plan.instruments){
+  if(i.venue==='KRX-ETF'&&REPAIR_SYMBOLS.includes(i.symbol))continue;
+  if(!groups.has(i.venue))groups.set(i.venue,new Set());
+  groups.get(i.venue).add(i.symbol);
+ }
+ for(const date of [...sessions].reverse())for(const venue of [...groups.keys()].sort()){
+  if(recent.has(venue+':'+date))continue;
+  const symbols=[...groups.get(venue)].filter(symbol=>!known.has('KR:'+venue+':'+symbol+':'+date)).sort();
+  if(symbols.length)return {date,venue,symbols};
+ }
+ return null;
+}
+async function registeredKRBackfill(env,plan,expected,sessions,now){
+ if(env.KR_REGISTERED_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_BACKFILL_AUTHORIZED!=='true'||env.KR_HISTORY_SCHEDULED_AUTHORIZED!=='true')return 'disabled';
+ if(!Array.isArray(plan?.instruments)||plan.instruments.length>100||JSON.stringify(sessions)!==JSON.stringify(repairSessions(expected)))return 'calendar_unconfirmed';
+ const today=new Date(now+9*3600000).toISOString().slice(0,10).replaceAll('-','');
+ if(!sessions||expected>today)return 'calendar_unconfirmed';
+ const db=env.DB,cfg=quoteConfig(env,'krx');
+ if(!cfg?.service?.fetch)return 'service_unavailable';
+ // Claim ledger is separate from investment and historical bar data. Atomic
+ // INSERT prevents concurrent cron invocations from spending a second request.
+ await db.prepare('CREATE TABLE IF NOT EXISTS kr_registered_repair_attempt_v17 (day TEXT PRIMARY KEY, venue TEXT NOT NULL, trade_date TEXT NOT NULL)').run();
+ const prior=await db.prepare('SELECT day FROM kr_registered_repair_attempt_v17 WHERE day=?').bind(today).all();
+ if(!Array.isArray(prior.results)||prior.results.length)return 'daily_limit';
+ const start=new Date(now+9*3600000-7*86400000).toISOString().slice(0,10).replaceAll('-','');
+ const attempts=await db.prepare('SELECT venue,trade_date FROM kr_registered_repair_attempt_v17 WHERE day>=? ORDER BY day DESC LIMIT 8').bind(start).all();
+ await db.prepare(REGISTERED_KR_TABLE).run();
+ await db.prepare('CREATE INDEX IF NOT EXISTS kr_registered_history_date_v17 ON kr_registered_history_v17(trade_date)').run();
+ const stored=await db.prepare('SELECT id,trade_date FROM kr_registered_history_v17 WHERE trade_date>=? AND trade_date<=? LIMIT 4001').bind(sessions[0],expected).all();
+ if(!Array.isArray(stored.results)||stored.results.length>4000||!Array.isArray(attempts.results))return 'inventory_limit';
+ const selection=registeredRepairSelection(plan,sessions,stored.results,attempts.results);
+ if(!selection)return 'complete_or_cooldown';
+ const claim=await db.prepare('INSERT OR IGNORE INTO kr_registered_repair_attempt_v17(day,venue,trade_date) VALUES(?,?,?)').bind(today,selection.venue,selection.date).run();
+ if(claim?.meta?.changes!==1)return 'daily_limit';
+ const response=await cfg.service.fetch(new Request(cfg.url+'/api/krx-registered-history-repair',{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Authorization:'Bearer '+cfg.token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(selection)}));
+ if(!response.ok)return 'service_http';
+ const p=await response.json();
+ if(p?.schema!=='krx-registered-history-repair-v17'||p.date!==selection.date||p.venue!==selection.venue||JSON.stringify(p.symbols)!==JSON.stringify(selection.symbols)||p.requests!==1||!Array.isArray(p.rows)||p.rows.length>selection.symbols.length)return 'invalid_response';
+ if(p.status!=='ok')return ['empty','http_401','http_403','http_429','unavailable'].includes(p.status)?p.status:'invalid_response';
+ if(!p.rows.length||new Set(p.rows.map(q=>q?.id)).size!==p.rows.length||p.rows.some(q=>q?.date!==selection.date||q?.venue!==selection.venue||q?.id!=='KR:'+selection.venue+':'+q?.code||!selection.symbols.includes(q?.code)||!validateKRBar(q,expected)))return 'invalid_response';
+ await storeRegisteredKRHistory(env,{instruments:selection.symbols.map(symbol=>({venue:selection.venue,symbol}))},{asOfCandidate:expected,registeredHistoryRows:p.rows},now,new Set([selection.date]));
+ return 'processed';
 }
 async function readRegisteredKRHistory(db,now=Date.now()){
  const start=new Date(now-100*86400000).toISOString().slice(0,10).replaceAll('-','');
@@ -614,12 +664,13 @@ export default {async scheduled(event,env,ctx){
   const old=await env.DB.prepare('SELECT slot,payload FROM market_valuation WHERE id=?').bind('kr').first();
   let before={};try{before=JSON.parse(old?.payload||'{}')}catch(_){}
   const req=new Request(ORIGIN+'/quote/krx?page=0');
-  let body,status=200,usedUnified=false;
+  let body,status=200,usedUnified=false,registeredPlan=null;
   if(unified){
    try{
    const registry=await forwardQuote(new Request(ORIGIN+'/quote/watchlist'),env,'watchlist');
    if(!registry.ok)throw Error('unified_registry_unavailable');
-   const plan=unifiedKRPlan(krScheduledPlan(await registry.json()));
+   registeredPlan=krScheduledPlan(await registry.json());
+   const plan=unifiedKRPlan(registeredPlan);
    const result=await fetchDynamicKR(env,plan);
    const candidate=unifiedKRHistory(result);
    const saved=await storeDynamicKR(env,plan,result,now);
@@ -654,7 +705,15 @@ export default {async scheduled(event,env,ctx){
       // missing OHLCV independently of stock-market timeouts.
       const blocked=Array.isArray(body.errors)&&body.errors.some(e=>e?.status===429||e?.venue==='KRX-ETF'&&[401,403].includes(e.status));
       if(blocked)console.log('KR_HISTORY_TARGETED_DEFER',body.latestExpected);
-      else await targetedKRHistory(env,body.latestExpected,sessions);
+      else{
+       const legacySafe=await targetedKRHistory(env,body.latestExpected,sessions);
+       // No new cron: only the existing 22:00 KST weekday slot, after the
+       // original repair and only when current/legacy provider outcomes are safe.
+       if(legacySafe&&p.hour==='22'&&registeredPlan&&Array.isArray(body.errors)&&body.errors.length===0&&env.KR_REGISTERED_BACKFILL_AUTHORIZED==='true'){
+        try{console.log('KR_REGISTERED_BACKFILL',await registeredKRBackfill(env,registeredPlan,body.latestExpected,sessions,now));}
+        catch(_){console.log('KR_REGISTERED_BACKFILL','unavailable');}
+       }
+      }
       return;
      }
     }
