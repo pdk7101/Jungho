@@ -1,6 +1,6 @@
 {
-  "name": "내 투자 대시보드",
-  "short_name": "투자대시보드",
+  "name": "IEUM INVEST · 이음 인베스트",
+  "short_name": "IEUM INVEST",
   "id": "./?app=v3",
   "start_url": "./?app=v3",
   "scope": "./",
@@ -8,6 +8,12 @@
   "background_color": "#101827",
   "display": "standalone",
   "icons": [
+    {
+      "src": "ieum-invest-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "stock-app-icon-v6-192.png",
       "sizes": "192x192",
