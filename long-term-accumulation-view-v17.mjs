@@ -1,0 +1,92 @@
+// Read-only research over the already audited registered-price rows.
+// No network, localStorage, order routing, eligibility inference or auto-selected amounts.
+import {tradingDate} from './scripts/us-close-calendar.mjs';
+import {allocationCandidate} from './long-term-allocation-candidate-v17.mjs';
+import {assessRisk} from './long-term-risk-candidate-v17.mjs';
+import {validFx} from './registry-valuation-v17.mjs';
+const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
+const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
+export const ACCUMULATION_VARIANTS=Object.freeze([100,80,70,60]);
+export function hypotheticalBudgetSplit(budgetKRW){
+ if(!Number.isSafeInteger(budgetKRW)||budgetKRW<=0)return [];
+ return ACCUMULATION_VARIANTS.map(basePercent=>{
+  const baseKRW=Number(BigInt(budgetKRW)*BigInt(basePercent)/100n);
+  return {basePercent,baseKRW,reserveKRW:budgetKRW-baseKRW,researchOnly:true,selected:false};
+ });
+}
+function nextUS(date){
+ if(!tradingDate(date))return null;
+ const d=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)+'T00:00:00Z');
+ for(let i=0;i<10;i++){
+  d.setUTCDate(d.getUTCDate()+1);
+  const x=d.toISOString().slice(0,10).replaceAll('-','');
+  if(!['2026','2027','2028'].includes(x.slice(0,4)))return null;
+  if(tradingDate(x))return x;
+ }
+ return null;
+}
+export function accumulationResearchRows({usRows=[],krRows=[],krPhase,fx=null,now=Date.now()}={}){
+ const seen=new Set(),out=[];
+ for(const row of [...krRows,...usRows]){
+  if(!row||seen.has(row.id)||!['KR','US'].includes(row.market)||row.id!==row.market+':'+row.venue+':'+row.symbol||row.currency!==(row.market==='KR'?'KRW':'USD'))continue;
+  seen.add(row.id);
+  const excluded=row.market==='US'&&['CONY','SPCX'].includes(row.symbol);
+  const profile=row.market==='KR'&&row.venue==='KRX-ETF'?{registered:true,market:'KR',currency:'KRW',symbol:row.symbol,assetType:'ETF'}:undefined;
+  const risk=assessRisk({symbol:row.symbol,instrument:profile,asOf:now,paused:excluded});
+  // No verified fundamental evidence or capital approval is assumed from a price history.
+  const actual=allocationCandidate({symbol:row.symbol,instrument:profile,verifiedClose:false,calendarConfirmed:false,risk:risk.risk,paused:excluded});
+  const base={id:row.id,symbol:row.symbol,name:row.name,market:row.market,currency:row.currency,date:row.date??null,status:row.status,excluded,risk:risk.risk,decision:excluded?'excluded':'research_only',actualOrder:false,actualAllocationKRW:null,actualDirection:actual.direction,band:null,nextSession:null,fxRate:null};
+  const series=row.series;
+  if(excluded||row.status!=='ready'||!Array.isArray(series)||series.length!==40||series.at(-1)?.date!==row.date||!series.every((b,i)=>validDate(b.date)&&positive(b.close)&&(!i||b.date>series[i-1].date))){out.push(base);continue;}
+  const validSessions=row.market==='KR'?krPhase?.confirmed===true&&krPhase.expected===row.date&&Array.isArray(krPhase.sessions)&&krPhase.sessions.length===40&&krPhase.sessions.every((d,i)=>d===series[i].date):series.every((b,i)=>tradingDate(b.date)&&(!i||nextUS(series[i-1].date)===b.date));
+  if(!validSessions){out.push({...base,status:'unverified'});continue;}
+  const next=row.market==='KR'&&validDate(krPhase.nextSession)&&krPhase.nextSession>row.date?krPhase.nextSession:row.market==='US'?nextUS(row.date):null;
+  if(!next){out.push({...base,status:'calendar_unconfirmed'});continue;}
+  const recent=series.slice(-20).map(b=>b.close),close=recent.at(-1),mean=recent.reduce((a,b)=>a+b,0)/20;
+  // Descriptive hypothesis only: lower=20-close minimum, upper=min(mean,last close).
+  // Not an executable price, tick-rounded cap, support estimate or predicted range.
+  const lower=Math.min(...recent),upper=Math.min(mean,close),peak=Math.max(...recent),previous=recent.at(-2);
+  if(![lower,upper,mean,peak,close,previous].every(positive)||lower>upper){out.push({...base,status:'unverified'});continue;}
+  const rate=fx?.verified===true&&validFx(fx,now)?fx.rate:null;
+  out.push({...base,status:'ready',nextSession:next,band:{lower,upper,close,mean,peak,drawdown:(close/peak-1)*100,recovery:(close/previous-1)*100},fxRate:row.market==='US'?rate:null,fxDate:row.market==='US'&&rate?fx.date:null});
+ }
+ return out;
+}
+export function paintAccumulationResearch(doc,host,rows,uiState={}){
+ const section=doc.createElement('section');section.id='v17-accumulation-research';section.setAttribute('aria-label','등록 종목 적립 연구');
+ const add=(parent,tag,content,cls)=>{const el=doc.createElement(tag);if(content!==undefined)el.textContent=content;if(cls)el.className=cls;parent.append(el);return el;};
+ add(section,'h3','장기 적립 · 가격과 예산 시나리오');
+ add(section,'p','확정 일봉 기준 참고 범위와 가상 예산 분할 비교. 매수 추천·예약주문 가격·실제 잔여 투자예산이 아닙니다.','sub');
+ if(!rows.length){add(section,'p','등록 종목 확인 대기','sub');host.append(section);return section;}
+ const controls=add(section,'div');controls.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+ const label=add(controls,'label','종목');const select=add(label,'select');select.style.width='100%';const blank=add(select,'option','종목 선택');blank.value='';
+ for(const row of rows){const option=add(select,'option',(row.name||row.symbol)+(row.name&&row.name!==row.symbol?' ('+row.symbol+')':'')+' · '+row.market);option.value=row.id;}
+ const budgetLabel=add(controls,'label','가상 적립 예산 (원)');const amount=add(budgetLabel,'input');amount.type='number';amount.min='1';amount.step='1';amount.inputMode='numeric';amount.placeholder='금액 입력';amount.style.width='100%';
+ select.value=rows.some(r=>r.id===uiState.instrumentId)?uiState.instrumentId:'';
+ amount.value=typeof uiState.budget==='string'?uiState.budget:'';
+ const result=add(section,'div');result.setAttribute('aria-live','polite');
+ const number=(n,d=0)=>n.toLocaleString('ko-KR',{maximumFractionDigits:d});
+ const percent=n=>(n>0?'+':'')+n.toFixed(2)+'%';
+ function update(){
+  uiState.instrumentId=select.value;uiState.budget=amount.value;result.replaceChildren();
+  const row=rows.find(r=>r.id===select.value);
+  if(!row){add(result,'p','비교할 등록 종목을 선택하세요.','sub');return;}
+  if(row.excluded){add(result,'p','기존 장기 적립 대상 제외 또는 중단 · 계산 보류','sub');return;}
+  if(!row.band){add(result,'p','확정 40거래일 자료 또는 다음 거래일 확인 대기 · 가격 기반 분석 보류','sub');return;}
+  const b=row.band,fmt=n=>number(n,row.currency==='USD'?2:2)+(row.currency==='USD'?' USD':'원'),range=fmt(b.lower)+' ~ '+fmt(b.upper);
+  add(result,'p','기준일 '+row.date+' · 기준일 다음 예정 거래일 '+row.nextSession,'sub');
+  add(result,'p','최근 20종가 기준 관찰 구간: '+range);
+  if(row.fxRate)add(result,'p','참고 원화 '+number(b.lower*row.fxRate)+' ~ '+number(b.upper*row.fxRate)+'원 · 환율일 '+row.fxDate,'sub');
+  add(result,'p','확정 종가 '+fmt(b.close)+' · 20일 평균 '+fmt(b.mean)+' · 고점 대비 '+percent(b.drawdown)+' · 전일 대비 '+percent(b.recovery),'sub');
+  add(result,'p','관찰 범위 = 최근 20개 종가 최저값 ~ 종가와 20일 평균 중 낮은 값. 국내 원시 가격(분할·배당 미보정), 미국 분할 보정 가격. 위험·기업행위·호가·비용 확인 전 실제 매수 판단 보류.','sub');
+  const variants=hypotheticalBudgetSplit(amount.value.trim()?Number(amount.value):null);
+  if(!variants.length){add(result,'p','비교할 가상 예산을 직접 입력하세요.','sub');return;}
+  const grid=add(result,'div');grid.setAttribute('role','table');grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 8px;font-variant-numeric:tabular-nums;';
+  for(const title of ['기본:기회 예비','기본 적립','미사용 예비금'])add(grid,'strong',title,'sub');
+  for(const v of variants){add(grid,'span',v.basePercent+':'+(100-v.basePercent));add(grid,'span',number(v.baseKRW)+'원');add(grid,'span',number(v.reserveKRW)+'원');}
+  add(result,'p','비율은 비교 가설이며 우선순위 없음. 기회 조건 검증과 실제 배분·수량 산정은 별도 단계입니다.','sub');
+ }
+ select.addEventListener('change',update);amount.addEventListener('input',update);update();
+ const old=host.querySelector?.('#'+section.id);if(old)old.replaceWith(section);else host.append(section);
+ return section;
+}
