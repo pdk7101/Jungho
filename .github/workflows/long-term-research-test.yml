@@ -10,6 +10,8 @@ on:
       - 'scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs'
       - 'long-term-core-price-view-v17.mjs'
       - 'dashboard-unified-v17.mjs'
+      - 'private-krx-etf-worker.js'
+      - 'private-portfolio-sync-worker.js'
       - '.github/workflows/long-term-research-test.yml'
 permissions:
   contents: read
@@ -54,3 +56,5 @@ jobs:
           node scripts/verify-long-term-cloudflare-dashboard-review-v17.mjs
           node scripts/verify-long-term-core-price-view-candidate-v17.mjs
           node scripts/verify-long-term-registered-price-view-candidate-v17.mjs
+
+          node scripts/verify-long-term-registered-kr-history-candidate-v17.mjs
