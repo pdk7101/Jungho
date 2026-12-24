@@ -5,7 +5,8 @@ function dayValid(day){
  const d=new Date(day+'T00:00:00Z');
  return Number.isFinite(+d)&&d.toISOString().slice(0,10)===day;
 }
-function instant(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(s)&&Number.isFinite(Date.parse(s))?Date.parse(s):NaN;}
+function instant(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s.replace('Z','.000Z')?Date.parse(s):NaN;}
+const localDay=(ms,exchange)=>new Intl.DateTimeFormat('en-CA',{timeZone:exchange==='KRX'?'Asia/Seoul':'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
 export function verifySession(calendar,exchange,day,now=new Date()){
  const fail=reason=>({calendarConfirmed:false,regularSessionConfirmed:false,reason});
  if(!EXCHANGES.has(exchange)||!dayValid(day)||!Number.isFinite(+now))return fail('invalid_input');
@@ -16,7 +17,7 @@ export function verifySession(calendar,exchange,day,now=new Date()){
  const s=calendar.sessions[day];
  if(s===null)return {calendarConfirmed:true,regularSessionConfirmed:false,reason:'market_closed'};
  const open=instant(s?.openUtc),close=instant(s?.closeUtc);
- if(!Number.isFinite(open)||!Number.isFinite(close)||open>=close||close-open>86400000)return fail('invalid_session');
+ if(!Number.isFinite(open)||!Number.isFinite(close)||open>=close||close-open>86400000||localDay(open,exchange)!==day||localDay(close,exchange)!==day)return fail('invalid_session');
  return {calendarConfirmed:true,regularSessionConfirmed:+now>=close,reason:+now>=close?'session_ended':'session_not_ended'};
 }
 // Calendar inputs must be independently authenticated by the caller.
