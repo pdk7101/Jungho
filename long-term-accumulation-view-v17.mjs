@@ -6,7 +6,8 @@ import {assessRisk} from './long-term-risk-candidate-v17.mjs';
 import {evaluateRegisteredOpportunity,parseRiskReviews} from './long-term-registered-opportunity-view-v17.mjs';
 import {rehearseOrderPrice} from './long-term-order-price-candidate-v17.mjs';
 import {reviewOverview,createReviewDraft,applySelectedReview,exportReviewBundle,REVIEW_ASSET_TYPES} from './long-term-review-management-candidate-v17.mjs';
-import {compareRegisteredBacktest,parseMatchedBacktest} from './long-term-matched-backtest-view-candidate-v17.mjs';
+import {compareRegisteredBacktest} from './long-term-matched-backtest-view-candidate-v17.mjs';
+import {mergeBacktestFiles,intakeOverview,buildBacktestDraft} from './long-term-backtest-data-intake-candidate-v17.mjs';
 import {validFx} from './registry-valuation-v17.mjs';
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const validDate=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
@@ -52,7 +53,7 @@ export function accumulationResearchRows({usRows=[],krRows=[],krPhase,fx=null,no
   const lower=Math.min(...recent),upper=Math.min(mean,close),peak=Math.max(...recent),previous=recent.at(-2);
   if(![lower,upper,mean,peak,close,previous].every(positive)||lower>upper){out.push({...base,status:'unverified'});continue;}
   const rate=fx?.verified===true&&validFx(fx,now)?fx.rate:null;
-  out.push({...base,status:'ready',series:series.map(b=>({date:b.date,close:b.close})),nextSession:next,band:{lower,upper,close,mean,peak,drawdown:(close/peak-1)*100,recovery:(close/previous-1)*100},fxRate:row.market==='US'?rate:null,fxDate:row.market==='US'&&rate?fx.date:null});
+  out.push({...base,status:'ready',historyPreview:row.historyPreview??null,series:series.map(b=>({date:b.date,close:b.close})),nextSession:next,band:{lower,upper,close,mean,peak,drawdown:(close/peak-1)*100,recovery:(close/previous-1)*100},fxRate:row.market==='US'?rate:null,fxDate:row.market==='US'&&rate?fx.date:null});
  }
  return out;
 }
@@ -121,18 +122,33 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
  const testFields=add(backtest,'div');testFields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
  for(const [k,label] of [['testContribution','거래일별 가상 납입액 (원)'],['testFee','모의 매수 비용률 (%)'],['testTax','모의 분배 원천징수율 (%)']]){const el=add(add(testFields,'label',label),'input');el.type='number';el.min='0';el.step='any';el.style.width='100%';inputs[k]=el;}
  const lots=add(add(testFields,'label','수량 모형'),'select');lots.style.width='100%';for(const [k,v] of [['','선택'],['whole','정수 주'],['fraction','가상 소수점']])add(lots,'option',v).value=k;inputs.testLots=lots;
- const testFile=add(add(backtest,'label','과거 검토 자료 JSON (최대 4MB)'),'input');testFile.type='file';testFile.accept='.json,application/json';
- const testFileState=add(backtest,'p',uiState.backtestData?'과거 자료 입력됨':'과거 자료 미입력','sub');
+ const datasets=uiState.backtestDatasets??=Object.create(null);
+ if(uiState.backtestData?.instrumentId&&!Object.hasOwn(datasets,uiState.backtestData.instrumentId))datasets[uiState.backtestData.instrumentId]=uiState.backtestData;
+ const runs=uiState.backtestRuns??=Object.create(null);
+ uiState.backtestRows=rows;
+ for(const id of Object.keys(datasets))if(!rows.some(r=>r.id===id&&!r.excluded)){delete datasets[id];delete runs[id];}
+ const intake=add(backtest,'div');intake.setAttribute('aria-live','polite');
+ const draftButton=add(backtest,'button','선택 종목 캐시 기반 미검증 양식 만들기');draftButton.type='button';
+ const draftArea=add(backtest,'textarea');draftArea.rows=5;draftArea.readOnly=true;draftArea.style.cssText='width:100%;box-sizing:border-box;';draftArea.placeholder='양식 생성 후 복사하여 공식 자료 확인·보완';
+ draftButton.addEventListener('click',()=>{try{draftArea.value=buildBacktestDraft(selected());}catch{draftArea.value='선택 종목 또는 제외 상태를 확인하세요.';}});
+ const testFile=add(add(backtest,'label','종목별 과거 검토 JSON (여러 파일, 각 4MB / 전체 16MB)'),'input');testFile.type='file';testFile.accept='.json,application/json';testFile.multiple=true;
+ const testFileState=add(backtest,'p',Object.keys(datasets).length?'종목별 과거 자료 입력됨':'과거 자료 미입력','sub');
  const runTest=add(backtest,'button','백테스트 비교 실행');runTest.type='button';runTest.addEventListener('click',()=>testUpdate(selected(),true));
  const testResult=add(backtest,'div');testResult.setAttribute('aria-live','polite');
- let testSeq=0;
- testFile.addEventListener('change',async()=>{const seq=++testSeq;uiState.backtestData=null;uiState.backtestRun=null;const f=testFile.files?.[0];try{if(!f||f.size>4*1024*1024)throw Error('size');const data=parseMatchedBacktest(await f.text());if(seq!==testSeq)return;uiState.backtestData=data;testFileState.textContent='과거 자료 입력됨 (원문 자동 인증 없음)';}catch{if(seq!==testSeq)return;testFileState.textContent='과거 자료 미입력 또는 오류';}update();});
+ testFile.addEventListener('change',async()=>{const seq=uiState.backtestImportSeq=(uiState.backtestImportSeq??0)+1;try{const files=Array.from(testFile.files??[]);if(!files.length||files.length>100||files.some(f=>f.size>4*1024*1024)||files.reduce((n,f)=>n+f.size,0)>16*1024*1024)throw Error('size');const texts=await Promise.all(files.map(f=>f.text()));if(seq!==uiState.backtestImportSeq)return;const merged=mergeBacktestFiles({rows:uiState.backtestRows,existing:uiState.backtestDatasets,texts});for(const id of Object.keys(runs))if(runs[id].data!==merged[id])delete runs[id];uiState.backtestDatasets=merged;uiState.backtestData=null;testFileState.textContent='등록 '+Object.keys(merged).length+'종목 자료 입력됨 (원문 자동 인증 없음)';}catch{if(seq!==uiState.backtestImportSeq)return;testFileState.textContent='자료 형식·등록 종목·용량 확인 필요 · 기존 자료 유지';}update();});
+ function paintIntake(row){
+  intake.replaceChildren();const x=intakeOverview(rows,uiState.backtestDatasets);
+  for(const [k,g] of Object.entries(x.groups))add(intake,'p',(k==='KR'?'국내':'미국')+' 등록 '+g.total+' · 기존 일봉 '+g.cache+' · 과거 자료 입력 '+g.imported+' · 미입력 '+g.missing+' · 제외 '+g.excluded,'sub');
+  const e=x.entries.find(v=>v.id===row?.id);if(e&&!e.excluded){add(intake,'p','선택 종목: 기존 일봉 '+e.cacheCount+'개'+(e.cacheBasis==='US_SPLIT_ADJUSTED_CACHE'?' (분할 보정)':'')+' · 입력 일봉 '+e.importedBars+'개 · 위험 이력 '+e.riskSnapshots+'일','sub');add(intake,'p','입력 건수는 검증 완료를 뜻하지 않음'+(e.needsRawPrices?' · 원시 일봉 필요':'')+(e.needsFx?' · 당시 환율 필요':''),'sub');}
+ }
  function testUpdate(row,run=false){
-  testResult.replaceChildren();if(!row)return;
+  testResult.replaceChildren();paintIntake(row);if(!row)return;
+  const data=uiState.backtestDatasets?.[row.id];
   const key=JSON.stringify([row.id,...['testContribution','testFee','testTax','testLots','minDrawdown','maxDrawdown','minRecovery'].map(k=>inputs[k].value)]);
-  if(run){const result=compareRegisteredBacktest({row,data:uiState.backtestData,contributionKRW:read(inputs.testContribution),thresholds:{minDrawdown:read(inputs.minDrawdown)/100,maxDrawdown:read(inputs.maxDrawdown)/100,minRecovery:read(inputs.minRecovery)/100},feeRate:read(inputs.testFee)/100,withholdingRate:read(inputs.testTax)/100,wholeShares:lots.value==='whole'?true:lots.value==='fraction'?false:undefined});uiState.backtestRun={data:uiState.backtestData,key,result};}
-  if(uiState.backtestRun?.data!==uiState.backtestData||uiState.backtestRun?.key!==key){add(testResult,'p','자료와 가설을 입력한 뒤 비교 실행을 누르세요.','sub');return;}
-  const x=uiState.backtestRun.result;
+  if(run){const result=compareRegisteredBacktest({row,data,contributionKRW:read(inputs.testContribution),thresholds:{minDrawdown:read(inputs.minDrawdown)/100,maxDrawdown:read(inputs.maxDrawdown)/100,minRecovery:read(inputs.minRecovery)/100},feeRate:read(inputs.testFee)/100,withholdingRate:read(inputs.testTax)/100,wholeShares:lots.value==='whole'?true:lots.value==='fraction'?false:undefined});const summary={...result,results:result.results.map(({history,...v})=>v)};uiState.backtestRun=runs[row.id]={data,key,result:summary};}
+  const saved=runs[row.id];
+  if(saved?.data!==data||saved?.key!==key){add(testResult,'p','자료와 가설을 입력한 뒤 비교 실행을 누르세요.','sub');return;}
+  const x=saved.result;
   const labels={excluded:'적립 연구 제외',dataset_required:'선택 종목의 과거 검토 자료 필요',asset_type_required:'자산 유형 확인 필요',assumptions_required:'납입액·비용·세율·수량·가설 직접 선택 필요',calendar_required:'과거 거래일 확인 필요',price_required:'검토된 원시 일봉 필요',corporate_required:'분할 없는 기간 및 분배금 전체 검토 필요',distribution_required:'배당·분배 자료 확인 필요',fx_required:'시점 확인된 참고 환율 필요',risk_format:'과거 위험 자료 ID·날짜 확인 필요',risk_history_required:'실행 가능한 과거 위험 검토 이력 부족',simulation_failed:'모의 계산 오류'};
   if(x.status!=='research_ready'){add(testResult,'p',labels[x.reason]||'백테스트 보류','sub');return;}
   add(testResult,'p',x.from+' ~ '+x.to+' · '+x.sessions+'거래일 · 신호 '+x.signals+'회 · 모의 실행 가능 신호 '+x.eligibleSignals+'회','sub');
@@ -192,7 +208,7 @@ export function paintAccumulationResearch(doc,host,rows,uiState={}){
   for(const v of variants){add(grid,'span',v.basePercent+':'+(100-v.basePercent));add(grid,'span',number(v.baseKRW)+'원');add(grid,'span',number(v.reserveKRW)+'원');}
   add(result,'p','비율은 비교 가설이며 우선순위 없음. 기회 조건 검증과 실제 배분·수량 산정은 별도 단계입니다.','sub');
  }
- select.addEventListener('change',()=>{restore();editor.value='';asset.value='';broker.value='';editMessage.textContent='';update();});amount.addEventListener('input',update);update();
+ select.addEventListener('change',()=>{restore();editor.value='';draftArea.value='';asset.value='';broker.value='';editMessage.textContent='';update();});amount.addEventListener('input',update);update();
  const old=host.querySelector?.('#'+section.id);if(old)old.replaceWith(section);else host.append(section);
  return section;
 }
