@@ -13,7 +13,7 @@ const isoDay=d=>d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6);
 const kstDay=now=>new Date(now.getTime()+9*3600000).toISOString().slice(0,10).replaceAll('-','');
 const integer=(v,min)=>Number.isSafeInteger(v)&&v>=min;
 function validDate(day,now){
- if(typeof day!=='string'||!/^\d{8}$/.test(day)||day>=kstDay(now)||day<'20000101')return false;
+ if(typeof day!=='string'||!/^\d{8}$/.test(day)||(day>kstDay(now)||(day===kstDay(now)&&new Date(now.getTime()+9*3600000).getUTCHours()<18))||day<'20000101')return false;
  const d=new Date(isoDay(day)+'T00:00:00Z');
  return Number.isFinite(+d)&&d.toISOString().slice(0,10)===isoDay(day)&&![0,6].includes(d.getUTCDay());
 }
