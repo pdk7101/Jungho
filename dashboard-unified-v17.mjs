@@ -1,3 +1,5 @@
+import {mountCollectionAlerts} from './collection-alert-ui-v17.mjs';
+import {createCollectionNotice} from './long-term-collection-alert-candidate-v17.mjs';
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
 import {resolveKRCalendar,krHistorySessions,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
 import {validateKRBar} from './kr-history-store-v17.mjs';
@@ -1033,6 +1035,10 @@ export function mountUnified(doc,win){
  const $=id=>doc.getElementById(id),root=$('v17-unified-rows');if(!root)return;
  let busy=false,position=null,model=null,records=null,reference=null,daily=null,live=null,common=null,dynamic=null,history=null,registryConfirmed=false,positionConfirmed=false,epoch=0,lastLoad=0;
  const status=$('v17-unified-status'),form=$('v17-unified-auth'),input=$('v17-unified-token'),refresh=$('v17-unified-refresh');
+ let historyAlerts=null,alertHistory=null,alertDaily=null;
+ try{if(status?.parentElement){const host=doc.createElement('section');host.hidden=true;host.id='v17-history-collection-alerts';status.after(host);historyAlerts=mountCollectionAlerts(host,doc);}}catch(_){/* status text remains available */}
+
+
  let replayOpen=false,replayDetailOpen=false,cardSignals=null;
  // Production-only editor: reuse existing owner-write capability and revision checks.
  let positionRows={},editorSaving=false;
@@ -1347,6 +1353,10 @@ export function mountUnified(doc,win){
    const krCache=mergeKR(commonKR(common),dynamic);
    const krDetails=Object.entries(krCache.byId||{}).map(([id,q])=>id+' '+(q?.date||'날짜 미확인'));
    status.textContent+=' · 국내 저장 가격일: '+(krDetails.join(' / ')||'미확인');
+   // A failed cache fetch must not silently dismiss the last confirmed restriction.
+   alertHistory=retainHistoryAlertPayload(alertHistory,history,'kr-history-cache-v17');
+   alertDaily=retainHistoryAlertPayload(alertDaily,daily,'us-private-daily-v17');
+   try{historyAlerts?.reportManagement(historyBudgetNotices(alertHistory,alertDaily));}catch(_){/* Existing status text remains available. */}
    const budgetWarnings=historyBudgetWarnings(history,daily);
    if(budgetWarnings.length)status.textContent+=' · '+budgetWarnings.join(' / ');
    status.textContent+=' · 국내 일봉 상세 상태는 아래 참조';
@@ -1817,4 +1827,22 @@ export function historyBudgetWarnings(history,daily){
   }
  }
  return out;
+}
+
+export function retainHistoryAlertPayload(previous,incoming,schema){
+ return incoming?.schema===schema&&incoming.cachedOnly===true?incoming:previous;
+}
+export function historyBudgetNotices(history,daily){
+ const notices=[];
+ const reasons={rate_limited:'rate_limited',provider_capacity_unconfirmed:'free_capacity_unconfirmed',usage_budget_exhausted:'cloudflare_usage_exhausted',storage_capacity:'storage_protected',storage_headroom:'storage_protected'};
+ for(const [payload,schema,operations,source] of [[history,'kr-history-cache-v17',['KR_BACKFILL','KR_REGISTERED_WRITE'],'RECOVERY_KRX'],[daily,'us-private-daily-v17',['US_DAILY'],'RECOVERY_US']]){
+  if(payload?.schema!==schema||payload.cachedOnly!==true)continue;
+  const reviews=Array.isArray(payload.collectionBudget)?payload.collectionBudget.filter(r=>r?.eligible===false&&operations.includes(r.operation)):[];
+  const affected=source==='RECOVERY_US'?Object.entries(payload.bySymbol||{}).filter(([,q])=>q?.collectionIssue==='rate_limited').map(([symbol])=>symbol):[];
+  const rate=affected.length>0||reviews.some(r=>r.reason==='rate_limited');
+  if(!rate&&!reviews.length)continue;
+  const reason=rate?'rate_limited':Object.hasOwn(reasons,reviews[0].reason)?reasons[reviews[0].reason]:'cloudflare_free_unconfirmed';
+  notices.push(createCollectionNotice({source,reason,expectedDate:payload.expectedDate??null,affected}));
+ }
+ return notices;
 }
