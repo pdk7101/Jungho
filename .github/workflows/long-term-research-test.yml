@@ -75,3 +75,5 @@ jobs:
           node scripts/verify-long-term-order-price-candidate-v17.mjs
 
           node scripts/verify-long-term-review-management-candidate-v17.mjs
+
+          node scripts/verify-long-term-matched-backtest-view-candidate-v17.mjs
