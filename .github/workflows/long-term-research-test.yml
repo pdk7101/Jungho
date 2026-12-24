@@ -14,6 +14,9 @@ on:
       - 'private-portfolio-sync-worker.js'
       - 'private-us-scheduled-worker-v17.js'
       - 'scripts/history-budget-fixture-v17.mjs'
+      - 'long-term-cloudflare-history-bridge-v17.mjs'
+      - 'scripts/cloudflare-history-bridge-v17.mjs'
+      - 'collection-alert-ui-v17.mjs'
       - '.github/workflows/long-term-research-test.yml'
 permissions:
   contents: read
@@ -62,3 +65,4 @@ jobs:
           node scripts/verify-long-term-registered-kr-history-candidate-v17.mjs
           node scripts/verify-long-term-registered-kr-backfill-candidate-v17.mjs
           node scripts/verify-long-term-history-budget-runtime-candidate-v17.mjs
+          node scripts/verify-long-term-cloudflare-history-bridge-candidate-v17.mjs
