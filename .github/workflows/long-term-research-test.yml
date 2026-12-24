@@ -71,3 +71,5 @@ jobs:
           node scripts/verify-long-term-accumulation-view-candidate-v17.mjs
 
           node scripts/verify-long-term-registered-opportunity-view-candidate-v17.mjs
+
+          node scripts/verify-long-term-order-price-candidate-v17.mjs
