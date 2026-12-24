@@ -15,3 +15,7 @@ test('wrong exchange',()=>assert.equal(verifySession(calendar,'NYSE',day,now).ca
 test('invalid date',()=>assert.equal(verifySession(calendar,'KRX','2026-02-30',now).reason,'invalid_input'));
 test('reversed session',()=>assert.equal(verifySession({...calendar,sessions:{[day]:{openUtc:'2026-12-24T07:00:00Z',closeUtc:'2026-12-24T06:30:00Z'}}},'KRX',day,now).reason,'invalid_session'));
 test('missing calendar',()=>assert.equal(verifySession(null,'KRX',day,now).calendarConfirmed,false));
+test('impossible UTC timestamp rejected',()=>assert.equal(verifySession({...calendar,updatedAt:'2026-11-31T00:00:00Z'},'KRX',day,now).reason,'calendar_stale'));
+test('session on wrong local day rejected',()=>assert.equal(verifySession({...calendar,sessions:{[day]:{openUtc:'2026-12-23T00:00:00Z',closeUtc:'2026-12-23T06:30:00Z'}}},'KRX',day,now).reason,'invalid_session'));
+test('US session closing on next UTC day but wrong local day rejected',()=>assert.equal(verifySession({...calendar,exchange:'NYSE',sessions:{[day]:{openUtc:'2026-12-24T14:30:00Z',closeUtc:'2026-12-25T06:00:00Z'}}},'NYSE',day,now).reason,'invalid_session'));
+test('US local session valid',()=>assert.equal(verifySession({...calendar,exchange:'NYSE',sessions:{[day]:{openUtc:'2026-12-24T14:30:00Z',closeUtc:'2026-12-24T18:00:00Z'}}},'NYSE',day,new Date('2026-12-24T18:00:00Z')).regularSessionConfirmed,true));
