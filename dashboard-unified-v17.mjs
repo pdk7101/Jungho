@@ -1,3 +1,5 @@
+import {dashboardCollectionBridge} from './research/dashboard-collection-bridge.mjs';
+import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
 import {resolveKRCalendar,krHistorySessions,confirmKRCloseDate,KR_REVIEWED_SCHEDULE_2026} from './kr-calendar-v17.mjs';
 import {validateKRBar} from './kr-history-store-v17.mjs';
@@ -1196,7 +1198,20 @@ export function mountUnified(doc,win){
    }
   }
   const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
-  paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,referenceDaily:reference?.daily,now:decisionNow});
+  const closeArgs={model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,referenceDaily:reference?.daily,now:decisionNow};
+  paintCloseReadiness(doc,closeArgs);
+  // Explicit in-memory research opt-in only; no URL, storage, or production activation.
+  if(win.IEUM_RESEARCH_ALERT_PREVIEW===true){
+   try{
+    const rows=closeReadinessSummary(closeArgs);
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(decisionNow).map(x=>[x.type,x.value]));
+    const priorNow=new Date(parts.year+'-'+parts.month+'-'+parts.day+'T00:00:00+09:00');
+    const prior=closeReadinessSummary({...closeArgs,now:priorNow}).find(r=>r.market==='KR');
+    const emptyMarketsVerified=closeArgs.registryConfirmed?['KR','US'].filter(m=>!rows.some(r=>r.market===m)):[];
+    const alerts=dashboardCollectionBridge({rows,registryConfirmed:result.registryConfirmed,positionConfirmed:result.positionConfirmed,ambiguous:result.ambiguous,emptyMarketsVerified,now:decisionNow,krCalendar:KR_REVIEWED_SCHEDULE_2026,krPrior:prior,krPriorVerified:prior?.ready===true});
+    paintResearchAlerts(doc,alerts,{preview:true});
+   }catch(e){console.warn('Research alert preview unavailable',e);}
+  }
   const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
   const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
