@@ -19,6 +19,6 @@ export function sharedQuotaGate(input={}){
  m.bytesPerRequest=Math.max(m.bytesPerRequest,g.bytesPerRequest);
  m.instruments.push(...g.instruments);
  }
- const result=providerHistoryGate({routingVerified:input.routingVerified,groups:[...merged.values()],now:input.now,storageQuota:input.storageQuota,inventory:input.inventory});
+ const result=providerHistoryGate({routingVerified:input.routingVerified,priorityMode:input.priorityMode===true,groups:[...merged.values()],now:input.now,storageQuota:input.storageQuota,inventory:input.inventory});
  return {...result,scopeCount:merged.size,execute:false,orders:[],delete:[]};
 }
