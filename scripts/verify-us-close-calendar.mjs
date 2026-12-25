@@ -25,4 +25,21 @@ assert.equal(stale.date,'20261125');assert.equal(stale.closeStatus,'stale');asse
 const wrong=await chooseCompletedBar('20261127',[['holiday',async()=>bar('20261126')],['future',async()=>bar('20261130')]]);
 assert.equal(wrong.ok,false);assert.equal(wrong.closeStatus,'unavailable');
 await assert.rejects(chooseCompletedBar(null,[]));
+
+// Christmas Eve early close and Christmas holiday regression (KST).
+assert.equal(expected('2026-12-24T17:59:00Z'),'20261223');
+assert.equal(expected('2026-12-24T18:29:00Z'),'20261223');
+assert.equal(expected('2026-12-24T18:30:00Z'),'20261224');
+assert.equal(expected('2026-12-25T02:29:00Z'),'20261224');
+assert.equal(expected('2026-12-25T22:00:00Z'),'20261224');
+assert.equal(expected('2026-12-27T02:00:00Z'),'20261224');
+assert.equal(tradingDate('20261224'),true);
+assert.equal(tradingDate('20261225'),false);
+const christmasStale=await chooseCompletedBar('20261224',[['primary',async()=>bar('20261223')]]);
+assert.equal(christmasStale.closeStatus,'stale');
+assert.equal(christmasStale.expectedDate,'20261224');
+const christmasRecovered=await chooseCompletedBar('20261224',[['primary',async()=>bar('20261223')],['fallback',async()=>bar('20261224')]]);
+assert.equal(christmasRecovered.closeStatus,'current');
+assert.equal(christmasRecovered.date,'20261224');
+
 console.log('PASS: US completed session, holiday, early close, DST, delayed and stale fallback checks');
