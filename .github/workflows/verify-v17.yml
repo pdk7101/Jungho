@@ -108,6 +108,8 @@ jobs:
         run: node scripts/verify-kr-history-targeted-v17.mjs
       - name: Research long history inventory (synthetic)
         run: node scripts/verify-research-history-readiness.mjs
+      - name: Research history budget (synthetic)
+        run: node scripts/verify-research-history-budget.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
