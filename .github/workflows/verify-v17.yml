@@ -1,13 +1,14 @@
 name: V17 isolated development verification
 on:
   push:
-    branches: [architecture-v17]
+    branches: [architecture-v17, development/ieum-invest-recovery-20261225]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
