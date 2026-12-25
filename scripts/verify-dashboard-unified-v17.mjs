@@ -494,7 +494,8 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const tooOld=new Date('2026-12-03T09:00:00Z');
  assert.equal(buildKRCardSignals({current,expected:'20261203',now:tooOld,history,quotes,basis,config:{settings:rules},confirmed:true}).rows.reit.prior,null);
  paintKRSignalCards(doc,null);assert.equal(badge.textContent,'보류');assert.equal(prior,null);
- assert.match(plan.textContent,/수량·예산은 직접 결정/);
+ assert.match(plan.textContent,/종목·수량·예산 직접 선택/);
+ assert.match(plan.textContent,/실제 주문 아님/);
  console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
 }
 
