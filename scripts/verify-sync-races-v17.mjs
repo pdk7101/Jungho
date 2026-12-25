@@ -217,8 +217,12 @@ const unifiedEnv={...scheduledEnv,KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIF
  return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:'20261130',byId,errors:[],historyRows:[{id:'reit',code:'329200',date:'20261130',open:100,high:110,low:90,close:105,volume:10}]});
 }},DB:{prepare(sql){return {bind(...args){return {...this,args}},async first(){return null},async run(){unifiedWrites.push(sql);return {success:true}}}},async batch(items){unifiedWrites.push('history batch');return items.map(()=>({success:true}))}}};
 const unifiedJobs=[];
-await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
-await Promise.all(unifiedJobs);
+const originalUnifiedNow=Date.now;
+try{
+ Date.now=()=>Date.parse('2026-11-30T11:00:00Z');
+ await worker.scheduled({scheduledTime:Date.now()},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
+ await Promise.all(unifiedJobs);
+}finally{Date.now=originalUnifiedNow;}
 assert.deepEqual(unifiedCalls,['/api/krx-dynamic-close']);
 assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')));
 assert.ok(unifiedWrites.includes('history batch'));
