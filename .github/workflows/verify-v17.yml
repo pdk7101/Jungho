@@ -118,6 +118,8 @@ jobs:
         run: node scripts/verify-research-us-history-archive.mjs
       - name: Research US history schema (SQLite)
         run: python3 scripts/verify-research-us-history-schema.py
+      - name: Research storage retention (synthetic)
+        run: node scripts/verify-research-storage-retention.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
