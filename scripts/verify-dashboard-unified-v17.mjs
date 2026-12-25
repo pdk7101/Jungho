@@ -1088,3 +1088,19 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.ok(read('dashboard-unified-v17.mjs').includes("addHistoryLine('수집 목표 · '+dates.join(' · '))"));
  console.log('PASS separate collection target and verified card basis; mixed dates and blocked cards shown accurately');
 }
+
+
+{
+ const {closeReadinessSummary}=await import('../dashboard-unified-v17.mjs');
+ const instruments=['SCHD','AGNC','JEPQ','NEW'].map(symbol=>({id:'US:'+symbol,symbol,market:'US'}));
+ const model={state:{catalog:Object.fromEntries(instruments.map(i=>[i.id,i])),holdings:Object.fromEntries(instruments.map(i=>[i.id,{instrumentId:i.id}]))}};
+ const q=(symbol,date='20261224')=>({symbol,currency:'USD',date,close:50,source:'Alpaca SIP raw daily'});
+ const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:'20261224',bySymbol:{JEPQ:q('JEPQ','20261223'),NEW:q('NEW')}};
+ const referenceDaily={expectedDate:'20261224',bySymbol:{SCHD:q('SCHD'),AGNC:q('AGNC')}};
+ const args={model,registryConfirmed:true,daily,referenceDaily,now:new Date('2026-12-25T11:29:00+09:00')};
+ const row=closeReadinessSummary(args)[0];
+ assert.equal(row.count,1);assert.equal(row.total,4);assert.equal(row.referenceCount,3);assert.equal(row.ready,false);
+ assert.equal(closeReadinessSummary({...args,referenceDaily:{...referenceDaily,expectedDate:'20261223'}})[0].referenceCount,1);
+ assert.equal(closeReadinessSummary({...args,referenceDaily:{...referenceDaily,bySymbol:{SCHD:{...q('SCHD'),close:-1},AGNC:q('AGNC','20261223')}}})[0].referenceCount,1);
+ console.log('PASS Christmas US official readiness versus merged valuation coverage');
+}
