@@ -202,7 +202,7 @@ const won=n=>n===null?'미확인':Math.round(n).toLocaleString('ko-KR')+'원';
 // a shared instrument held in two accounts remains two distinct holdings.
 // Read-only readiness, not a signal or an order. Count distinct registered
 // instruments once, using only validated dated quotes already in memory.
-export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,now=new Date()}={}){
+export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,referenceDaily,now=new Date()}={}){
  if(!model||!registryConfirmed)return [];
  const set=new Map();
  for(const h of Object.values(model.state.holdings||{})){
@@ -224,7 +224,9 @@ export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,no
   });
   const count=expected?dates.filter(x=>x===expected).length:0,valid=dates.filter(Boolean).sort();
   const phase=market==='KR'&&!krCal.confirmed?krCal.reason:market==='US'&&usOpen?'미국 정규장 진행 중':market==='US'&&usSettling?'장 마감 후 30분 검증 대기':null;
-  out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase});
+  const merged=market==='US'?mergeReferenceDaily(referenceDaily,daily):null;
+  const referenceCount=market==='US'&&expected&&merged?.expectedDate===expected?items.filter(i=>{const q=merged.bySymbol?.[i.symbol];return q?.symbol===i.symbol&&q.currency==='USD'&&positive(q.close)&&q.date===expected;}).length:0;
+  out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase,referenceCount});
  }
  return out;
 }
@@ -236,6 +238,7 @@ function paintCloseReadiness(doc,args){
  for(const r of rows){
   const p=doc.createElement('p');p.dataset.state=r.ready?'ready':'waiting';
   p.textContent=(r.market==='KR'?'국내':'미국')+' · '+(r.phase?r.phase+' · ':'')+'확정 종가 '+r.count+'/'+r.total+' · 기준 '+fmt(r.expected)+(r.ready?' · 확보 완료':r.phase?' · 직전 자료 참고': ' · 미확보 종목 있음')+(r.oldest&&!r.ready?' · 확보일 '+fmt(r.oldest)+(r.newest!==r.oldest?'~'+fmt(r.newest):''):'');
+  if(r.market==='US'&&r.referenceCount>r.count)p.textContent+=' · 통합 평가용 당일 종가 '+r.referenceCount+'/'+r.total+' (공식 수집 확인과 별도)';
   host.append(p);
  }
 }
@@ -1193,7 +1196,7 @@ export function mountUnified(doc,win){
    }
   }
   const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
-  paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,now:decisionNow});
+  paintCloseReadiness(doc,{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,referenceDaily:reference?.daily,now:decisionNow});
   const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
   const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
   const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
