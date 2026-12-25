@@ -78,7 +78,8 @@ jobs:
         run: node scripts/verify-shared-registry-v17.mjs
       - name: verify-dashboard-unified-v17.mjs
         if: ${{ !cancelled() }}
-        run: node scripts/verify-dashboard-unified-v17.mjs
+        run: |
+          node scripts/verify-dashboard-unified-v17.mjs > /tmp/v17-test.log 2>&1 || { line=$(grep -m1 -E 'verify-[a-z0-9-]+\.mjs:[0-9]+:[0-9]+' /tmp/v17-test.log | grep -oE 'verify-[a-z0-9-]+\.mjs:[0-9]+:[0-9]+' | head -1); echo "::error::${line:-test-failure}"; exit 1; }
       - name: verify-dashboard-auto-v17.mjs
         if: ${{ !cancelled() }}
         run: node scripts/verify-dashboard-auto-v17.mjs
@@ -87,7 +88,8 @@ jobs:
         run: node scripts/verify-payout-unified-v17.mjs
       - name: verify-sync-races-v17.mjs
         if: ${{ !cancelled() }}
-        run: node scripts/verify-sync-races-v17.mjs
+        run: |
+          node scripts/verify-sync-races-v17.mjs > /tmp/v17-test.log 2>&1 || { line=$(grep -m1 -E 'verify-[a-z0-9-]+\.mjs:[0-9]+:[0-9]+' /tmp/v17-test.log | grep -oE 'verify-[a-z0-9-]+\.mjs:[0-9]+:[0-9]+' | head -1); echo "::error::${line:-test-failure}"; exit 1; }
       - name: V16 connection preservation candidate (synthetic)
         run: node scripts/verify-v16-connection-candidate.mjs
       - name: Temporary V16 recovery UI (synthetic)
