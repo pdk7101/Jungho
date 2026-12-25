@@ -136,6 +136,8 @@ jobs:
         run: node scripts/verify-research-dashboard-collection-bridge.mjs
       - name: Research alert dedup (synthetic)
         run: node scripts/verify-research-alert-dedup.mjs
+      - name: Research dashboard alert view (synthetic)
+        run: node scripts/verify-research-dashboard-alert-view.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
