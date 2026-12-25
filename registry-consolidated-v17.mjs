@@ -28,7 +28,11 @@ export function publishedDaily(payload,now=Date.now()){
 }
 export function mergeReferenceDaily(publicDaily,privateDaily){
  if(!publicDaily?.expectedDate)return privateDaily;
- if(privateDaily?.expectedDate!==publicDaily.expectedDate)return publicDaily;
+ if(privateDaily?.expectedDate!==publicDaily.expectedDate){
+  // Never let an older public snapshot mask a newer private snapshot.
+  if(/^\d{8}$/.test(privateDaily?.expectedDate||'')&&privateDaily.expectedDate>publicDaily.expectedDate)return privateDaily;
+  return publicDaily;
+ }
  const bySymbol={...publicDaily.bySymbol};
  for(const [symbol,q] of Object.entries(privateDaily.bySymbol||{}))if(q?.symbol===symbol&&q.date===privateDaily.expectedDate&&q.currency==='USD'&&finite(q.close)&&q.close>0){
   if(q.valuationSource==='Alpaca SIP raw daily'||(!q.valuationSource&&q.source==='Alpaca SIP raw daily'))bySymbol[symbol]=q;
