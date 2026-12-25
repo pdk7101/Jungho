@@ -1,10 +1,11 @@
 // Preview-only renderer; caller must explicitly enable research preview.
 export function paintResearchAlerts(doc,result,{preview=false}={}){
- if(preview!==true||!doc?.getElementById)return {rendered:false};
+ if(!doc?.getElementById)return {rendered:false};
  const host=doc.getElementById('v17-close-readiness');
  if(!host)return {rendered:false};
  const old=host.querySelector('[data-research-collection-alerts]');
  if(old)old.remove();
+ if(preview!==true)return {rendered:false};
  if(result?.mode!=='RESEARCH_ONLY'||result.productionEnabled!==false||!Array.isArray(result.alerts))return {rendered:false};
  const ranks={INFO:1,WARNING:2,CRITICAL:3};
  const alerts=result.alerts.filter(a=>a&&Object.hasOwn(ranks,a.severity)&&typeof a.message==='string'&&typeof a.action==='string').sort((a,b)=>ranks[b.severity]-ranks[a.severity]);
