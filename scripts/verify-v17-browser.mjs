@@ -17,6 +17,16 @@ const checks={
   if(!$('plan').textContent.includes('종목·수량·예산 직접 선택')||!$('plan').textContent.includes('실제 주문 아님'))throw Error('production direction-only plan missing');
  };
  checkDirections();
+ const closeHost=$('v17-close-readiness');
+ if(!closeHost||closeHost.querySelector('[data-research-collection-alerts]'))throw Error('research preview not disabled by default');
+ const existing=closeHost.textContent;
+ const fixture={mode:'RESEARCH_ONLY',productionEnabled:false,alerts:[{severity:'CRITICAL',message:'Synthetic close missing',action:'Hold analysis'}]};
+ window.__testResearchAlerts(document,fixture,{preview:true});
+ window.__testResearchAlerts(document,fixture,{preview:true});
+ if(closeHost.querySelectorAll('[data-research-collection-alerts]').length!==1||!closeHost.textContent.includes(existing))throw Error('research alert duplication or existing content lost');
+ if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('research alert horizontal overflow');
+ window.__testResearchAlerts(document,fixture,{preview:false});
+ if(closeHost.querySelector('[data-research-collection-alerts]')||closeHost.textContent!==existing)throw Error('research alert cleanup failed');
  window.ISA_KR_APP.renderCards();
  checkDirections();
  const hub=$('v17-management-hub'),settings=$('dashboard-settings'),group=$('v17-payout-inputs');
@@ -160,7 +170,7 @@ const server=createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep))throw Error('path');
   let body=await fs.readFile(file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
-  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';window.__testNewUSCards=paintNewUSCards;</script></body>`);
+  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
   if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}
