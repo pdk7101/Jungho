@@ -247,7 +247,10 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
  assert.equal(guarded.calendar.confirmed,false);
  assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/장중 또는 확정 종가 대기 · 직전 확정 일봉 기준 임시 판단 가능 · 직전 완료 거래일 자료 점검 \(참고\) · 필요 종가 20261230/);
+ const januaryGuard=dashboardKRPlan({now:new Date('2027-01-04T05:09:00Z'),history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
+ assert.equal(januaryGuard.calendar.confirmed,false);
+ assert.ok(Object.values(januaryGuard.plan.rows).every(row=>row.type==='wait'));
 }
 console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
 
