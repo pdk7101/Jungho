@@ -112,6 +112,8 @@ jobs:
         run: node scripts/verify-research-history-budget.mjs
       - name: Research history planner (synthetic)
         run: node scripts/verify-research-history-planner.mjs
+      - name: Research registry history bridge (synthetic)
+        run: node scripts/verify-research-registry-history-bridge.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
