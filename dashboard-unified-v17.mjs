@@ -224,7 +224,7 @@ export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,re
   });
   const count=expected?dates.filter(x=>x===expected).length:0,valid=dates.filter(Boolean).sort();
   const phase=market==='KR'&&!krCal.confirmed?krCal.reason:market==='US'&&usOpen?'미국 정규장 진행 중':market==='US'&&usSettling?'장 마감 후 30분 검증 대기':null;
-  const merged=market==='US'?mergeReferenceDaily(referenceDaily,daily):null;
+  const merged=market==='US'?mergeReferenceDaily(referenceDaily?.expectedDate===expected?referenceDaily:null,daily):null;
   const referenceCount=market==='US'&&expected&&merged?.expectedDate===expected?items.filter(i=>{const q=merged.bySymbol?.[i.symbol];return q?.symbol===i.symbol&&q.currency==='USD'&&positive(q.close)&&q.date===expected;}).length:0;
   out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase,referenceCount});
  }
