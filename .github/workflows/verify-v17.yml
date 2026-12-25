@@ -126,6 +126,8 @@ jobs:
         run: node scripts/verify-research-provider-history-gate.mjs
       - name: Research shared quota gate (synthetic)
         run: node scripts/verify-research-shared-quota-gate.mjs
+      - name: Research priority history plan (synthetic)
+        run: node scripts/verify-research-priority-history-plan.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
