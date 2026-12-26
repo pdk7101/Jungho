@@ -1109,3 +1109,20 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.equal(closeReadinessSummary({...args,referenceDaily:{...referenceDaily,bySymbol:{SCHD:{...q('SCHD'),close:-1},AGNC:q('AGNC','20261223')}}})[0].referenceCount,1);
  console.log('PASS Christmas US official readiness versus merged valuation coverage');
 }
+
+{
+ const {closeReadinessSummary}=await import('../dashboard-unified-v17.mjs');
+ const instruments=[{id:'KR:NEW',symbol:'123456',market:'KR'},...['SCHD','JEPQ','NEW','ARCHIVED'].map(symbol=>({id:'US:'+symbol,symbol,market:'US'}))];
+ const catalog=Object.fromEntries(instruments.map(i=>[i.id,i]));
+ const holdings={a:{instrumentId:'KR:NEW'},b:{instrumentId:'US:SCHD'},c:{instrumentId:'US:SCHD'},d:{instrumentId:'US:JEPQ'},e:{instrumentId:'US:NEW'},f:{instrumentId:'US:ARCHIVED',archived:true}};
+ const q=(symbol,date='20261224')=>({symbol,currency:'USD',date,close:50,source:'Alpaca SIP raw daily'});
+ const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:'20261224',bySymbol:{SCHD:q('SCHD'),JEPQ:q('JEPQ','20261223'),ARCHIVED:q('ARCHIVED')}};
+ const args={model:{state:{catalog,holdings}},registryConfirmed:true,kr:{byId:{'KR:NEW':{symbol:'123456',date:'20261224',close:1000}}},daily,now:new Date('2026-12-26T12:00:00+09:00')};
+ const [kr,us]=closeReadinessSummary(args);
+ assert.equal(kr.total,1);assert.equal(kr.count,1);
+ assert.equal(us.total,3);assert.equal(us.count,1);assert.equal(us.ready,false);
+ const complete=closeReadinessSummary({...args,daily:{...daily,bySymbol:{SCHD:q('SCHD'),JEPQ:q('JEPQ'),NEW:q('NEW')}}})[1];
+ assert.equal(complete.count,3);assert.equal(complete.total,3);assert.equal(complete.ready,true);
+ assert.deepEqual(closeReadinessSummary({...args,registryConfirmed:false}),[]);
+ console.log('PASS dynamic readiness: new KR/US, duplicate holdings, archived exclusion, stale and missing close, recovery and unconfirmed registry');
+}
