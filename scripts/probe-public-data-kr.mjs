@@ -3,7 +3,7 @@ if(/%[0-9a-f]{2}/i.test(key)){try{key=decodeURIComponent(key);console.log('Encod
 if(!key){console.log('Missing secret');process.exit(1)}
 let ok=0;
 console.log('Secret present; no value logged');
-for(const [service,op,code] of [['GetStockSecuritiesInfoService_V3','getStockPriceInfo','003280'],['GetSecuritiesProductInfoService_V3','getETFPriceInfo','329200']]){
+for(const [service,op,code] of [['GetStockSecuritiesInfoService_V3','getStockPriceInfo_V3','003280'],['GetSecuritiesProductInfoService_V3','getETFPriceInfo_V3','329200']]){
 try{
 const u=new URL('https://apis.data.go.kr/1160100/'+service+'/'+op);
 u.search=new URLSearchParams({serviceKey:key,resultType:'json',pageNo:'1',numOfRows:'10',basDt:'20261224',srtnCd:code});
