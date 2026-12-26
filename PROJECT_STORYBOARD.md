@@ -194,3 +194,6 @@ Next independent design: horizon-specific data sufficiency and shared calculatio
 - GA-06 bounded discovery 72754f4; depends on GA-02/03/04; acceptance: point-in-time universe, missing evidence, quota and rights gates; design only.
 - GA-07 free execution 1aad424b116e8c36e89d7116a49cba1fbae6a785; depends on GA-02/03/06 and existing collector; acceptance: deduplication, atomic reservations, retention protection, stale state, regression; design only.
 Next: isolated implementation of pure quota planning and synthetic tests, without production integration. 11-4B2 and cumulative PDFs remain pending.
+
+### GA-08 — future free/paid service architecture
+Design only; depends on GA-01/02/03/07. Evidence fb955a3bbaf62c6bf3383ef1b12f4fd6de378695. Acceptance: free core usable, equal evidence parity, entitlement isolation, no billing or paid calls, downgrade preserves records. Pricing and paid operation not authorized. GA-07A/B implementation continues first.
