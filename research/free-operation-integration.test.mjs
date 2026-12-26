@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewExecution} from './free-execution-gate.mjs';
+import {sharedBarKey} from './shared-data-key.mjs';
+import {createSingleFlight} from './single-flight.mjs';
+import {planRetention} from './storage-retention-plan.mjs';
+const local={feature:'technical-analysis',kind:'local',rightsConfirmed:true,verifiedData:true};
+test('owner-only local analysis plan survives zero network quota',()=>assert.equal(reviewExecution({...local,quota:{limit:0}}).networkRequests,0));
+test('unverified data and paid features blocked',()=>{assert.equal(reviewExecution({...local,verifiedData:false}).allowed,false);assert.equal(reviewExecution({...local,feature:'premium-ai'}).allowed,false);});
+test('shared identity coalesces simultaneous synthetic work',async()=>{const key=sharedBarKey({provider:'fixture',instrumentId:'A',venue:'X',session:'20261224',basis:'raw',rightsConfirmed:true});assert.ok(key);const s=createSingleFlight();let n=0;await Promise.all([s.run(key,()=>++n),s.run(key,()=>++n)]);assert.equal(n,1);});
+test('storage shortage cannot select protected investment history',()=>{const p=planRetention({limit:100,used:100,incoming:10,reserve:0,records:[{id:'history',bytes:100,lastUsed:0,kind:'price-history',protected:true,rebuildable:false,inUse:false}]});assert.equal(p.allowed,false);assert.deepEqual(p.candidates,[]);});
