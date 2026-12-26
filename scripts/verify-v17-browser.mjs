@@ -6,6 +6,8 @@ import path from 'node:path';
 const root=path.resolve('v17-validation-bundle/preview');
 const checks={
  'index.html':`const $=id=>document.getElementById(id);
+ const brand=document.querySelector('.ieum-brand img');
+ if(!brand||!brand.complete||brand.naturalWidth!==1248||brand.naturalHeight!==1248)throw Error('approved brand SVG missing');
  if(!$('v17-auto-status')||!$('v17-unified-panel')||!$('v17-unified-payout'))throw Error('integrated dashboard missing');
  if(!$('portfolio-sync-panel')||$('dashboard-settings').open)throw Error('sync or collapsed settings missing');
  if(!window.ISA_ACCOUNT_SUMMARY||!window.ISA_SHARED_QUOTES)throw Error('existing modules not initialized');
@@ -212,6 +214,9 @@ frame.addEventListener('load',async()=>{
    await wait(80);
    const win=frame.contentWindow,doc=frame.contentDocument;
    check(win.innerWidth===width&&win.innerHeight===height,'actual viewport '+win.innerWidth+'x'+win.innerHeight);
+   const logo=doc.querySelector('.ieum-brand img');
+   const logoRect=logo?.getBoundingClientRect();
+   check(logo?.complete&&logo.naturalWidth===1248&&logoRect?.width>=36&&logoRect.width<=52&&logoRect.right<=width,'approved logo layout/load '+width);
    check(doc.getElementById('account-summary')?.getBoundingClientRect().width>0,'account summary missing');
    check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'horizontal overflow '+doc.documentElement.scrollWidth+'/'+doc.documentElement.clientWidth);
    // Compare the same rendered synthetic DOM with only the density CSS disabled.
@@ -276,6 +281,7 @@ const server=createServer(async(req,res)=>{
   if(name==='__viewport.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(viewportHarness);return;}
   const file=path.resolve(root,name);
   if(!file.startsWith(root+path.sep))throw Error('path');
+  if(name.endsWith('.svg')||name.endsWith('.png')){res.writeHead(200,{'Content-Type':name.endsWith('.svg')?'image/svg+xml':'image/png','Cache-Control':'no-store'});res.end(await fs.readFile(file));return;}
   let body=await fs.readFile(name.startsWith('research/')&&/^research\/[a-z-]+\.mjs$/.test(name)?path.resolve(name):file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
   if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';import {paintTechnicalPreview} from './research/dashboard-technical-preview.mjs';window.__testTechnicalPreview=paintTechnicalPreview;window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
