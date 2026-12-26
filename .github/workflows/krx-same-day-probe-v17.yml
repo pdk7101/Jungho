@@ -1,22 +1,21 @@
-name: KRX exact-date availability probe (no market data published)
+name: Public data KR isolated probe
 on:
   push:
     branches: [development/ieum-invest-recovery-20261225]
     paths: ['.github/workflows/krx-same-day-probe-v17.yml']
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   probe:
     if: github.ref == 'refs/heads/development/ieum-invest-recovery-20261225'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Bounded 3-date OHLCV sample from existing KRX API
+      - name: Two bounded public data GETs
         env:
-          KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
-        run: node scripts/probe-krx-history-sample.mjs
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: node scripts/probe-public-data-kr.mjs
