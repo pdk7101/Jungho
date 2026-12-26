@@ -786,6 +786,24 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const input={daily,basis:{qty:.02,avgKRW:70000},confirmed:true,now};
  assert.equal(jepqSavedDirection(input).type,'buy');
  assert.equal(jepqSavedDirection(input).date,expected);
+ const {auditAnalysisHistory}=await import('../dashboard-unified-v17.mjs');
+ const check=(packet,symbol='JEPQ')=>auditAnalysisHistory({market:'US',symbol,daily:packet,now});
+ const before=JSON.stringify(daily);
+ assert.equal(check(daily).ok,true);
+ assert.deepEqual(check(daily).audit.rows[0].metrics,m);
+ assert.equal(check({...daily,cachedOnly:false}).ok,false);
+ assert.equal(check({...daily,bySymbol:{JEPQ:{...q,expectedDate:'20261207'}}}).ok,false);
+ assert.equal(check({...daily,bySymbol:{JEPQ:{...q,barCount:39}}}).ok,false);
+ assert.equal(check({...daily,bySymbol:{JEPQ:{...q,trend:{...m,ma20:1}}}}).ok,false);
+ assert.equal(check(daily,'SCHD').ok,false);
+ const other={...q,symbol:'TEST'};
+ assert.equal(check({...daily,bySymbol:{TEST:other}},'TEST').ok,true);
+ assert.equal(JSON.stringify(daily),before);
+ assert.equal(auditAnalysisHistory({market:'UNKNOWN',symbol:'TEST',now}).ok,false);
+ assert.equal(auditAnalysisHistory({market:'US',symbol:'',daily,now}).ok,false);
+ assert.equal(jepqSavedDirection({...input,daily:{...daily,cachedOnly:false}}).reason,'최신 확정 일봉 확인 대기');
+ assert.equal(jepqSavedDirection({...input,daily:{...daily,bySymbol:{JEPQ:{...q,analysisVersion:2}}}}).reason,'분할 보정 일봉·저장 지표 검증 대기');
+
  for(const x of [{confirmed:false},{basis:null},{daily:{...daily,expectedDate:'20261207'}},{daily:{...daily,bySymbol:{JEPQ:{...q,analysisVersion:2}}}},{daily:{...daily,bySymbol:{JEPQ:{...q,trend:{...m,ma20:1}}}}}])assert.equal(jepqSavedDirection({...input,...x}).type,'wait');
  const added=previewAdd(initialPreview(),{account:'toss-us',symbol:'JEPQ',name:'JEPQ'});
  const result=unifiedReference(added.model,{...opts,records:{[added.id]:input.basis}});
@@ -806,6 +824,21 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{[symbol]:rows}},quotes={byId:{[id]:{symbol,date:phase.expected,close:rows.at(-1).close}}};
  const calculate=(id,code,bars)=>({id,code,bars,ok:true,date:bars.at(-1).date,close:bars.at(-1).close});
  assert.equal(auditedKRChartSnapshot(history,quotes,calculate,now).items.length,1);
+ const {auditAnalysisHistory}=await import('../dashboard-unified-v17.mjs');
+ const check=(h=history,q=quotes.byId[id],sym=symbol)=>auditAnalysisHistory({market:'KR',symbol:sym,history:h,quote:q,now});
+ const before=JSON.stringify({history,quotes});
+ assert.equal(check().ok,true);
+ assert.equal(check().bars.length,40);
+ assert.equal(check().date,phase.expected);
+ assert.equal(check({...history,bySymbol:{[symbol]:rows.slice(1)}}).reason,'missing_session');
+ assert.equal(check({...history,bySymbol:{[symbol]:[...rows,{...rows.at(-1),close:139}]}}).reason,'conflict');
+ assert.equal(check(history,{...quotes.byId[id],close:999}).reason,'close_mismatch');
+ assert.equal(check(history,{...quotes.byId[id],date:'20261210'}).ok,false);
+ assert.equal(check({...history,cachedOnly:false}).ok,false);
+ const other='123456',otherRows=rows.map(r=>({...r,code:other}));
+ assert.equal(check({...history,bySymbol:{[other]:otherRows}},{...quotes.byId[id],symbol:other},other).ok,true);
+ assert.equal(JSON.stringify({history,quotes}),before);
+
  assert.equal(auditedKRChartSnapshot({...history,bySymbol:{[symbol]:rows.slice(1)}},quotes,calculate,now),null);
  assert.equal(auditedKRChartSnapshot({...history,bySymbol:{[symbol]:[...rows,{...rows.at(-1),close:139}]}},quotes,calculate,now),null);
  assert.equal(auditedKRChartSnapshot(history,{byId:{[id]:{...quotes.byId[id],close:999}}},calculate,now),null);

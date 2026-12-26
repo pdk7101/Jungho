@@ -163,24 +163,34 @@ export function mergeVerifiedKRHistory(history,direct,quotes,now=new Date()){
  }
  return changed?{schema:'kr-history-cache-v17',cachedOnly:true,calendarConfirmed:false,bySymbol}:history;
 }
+// Common evidence contract: no strategy, account state, network or storage changes.
+function auditKRWindow(history,q,symbol,phase){
+ const fail=reason=>({ok:false,reason,date:null});
+ if(!phase.confirmed||phase.sessions.length!==40||history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true)return fail('packet');
+ const raw=history.bySymbol?.[symbol];
+ if(q?.date!==phase.expected||q.symbol!==symbol||!positive(q.close)||!Array.isArray(raw))return fail('close');
+ const map=new Map();
+ for(const row of raw){
+  if(!phase.sessions.includes(row?.date))continue;
+  const b=validateKRBar(row,phase.expected);
+  if(!b||b.symbol!==symbol)return fail('invalid_bar');
+  if(map.has(b.date)&&JSON.stringify(map.get(b.date))!==JSON.stringify(b))return fail('conflict');
+  map.set(b.date,b);
+ }
+ if(phase.sessions.some(date=>!map.has(date)))return fail('missing_session');
+ if(map.get(phase.expected)?.close!==q.close)return fail('close_mismatch');
+ return {ok:true,reason:'verified',date:phase.expected,bars:phase.sessions.map(date=>map.get(date))};
+}
 export function auditedKRChartSnapshot(history,quotes,calculate,now=new Date()){
  const phase=completedKRHistoryPhase(now);
  if(!phase.confirmed||phase.sessions.length!==40||history?.schema!=='kr-history-cache-v17'||history.cachedOnly!==true||typeof calculate!=='function')return null;
  const items=[];
  for(const a of aliases.filter(a=>a.account==='kiwoom-isa')){
-  const q=quotes?.byId?.[instrument(a).id],raw=history.bySymbol?.[a.symbol];
-  if(q?.date!==phase.expected||q.symbol!==a.symbol||!positive(q.close)||!Array.isArray(raw))continue;
-  const map=new Map();let conflict=false;
-  for(const row of raw){
-   if(!phase.sessions.includes(row?.date))continue;
-   const b=validateKRBar(row,phase.expected);
-   if(!b||b.symbol!==a.symbol){conflict=true;break;}
-   if(map.has(b.date)&&JSON.stringify(map.get(b.date))!==JSON.stringify(b)){conflict=true;break;}
-   map.set(b.date,b);
-  }
-  if(conflict||phase.sessions.some(date=>!map.has(date))||map.get(phase.expected)?.close!==q.close)continue;
+  const q=quotes?.byId?.[instrument(a).id];
+  const evidence=auditKRWindow(history,q,a.symbol,phase);
+  if(!evidence.ok)continue;
   try{
-   const bars=phase.sessions.map(date=>({...map.get(date),id:a.legacyId,code:a.symbol,officialMetrics:{}}));
+   const bars=evidence.bars.map(b=>({...b,id:a.legacyId,code:a.symbol,officialMetrics:{}}));
    const item=calculate(a.legacyId,a.symbol,bars);
    if(item?.ok===true&&item.date===phase.expected&&item.close===q.close)items.push(item);
   }catch(_){/* retain the previous verified chart */}
@@ -333,14 +343,13 @@ export function jepqPriceDirection(close,ma20,{volumeRatio,deadCross,ma5,maRisin
 }
 export function jepqSavedDirection({daily,basis,confirmed=false,now=new Date()}={}){
  const wait=reason=>({type:'wait',reason,date:null});
- const context=closeContext(now),expected=context.expected,q=daily?.bySymbol?.JEPQ;
+ const q=daily?.bySymbol?.JEPQ;
  if(!confirmed||!basis||!Number.isFinite(basis.qty)||basis.qty<0||(basis.qty>0&&!positive(basis.avgKRW)))return wait('서버 보유기록 확인 대기');
- if(!expected||daily?.schema!=='us-private-daily-v17'||daily.cachedOnly!==true||daily.expectedDate!==expected||q?.date!==expected||q.expectedDate!==expected||q.barCount!==40)return wait('최신 확정 일봉 확인 대기');
- const audit=auditSavedUS(q,'JEPQ',now);
- if(!audit.ok)return wait('분할 보정 일봉·저장 지표 검증 대기');
- const m=audit.rows[0].metrics;
+ const evidence=auditUSWindow(daily,'JEPQ',now);
+ if(!evidence.ok)return wait(evidence.reason==='packet'?'최신 확정 일봉 확인 대기':'분할 보정 일봉·저장 지표 검증 대기');
+ const m=evidence.audit.rows[0].metrics;
  // USD daily close and USD averages use the same adjustment basis, independent of FX.
- return {...jepqPriceDirection(q.close,m.ma20,m),date:expected};
+ return {...jepqPriceDirection(q.close,m.ma20,m),date:evidence.date};
 }
 export function newUSCardRows(model,result,daily,now=new Date()){
  if(!model||!result?.registryConfirmed||result.ambiguous)return [];
@@ -1566,6 +1575,24 @@ export function auditSavedUS(q,symbol,now=new Date()){
 }
 // Bridge only independently audited split-adjusted US 40-bar histories to
 // the existing US cards. Unadjusted bars remain visible in diagnostics only.
+// Strict latest-session evidence; historical replay intentionally keeps its older-date contract.
+function auditUSWindow(daily,symbol,now){
+ const expected=closeContext(now).expected,q=daily?.bySymbol?.[symbol];
+ const fail=reason=>({ok:false,reason,date:null});
+ if(!expected||daily?.schema!=='us-private-daily-v17'||daily.cachedOnly!==true||daily.expectedDate!==expected||q?.date!==expected||q.expectedDate!==expected||q.barCount!==40)return fail('packet');
+ const audit=auditSavedUS(q,symbol,now);
+ if(!audit.ok)return fail('invalid_history');
+ if(symbol==='SPCX'&&q.bars.some(b=>b.date<'20260612'))return fail('pre_listing');
+ return {ok:true,reason:'verified',date:expected,bars:q.bars,audit};
+}
+// Read-only entry point for future shadow evaluation. The supplied KR quote must
+// already be from the independently confirmed close path (not an intraday quote).
+export function auditAnalysisHistory({market,symbol,history,daily,quote,now=new Date()}={}){
+ if(typeof symbol!=='string'||!symbol.trim())return {ok:false,reason:'identity',date:null};
+ if(market==='KR')return auditKRWindow(history,quote,symbol,completedKRHistoryPhase(now));
+ if(market==='US')return auditUSWindow(daily,symbol,now);
+ return {ok:false,reason:'market',date:null};
+}
 export function auditedUSCardSnapshot(daily,now=new Date()){
  const expected=closeContext(now).expected;
  const empty={schema:'v17-audited-us-cards',expectedDate:expected,items:[],extraQuotes:{}};
@@ -1574,8 +1601,7 @@ export function auditedUSCardSnapshot(daily,now=new Date()){
  const items=[],extraQuotes={};
  for(const [id,symbol] of Object.entries(tickers)){
   const q=daily.bySymbol[symbol];
-  if(q?.symbol!==symbol||q.date!==expected||q.expectedDate!==expected||q.currency!=='USD'||q.status!=='ready'||q.barCount!==40||!verifiedUSSplit(q)||!auditSavedUS(q,symbol,now).ok)continue;
-  if(symbol==='SPCX'&&q.bars.some(b=>b.date<'20260612'))continue;
+  if(!auditUSWindow(daily,symbol,now).ok)continue;
   const bars=q.bars.map(({date,open,high,low,close,volume})=>({date,open,high,low,close,volume}));
   const ma5=q.trend.ma5,ma20=q.trend.ma20;
   const quote={id,ticker:symbol,ok:true,date:expected,close:q.close,currency:'USD',source:'Alpaca SIP split daily (verified raw close)',
