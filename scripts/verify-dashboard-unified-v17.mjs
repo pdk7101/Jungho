@@ -1159,3 +1159,39 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.deepEqual(closeReadinessSummary({...args,registryConfirmed:false}),[]);
  console.log('PASS dynamic readiness: new KR/US, duplicate holdings, archived exclusion, stale and missing close, recovery and unconfirmed registry');
 }
+
+{
+ const {resolveAnalysisProfile}=await import('../dashboard-unified-v17.mjs');
+ const us=symbol=>resolveAnalysisProfile({account:'toss-us',market:'US',venue:'US',symbol});
+ const kr=(account,symbol,venue='KRX-ETF')=>resolveAnalysisProfile({account,market:'KR',venue,symbol});
+ assert.equal(us('SCHD').profile.id,us('SPYM').profile.id);
+ assert.equal(us('AGNC').profile.id,'us-mortgage-reit');
+ assert.equal(us('CONY').profile.replay,'paused');
+ assert.equal(us('SPCX').profile.route,'reference');
+ assert.equal(us('JEPQ').profile.route,'jepq');
+ assert.equal(us('JEPQ').profile.replay,'not-supported');
+ assert.equal(us('TEST').profile.route,'wait');
+ for(const symbol of ['constructor','__proto__','schd',' SCHD',''])assert.equal(us(symbol).profile.route,'wait');
+ assert.ok(Object.isFrozen(us('SCHD').profile));
+ assert.equal(kr('kiwoom-isa','329200').profile.id,'kr-linked-reit');
+ assert.equal(kr('kiwoom-isa','0167B0').profile.id,'kr-sol-technical');
+ assert.equal(kr('kiwoom-isa','469070').profile.id,'kr-growth-technical');
+ assert.equal(kr('kiwoom-isa','0131V0').profile.id,'kr-growth-technical');
+ assert.equal(kr('kiwoom-isa','455030').profile.id,'kr-scheduled-sofr');
+ assert.equal(kr('kiwoom-isa','278530').profile.id,'kr-target-tr');
+ assert.equal(kr('kiwoom-isa','123456').profile.route,'wait');
+ assert.equal(kr('kiwoom-isa','329200','KOSPI').profile.route,'wait');
+ assert.equal(kr('toss-kr','329200').profile.route,'kr-review');
+ assert.equal(kr('toss-kr','123456','KOSPI').accountPolicy,'confirmed-basis-review-only');
+ assert.notEqual(kr('toss-kr','329200').accountPolicy,kr('kiwoom-isa','329200').accountPolicy);
+ assert.equal(resolveAnalysisProfile({account:'kiwoom-isa',market:'US',venue:'US',symbol:'JEPQ'}).profile.route,'wait');
+ assert.equal(resolveAnalysisProfile({account:'other',market:'US',venue:'US',symbol:'SCHD'}).accountPolicy,null);
+ const at=new Date('2026-12-02T14:00:00Z'),fx={rate:1400,date:'20261202',observedAt:'2026-12-02T08:00:00Z',source:'reference'};
+ let calls=[];
+ const input={q:{date:'20261201',close:100},audit:{ok:true},basis:{qty:1,avgKRW:150000},config:{caps:{schd:200000,agnc:210000,spym:220000}},fx,now:at,engine:{evaluate(id,s,cap){calls.push([id,cap,s.qty,s.avg]);return {type:'sell',title:'매도 검토'};}}};
+ for(const symbol of ['SCHD','AGNC','SPYM'])assert.deepEqual(savedUSScenario({...input,symbol}),{type:'sell',reason:'매도 검토',evaluated:true});
+ assert.deepEqual(calls,[['schd',200000,1,150000],['agnc',210000,1,150000],['spym',220000,1,150000]]);
+ for(const symbol of ['JEPQ','TEST','SPCX','CONY'])assert.equal(savedUSScenario({...input,symbol}).evaluated,false);
+ assert.equal(calls.length,3);
+ console.log('PASS strategy profiles: identity, account separation, US replay routing, unknown WAIT, no policy transfer');
+}

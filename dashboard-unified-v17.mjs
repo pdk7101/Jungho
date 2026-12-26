@@ -330,15 +330,52 @@ export function unifiedAccountDisplay(result,model){
 
  // Read-only cards for newly registered US positions. Use the same confirmed
  // valuation rows as the combined reference, never the legacy card ledger.
+// Strategy identity is separate from history evidence and account/owner settings.
+ // Descriptors are routing metadata, not verified signals or a permission to trade.
+const strategyProfile=(id,route,legacyId=null,replay='not-supported')=>Object.freeze({id,route,legacyId,replay});
+const UNKNOWN_PROFILE=strategyProfile('unassigned','wait');
+const US_PROFILES=Object.freeze({
+ SCHD:strategyProfile('us-dividend-index','legacy-us','schd','engine'),
+ SPYM:strategyProfile('us-dividend-index','legacy-us','spym','engine'),
+ AGNC:strategyProfile('us-mortgage-reit','legacy-us','agnc','engine'),
+ CONY:strategyProfile('us-cony','legacy-us','cony','paused'),
+ SPCX:strategyProfile('us-reference-only','reference','spacex','reference'),
+ JEPQ:strategyProfile('us-jepq-accumulation','jepq',null)
+});
+const ISA_PROFILES=Object.freeze({
+ reit:strategyProfile('kr-linked-reit','isa-plan','reit'),
+ sol:strategyProfile('kr-sol-technical','isa-plan','sol'),
+ robot:strategyProfile('kr-growth-technical','isa-plan','robot'),
+ space:strategyProfile('kr-growth-technical','isa-plan','space'),
+ sofr:strategyProfile('kr-scheduled-sofr','isa-plan','sofr'),
+ tr:strategyProfile('kr-target-tr','isa-plan','tr')
+});
+const KR_RECOVERY_PROFILE=strategyProfile('kr-recovery-review','kr-review');
+const ACCOUNT_POLICY=Object.freeze({'kiwoom-isa':'isa-settings-and-budget','toss-kr':'confirmed-basis-review-only','toss-us':'us-confirmed-basis-and-existing-owner-rules'});
+// The input must identify a canonical registered instrument; the caller still
+// has to independently confirm registry, holding, evidence and owner settings.
+export function resolveAnalysisProfile({account,market,venue,symbol}={}){
+ const unknown={profile:UNKNOWN_PROFILE,accountPolicy:null};
+ let i;
+ try{i=instrument({market,venue,symbol,name:symbol});holdingId(account,i);}catch(_){return unknown;}
+ if(i.market!==market||i.venue!==venue||i.symbol!==symbol)return unknown;
+ const accountPolicy=ACCOUNT_POLICY[account];
+ if(account==='toss-us')return {profile:Object.hasOwn(US_PROFILES,symbol)?US_PROFILES[symbol]:UNKNOWN_PROFILE,accountPolicy};
+ // The existing Toss KR rule is account-wide and review-only, even for new instruments.
+ if(account==='toss-kr')return {profile:KR_RECOVERY_PROFILE,accountPolicy};
+ const a=aliases.find(a=>a.account===account&&a.market===market&&a.venue===venue&&a.symbol===symbol);
+ return {profile:a&&Object.hasOwn(ISA_PROFILES,a.legacyId)?ISA_PROFILES[a.legacyId]:UNKNOWN_PROFILE,accountPolicy};
+}
+const JEPQ_PRICE_RULE=Object.freeze({stopAbove:1.05,stopBelow:.90,buyFrom:.95,buyThrough:1.03,volumeRisk:1.5,eps:1e-10});
 // JEPQ only: proposed technical accumulation rule, direction only, no orders.
 export function jepqPriceDirection(close,ma20,{volumeRatio,deadCross,ma5,maRising}={}){
  const wait=reason=>({type:'wait',reason});
  if(!positive(close)||!positive(ma20)||!positive(ma5)||!Number.isFinite(volumeRatio)||volumeRatio<0||typeof deadCross!=='boolean'||typeof maRising!=='boolean')return wait('거래량·이동평균 지표 확인 대기');
- const ratio=close/ma20,eps=1e-10;
- if(ratio>1.05+eps)return {type:'stop',reason:'20일선 대비 5% 초과 · 추격매수 중지'};
- if(ratio<.90-eps)return {type:'stop',reason:'20일선 대비 10% 초과 하락 · 추가매수 중지'};
- if(deadCross||(volumeRatio>=1.5&&close<ma20&&ma5<ma20&&!maRising))return wait('데드크로스 또는 거래량 급증·약세 위험 확인 대기');
- if(ratio>=.95-eps&&ratio<=1.03+eps)return {type:'buy',reason:'20일선 -5%~+3% · 위험 조건 미감지 · 소액 정액 적립 검토'};
+ const ratio=close/ma20,{stopAbove,stopBelow,buyFrom,buyThrough,volumeRisk,eps}=JEPQ_PRICE_RULE;
+ if(ratio>stopAbove+eps)return {type:'stop',reason:'20일선 대비 5% 초과 · 추격매수 중지'};
+ if(ratio<stopBelow-eps)return {type:'stop',reason:'20일선 대비 10% 초과 하락 · 추가매수 중지'};
+ if(deadCross||(volumeRatio>=volumeRisk&&close<ma20&&ma5<ma20&&!maRising))return wait('데드크로스 또는 거래량 급증·약세 위험 확인 대기');
+ if(ratio>=buyFrom-eps&&ratio<=buyThrough+eps)return {type:'buy',reason:'20일선 -5%~+3% · 위험 조건 미감지 · 소액 정액 적립 검토'};
  return wait('20일선 기준 매수 가격 구간 대기');
 }
 export function jepqSavedDirection({daily,basis,confirmed=false,now=new Date()}={}){
@@ -1624,13 +1661,14 @@ export function confirmedUSReplayConfig(storage,revision){
 }
 export function savedUSScenario({q,symbol,audit,basis,config,fx,engine,now=new Date()}={}){
  const wait=reason=>({type:'wait',reason,evaluated:false});
- if(symbol==='CONY')return {type:'stop',reason:'기존 자동매수 중지 유지',evaluated:false};
- if(symbol==='SPCX')return wait('기존 전략 대상 외');
- if(!['SCHD','AGNC','SPYM'].includes(symbol)||!audit?.ok||!q)return wait('저장 일봉·지표 일치 확인 대기');
+ const {profile}=resolveAnalysisProfile({account:'toss-us',market:'US',venue:'US',symbol});
+ if(profile.replay==='paused')return {type:'stop',reason:'기존 자동매수 중지 유지',evaluated:false};
+ if(profile.replay==='reference')return wait('기존 전략 대상 외');
+ if(profile.replay!=='engine'||!audit?.ok||!q)return wait('저장 일봉·지표 일치 확인 대기');
  if(!config||!basis||!Number.isFinite(basis.qty)||basis.qty<0||basis.qty>0&&!positive(basis.avgKRW))return wait('현재 동기화 보유·상한 확인 대기');
  const stamp=Date.parse(fx?.observedAt),age=now.getTime()-stamp;
  if(!validFx(fx,now.getTime())||!Number.isFinite(age)||age<0||age>3*86400000)return wait('현재 참고환율 확인 대기');
- const id=symbol.toLowerCase(),raw=config.caps?.[id],cap=raw==null||raw===''?null:Number(raw);
+ const id=profile.legacyId,raw=config.caps?.[id],cap=raw==null||raw===''?null:Number(raw);
  if(cap!==null&&(!positive(cap)||cap<100||cap>10000000))return wait('현재 상한 설정 오류');
  if(typeof engine?.evaluate!=='function')return wait('기존 미국 판단 엔진 확인 대기');
  // Scenario only: stored completed close + CURRENT confirmed basis, cap and reference FX.
