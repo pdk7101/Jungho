@@ -43,3 +43,7 @@ Personal use first; future commercialization is a separate approval gate. For ev
 
 ## 2026-12-26 — Owner-approved personal-first priority
 Complete, verify and release the owner's free personal investment decision tool first. Preserve existing entitlement and rights modules and design clean interfaces for future commercialization. Defer membership, billing, commercial distribution and premium implementation until personal stabilization and separate approval. Personal-use licensing, security, no additional cost and cumulative documentation remain mandatory. Next: GA-07G29 owner analysis rights integration tests, then actual permitted data and owner trial; do not activate unverified rights.
+
+
+## 2026-12-26 — ChatGPT usage economy (owner reconfirmed)
+Prioritize actual personal-use implementation and verified release readiness while usage is available; reuse proven code, narrow edits, batch related checks and avoid redundant tool calls or repeated full analyses. Do not skip safety, licensing, regression or cumulative documentation. Keep explanations focused. If usage becomes unavailable, preserve the current checkpoint and continue design/analysis when feasible; do not claim the remaining allowance, automatic model changes or unattended continuation unless actually observable.
