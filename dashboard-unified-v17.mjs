@@ -335,8 +335,8 @@ export function unifiedAccountDisplay(result,model){
 const strategyProfile=(id,route,legacyId=null,replay='not-supported')=>Object.freeze({id,route,legacyId,replay});
 const UNKNOWN_PROFILE=strategyProfile('unassigned','wait');
 const US_PROFILES=Object.freeze({
- SCHD:strategyProfile('us-dividend-index','legacy-us','schd','engine'),
- SPYM:strategyProfile('us-dividend-index','legacy-us','spym','engine'),
+ SCHD:strategyProfile('us-core-technical','legacy-us','schd','engine'),
+ SPYM:strategyProfile('us-core-technical','legacy-us','spym','engine'),
  AGNC:strategyProfile('us-mortgage-reit','legacy-us','agnc','engine'),
  CONY:strategyProfile('us-cony','legacy-us','cony','paused'),
  SPCX:strategyProfile('us-reference-only','reference','spacex','reference'),
