@@ -203,3 +203,6 @@ GA-07A quota plan af09d79 / ed7da54; GA-07B shared identity b4c204a / 59ff662; G
 
 ### GA-09 — owner-only survivability
 Priority before commercialization; depends on GA-02/03/07. Acceptance: zero external users/revenue, no paid calls, core local calculation with verified data, export/recovery, explicit stale/unavailable state. Design requirement only; tests pending. GA-07D remains next implementation.
+
+## GA-07G13 — 2026-12-26 verified CI checkpoint
+Owner 박정호; AI assistant 이음. Commit 2c00f0e3fb38df31937fdb7f64c520102cfffe40: Actions 51940260181 and 51940260038 both completed/success; job steps confirm eight new test files and existing V16/V17 regression, isolated bundle and synthetic browser smoke succeeded. Individual test log counts not independently inspected. Free shadow adapter remains research-only; successful normal-data parity, live data/device checks, production integration, rollback readiness and cumulative PDF updates pending. Prioritize safe first usable release for owner feedback over optional features. No production changes or paid service activation.
