@@ -34,3 +34,6 @@ Acceptance: explain inclusion/exclusion and sources, dates, limitations; compare
 
 ## S16 v0.29 review checkpoint
 Both cumulative PDFs: 76 pages each. Duplicate outer footer numbering corrected; all 152 pages rendered, sequential outer footers verified, body above y=840 unchanged by text and pixel comparison against v0.29 review. Historical source footers retained. Full editorial audit, real market examples and publication readiness remain pending. Next stage 11 actual evidence validation; S13 discovery remains planned.
+
+## 11-1 / S07 actual inventory — 2026-12-26 KST
+Owner supplied D1 console screenshots, read-only queries. KR jungho-portfolio-sync.kr_daily_history_v17: 003280=44,0131V0=70,0167B0=70,0229F0=46,228810=46,278530=70,321370=44,329200=70,455030=70,469070=70; total 600 rows. US jungho-v17.us_daily_v17: AGNC,CONY,JEPQ,SCHD,SPCX,SPYM each 40 bars, total 240. All latest dates 20261224. Combined 840/4032 nominal target, gap 3192; counts only, not verified sessions or listing eligibility. jungho-kr-candidate contains kr_mobile_candidate_v17, not long history. D1 account screenshot daily reads 30.52k/5M, writes 64/100k, storage 249.86kB/5GB; provider quotas separate. Next inspect existing backfill and provider constraints before collection; no production writes or new database authorized. S13 retained.
