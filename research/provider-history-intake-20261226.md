@@ -38,3 +38,31 @@ reviewProviderHistory() accepts canonical identity, listing date, asOf, sorted e
 - SPCX raw sha256 a5f0908fe3d8a89ec8f391bae91f6bd1a50dab9659aec2ac5964cd0d5bd21275 split sha256 a5f0908fe3d8a89ec8f391bae91f6bd1a50dab9659aec2ac5964cd0d5bd21275
 - Next: Korean official authorized API response via existing free entitlement, then verify provider identity/session scope, corporate action events/revisions and storage/use rights before operational integration. All runtime verified flags remain false; no signal promotion. No new paid plan.
 - Both cumulative v0.37 review PDFs saved in IEUM INVEST Library, 93 pages each; prior 91 body pages preserved, new page 39 in chapter 9, complete render, cover/new page inspected. Library IDs libfile_fde3_f-1a6e6022723c8191818a7fed806b1c4e_dd8f20e818a48191b29c4823a827ac29, libfile_fde3_f-f4b888b487e48191813f4a539b2424e7_dd8f20e818a48191b29c4823a827ac29.
+
+### 2026-12-26 KST — 11-4B2 Korea live sample and mandatory provider transition (partial gate)
+- Isolated development commit b220a0e99625ffe7a13e943957326f39f5da807e, existing KRX_AUTH_KEY binding reused; old success logic preserved in history; no credentials disclosed or changed. Exact 3 observed dates across 3 venues, 9 GET hard cap, no retries, no orders, DB, schedule, dashboard or main changes. Actual Actions #9 https://github.com/pdk7101/Jungho/actions/runs/51918788014, job 160520894501 at 17:00 KST: 9/9 HTTP 200, 27/27 eligible sample OHLCV, invalid 0; three pre-listing combinations excluded; complete 252 per instrument not obtained. Raw data not persisted. Regression #827 https://github.com/pdk7101/Jungho/actions/runs/51918788115 success.
+- Source/coverage evidence:
+- RESULT KRX-ETF 20251215 sourceRows 1051 valid 6 expected 6 invalid 0 sha256 102131169570a269d3500510dfab6df9393ac4ced74c623716f5bf6d19dbf582
+- RESULT KOSPI 20251215 sourceRows 958 valid 1 expected 1 invalid 0 sha256 b4747c0e449a779348987e919bbf888f94bc093a9080b13b7ebc75f2c2bbbeaf
+- RESULT KOSDAQ 20251215 sourceRows 1821 valid 1 expected 1 invalid 0 sha256 5d3e35d98f9183f026fdd6a3938d2c82449fe13032845f6943d1588058b3343e
+- RESULT KRX-ETF 20260626 sourceRows 1142 valid 7 expected 7 invalid 0 sha256 b6120e9d1a6eec680e01e0701d4f34a0a76a16f83fb60abf63e18075f5500043
+- RESULT KOSPI 20260626 sourceRows 946 valid 1 expected 1 invalid 0 sha256 9cc44a90d96aa14bc68bfa717bd7efb97d151bd666c4d175d43ce7e0fbc2e5b9
+- RESULT KOSDAQ 20260626 sourceRows 1822 valid 1 expected 1 invalid 0 sha256 053caf11b6841b80d3d882fcab1b24c2b2e564f5d5ff734f38804ffe05852921
+- RESULT KRX-ETF 20261224 sourceRows 1206 valid 8 expected 8 invalid 0 sha256 3b1d682b1970cbe77ec27698a741c7dbf2e63e221a9872d3647154c272dc109c
+- RESULT KOSPI 20261224 sourceRows 934 valid 1 expected 1 invalid 0 sha256 a2d51750accbcaf93e430c36acc11bf63cb6de94dde93ab7d39b7551034e07d0
+- RESULT KOSDAQ 20261224 sourceRows 1841 valid 1 expected 1 invalid 0 sha256 c1b3bab2f6fe24b89be84c14b1ca88e24b830f20e728c72e59cd115812a7519b
+- SYMBOL 329200 valid 3 expected 3
+- SYMBOL 0167B0 valid 2 expected 2
+- SYMBOL 469070 valid 3 expected 3
+- SYMBOL 0131V0 valid 3 expected 3
+- SYMBOL 455030 valid 3 expected 3
+- SYMBOL 278530 valid 3 expected 3
+- SYMBOL 0229F0 valid 1 expected 1
+- SYMBOL 228810 valid 3 expected 3
+- SYMBOL 003280 valid 3 expected 3
+- SYMBOL 321370 valid 3 expected 3
+- TOTAL verified 27 expected 27 calls 9 invalid 0 sample only; no raw rows stored
+- NEW critical official provider change: https://openapi.krx.co.kr/ notice dated 2026-12-14 (checked 2026-12-26): new-key issuance discontinued 2026-12-24 20:00, existing extension possible, KRX Open API termination planned 2027 Q1, precise date pending; migration to public data portal. KRX terms https://openapi.krx.co.kr/contents/OPP/INFO/OPPINFO002.jsp nominal cap 10,000/key/day, not measured remaining quota. Do not scale legacy implementation despite sample success.
+- New FSC official stock https://www.data.go.kr/data/15094808/openapi.do and ETF https://www.data.go.kr/data/15094806/openapi.do (free REST JSON/XML; distinct endpoints/keys/approvals); both expressly update next business day after 13:00 KST, not a substitute for pre-open latest confirmed close. Stock docs clarify data from 2020-01-02, non-adjusted price, regular-session OHLC, all KRX volume (not other exchange); ETF scope and adjustment separately unconfirmed. Official site points to public data, but provider rights/third-party notices require review; no assumed storage rights. No verified new public data key/entitlement or actual response.
+- Next gate: confirm existing account/approval or guide owner to free stock+ETF applications, securely bind without secret in chat; bounded historical new API probe and separate alternative official latest-close path meeting pre-open requirement, no paid plan, no new brokerage account, no production change. Continue 252-date coverage verification after transition choice; no signals promoted. Runtime verified flags remain false.
+- Both cumulative v0.38 review PDFs saved in IEUM INVEST Library, 94 pages each; prior 92 body pages preserved, new page 40 in chapter 9, complete render, cover/new page inspected. Library IDs libfile_fde3_f-db5b1041449481919897433e3fc696de_dd8f20e818a48191b29c4823a827ac29, libfile_fde3_f-2a7f1b1234808191992847aaeb0de392_dd8f20e818a48191b29c4823a827ac29.
