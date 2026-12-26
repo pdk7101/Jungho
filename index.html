@@ -532,6 +532,41 @@ main #us-panel .us-list-price{white-space:normal;overflow-wrap:anywhere}
  #account-summary{padding-block:11px}
  #account-summary .account-dividend{margin-top:8px;padding-top:8px}
 }
+</style>
+<style id="v17-first-screen-density">
+/* 19-5-3-5: first-screen density, without hiding account/status information. */
+main>header{margin-bottom:8px}
+#v17-management-hub{margin-block:0 8px;padding:10px 12px}
+#v17-management-hub h2{margin:0 0 6px}
+#v17-management-hub #dashboard-settings{margin-top:6px;padding:7px 9px}
+#account-summary{padding:10px 12px;margin-bottom:8px}
+#account-summary #account-live-state{margin:3px 0 5px}
+#account-summary #v17-close-readiness{margin:3px 0}
+#account-summary .account-summary-combined{padding:6px 0;margin:4px 0}
+#account-summary .account-summary-table th,#account-summary .account-summary-table td{padding-block:5px}
+#account-summary .account-summary-table .account-source-row td{padding-block:0 5px}
+#account-summary .account-more{margin-top:6px;padding-top:5px}
+#account-summary .account-dividend{margin-top:6px;padding-top:6px}
+#account-summary .account-dividend-breakdown{margin-top:3px}
+main>.legend{gap:4px 12px;margin-bottom:6px}
+main>#v17-card-density{min-height:42px;padding:7px 10px;margin-bottom:6px}
+main>#v17-status-fold:not([open]),main>#v17-reference-fold:not([open]){padding:8px 12px;margin-bottom:8px}
+@media(min-width:900px){
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center
+ }
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) h2,
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) #dashboard-settings{margin:0}
+ #account-summary:not(:has(details[open])){
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);column-gap:16px;align-items:start
+ }
+ #account-summary:not(:has(details[open]))>:not(.account-dividend){grid-column:1;min-width:0}
+ #account-summary:not(:has(details[open]))>.account-head{grid-column:1/-1}
+ #account-summary:not(:has(details[open]))>.account-dividend{
+  grid-column:2;grid-row:2/span 8;min-width:0;overflow-wrap:anywhere;
+  margin:0;padding:5px 0 5px 14px;border-top:0;border-left:1px solid #40526d
+ }
+}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
 <header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
