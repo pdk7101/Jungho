@@ -1,0 +1,18 @@
+name: IEUM free shadow isolated check
+on:
+  push:
+    branches: [development/ieum-invest-recovery-20261225]
+    paths:
+      - '.github/workflows/ieum-free-shadow-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test research/free-quota-plan.test.mjs research/shared-data-key.test.mjs research/feature-entitlement.test.mjs research/free-execution-gate.test.mjs research/single-flight.test.mjs research/storage-retention-plan.test.mjs research/free-operation-integration.test.mjs research/free-shadow-adapter.test.mjs
