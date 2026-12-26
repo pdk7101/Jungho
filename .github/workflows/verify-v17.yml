@@ -118,6 +118,8 @@ jobs:
         run: node scripts/verify-research-historical-evidence.mjs
       - name: Research KR historical evidence supplement checks
         run: node scripts/verify-research-historical-evidence-kr-supplement.mjs
+      - name: Research Korean adjustment evidence and split-pair review (synthetic)
+        run: node research/kr-adjustment-evidence-review.test.mjs && node --test research/kr-split-price-pair-review.test.mjs
       - name: Research public reference bar review (synthetic and observation summary)
         run: node scripts/verify-research-reference-bar-review.mjs && node scripts/verify-research-reference-bar-evidence.mjs
       - name: Research provider history intake (synthetic)
