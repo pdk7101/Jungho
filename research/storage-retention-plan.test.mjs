@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planRetention} from './storage-retention-plan.mjs';
+const cache=(id,bytes,lastUsed,extra={})=>({id,bytes,lastUsed,kind:'derived-cache',rebuildable:true,protected:false,inUse:false,...extra});
+const b={limit:100,used:90,incoming:20,reserve:5,records:[cache('new',20,2),cache('old',15,1),cache('trade',30,0,{kind:'trade'}),cache('history',25,0,{kind:'price-history'})]};
+test('oldest safe cache first',()=>assert.deepEqual(planRetention(b),{allowed:true,reason:'review-eviction-plan',candidates:['old'],reclaimBytes:15}));
+test('no eviction if capacity sufficient',()=>assert.deepEqual(planRetention({...b,incoming:0}),{allowed:true,reason:'capacity-available',candidates:[],reclaimBytes:0}));
+test('protect trade and history',()=>assert.equal(planRetention({...b,incoming:60}).allowed,false));
+for(const patch of [{protected:true},{inUse:true},{rebuildable:false},{protected:undefined}]) test('exclude '+JSON.stringify(patch),()=>assert.deepEqual(planRetention({...b,records:[cache('old',15,1,patch),cache('new',20,2)]}).candidates,['new']));
+test('duplicate inventory rejected',()=>assert.equal(planRetention({...b,records:[cache('a',1,0),cache('a',1,1)]}).reason,'invalid-inventory'));
+test('unknown quota denied',()=>assert.equal(planRetention({...b,limit:undefined}).allowed,false));
+test('inventory exceeds used denied',()=>assert.equal(planRetention({...b,records:[cache('a',91,0)]}).allowed,false));
+test('stable tie ordering',()=>assert.deepEqual(planRetention({...b,records:[cache('z',15,1),cache('a',15,1)]}).candidates,['a']));
+test('null denied',()=>assert.equal(planRetention(null).allowed,false));
