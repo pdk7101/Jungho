@@ -657,3 +657,8 @@
 - 개발 브랜치 development/ieum-invest-recovery-20261225, 검증된 코드 커밋 72dc34b6f354f32acb9732515110c8a5a213d7c5, Actions 51735067831 전체 성공. V16 및 V17 24개 핵심 스크립트, 후속 안전성, 격리 번들, 합성 브라우저 검증 통과.
 - 거래일 범위 및 장중 차단, 고정 테스트 시계, 모바일 최신/과거 종가 안내, 사용자 종목·수량·예산 결정권, 필수 초기 보유수량·평단 등록 검증을 현행 소스와 일치시킴. 실제 계좌 및 기기 검증과 구분.
 - 다음 단계: 연구용 분석 엔진을 읽기 전용으로 격리 연결. 기존 미국 40봉과 신규 엔진 252봉 요구의 차이를 먼저 해결하고 부족 시 보류. 실제 백테스트, 미국 12/24 일봉 복구, 노트북 연결키 복구, 실제 기기 확인 및 누적 PDF 2종 갱신 미완료. main/Worker/DB/키/스케줄 변경 금지. 추가 유료 서비스 금지.
+
+
+## 2026-12-26 — mandatory pre-change impact review
+Before any new feature, inspect the last successful baseline and dependencies (UI, API, storage, sync, data and decisions), identify affected existing functions, reuse working code and make the smallest isolated change. Run targeted tests and full regression before deployment; do not weaken existing assertions. Record unresolved impacts and actual-device gates. This is required to reduce rework and model usage.
+US holiday/JEPQ synthetic collection regression: commit 3e3cf2bd8a716c4e9c3521336799c65a11fc3663, CI run 51879466318 succeeded including existing browser smoke. Actual Cloudflare logs, provider responses, D1 records and device recovery remain unverified. No production deployment or credential changes.
