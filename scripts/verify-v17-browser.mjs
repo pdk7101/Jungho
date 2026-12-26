@@ -225,6 +225,35 @@ frame.addEventListener('load',async()=>{
   }catch(e){failures++;lines.push('FAIL '+width+'x'+height+' '+e.message)}
   results.textContent=lines.join(' | ');
  }
+ // 19-5-3-6: a viewport change must not reset, duplicate or save an
+ // in-progress receipt. Use real editor nodes, synthetic values, no save click.
+ try{
+  const win=frame.contentWindow,doc=frame.contentDocument,$=id=>doc.getElementById(id);
+  const group=$('v17-payout-inputs'),detail=$('kr-dividend-panel');
+  const ledgerKeys=['isa-kr-distribution-ledger-v1','isa-us-distributions-krw-v1','isa-private-positions-v1','isa-us-holdings-v1'];
+  const snapshot=()=>JSON.stringify(ledgerKeys.map(k=>win.localStorage.getItem(k)));
+  const baseline=snapshot();
+  frame.style.width='390px';frame.style.height='844px';await wait(80);
+  $('v17-management-hub').querySelector('button[aria-controls="v17-payout-inputs"]').click();
+  detail.open=true;
+  check(group.open&&!group.hidden&&detail.open,'receipt editor not open');
+  const drafts=[
+   ['v17-receipt-symbol','kiwoom:reit'],['v17-receipt-date','2026-01-06'],
+   ['v17-receipt-net','12345'],['v17-receipt-reinvest','100'],
+   ['kr-div-symbol','kiwoom:reit'],['kr-div-date','2026-01-07'],['kr-div-net','9876']
+  ];
+  const nodes=drafts.map(([id,value])=>{const el=$(id);check(el,'draft field missing '+id);el.value=value;el.dispatchEvent(new win.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));return el;});
+  for(const [width,height] of [[320,568],[720,900],[844,390],[1366,768],[390,844]]){
+   frame.style.width=width+'px';frame.style.height=height+'px';await wait(80);
+   check(win.innerWidth===width&&win.innerHeight===height,'draft viewport mismatch');
+   check(group===$('v17-payout-inputs')&&group.open&&!group.hidden&&detail===$('kr-dividend-panel')&&detail.open,'receipt editor state lost');
+   drafts.forEach(([id,value],i)=>{check($(id)===nodes[i]&&doc.querySelectorAll('#'+id).length===1&&nodes[i].value===value,'draft lost or duplicated '+id);check(nodes[i].getBoundingClientRect().width>0,'draft hidden '+id);});
+   check(snapshot()===baseline,'viewport change wrote investment records');
+   check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'open receipt editor horizontal overflow');
+   lines.push('PASS draft '+width+'x'+height);
+  }
+ }catch(e){failures++;lines.push('FAIL draft '+e.message)}
+ results.textContent=lines.join(' | ');
  document.body.setAttribute('data-viewport',failures?'FAIL':'PASS');
 },{once:true});
 frame.src='/index.html?layout-only=1';
