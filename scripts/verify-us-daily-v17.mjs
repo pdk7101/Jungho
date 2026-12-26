@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {webcrypto} from 'node:crypto';
 const code=fs.readFileSync(new URL('../private-us-scheduled-worker-v17.js',import.meta.url),'utf8');
-const api=new Function('crypto',code.replace('export default {','const worker={')+'\nreturn {worker,dailyContext,dailyTradingDate,analyzeDaily,dailyStore,collectDaily,dailyPayload,yahooDaily,alpacaDaily,pairedAlpacaDaily};')(webcrypto);
+const api=new Function('crypto',code.replace('export default {','const worker={')+'\nreturn {worker,dailyContext,dailyTradingDate,analyzeDaily,dailyStore,collectDaily,dailyPayload,yahooDaily,alpacaDaily,pairedAlpacaDaily,seedRegistry,appendWatch,activeUS};')(webcrypto);
 const now=Date.parse('2026-11-27T19:00:00Z'),expected='20261127';
 assert.equal(api.dailyContext(now),expected);
 assert.equal(api.dailyContext(Date.parse('2026-11-27T18:29:00Z')),'20261125');
@@ -101,3 +101,28 @@ await pairedStore.prepareSplit(expected);
 assert.equal((await pairedStore.load()).QQQM.attempts,1);
 assert.equal((await pairedStore.load()).QQQM.q.analysisVersion,2);
 console.log('PASS one-time raw cache migration preserves valuation and retry limits');
+
+ // December 24 early close / Christmas / weekend, synthetic data only.
+ const holidayNow=Date.parse('2026-12-26T00:00:00Z'),holidayDate='20261224';
+ assert.equal(api.dailyContext(holidayNow),holidayDate);
+ const registry=api.seedRegistry();
+ api.appendWatch(registry,{account:'toss-us',venue:'US',symbol:'JEPQ',name:'JEPQ'});
+ const symbols=api.activeUS(registry.catalog,registry.holdings);
+ assert.ok(symbols.includes('JEPQ'));
+ const holidayRows=[];
+ for(let d=new Date('2026-12-24T12:00:00Z');holidayRows.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const date=d.toISOString().slice(0,10).replaceAll('-','');
+  if(api.dailyTradingDate(date))holidayRows.unshift({date,open:10,high:12,low:9,close:11,volume:1000});
+ }
+ const requestedSymbols=[];
+ const holidayFetch=async symbol=>{requestedSymbols.push(symbol);return {status:200,source:'Alpaca SIP raw daily',rows:holidayRows}};
+ for(let i=0;i<Math.ceil(symbols.length/3);i++){
+  const run=await api.collectDaily({symbols,store,fetchDaily:holidayFetch,now:holidayNow+i*180000});
+  assert.ok(run.attempted>0&&run.attempted<=3);
+ }
+ assert.equal(new Set(requestedSymbols).size,symbols.length);
+ const holidayPayload=api.dailyPayload(symbols,await store.load(),holidayNow);
+ assert.equal(holidayPayload.bySymbol.JEPQ.date,holidayDate);
+ assert.equal(holidayPayload.bySymbol.JEPQ.status,'ready');
+ assert.ok(symbols.every(s=>holidayPayload.bySymbol[s].status==='ready'));
+ console.log('PASS synthetic Christmas weekend collection and newly registered JEPQ');
