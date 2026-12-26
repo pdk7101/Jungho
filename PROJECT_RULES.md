@@ -17,3 +17,6 @@ Date: 2026-12-26 KST. This supplements, and does not replace, PROJECT_HANDOFF.md
 
 ## Two cumulative PDFs
 Update technical manual and educational textbook together after each stage, preserve existing completed material, integrate new chapters in logical order (requirements/design/implementation/verification/deployment), not appended standalone leaflets. Include user credit; white chart background, large legible Korean, labeled axes/units, clear legends/arrows. For every instrument category explain rationale for technical indicators, calculation formulas/thresholds/decision sequence, real verified examples (source/date/adjusted basis), backtest and failures/limitations. Explicitly distinguish synthetic fixtures from real data and proposed vs implemented criteria; do not imply investment performance. Render and verify complete PDFs.
+
+## Master storyboard requirement
+Read PROJECT_STORYBOARD.md at every continuation. Register every new owner requirement with stable ID, dependencies, acceptance criteria, status and completion evidence. Reconcile prior handoffs and cumulative PDFs; never silently omit an unfinished requirement. Update storyboard after each verified stage and preserve it across chats and devices. Reflect roadmap and evidence in both cumulative PDFs.
