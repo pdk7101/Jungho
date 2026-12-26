@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewOwnerAnalysisRights as review} from './owner-analysis-rights.mjs';
+const now=new Date('2026-12-26T00:00:00Z');
+const record={provider:'fixture-a',scope:'personal-analysis',allowed:true,reviewed:true,evidenceRef:'synthetic-only',validFrom:'2026-12-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
+const input={scope:'owner-private',providers:['fixture-a'],records:[record],now};
+test('reviewed private evidence',()=>assert.equal(review(input).allowed,true));
+test('multiple reviewed sources',()=>assert.equal(review({...input,providers:['fixture-a','fixture-b'],records:[record,{...record,provider:'fixture-b'}]}).allowed,true));
+for(const patch of [{scope:'public'},{providers:[]},{providers:['fixture-a','fixture-a']},{providers:['fixture-a','fixture-b']},{records:[]},{records:[{...record,scope:'storage'}]},{now:new Date('2027-01-01T00:00:00Z')}])test(JSON.stringify(patch),()=>assert.equal(review({...input,...patch}).allowed,false));
+test('missing input',()=>assert.equal(review().allowed,false));
