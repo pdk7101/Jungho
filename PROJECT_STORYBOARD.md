@@ -197,3 +197,6 @@ Next: isolated implementation of pure quota planning and synthetic tests, withou
 
 ### GA-08 — future free/paid service architecture
 Design only; depends on GA-01/02/03/07. Evidence fb955a3bbaf62c6bf3383ef1b12f4fd6de378695. Acceptance: free core usable, equal evidence parity, entitlement isolation, no billing or paid calls, downgrade preserves records. Pricing and paid operation not authorized. GA-07A/B implementation continues first.
+
+### GA-07A–C isolated implementation checkpoint
+GA-07A quota plan af09d79 / ed7da54; GA-07B shared identity b4c204a / 59ff662; GA-07C free-only feature eligibility a057bca5dfccb0031ed9add122331bc56b23b114 / 9f02d1f843f4201c27e9e772f3d5ed08ccec800a. Source and synthetic tests registered; execution, atomic reservation, cache integration and server authorization pending. Eligibility is not quota approval; paid features disabled. Next integrate pure eligibility and quota planning, distinguish local no-network features from network requests. No production or billing changes; PDFs pending.
