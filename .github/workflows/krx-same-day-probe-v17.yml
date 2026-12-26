@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Two bounded public data GETs with sanitized transport diagnosis
+      - name: Two bounded public data GETs with key normalization and sanitized gateway diagnosis
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
         run: node scripts/probe-public-data-kr.mjs

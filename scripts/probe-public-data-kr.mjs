@@ -1,4 +1,5 @@
-const key=process.env.DATA_GO_KR_SERVICE_KEY;
+let key=(process.env.DATA_GO_KR_SERVICE_KEY||'').trim();
+if(/%[0-9a-f]{2}/i.test(key)){try{key=decodeURIComponent(key);console.log('Encoded key normalized once')}catch{console.log('Invalid key encoding');process.exit(1)}}
 if(!key){console.log('Missing secret');process.exit(1)}
 let ok=0;
 console.log('Secret present; no value logged');
@@ -8,7 +9,7 @@ const u=new URL('https://apis.data.go.kr/1160100/'+service+'/'+op);
 u.search=new URLSearchParams({serviceKey:key,resultType:'json',pageNo:'1',numOfRows:'10',basDt:'20261224',srtnCd:code});
 const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(20000)});
 console.log(op,'HTTP',r.status);
-if(!r.ok)continue;
+if(!r.ok){const body=await r.text();const known=['SERVICE_KEY_IS_NOT_REGISTERED_ERROR','SERVICE_ACCESS_DENIED_ERROR','INVALID_REQUEST_PARAMETER_ERROR','MANDATORY_REQUEST_PARAMETER_ERROR','LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR','SERVICE_KEY_IS_NOT_REGISTERED','INVALID_SERVICE_KEY','INVALID_REQUEST_PARAMETER','HTTP_ERROR','NO_OPENAPI_SERVICE_ERROR'];console.log(op,'gateway category',known.find(k=>body.includes(k))||'unclassified','content type',r.headers.get('content-type')?.includes('xml')?'XML':r.headers.get('content-type')?.includes('json')?'JSON':'other');continue;}
 const j=await r.json(),h=j.response?.header,b=j.response?.body;
 if(!['00','0'].includes(String(h?.resultCode))){console.log(op,'provider rejected');continue}
 const rows=b?.items?.item;
