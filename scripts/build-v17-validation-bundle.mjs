@@ -44,7 +44,18 @@ for(const name of [...staticFiles,...previewOnly]){
   if(!staticFiles.includes(dependency)&&!previewOnly.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
  }
  const previewBody=name==='readonly-preview-v17.html'?body.replace('</main>','<section><h2>무료 투자 판단 시험</h2><div id="ieum-free-shadow-result" aria-live="polite"></div></section></main>').replace('</body>','<script type="module">import {paintFreeShadow} from "./research/free-shadow-view.mjs"; paintFreeShadow(document,document.getElementById("ieum-free-shadow-result"),null);</script></body>'):body;
- await write('preview/'+name,previewBody);
+ let output=previewBody;
+ if(name==='dashboard-unified-v17.mjs'){
+  const anchor='  const fundingLine=doc.createElement(\'p\');';
+  if(!output.includes(anchor))throw Error('Free preview integration anchor missing');
+  output="import {evaluateFreeShadow} from './research/free-shadow-adapter.mjs';\nimport {paintFreeShadow} from './research/free-shadow-view.mjs';\n"+output.replace(anchor,`  const freeHost=doc.getElementById('ieum-free-shadow-result');
+  if(freeHost&&doc.documentElement.dataset.v17Readonly==='true'){
+   const freeResult=evaluateFreeShadow({rightsConfirmed:false,verifiedData:false,analysis:{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,legacy:legacyKR,records:effectiveRecords,positionConfirmed,kr,history:decisionHistory,daily,krConfig:configKR,usConfig:confirmedUSReplayConfig(win.localStorage,legacyKR?.revision),fx:reference?.fx,engine:win.ISA_US_SIGNAL,now:decisionNow}});
+   paintFreeShadow(doc,freeHost,freeResult);
+  }
+`+anchor);
+ }
+ await write('preview/'+name,output);
 }
 const {evaluateFreeShadow}=await import(new URL('file://'+path.join(dest,'preview/research/free-shadow-adapter.mjs')));
 const blocked=evaluateFreeShadow({rightsConfirmed:false,verifiedData:true});
