@@ -180,3 +180,12 @@ jobs:
           path: v17-validation-bundle/
           retention-days: 7
           if-no-files-found: error
+
+      - name: Build and verify offline owner screen preview
+        run: node scripts/build-owner-offline-preview.mjs && node scripts/verify-owner-offline-preview.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ieum-owner-offline-preview
+          path: ieum-owner-offline-preview/
+          retention-days: 7
+          if-no-files-found: error
