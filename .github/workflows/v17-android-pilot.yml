@@ -1,7 +1,7 @@
 name: V17 Android pilot build
 on:
   push:
-    branches: ['development/v17-android-collector-pilot']
+    branches: ['development/v17-android-collector-pilot', 'development/ieum-android-logo-20261226']
     paths: ['mobile-app-v17/**', '.github/workflows/v17-android-pilot.yml']
   workflow_dispatch:
 permissions:
