@@ -112,6 +112,8 @@ jobs:
         run: node scripts/verify-research-listing-aware-history.mjs
       - name: Research provider request cost (synthetic)
         run: node scripts/verify-research-provider-request-cost.mjs
+      - name: FSC 252-session bounded check (synthetic, no credentials or network)
+        run: node --test scripts/probe-public-data-kr-252.test.mjs
       - name: Research historical evidence snapshot checks
         run: node scripts/verify-research-historical-evidence.mjs
       - name: Research KR historical evidence supplement checks
