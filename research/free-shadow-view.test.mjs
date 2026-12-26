@@ -9,3 +9,5 @@ for(const [type,label] of [['buy','매수 참고'],['wait','보류'],['stop','�
 test('unverified signal is unavailable',()=>assert.match(render({status:'evaluated',rows:[{symbol:'TEST',type:'buy',evaluated:true,evidenceState:'missing'}]})[1],/판단 자료 확인 대기/));
 test('unevaluated policy is unavailable',()=>assert.match(render({status:'evaluated',rows:[{symbol:'TEST',type:'stop',evaluated:false,evidenceState:'verified'}]})[1],/판단 자료 확인 대기/));
 test('replace old results',()=>{const h=host();paintFreeShadow(doc,h,{status:'evaluated',rows:[{symbol:'TEST',type:'buy',evaluated:true,evidenceState:'verified'}]});paintFreeShadow(doc,h,null);assert.equal(h.children.length,2);assert.doesNotMatch(h.children[1].textContent,/TEST/);});
+
+test('existing explanation is visible',()=>assert.equal(render({status:'evaluated',rows:[{symbol:'TEST',type:'buy',evaluated:true,evidenceState:'verified',reason:'fixture explanation'}]})[2],'판단 근거: fixture explanation'));
