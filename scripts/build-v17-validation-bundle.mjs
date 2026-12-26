@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url);
 const dest=path.resolve('v17-validation-bundle');
 const staticFiles=['readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs','research/dashboard-collection-bridge.mjs','research/collection-alerts.mjs','research/dashboard-alert-view.mjs'];
-const previewOnly=['research/free-shadow-adapter.mjs','research/free-execution-gate.mjs','research/feature-entitlement.mjs','research/free-quota-plan.mjs'];
+const previewOnly=['research/free-shadow-view.mjs','research/free-shadow-adapter.mjs','research/free-execution-gate.mjs','research/feature-entitlement.mjs','research/free-quota-plan.mjs'];
 const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js','private-portfolio-sync-worker.js'];
  // The future production deployment must ship the same dependencies as the
  // validated dashboard, without publishing synthetic fixtures or Workers.
@@ -43,7 +43,8 @@ for(const name of [...staticFiles,...previewOnly]){
   const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1].split('?')[0]));
   if(!staticFiles.includes(dependency)&&!previewOnly.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
  }
- await write('preview/'+name,body);
+ const previewBody=name==='readonly-preview-v17.html'?body.replace('</main>','<section><h2>무료 투자 판단 시험</h2><div id="ieum-free-shadow-result" aria-live="polite"></div></section></main>').replace('</body>','<script type="module">import {paintFreeShadow} from "./research/free-shadow-view.mjs"; paintFreeShadow(document,document.getElementById("ieum-free-shadow-result"),null);</script></body>'):body;
+ await write('preview/'+name,previewBody);
 }
 const {evaluateFreeShadow}=await import(new URL('file://'+path.join(dest,'preview/research/free-shadow-adapter.mjs')));
 const blocked=evaluateFreeShadow({rightsConfirmed:false,verifiedData:true});
