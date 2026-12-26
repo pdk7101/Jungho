@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check 252 observed SCHD dates with existing SIP raw and split keys (no storage)
+      - name: Check five additional US symbols, max 36 SIP raw and split GETs (no storage)
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-        run: node scripts/probe-us-252-history.mjs
+        run: node scripts/probe-us-additional-history.mjs
