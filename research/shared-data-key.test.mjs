@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sharedBarKey,sharedMetricKey} from './shared-data-key.mjs';
+const b={provider:'fixture',instrumentId:'A',venue:'X',session:'20261224',basis:'raw',rightsConfirmed:true,revision:'r1',metricVersion:'m1',calendarVersion:'c1'};
+test('stable key across accounts and tiers',()=>assert.equal(sharedBarKey({...b,account:'a',tier:'free'}),sharedBarKey({...b,account:'b',tier:'paid'})));
+for(const [field,value] of [['provider','other'],['instrumentId','B'],['venue','Y'],['session','20261223'],['basis','split-adjusted']]) test('separate '+field,()=>assert.notEqual(sharedBarKey(b),sharedBarKey({...b,[field]:value})));
+for(const patch of [{rightsConfirmed:false},{session:'20260230'},{session:20261224},{instrumentId:''},{basis:'unknown'}]) test('reject '+JSON.stringify(patch),()=>assert.equal(sharedBarKey({...b,...patch}),null));
+for(const field of ['revision','metricVersion','calendarVersion']) test('invalidate '+field,()=>assert.notEqual(sharedMetricKey(b),sharedMetricKey({...b,[field]:'new'})));
+test('missing revision',()=>assert.equal(sharedMetricKey({...b,revision:undefined}),null));
+test('null input',()=>assert.equal(sharedBarKey(null),null));
