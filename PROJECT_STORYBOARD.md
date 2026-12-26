@@ -160,3 +160,20 @@ Owner-provided Alpaca dashboard screenshots identify existing Paper Trading acco
 - New FSC official stock https://www.data.go.kr/data/15094808/openapi.do and ETF https://www.data.go.kr/data/15094806/openapi.do (free REST JSON/XML; distinct endpoints/keys/approvals); both expressly update next business day after 13:00 KST, not a substitute for pre-open latest confirmed close. Stock docs clarify data from 2020-01-02, non-adjusted price, regular-session OHLC, all KRX volume (not other exchange); ETF scope and adjustment separately unconfirmed. Official site points to public data, but provider rights/third-party notices require review; no assumed storage rights. No verified new public data key/entitlement or actual response.
 - Next gate: confirm existing account/approval or guide owner to free stock+ETF applications, securely bind without secret in chat; bounded historical new API probe and separate alternative official latest-close path meeting pre-open requirement, no paid plan, no new brokerage account, no production change. Continue 252-date coverage verification after transition choice; no signals promoted. Runtime verified flags remain false.
 - Both cumulative v0.38 review PDFs saved in IEUM INVEST Library, 94 pages each; prior 92 body pages preserved, new page 40 in chapter 9, complete render, cover/new page inspected. Library IDs libfile_fde3_f-db5b1041449481919897433e3fc696de_dd8f20e818a48191b29c4823a827ac29, libfile_fde3_f-2a7f1b1234808191992847aaeb0de392_dd8f20e818a48191b29c4823a827ac29.
+
+
+### 11-4B2 — Korean provider transition, partial checkpoint (2026-12-26)
+Owner: 박정호; AI assistant: 이음. Handoff checkpoint 7f39ca4. Existing stage ID retained; no promotion.
+| Subtask | Status | Evidence / dependency |
+|---|---|---|
+| Transition design | Draft recorded | 73a058c |
+| Normalized bar review | Code and 15 synthetic cases registered | 019cf69, 4e2ee49 |
+| Adjustment evidence review | Code and 14 synthetic cases registered | 0a1a309, 646fb3b; not adjustment calculation |
+| Local execution | Prior claim recorded; independent rerun pending | c22d62f |
+| Official contract | Partial | 82b3ce7, 3976b9c; detailed schema and rights unresolved |
+| CI integration | Blocked | Existing #827 baseline only; workflow path lookup failed |
+| New provider live probe | Pending | Free entitlement, detailed schema and secure binding required |
+| Pre-open close route | Pending | Independent actual timing and identity verification |
+| Full regression and PDFs | Pending | v0.38 remains current; exact committed tests and regression required |
+| Runtime promotion | Not authorized | All evidence gates and separate operational approval required |
+No main, production, DB, orders, schedules, credentials or paid services changed.
