@@ -23,3 +23,11 @@ Every new owner requirement gets a stable ID, dependencies, status, acceptance c
 | S16 | Two cumulative PDFs, logical chapter order, owner credit, white graphs, real examples, formulas, full rendering | v0.28 baseline; updates pending |
 | S17 | Separate production authorization, rollback and final verification | pending |
 Current execution: 10-4 registry technical routing CI; then 10-5 policy separation, 10-6 signal UI, 10-7 regression, 10-8 cumulative PDFs. Follow dependencies rather than table row order alone. Synthetic success is not actual market validation. No production or order authorization.
+
+## S13 — Investment discovery (planned)
+- S13.1 Industry selection: growth, capital flows, outlook, evidence and risks.
+- S13.2 Candidate discovery: domestic/US stocks and ETFs, competitive position, product identity and structure.
+- S13.3 Financial/risk verification: revenue, operating profit, debt, cash flow, and asset-type-specific evidence; missing evidence explicit.
+- S13.4 Valuation and entry timing: fundamental valuation separately from verified technical direction; reuse S07–S09.
+- S13.5 Long-term investment criteria: horizon, accumulation, risk and review conditions; no automatic purchase or sale.
+Acceptance: explain inclusion/exclusion and sources, dates, limitations; compare candidates, avoid duplicate exposure, allow user-approved watchlist/registry addition without altering holdings. Validate on actual historical data without lookahead, document both PDFs. Dependencies: verified data and technical engine; fundamental evidence and discovery data availability/free quota must be assessed before implementation. No claim of completed discovery.
