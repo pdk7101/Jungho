@@ -1,0 +1,3 @@
+# 11-4B2 offline test evidence
+Owner: 박정호. AI assistant: 이음.
+2026-12-26. Local Node v22.16.0; source and test logic copied from fetched development branch files (source comments omitted locally; no byte/hash equivalence claimed). Command: node --test *.test.mjs. Actual output: 14 synthetic adjustment checks passed; 15 synthetic checks passed; tests 2, pass 2, fail 0, skipped 0, duration_ms 107.446421. Source checkpoints 019cf69, 4e2ee49, 0a1a309, 646fb3b. This is synthetic offline evidence only, not full regression or actual provider evidence. No production, secrets, orders, DB or schedule changes. Official detailed schema, entitlement, corporate action evidence, full regression, storyboard/handoff and cumulative PDFs pending.
