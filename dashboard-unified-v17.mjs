@@ -235,6 +235,8 @@ export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,re
 function paintCloseReadiness(doc,args){
  const host=doc.getElementById('v17-close-readiness');if(!host)return;
  const rows=closeReadinessSummary(args);host.replaceChildren();
+ const header=doc.getElementById('ieum-close-header');
+ if(header)header.textContent=rows.length?rows.map(r=>(r.market==='KR'?'국내':'미국')+' '+r.count+'/'+r.total+(r.ready?'':r.phase?' 참고':' 미확보')).join(' · '):'확정 종가 확인 중';
  if(!rows.length){host.textContent='국내·미국 확정 종가 기준일 확인 중';return;}
  const fmt=d=>d?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):'미확인';
  for(const r of rows){
