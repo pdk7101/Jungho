@@ -177,3 +177,13 @@ Owner: 박정호; AI assistant: 이음. Handoff checkpoint 7f39ca4. Existing sta
 | Full regression and PDFs | Pending | v0.38 remains current; exact committed tests and regression required |
 | Runtime promotion | Not authorized | All evidence gates and separate operational approval required |
 No main, production, DB, orders, schedules, credentials or paid services changed.
+
+### GA-01 through GA-05 — general audience and free decision engine (2026-12-26)
+| ID | Requirement | Dependency | Status / acceptance |
+|---|---|---|---|
+| GA-01 | General investor configuration and education | existing account isolation | Design recorded; multiple fictional profiles, no owner hardcoding; research/general-audience-requirements-20261226.md |
+| GA-02 | Free operation gate | GA-01 | Design recorded; official quotas, rights, capacity and fallback required; research/free-operation-scope-20261226.md |
+| GA-03 | Automatic decision engine | GA-01, GA-02, verified data | Design recorded; deterministic replay, unavailable state, no orders; research/free-automatic-decision-requirement-20261226.md |
+| GA-04 | Instrument and horizon hypotheses | GA-03 | Draft only; research/instrument-analysis-design-20261226.md and research/technical-decision-hypotheses-20261226.md; out-of-sample tests pending |
+| GA-05 | Budget and allocation | GA-01, GA-02, GA-03 | Draft only; research/accumulation-budget-design-20261226.md; budget and concurrency tests pending |
+Next independent design: horizon-specific data sufficiency and shared calculation contract. 11-4B2 remains open. No runtime promotion; both cumulative PDFs pending.
