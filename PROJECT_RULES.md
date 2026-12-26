@@ -35,3 +35,7 @@ Owner requires SERVICE_MODE=0 free-only (current default), 1 future mixed free/p
 
 ## Owner-only survivability
 Even with zero external users or revenue, owner must be able to use core investment analysis within verified free resources. Do not require commercial subscription or revenue for owner core. Prefer local computation, licensed cached data, export/recovery and existing mobile collection. No bypass of provider rights or quotas. One-time download sale, subscription and free distribution are future business candidates only.
+
+
+### GA-07G26 — Legal and licensing gate (owner requirement, 2026-12-26)
+Personal use first; future commercialization is a separate approval gate. For every provider record applicable terms, account/feed scope, collection, retention, derived analysis, display, redistribution and commercial permissions separately, with dated evidence and review status. Unknown permissions remain disabled. No bypass, paid activation or public data redistribution. Before commercial release review Korean financial-services, privacy and consumer obligations with qualified counsel. Alpaca general terms and 2026 customer agreement restrict commercial exploitation and redistribution; account-specific storage and feed permissions remain unconfirmed. Sources: https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf and https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf . No runtime permission granted by this record.
