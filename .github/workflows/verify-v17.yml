@@ -116,6 +116,8 @@ jobs:
         run: node scripts/verify-research-historical-evidence.mjs
       - name: Research KR historical evidence supplement checks
         run: node scripts/verify-research-historical-evidence-kr-supplement.mjs
+      - name: Research public reference bar review (synthetic and observation summary)
+        run: node scripts/verify-research-reference-bar-review.mjs && node scripts/verify-research-reference-bar-evidence.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)

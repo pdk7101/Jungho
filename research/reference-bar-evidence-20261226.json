@@ -1,0 +1,271 @@
+{
+  "asOf": "20261226",
+  "status": "PUBLIC_REFERENCE_ONLY",
+  "verified": false,
+  "analysisReady": false,
+  "execute": false,
+  "scope": "Three public displayed daily rows per instrument. Public quote displays are not provider-verified operational bars; underlying vendors may overlap; no bulk data or row values retained in repository.",
+  "samples": [
+    {
+      "instrumentId": "US:US:SCHD",
+      "currency": "USD",
+      "listingDate": "20111020",
+      "listingDateKind": "fund inception (conservative sample lower bound; not exact first trade)",
+      "primary": {
+        "url": "https://www.morningstar.com/etfs/arcx/schd/historical-data",
+        "priceBasis": "displayed price; adjustment basis unconfirmed"
+      },
+      "reference": {
+        "url": "https://finance.yahoo.com/quote/SCHD/history/",
+        "priceBasis": "Yahoo displayed close split-adjusted; adjusted close separate; OHLC basis unconfirmed"
+      },
+      "sampleSha256": "fcf7abf0ce847b209a5c5911d5c343b2a7bca5af86e4eb03f38d3b5958a4bcfb",
+      "verified": false,
+      "analysisReady": false,
+      "execute": false,
+      "orders": [],
+      "deletions": [],
+      "comparisons": [
+        {
+          "date": "20261222",
+          "different": [
+            "volume"
+          ]
+        },
+        {
+          "date": "20261223",
+          "different": [
+            "volume"
+          ]
+        },
+        {
+          "date": "20261224",
+          "different": [
+            "volume"
+          ]
+        }
+      ],
+      "status": "REFERENCE_ONLY",
+      "reason": "DIFFERENCES_REVIEW",
+      "count": 3,
+      "counts": {
+        "open": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "high": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "low": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "close": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "volume": {
+          "compared": 3,
+          "matched": 0,
+          "different": 3
+        }
+      },
+      "priceBasisConfirmed": false,
+      "sessionBasisConfirmed": false,
+      "entitlementConfirmed": false,
+      "sessionBasis": "unconfirmed"
+    },
+    {
+      "instrumentId": "US:US:JEPQ",
+      "currency": "USD",
+      "listingDate": "20220504",
+      "listingDateKind": "exchange announced trading date",
+      "primary": {
+        "url": "https://stockanalysis.com/etf/jepq/history/",
+        "priceBasis": "displayed close; adjusted close separate; OHLC basis unconfirmed"
+      },
+      "reference": {
+        "url": "https://finance-nimbus-production.finance.yahoo.com/quote/JEPQ/history/",
+        "priceBasis": "Yahoo displayed close split-adjusted; adjusted close separate; OHLC basis unconfirmed"
+      },
+      "sampleSha256": "e8b51c9c167f6947ced9b083a5a819f493928ca0ac45ae682ad30a2ddfd57562",
+      "verified": false,
+      "analysisReady": false,
+      "execute": false,
+      "orders": [],
+      "deletions": [],
+      "comparisons": [
+        {
+          "date": "20261222",
+          "different": [
+            "low",
+            "volume"
+          ]
+        },
+        {
+          "date": "20261223",
+          "different": [
+            "high",
+            "low"
+          ]
+        },
+        {
+          "date": "20261224",
+          "different": [
+            "open",
+            "volume"
+          ]
+        }
+      ],
+      "status": "REFERENCE_ONLY",
+      "reason": "DIFFERENCES_REVIEW",
+      "count": 3,
+      "counts": {
+        "open": {
+          "compared": 3,
+          "matched": 2,
+          "different": 1
+        },
+        "high": {
+          "compared": 3,
+          "matched": 2,
+          "different": 1
+        },
+        "low": {
+          "compared": 3,
+          "matched": 1,
+          "different": 2
+        },
+        "close": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "volume": {
+          "compared": 3,
+          "matched": 1,
+          "different": 2
+        }
+      },
+      "priceBasisConfirmed": false,
+      "sessionBasisConfirmed": false,
+      "entitlementConfirmed": false,
+      "sessionBasis": "unconfirmed"
+    },
+    {
+      "instrumentId": "KR:KRX-ETF:0167B0",
+      "currency": "KRW",
+      "listingDate": "20260317",
+      "listingDateKind": "issuer listing date",
+      "primary": {
+        "url": "https://alphasquare.co.kr/home/stock-summary?code=0167B0",
+        "priceBasis": "displayed daily price; adjustment basis unconfirmed"
+      },
+      "reference": {
+        "url": "https://markets.hankyung.com/stock/0167B0/chart",
+        "priceBasis": "displayed daily close and volume only; adjustment basis unconfirmed"
+      },
+      "sampleSha256": "30ac28a96399068e3faf85b37e4f91d0873c2809892f98f99f8a69335f24b930",
+      "verified": false,
+      "analysisReady": false,
+      "execute": false,
+      "orders": [],
+      "deletions": [],
+      "comparisons": [
+        {
+          "date": "20261221",
+          "different": [
+            "volume"
+          ]
+        },
+        {
+          "date": "20261222",
+          "different": [
+            "volume"
+          ]
+        },
+        {
+          "date": "20261223",
+          "different": [
+            "volume"
+          ]
+        }
+      ],
+      "status": "REFERENCE_ONLY",
+      "reason": "DIFFERENCES_REVIEW",
+      "count": 3,
+      "counts": {
+        "open": {
+          "compared": 0,
+          "matched": 0,
+          "different": 0
+        },
+        "high": {
+          "compared": 0,
+          "matched": 0,
+          "different": 0
+        },
+        "low": {
+          "compared": 0,
+          "matched": 0,
+          "different": 0
+        },
+        "close": {
+          "compared": 3,
+          "matched": 3,
+          "different": 0
+        },
+        "volume": {
+          "compared": 3,
+          "matched": 0,
+          "different": 3
+        }
+      },
+      "priceBasisConfirmed": false,
+      "sessionBasisConfirmed": false,
+      "entitlementConfirmed": false,
+      "sessionBasis": "unconfirmed"
+    }
+  ],
+  "providerDocs": [
+    {
+      "source": "https://docs.alpaca.markets/us/reference/stockbars",
+      "note": "v2 raw unadjusted, split adjusts price/volume, dividend adjusts cash distributions, spin-off and all separate; asof controls symbol mapping; page token must be inspected."
+    },
+    {
+      "source": "https://docs.alpaca.markets/us/docs/market-data-faq",
+      "note": "IEX single venue; historical SIP end at least 15 minutes old without subscription per documentation; actual account entitlement not checked. Aggregation trade conditions can change fields."
+    },
+    {
+      "source": "https://openapi.krx.co.kr/contents/OPP/USES/service/OPPUSES003_S2.cmd?BO_ID=nrEpCLaZpoLCTzPUMxuF",
+      "note": "KRX ETF trade field definitions and AUTH_KEY required; historical adjustment and account entitlement not established."
+    }
+  ],
+  "remaining": [
+    "full 252 instrument date coverage, acquisition rights and actual account permission",
+    "exact same provider feed, session and revision; raw plus split pairs",
+    "actual per-instrument identity and historical US venue session completeness",
+    "no production usage"
+  ],
+  "additionalCorroboration": [
+    {
+      "instrumentId": "US:US:SCHD",
+      "date": "20261224",
+      "source": "https://www.schwabassetmanagement.com/products/schd?.com=",
+      "observation": "Issuer displayed volume matched Morningstar; bid/ask midpoint not exchange close.",
+      "verified": false
+    },
+    {
+      "instrumentId": "KR:KRX-ETF:0167B0",
+      "date": "20261224",
+      "source": "https://www.soletf.com/ko/fund/etf/211107",
+      "observation": "Issuer displayed market price corroborates other public closing display; distinct from NAV and not complete daily bar.",
+      "verified": false
+    }
+  ]
+}
