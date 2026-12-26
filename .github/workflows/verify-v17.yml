@@ -114,6 +114,8 @@ jobs:
         run: node scripts/verify-research-provider-request-cost.mjs
       - name: Research historical evidence snapshot checks
         run: node scripts/verify-research-historical-evidence.mjs
+      - name: Research KR historical evidence supplement checks
+        run: node scripts/verify-research-historical-evidence-kr-supplement.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)
