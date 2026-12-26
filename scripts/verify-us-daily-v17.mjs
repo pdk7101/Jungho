@@ -23,7 +23,8 @@ assert.equal(api.analyzeDaily('QQQM',[...raw,{date:'20261130',open:10,high:12,lo
 assert.equal(api.analyzeDaily('QQQM',[...raw,{...raw.at(-1),close:10}],expected).status,'stale');
 assert.equal(api.analyzeDaily('SPCX',[{date:'20260611',open:10,high:12,low:9,close:11}],expected),null);
 const db=new DatabaseSync(':memory:');
-const DB={async batch(stmts){db.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.run());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null},async all(){return {results:db.prepare(sql).all(...args)}}}}};
+const makeDB=db=>({async batch(stmts){db.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.run());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null},async all(){return {results:db.prepare(sql).all(...args)}}}}});
+const DB=makeDB(db);
 const store=api.dailyStore(DB);
 let calls=0;
 const fetchDaily=async()=>{calls++;return {status:200,rows:raw}};
@@ -126,3 +127,56 @@ console.log('PASS one-time raw cache migration preserves valuation and retry lim
  assert.equal(holidayPayload.bySymbol.JEPQ.status,'ready');
  assert.ok(symbols.every(s=>holidayPayload.bySymbol[s].status==='ready'));
  console.log('PASS synthetic Christmas weekend collection and newly registered JEPQ');
+
+ // Full candidate Worker scheduled -> SQLite -> authenticated preview relay.
+ // A fresh DB and injected fetch/clock: never network, never production records.
+ const isolatedSql=new DatabaseSync(':memory:'),isolatedDB=makeDB(isolatedSql);
+ let clock=holidayNow,providerCalls=[];
+ const Clock=class extends Date{static now(){return clock;}};
+ const fakeFetch=async(url,opts)=>{
+  const u=new URL(url),symbol=u.pathname.split('/')[3];
+  assert.equal(u.hostname,'data.alpaca.markets');
+  assert.equal(u.searchParams.get('feed'),'sip');
+  assert.equal(u.searchParams.get('adjustment'),'raw');
+  assert.equal(u.searchParams.get('end'),'2026-12-24T19:00:00Z');
+  assert.equal(opts.headers['APCA-API-KEY-ID'],'synthetic-key');
+  providerCalls.push(symbol);
+  return Response.json({symbol,bars:holidayRows.map(b=>({t:b.date.slice(0,4)+'-'+b.date.slice(4,6)+'-'+b.date.slice(6)+'T12:00:00Z',o:b.open,h:b.high,l:b.low,c:b.close,v:b.volume})),next_page_token:null});
+ };
+ const collector=new Function('crypto','Date','fetch',code.replace('export default {','return {'))(webcrypto,Clock,fakeFetch);
+ const cfg={DB:isolatedDB,US_DAILY_AUTHORIZED:'true',ALPACA_API_KEY:'synthetic-key',ALPACA_SECRET_KEY:'synthetic-secret',VIEW_TOKEN:'synthetic-collector-view-token-123456',REGISTRY_WRITE_TOKEN:'synthetic-collector-registry-token-123456'};
+ const ownerOrigin='https://pdk7101.github.io',collectorOrigin='https://jungho-v17.pdk7101.workers.dev';
+ const reg=await collector.fetch(new Request(collectorOrigin+'/watchlist',{method:'POST',headers:{Origin:ownerOrigin,Authorization:'Bearer '+cfg.REGISTRY_WRITE_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({account:'toss-us',venue:'US',symbol:'JEPQ',name:'JEPQ'})}),cfg);
+ assert.equal(reg.status,200);
+ const invoke=async env=>{const tasks=[];await collector.scheduled({scheduledTime:clock},env,{waitUntil:p=>tasks.push(p)});await Promise.all(tasks);return tasks.length;};
+ assert.equal(await invoke({...cfg,US_DAILY_AUTHORIZED:'false'}),0);
+ assert.equal(await invoke({...cfg,ALPACA_API_KEY:undefined}),0);
+ assert.equal(providerCalls.length,0);
+ assert.equal(await invoke(cfg),1);assert.equal(providerCalls.length,3);
+ clock+=180000;
+ assert.equal(await invoke(cfg),1);assert.equal(providerCalls.length,6);
+ assert.deepEqual([...new Set(providerCalls)].sort(),['AGNC','CONY','JEPQ','SCHD','SPCX','SPYM']);
+ clock+=180000;await invoke(cfg);assert.equal(providerCalls.length,6);
+ const syncCode=fs.readFileSync(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const relay=new Function('crypto','fetch',syncCode.replace('export default {','return {'))(webcrypto,()=>{throw Error('unexpected direct network');});
+ let relayCalls=0;
+ const relayEnv={V17_PREVIEW_READ_ENABLED:'true',V17_PREVIEW_READ_TOKEN:'synthetic-preview-reader-token-123456',PORTFOLIO_SYNC_TOKEN:'synthetic-owner-sync-token-123456',US_QUOTE_URL:collectorOrigin,US_QUOTE_TOKEN:cfg.VIEW_TOKEN,US_SERVICE:{fetch:request=>{relayCalls++;assert.equal(request.method,'GET');assert.equal(new URL(request.url).pathname,'/daily');return collector.fetch(request,cfg);}}};
+ const relayRequest=(token=relayEnv.V17_PREVIEW_READ_TOKEN,method='GET')=>new Request('https://jungho-portfolio-sync.pdk7101.workers.dev/quote/daily',{method,headers:{Origin:'https://jungho-v17-preview.pages.dev',Authorization:'Bearer '+token}});
+ const snapshotDB=()=>JSON.stringify(isolatedSql.prepare('SELECT * FROM us_daily_v17 ORDER BY symbol').all());
+ const savedBefore=snapshotDB(),changesBefore=isolatedSql.prepare('SELECT total_changes() AS n').get().n;
+ assert.equal((await relay.fetch(relayRequest('wrong'),relayEnv)).status,401);
+ assert.equal((await relay.fetch(relayRequest(relayEnv.V17_PREVIEW_READ_TOKEN,'POST'),relayEnv)).status,405);
+ assert.equal(relayCalls,0);
+ const viaRelay=await relay.fetch(relayRequest(),relayEnv);
+ assert.equal(viaRelay.status,200);
+ const payload=await viaRelay.json();
+ assert.equal(payload.cachedOnly,true);assert.equal(payload.expectedDate,holidayDate);
+ assert.equal(Object.keys(payload.bySymbol).length,6);
+ assert.ok(Object.values(payload.bySymbol).every(q=>q.status==='ready'&&q.date===holidayDate&&q.bars.length===40));
+ assert.equal(payload.bySymbol.JEPQ.ma20,11);
+ assert.equal((await relay.fetch(relayRequest(),{...relayEnv,US_SERVICE:undefined})).status,503);
+ assert.equal((await relay.fetch(relayRequest(),{...relayEnv,US_QUOTE_TOKEN:'synthetic-wrong-collector-token-123456'})).status,401);
+ assert.equal(snapshotDB(),savedBefore);assert.equal(isolatedSql.prepare('SELECT total_changes() AS n').get().n,changesBefore);
+ assert.equal(providerCalls.length,6);
+ isolatedSql.close();
+ console.log('PASS candidate scheduled handler, persisted JEPQ, 6/6 x 40 SQLite cache, preview relay, auth and read-only guards');
