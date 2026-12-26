@@ -29,3 +29,6 @@ Read PROJECT_STORYBOARD.md at every continuation. Register every new owner requi
 
 ## Future service tiers (2026-12-26)
 Plan extensible free/paid entitlements while current zero additional cost remains mandatory. Free core automatic decisions and explanations remain useful; tier differences may concern licensed scope, throughput, freshness and advanced features, not deliberate degradation of identical evidence. No billing, paid activation, price commitment or automatic upgrade without separate approval.
+
+## Service mode switch
+Owner requires SERVICE_MODE=0 free-only (current default), 1 future mixed free/paid. Separate server-verified user entitlement from mode; mixed-mode simulation cannot activate paid features, billing or costs. Invalid mode fails closed. Future environment policy design may proceed independently when authorized; no unattended execution assumed. Scaffold 8d516c3deb41d50416cc8a63114a27d60cee8c26.
