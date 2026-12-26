@@ -126,6 +126,8 @@ jobs:
         run: node scripts/verify-research-provider-history-intake.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
+      - name: Research Korean split-adjusted long price metrics (synthetic)
+        run: node --test research/kr-long-price-review.test.mjs
       - name: Research technical direction (synthetic)
         run: node scripts/verify-research-technical-direction.mjs
       - name: Research registry technical direction (synthetic)

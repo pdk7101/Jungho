@@ -11,7 +11,7 @@ export function reviewKrSplitPricePair(x){
  const fail=reason=>({...base,matched:false,reason});
  if(!x||typeof x!=='object')return fail('INPUT');
  const {instrumentId,asOf,sessions,coverage,actions,raw,candidate}=x;
- if(typeof instrumentId!=='string'||!/^KR:KRX-(KOSPI|KOSDAQ|ETF):[A-Z0-9]{6}$/.test(instrumentId)||!day(asOf))return fail('IDENTITY');
+ if(typeof instrumentId!=='string'||!/^KR:(KOSPI|KOSDAQ|KRX-ETF):[A-Z0-9]{6}$/.test(instrumentId)||!day(asOf))return fail('IDENTITY');
  if(!Array.isArray(sessions)||sessions.length<2||sessions.length>252||sessions.some((d,i)=>!day(d)||d>asOf||(i&&sessions[i-1]>=d))||sessions.at(-1)!==asOf)return fail('SESSIONS');
  if(!coverage||coverage.instrumentId!==instrumentId||coverage.status!=='REVIEWED_COMPLETE'||!day(coverage.from)||!day(coverage.through)||coverage.from>sessions[0]||coverage.through!==asOf||!source(coverage.sourceRef))return fail('COVERAGE');
  if(!Array.isArray(actions)||actions.length>sessions.length)return fail('EVENTS');
@@ -37,3 +37,4 @@ export function reviewKrSplitPricePair(x){
  }
  return {...base,matched:true,reason:'SPLIT_PRICE_PAIR_MATCH_ONLY',sessions:sessions.length,events:actions.length};
 }
+
