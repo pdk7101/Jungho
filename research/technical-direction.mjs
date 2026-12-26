@@ -9,13 +9,13 @@ const profiles=Object.freeze({
  specialTheme:[45,70,8,35,5],equity:[40,70,6,30,5],bond:[30,70,2,10,2]
 });
 export function technicalDirection({type,history}={}){
- const result=(direction,reason,metrics=null,checks={})=>({direction,reason,type,metrics,checks,color:SIGNAL_COLORS[direction],researchOnly:true,orders:[]});
+ const result=(direction,reason,metrics=null,checks={},date=null)=>({direction,reason,type,metrics,checks,date,evidenceStatus:metrics?'VERIFIED_INPUT':'UNAVAILABLE',color:SIGNAL_COLORS[direction],researchOnly:true,orders:[]});
  if(!Object.hasOwn(profiles,type))return result('WAIT','TYPE_UNCONFIRMED');
  const evidence=technicalMetrics(history);
  if(evidence.status!=='METRICS_READY')return result('WAIT','DATA_'+evidence.reason);
  const m=evidence.metrics,[min,max,atr,dd,premium]=profiles[type];
  const checks={trend:m.close>=m.ma200&&m.ma60>=m.ma200,shortTrend:m.ma5>=m.ma20,momentum:m.macdHistogram>=-1e-8,rsi:m.rsi14>=min&&m.rsi14<=max,volatility:m.atrPct<=atr,drawdown:m.drawdown252>=-dd,price:m.close<=m.ma20*(1+premium/100),volume:m.volumeRatio!==null&&m.volumeRatio>=0.5};
- if(!checks.volatility||!checks.drawdown||(m.close<m.ma200&&m.ma60<m.ma200))return result('STOP','TECHNICAL_RISK',m,checks);
- if(Object.values(checks).every(Boolean))return result('BUY','TECHNICAL_CONDITIONS',m,checks);
- return result('WAIT','TECHNICAL_CONDITIONS_PENDING',m,checks);
+ if(!checks.volatility||!checks.drawdown||(m.close<m.ma200&&m.ma60<m.ma200))return result('STOP','TECHNICAL_RISK',m,checks,evidence.date);
+ if(Object.values(checks).every(Boolean))return result('BUY','TECHNICAL_CONDITIONS',m,checks,evidence.date);
+ return result('WAIT','TECHNICAL_CONDITIONS_PENDING',m,checks,evidence.date);
 }
