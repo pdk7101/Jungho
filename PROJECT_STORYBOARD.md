@@ -187,3 +187,10 @@ No main, production, DB, orders, schedules, credentials or paid services changed
 | GA-04 | Instrument and horizon hypotheses | GA-03 | Draft only; research/instrument-analysis-design-20261226.md and research/technical-decision-hypotheses-20261226.md; out-of-sample tests pending |
 | GA-05 | Budget and allocation | GA-01, GA-02, GA-03 | Draft only; research/accumulation-budget-design-20261226.md; budget and concurrency tests pending |
 Next independent design: horizon-specific data sufficiency and shared calculation contract. 11-4B2 remains open. No runtime promotion; both cumulative PDFs pending.
+
+### GA-04–GA-07 design refinement (2026-12-26)
+- GA-04 horizon evidence fe2c166 and decision hypotheses f4a8b99; implementation and tests pending.
+- GA-05 portfolio priority e9fb47a; implementation and tests pending.
+- GA-06 bounded discovery 72754f4; depends on GA-02/03/04; acceptance: point-in-time universe, missing evidence, quota and rights gates; design only.
+- GA-07 free execution 1aad424b116e8c36e89d7116a49cba1fbae6a785; depends on GA-02/03/06 and existing collector; acceptance: deduplication, atomic reservations, retention protection, stale state, regression; design only.
+Next: isolated implementation of pure quota planning and synthetic tests, without production integration. 11-4B2 and cumulative PDFs remain pending.
