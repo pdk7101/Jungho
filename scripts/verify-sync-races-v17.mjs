@@ -71,6 +71,18 @@ console.log('PASS: first cloud restore without overwrite, delayed credential cha
   if(mode==='race')assert.equal(JSON.parse(x.storage.getItem(CONFIG)).token,token+'new');
   if(mode==='migration')assert.deepEqual(calls,['read','migrate']);
  }
+ for(const recover of [false,true]){
+  const x=device(origin),before=x.snapshot();x.storage.removeItem(CONFIG);x.base(7,remote);
+  const originalBase=x.storage.getItem(BASE);let reads=0;
+  const result=await x.restoreDeviceConnection(async op=>{assert.equal(op,'read');reads++;return recover&&reads===2?{ok:true,value:cfg}:{ok:false};});
+  assert.equal(reads,2);assert.equal(result.state,recover?'restored':'unavailable');
+  assert.deepEqual(x.snapshot(),before);assert.equal(x.calls.length,0);
+  assert.equal(x.storage.getItem(BASE),recover?null:originalBase);
+  assert.equal(x.storage.getItem(CONFIG),recover?JSON.stringify(cfg):null);
+ }
+ assert.ok(source.includes("else if(r.state==='missing')status('이 브라우저에 저장된 연결 없음"));
+ assert.ok(source.includes("else if(r.state==='unavailable')status('기기 연결 저장소 일시 확인 불가"));
+ console.log('PASS temporary credential storage failure retry and non-destructive unavailable state');
  const safe=device(origin);safe.base(7,remote);safe.storage.removeItem(CONFIG);await safe.restoreDeviceConnection(async()=>({ok:true,value:cfg}));safe.setResponder(async()=>({revision:7,data:remote}));await safe.sync();assert.deepEqual(safe.calls,['GET']);assert.equal(safe.snapshot()[key],null);assert.equal(safe.el('portfolio-sync-choices').hidden,false);
  const x=device('https://jungho-v17-preview.pages.dev');x.storage.removeItem(CONFIG);
  assert.equal((await x.restoreDeviceConnection(async()=>({ok:true,value:{disconnected:true}}))).state,'disconnected');
