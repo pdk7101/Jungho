@@ -163,15 +163,67 @@ const checks={
  if(!$('local-status').textContent.includes('0/18'))throw Error('empty isolated records');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('mobile horizontal overflow');`
 };
+// 19-5-3-4: exact CSS viewport dimensions, independent of headless Chrome's
+// minimum outer window size. Reuse one isolated synthetic dashboard iframe.
+const viewportMatrix=[[320,568],[360,800],[390,844],[720,900],[844,390],[1024,768],[1100,844],[1280,720],[1366,768],[1920,1080],[2560,1440]];
+const viewportHarness=`<!doctype html><html lang="en"><meta charset="utf-8"><body style="margin:0">
+<iframe id="viewport" title="Synthetic dashboard" style="display:block;border:0;width:390px;height:844px"></iframe>
+<pre id="results"></pre>
+<script>
+const frame=document.getElementById('viewport'),results=document.getElementById('results');
+const cases=${JSON.stringify(viewportMatrix)};
+const lines=[];
+const check=(condition,message)=>{if(!condition)throw Error(message)};
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function verifyGrid(doc,win,id,selector,minimum){
+ const grid=doc.getElementById(id);
+ check(grid,'missing grid '+id);
+ const cards=[...grid.querySelectorAll(selector)].filter(card=>card.getClientRects().length);
+ check(cards.length>=minimum,id+' missing cards: '+cards.length);
+ const bounds=grid.getBoundingClientRect(),gap=parseFloat(win.getComputedStyle(grid).columnGap)||0;
+ const expected=Math.min(cards.length,Math.max(1,Math.floor((bounds.width+gap+0.5)/(300+gap))));
+ const rects=cards.map(card=>card.getBoundingClientRect());
+ const columns=rects.filter(rect=>Math.abs(rect.top-rects[0].top)<2).length;
+ check(columns===expected,id+' columns '+columns+' expected '+expected);
+ check(rects.every(r=>r.width>0&&r.left>=bounds.left-2&&r.right<=bounds.right+2),id+' card outside grid');
+ for(let i=1;i<rects.length;i++){
+  const a=rects[i-1],b=rects[i];
+  check(Math.abs(a.top-b.top)<2?b.left>=a.right-2:b.top>=a.bottom-2,id+' card overlap or order');
+ }
+ return columns;
+}
+frame.addEventListener('load',async()=>{
+ let failures=0;
+ for(const [width,height] of cases){
+  try{
+   frame.style.width=width+'px';frame.style.height=height+'px';
+   frame.getBoundingClientRect();
+   await wait(80);
+   const win=frame.contentWindow,doc=frame.contentDocument;
+   check(win.innerWidth===width&&win.innerHeight===height,'actual viewport '+win.innerWidth+'x'+win.innerHeight);
+   check(doc.getElementById('account-summary')?.getBoundingClientRect().width>0,'account summary missing');
+   check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'horizontal overflow '+doc.documentElement.scrollWidth+'/'+doc.documentElement.clientWidth);
+   const kr=verifyGrid(doc,win,'funds','.fund[data-id]',6);
+   const us=verifyGrid(doc,win,'us-cards','.us-card',5);
+   lines.push('PASS '+width+'x'+height+' KR '+kr+' US '+us);
+  }catch(e){failures++;lines.push('FAIL '+width+'x'+height+' '+e.message)}
+  results.textContent=lines.join(' | ');
+ }
+ document.body.setAttribute('data-viewport',failures?'FAIL':'PASS');
+},{once:true});
+frame.src='/index.html?layout-only=1';
+</script></body></html>`;
 const server=createServer(async(req,res)=>{
  try{
-  const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
+  const url=new URL(req.url,'http://127.0.0.1');
+  const name=url.pathname.slice(1);
+  if(name==='__viewport.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(viewportHarness);return;}
   const file=path.resolve(root,name);
   if(!file.startsWith(root+path.sep))throw Error('path');
   let body=await fs.readFile(file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
   if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
-  if(Object.hasOwn(checks,name))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
+  if(Object.hasOwn(checks,name)&&!url.searchParams.has('layout-only'))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}
 });
@@ -186,5 +238,15 @@ try{
   assert.equal(exit,0,file+' chrome exit');
   assert.ok(html.includes('data-smoke="PASS"'),file+' '+(html.match(/data-smoke="[^"]+"/)?.[0]||'no smoke result'));
   console.log('PASS: browser width',width,file);
+ }
+ if(!process.argv.includes('--registry-only')){
+  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size=1280,900','--virtual-time-budget=20000','--dump-dom','http://127.0.0.1:'+server.address().port+'/__viewport.html'],{stdio:['ignore','pipe','ignore']});
+  let html='';chrome.stdout.on('data',b=>html+=b.toString());
+  const timeout=setTimeout(()=>chrome.kill('SIGKILL'),60000);
+  const exit=await new Promise((resolve,reject)=>{chrome.on('error',reject);chrome.on('close',resolve)}).finally(()=>clearTimeout(timeout));
+  assert.equal(exit,0,'viewport chrome exit');
+  const report=html.match(/<pre id="results">([^<]*)<\/pre>/)?.[1]||'no viewport report';
+  console.log(report.split(' | ').join('\n'));
+  assert.ok(html.includes('data-viewport="PASS"'),report);
  }
 }finally{server.close();}
