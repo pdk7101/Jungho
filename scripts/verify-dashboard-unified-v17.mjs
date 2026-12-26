@@ -1238,6 +1238,25 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.deepEqual(calls,directCalls);
  assert.equal(JSON.stringify(input),before);
  console.log('PASS free shadow parity on existing multi-instrument synthetic fixture');
+ // GA-07G32: reuse the same synthetic multi-instrument fixture for the owner-specific rights bridge.
+ // A fixture record is not provider permission and never enables production rights.
+ const {evaluateOwnerFreeShadow}=await import('../research/owner-free-shadow.mjs');
+ const syntheticRights={provider:'synthetic-fixture',scope:'personal-analysis',allowed:true,reviewed:true,evidenceRef:'synthetic-only',validFrom:'2026-12-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
+ const ownerInput={scope:'owner-private',providers:['synthetic-fixture'],rightsRecords:[syntheticRights],verifiedData:true,analysis:input};
+ calls.length=0;
+ assert.deepEqual(evaluateOwnerFreeShadow(ownerInput),r);
+ assert.deepEqual(calls,directCalls);
+ assert.equal(JSON.stringify(input),before);
+ for(const patch of [{rightsRecords:[]},{scope:'public'},{verifiedData:false},{rightsRecords:[{...syntheticRights,validUntil:'2026-12-11T00:00:00Z'}]}]){
+  calls.length=0;
+  const blocked=evaluateOwnerFreeShadow({...ownerInput,...patch});
+  assert.equal(blocked.status,'blocked');
+  assert.deepEqual(blocked.rows,[]);
+  assert.equal(calls.length,0);
+  assert.equal(JSON.stringify(input),before);
+ }
+ calls.push(...directCalls);
+ console.log('PASS owner rights bridge: synthetic normal-data parity, blocked inputs never call engine, no mutation');
  const row=(account,symbol,venue=account==='toss-us'?'US':'KRX-ETF')=>byId[account+'|'+(account==='toss-us'?'US':'KR')+':'+venue+':'+symbol];
  assert.equal(r.schema,'ieum-analysis-shadow-v1');assert.equal(r.mode,'shadow');assert.equal(r.status,'evaluated');
  assert.equal(r.rows.length,Object.keys(m.state.holdings).length-1);assert.equal(byId[archived],undefined);
