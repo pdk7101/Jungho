@@ -112,6 +112,8 @@ jobs:
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)
         run: node scripts/verify-research-technical-direction.mjs
+      - name: Research registry technical direction (synthetic)
+        run: node scripts/verify-research-registry-technical-direction.mjs
       - name: Research history budget (synthetic)
         run: node scripts/verify-research-history-budget.mjs
       - name: Research history planner (synthetic)
