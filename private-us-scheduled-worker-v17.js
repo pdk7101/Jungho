@@ -356,8 +356,29 @@ async function pairedAlpacaDaily(symbol,expected,fetchRaw,fetchSplit){
  const split=await fetchSplit(symbol,expected);
  if(split.status!==200||split.source!=='Alpaca SIP split daily')return {ok:false,status:split.status};
  const a=analyzeDaily(symbol,raw.rows,expected),b=analyzeDaily(symbol,split.rows,expected);
- if(a?.status!=='ready'||b?.status!=='ready'||a.bars.length!==40||b.bars.length!==40||a.bars.some((x,i)=>x.date!==b.bars[i].date||x.volume===null||b.bars[i].volume===null)||Math.abs(a.close-b.close)>0.000001)return {ok:false,status:422};
+ if(a?.status!=='ready'||b?.status!=='ready')return {ok:false,status:422,reason:'history_incomplete'};
+ if(a.bars.length!==40||b.bars.length!==40||a.bars.some((x,i)=>x.date!==b.bars[i].date||x.volume===null||b.bars[i].volume===null)||Math.abs(a.close-b.close)>0.000001)return {ok:false,status:422,reason:'validation'};
  return {ok:true,status:200,valuation:{symbol,date:a.date,close:a.close,source:raw.source},analysis:{...b,source:split.source,analysisVersion:3}};
+}
+// Keep the two normal attempts; allow one delayed recovery for incomplete or
+// transient results (including old, unclassified unavailable rows).
+// The DB reservation repeats these conditions atomically.
+const DAILY_RECOVERY_DELAY=6*60*60000;
+function dailyRetryAllowed(record,expected,now){
+ if(!record||record.expected<expected)return true;
+ if(record.expected!==expected)return false;
+ const elapsed=now-record.attempted_at;
+ if(record.attempts<2&&(record.attempts===0||!['authorization','validation'].includes(record.error)))return elapsed>=30*60000;
+ return record.attempts===2&&['unavailable','temporary','history_incomplete'].includes(record.error)&&elapsed>=DAILY_RECOVERY_DELAY;
+}
+function dailyFailure(result,q,expected){
+ if(q?.date===expected&&q.status==='ready')return null;
+ if(result.status===429)return 'rate_limited';
+ if(result.status===401||result.status===403)return 'authorization';
+ if(result.reason==='history_incomplete'||q)return 'history_incomplete';
+ if(result.reason==='validation')return 'validation';
+ if(result.status===0||result.status===408||result.status>=500)return 'temporary';
+ return result.status===200&&!q?'history_incomplete':'validation';
 }
 function dailyStore(db){
  return {
@@ -376,7 +397,7 @@ function dailyStore(db){
   },
   async load(){const out={};for(const r of (await db.prepare('SELECT * FROM us_daily_v17').all()).results||[]){let q=null;try{q=JSON.parse(r.payload||'null')}catch(_){}out[r.symbol]={...r,q};}return out;},
   async reserve(symbol,expected,now){
-   const r=await db.prepare('INSERT INTO us_daily_v17(symbol,expected,attempts,attempted_at) VALUES(?,?,1,?) ON CONFLICT(symbol) DO UPDATE SET expected=excluded.expected,attempts=CASE WHEN us_daily_v17.expected=excluded.expected THEN us_daily_v17.attempts+1 ELSE 1 END,attempted_at=excluded.attempted_at WHERE us_daily_v17.expected<excluded.expected OR (us_daily_v17.expected=excluded.expected AND us_daily_v17.attempts<2 AND us_daily_v17.attempted_at<=?)').bind(symbol,expected,now,now-30*60000).run();
+   const r=await db.prepare("INSERT INTO us_daily_v17(symbol,expected,attempts,attempted_at) VALUES(?,?,1,?) ON CONFLICT(symbol) DO UPDATE SET expected=excluded.expected,attempts=CASE WHEN us_daily_v17.expected=excluded.expected THEN us_daily_v17.attempts+1 ELSE 1 END,attempted_at=excluded.attempted_at WHERE us_daily_v17.expected<excluded.expected OR (us_daily_v17.expected=excluded.expected AND ((us_daily_v17.attempts<2 AND (us_daily_v17.attempts=0 OR COALESCE(us_daily_v17.error,'') NOT IN ('authorization','validation')) AND us_daily_v17.attempted_at<=?) OR (us_daily_v17.attempts=2 AND us_daily_v17.error IN ('unavailable','temporary','history_incomplete') AND us_daily_v17.attempted_at<=?)))").bind(symbol,expected,now,now-30*60000,now-DAILY_RECOVERY_DELAY).run();
    return r.meta.changes===1;
   },
   async save(symbol,expected,now,quote,error){await db.prepare('UPDATE us_daily_v17 SET payload=COALESCE(?,payload),error=? WHERE symbol=? AND expected=? AND attempted_at=?').bind(quote?JSON.stringify(quote):null,error,symbol,expected,now).run();}
@@ -389,18 +410,20 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
  if(fetchSplit)await store.prepareSplit(expected);
  const records=await store.load();
  const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===(fetchSplit?3:2))&&
-  (records[s]?.expected!==expected||records[s].attempts<2&&now-records[s].attempted_at>=30*60000))
+  dailyRetryAllowed(records[s],expected,now))
   .sort((a,b)=>(records[a]?.attempted_at||0)-(records[b]?.attempted_at||0)||a.localeCompare(b)).slice(0,3);
  if(!batch.length||!await store.claim(now))return {attempted:0,status:'cached-or-limited'};
  let attempted=0;
  for(const symbol of batch){
   if(!await store.reserve(symbol,expected,now))continue;
   attempted++;
-  let result;try{result=fetchSplit?await pairedAlpacaDaily(symbol,expected,fetchDaily,fetchSplit):await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
+  let result;try{result=fetchSplit?await pairedAlpacaDaily(symbol,expected,fetchDaily,fetchSplit):await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(e){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0,reason:['daily_identity','daily_input'].includes(e?.message)?'validation':'temporary'};}
   let q=null;try{if(fetchSplit){if(result.ok===true)q={...result.analysis,close:result.valuation.close,valuationSource:result.valuation.source};}else if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
   const old=records[symbol]?.q;
-  const usable=q&&(!old||q.date>=old.date)?q:null;
-  await store.save(symbol,expected,now,usable,result.status===429?'rate_limited':q?null:'unavailable');
+  const usable=q&&(!old||q.date>old.date||q.date===old.date&&(old.status!=='ready'||q.status==='ready'))?q:null;
+  const error=dailyFailure(result,q,expected);
+  await store.save(symbol,expected,now,usable,error);
+  console.log('US_DAILY_RESULT',symbol,expected,error||'ready');
   if(result.status===429){await store.defer(now+30*60000);break;}
  }
  return {attempted,status:'collected'};

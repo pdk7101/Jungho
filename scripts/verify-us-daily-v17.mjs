@@ -180,3 +180,53 @@ console.log('PASS one-time raw cache migration preserves valuation and retry lim
  assert.equal(providerCalls.length,6);
  isolatedSql.close();
  console.log('PASS candidate scheduled handler, persisted JEPQ, 6/6 x 40 SQLite cache, preview relay, auth and read-only guards');
+
+ // Simulate persisted 12/24 outage: 2 failed attempts and prior-day payload.
+ // The old table schema stays unchanged; third attempt is delayed and bounded.
+ const retrySql=new DatabaseSync(':memory:'),retryDB=makeDB(retrySql),retryStore=api.dailyStore(retryDB);
+ await retryStore.init();
+ const priorDate='20261223',priorRows=[];
+ for(let d=new Date('2026-12-23T12:00:00Z');priorRows.length<40;d.setUTCDate(d.getUTCDate()-1)){
+  const date=d.toISOString().slice(0,10).replaceAll('-','');
+  if(api.dailyTradingDate(date))priorRows.unshift({date,open:10,high:12,low:9,close:11,volume:1000});
+ }
+ const failedAt=Date.parse('2026-12-24T19:04:00Z'),delay=6*3600000;
+ const six=['AGNC','CONY','JEPQ','SCHD','SPCX','SPYM'];
+ const seed=(symbol,error,attempts=2)=>retrySql.prepare('INSERT INTO us_daily_v17 VALUES(?,?,?,?,?,?)').run(symbol,holidayDate,attempts,failedAt,JSON.stringify({...api.analyzeDaily(symbol,priorRows,priorDate),analysisVersion:3,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily'}),error);
+ for(const symbol of six)seed(symbol,'unavailable');
+ seed('AUTH','authorization',1);seed('RATE','rate_limited');seed('BAD','validation',1);seed('FAIL3','temporary',3);
+ let recoveryCalls=0;
+ const rawRecovery=async()=>{recoveryCalls++;return {status:200,source:'Alpaca SIP raw daily',rows:holidayRows};};
+ const splitRecovery=async()=>{recoveryCalls++;return {status:200,source:'Alpaca SIP split daily',rows:holidayRows};};
+ const runRecovery=(symbols,at,fetchDaily=rawRecovery,fetchSplit=splitRecovery)=>api.collectDaily({symbols,store:retryStore,fetchDaily,fetchSplit,now:at});
+ const all=[...six,'AUTH','RATE','BAD','FAIL3'];
+ assert.equal((await runRecovery(all,failedAt+delay-1)).attempted,0);
+ assert.equal(recoveryCalls,0);
+ assert.equal((await runRecovery(all,failedAt+delay)).attempted,3);
+ assert.equal((await runRecovery(all,failedAt+delay+180000)).attempted,3);
+ assert.equal((await runRecovery(all,holidayNow)).attempted,0);
+ assert.equal(recoveryCalls,12);
+ const results=await retryStore.load();
+ assert.ok(six.every(symbol=>results[symbol].attempts===3&&results[symbol].q.date===holidayDate&&results[symbol].q.analysisVersion===3&&!results[symbol].error));
+ assert.ok(['AUTH','RATE','BAD','FAIL3'].every(symbol=>results[symbol].q.date===priorDate));
+ // Failed final retry must preserve prior payload and never allow fourth.
+ seed('LATE','history_incomplete');
+ const incomplete=async()=>({status:200,source:'Alpaca SIP split daily',rows:holidayRows.slice(0,-1)});
+ assert.equal((await runRecovery(['LATE'],holidayNow,rawRecovery,incomplete)).attempted,1);
+ const finalFailure=(await retryStore.load()).LATE;
+ assert.equal(finalFailure.attempts,3);assert.equal(finalFailure.error,'history_incomplete');assert.equal(finalFailure.q.date,priorDate);
+ assert.equal((await runRecovery(['LATE'],holidayNow+delay)).attempted,0);
+ // New failures: distinguish explicit auth, transient, validation and rate limit.
+ const noSplit=null;
+ const invokeRaw=(symbol,at,status)=>runRecovery([symbol],at,async()=>({status}),noSplit);
+ assert.equal((await invokeRaw('DENIED',holidayNow+180000,403)).attempted,1);
+ assert.equal((await retryStore.load()).DENIED.error,'authorization');
+ assert.equal((await invokeRaw('DENIED',holidayNow+3600000,403)).attempted,0);
+ assert.equal((await invokeRaw('NETFAIL',holidayNow+360000,503)).attempted,1);
+ assert.equal((await retryStore.load()).NETFAIL.error,'temporary');
+ assert.equal((await invokeRaw('NETFAIL',holidayNow+360000+1800000,503)).attempted,1);
+ assert.equal((await invokeRaw('NETFAIL',holidayNow+360000+1800000+delay-1,503)).attempted,0);
+ assert.equal((await invokeRaw('NETFAIL',holidayNow+360000+1800000+delay,503)).attempted,1);
+ assert.equal((await invokeRaw('NETFAIL',holidayNow+360000+1800000+2*delay,503)).attempted,0);
+ retrySql.close();
+ console.log('PASS bounded delayed recovery: legacy 6/6, split validation, prior payload, auth and quota protection');
