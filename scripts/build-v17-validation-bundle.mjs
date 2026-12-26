@@ -50,7 +50,7 @@ for(const name of [...staticFiles,...previewOnly]){
   if(!output.includes(anchor))throw Error('Free preview integration anchor missing');
   output="import {evaluateFreeShadow} from './research/free-shadow-adapter.mjs';\nimport {paintFreeShadow} from './research/free-shadow-view.mjs';\n"+output.replace(anchor,`  const freeHost=doc.getElementById('ieum-free-shadow-result');
   if(freeHost&&doc.documentElement.dataset.v17Readonly==='true'){
-   const freeResult=evaluateFreeShadow({rightsConfirmed:false,verifiedData:false,analysis:{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,legacy:legacyKR,records:effectiveRecords,positionConfirmed,kr,history:decisionHistory,daily,krConfig:configKR,usConfig:confirmedUSReplayConfig(win.localStorage,legacyKR?.revision),fx:reference?.fx,engine:win.ISA_US_SIGNAL,now:decisionNow}});
+   const freeResult=evaluateFreeShadow({rightsConfirmed:false,verifiedData:result.registryConfirmed===true&&!result.ambiguous&&closeReadinessSummary(closeArgs).some(r=>r.ready===true),analysis:{model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,legacy:legacyKR,records:effectiveRecords,positionConfirmed,kr,history:decisionHistory,daily,krConfig:configKR,usConfig:confirmedUSReplayConfig(win.localStorage,legacyKR?.revision),fx:reference?.fx,engine:win.ISA_US_SIGNAL,now:decisionNow}});
    paintFreeShadow(doc,freeHost,freeResult);
   }
 `+anchor);
