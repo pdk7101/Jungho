@@ -295,7 +295,7 @@ function mount(){
  if(c&&!deviceOrigin())sync();
  if(deviceOrigin()){
   busy=true;
-  restoreDeviceConnection().then(r=>{deviceBackupWarning=r.backupOk===false||r.state==='unavailable';if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
+  restoreDeviceConnection().then(r=>{deviceBackupWarning=r.backupOk===false||r.state==='unavailable';if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');else if(r.state==='unavailable')status('기기 연결 저장소 일시 확인 불가 · 새로고침 후 다시 확인');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
  }
  
 }
