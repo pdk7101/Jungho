@@ -20,9 +20,9 @@ Every new owner requirement gets a stable ID, dependencies, status, acceptance c
 | S13 | Discovery: industry, candidates, financial/risk, valuation/timing, long-term rules | planned |
 | S14 | Actual data backtests, costs/FX/dividends, failure cases, real devices, full regression | pending |
 | S15 | IEUM INVEST branding, logo, Android/monitor/web, name clearance | provisional; release pending |
-| S16 | Two cumulative PDFs, logical chapter order, owner credit, white graphs, real examples, formulas, full rendering | v0.28 baseline; 10-8 cumulative update next |
+| S16 | Two cumulative PDFs, logical chapter order, owner credit, white graphs, real examples, formulas, full rendering | v0.29 pagination corrected; editorial audit pending |
 | S17 | Separate production authorization, rollback and final verification | pending |
-Current execution: 10-2 through 10-7 research checks passed; next 10-8 cumulative PDFs, then actual evidence, policy adapter, runtime integration and device validation. Follow dependencies rather than table row order alone. Synthetic success is not actual market validation. No production or order authorization.
+Current execution: 11-1 actual inventory recorded; 11-2 existing backfill/provider review before collection. Follow dependencies rather than table row order alone. Synthetic success is not actual market validation. No production or order authorization.
 
 ## S13 — Investment discovery (planned)
 - S13.1 Industry selection: growth, capital flows, outlook, evidence and risks.
@@ -37,3 +37,6 @@ Both cumulative PDFs: 76 pages each. Duplicate outer footer numbering corrected;
 
 ## 11-1 / S07 actual inventory — 2026-12-26 KST
 Owner supplied D1 console screenshots, read-only queries. KR jungho-portfolio-sync.kr_daily_history_v17: 003280=44,0131V0=70,0167B0=70,0229F0=46,228810=46,278530=70,321370=44,329200=70,455030=70,469070=70; total 600 rows. US jungho-v17.us_daily_v17: AGNC,CONY,JEPQ,SCHD,SPCX,SPYM each 40 bars, total 240. All latest dates 20261224. Combined 840/4032 nominal target, gap 3192; counts only, not verified sessions or listing eligibility. jungho-kr-candidate contains kr_mobile_candidate_v17, not long history. D1 account screenshot daily reads 30.52k/5M, writes 64/100k, storage 249.86kB/5GB; provider quotas separate. Next inspect existing backfill and provider constraints before collection; no production writes or new database authorized. S13 retained.
+
+## S05.1 rolling retention — owner discussion 2026-12-26
+Keep latest close collection first, no paid upgrade, no unconditional deletion. Proposed 500 daily sessions, 260 weekly, 120 monthly and all annual bars; 252 verified daily sessions remain minimum for long indicators. These retention horizons and 70% monitoring threshold are proposals, not production settings. Existing storageRetention review gate already warns at 80%, critical at 90%, requires fresh verified free quota and backup, only suggests temporary/superseded records, never deletes. Preserve raw historical evidence needed for backtests; aggregate bars cannot restore daily data. Before any future rolling deletion verify replacement, aggregate completeness, backup restoration, dependencies and explicit approval. Provider quotas and D1 read/write/storage budgets separate. No production changes. Next inspect existing KR backfill and US provider fetch paths, listing eligibility and request budgets before 11-2 collection.
