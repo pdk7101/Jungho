@@ -1279,4 +1279,125 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.equal(evaluateAnalysisShadow({...input,now:new Date(NaN)}).reason,'invalid_clock');
  assert.equal(JSON.stringify(input),before);
  console.log('PASS shadow safety: missing linked evidence, wrong identity, stale revision and data, open market, archive, exception isolation');
+
+ // Stage 9: invoke the unmodified browser US engine in a read-only sandbox.
+ // Fixed synthetic trading clock, no credential, storage write, DOM mount, or request.
+ const vm=await import('node:vm');
+ class FixedDate extends Date {
+  constructor(...args){super(...(args.length?args:[+at]));}
+  static now(){return +at;}
+ }
+ const denied=()=>{throw Error('parity fixture must not write, mount or fetch');};
+ const sandbox={Date:FixedDate,window:{},document:{documentElement:{dataset:{v17Readonly:'true'}},getElementById:denied},localStorage:{getItem:()=>null,setItem:denied,removeItem:denied},fetch:denied};
+ vm.runInNewContext(read('us-signals.js'),sandbox,{filename:'us-signals.js',timeout:2000});
+ const oldUS=sandbox.window.ISA_US_SIGNAL;
+ assert.equal(typeof oldUS.evaluate,'function');
+ assert.equal(oldUS.session(at).expected,expected);assert.equal(oldUS.session(at).open,false);
+ const {auditedUSCardSnapshot,dashboardKRPlan,buildKRCardSignals}=await import('../dashboard-unified-v17.mjs');
+ const scenarios=[
+  {name:'healthy rise',series:j=>90+j*.25,cap:null,avg:200000},
+  {name:'range low',series:j=>j===39?94:100,cap:null,avg:200000},
+  {name:'cap exceeded',series:j=>90+j*.25,cap:100000,avg:200000},
+  {name:'range high',series:j=>j===39?115:100,cap:null,avg:100000},
+  {name:'weak trend',series:j=>110-j*.7,cap:null,avg:200000},
+  {name:'dead cross profit',series:j=>j===39?85:100+j*.05,cap:null,avg:100000},
+  {name:'high-volume weakness',series:j=>110-j*.2,cap:null,avg:200000,volume:250},
+  {name:'invalid cap',series:j=>90+j*.25,cap:-1,avg:200000},
+  {name:'no holding',series:j=>90+j*.25,cap:null,avg:null,qty:0}
+ ];
+ const counts={buy:0,wait:0,stop:0,sell:0};
+ let usCount=0,jepqCount=0;
+ for(const scene of scenarios){
+  const packet={...daily,bySymbol:{...daily.bySymbol}};
+  const sceneBasis={...synced.basis},caps={};
+  for(const symbol of ['SCHD','AGNC','SPYM','JEPQ']){
+   const bb=dates.map((date,j)=>{const close=scene.series(j);return {date,open:close,high:close+1,low:close-1,close,volume:j===39?(scene.volume??100):100};});
+   const metrics=replaySavedBars({rows:bb,market:'US',symbol,expected})[0].metrics;
+   packet.bySymbol[symbol]={...daily.bySymbol[symbol],bars:bb,close:bb.at(-1).close,trend:metrics,low20:metrics.low20,high20:metrics.high20,ma5:metrics.ma5,ma20:metrics.ma20};
+   if(symbol!=='JEPQ'){
+    const id=symbol.toLowerCase();
+    sceneBasis[usId(symbol)]={qty:scene.qty??1,avgKRW:scene.avg};
+    if(scene.cap!==null)caps[id]=scene.cap;
+   }
+  }
+  const shadowInput={...input,daily:packet,legacy:{...synced,basis:sceneBasis},usConfig:{revision:3,caps},engine:oldUS};
+  const frozen=JSON.stringify(shadowInput);
+  const shadow=Object.fromEntries(evaluateAnalysisShadow(shadowInput).rows.map(x=>[x.id,x]));
+  // Independently drive the pre-existing audited legacy card packet and evaluate.
+  const existing=auditedUSCardSnapshot(packet,at);
+  for(const symbol of ['SCHD','AGNC','SPYM']){
+   const id=symbol.toLowerCase(),q=existing.items.find(x=>x.ticker===symbol),b=sceneBasis[usId(symbol)];
+   assert.ok(q,scene.name+' '+symbol+' existing audit');
+   const assessed=oldUS.evaluate(id,{x:q,usdClose:q.close,usdPrice:q.close,krw:{amount:q.close*input.fx.rate,source:input.fx.source,manual:false},session:oldUS.session(at),qty:b.qty,avg:b.qty===0?null:b.avgKRW,priceKind:'usd-close'},scene.cap);
+   const v=shadow[usId(symbol)];
+   assert.equal(v.type,assessed.type,scene.name+' '+symbol+' type');
+   // Shadow cap pre-validation is intentionally earlier than the legacy engine.
+   if(scene.name==='invalid cap'){
+    assert.equal(v.reason,'현재 상한 설정 오류');assert.equal(v.evaluated,false);
+    assert.equal(assessed.title,'상한 설정 확인');
+   }else{
+    assert.equal(v.reason,assessed.title,scene.name+' '+symbol+' title');
+    assert.equal(v.evaluated,true);
+    assert.equal(v.date,assessed.sourceDate,scene.name+' '+symbol+' source date');
+    assert.ok(assessed.reason,'legacy detailed reason exists; not yet carried by shadow');
+   }
+   assert.equal(v.reviewOnly,true);assert.equal(v.date,expected);
+   assert.ok(!Object.hasOwn(v,'qty')&&!Object.hasOwn(v,'amountKRW'));
+   counts[v.type]++;usCount++;
+  }
+  const directJ=jepqSavedDirection({daily:packet,basis:newBasis[jepq],confirmed:true,now:at});
+  const j=shadow[jepq];
+  assert.deepEqual([j.type,j.reason,j.date],[directJ.type,directJ.reason,directJ.date],scene.name+' JEPQ parity');
+  jepqCount++;
+  assert.equal(JSON.stringify(shadowInput),frozen);
+ }
+ assert.equal(usCount,27);assert.equal(jepqCount,9);
+ for(const type of ['buy','stop','wait','sell'])assert.ok(counts[type]>0,'missing actual legacy '+type+' case');
+ console.log('PASS stage9 actual US engine 27 + JEPQ 9 same-input comparisons (synthetic): '+JSON.stringify(counts));
+ const krAliases={reit:'329200',sol:'0167B0',robot:'469070',space:'0131V0',sofr:'455030',tr:'278530'};
+ const {krDecision}=await import('../kr-decision-v17.mjs');
+ const {resolveKRCalendar,confirmKRCloseDate}=await import('../kr-calendar-v17.mjs');
+ let isaCount=0,tossCount=0;
+ for(const capMode of ['manual','ma','both']){
+  for(const last of [8800,9600,10500]){
+   const hp={...history,bySymbol:{}},kp={byId:{...kr.byId}},q={},b={};
+   for(const symbol of Object.values(krAliases)){
+    hp.bySymbol[symbol]=history.bySymbol[symbol].map((r,j)=>j===39?{...r,close:last,high:Math.max(r.high,last)}:{...r});
+    const id='KR:KRX-ETF:'+symbol;
+    kp.byId[id]={...kr.byId[id],close:last};q[symbol]={symbol,date:phase.expected,close:last};
+    b[symbol]=basis[isaId(symbol)];
+   }
+   const settingsCase={...settings,capMode};
+   const old=dashboardKRPlan({now:at,history:hp.bySymbol,quotes:q,basis:b,settings:settingsCase,settingsConfirmed:true,signalOnly:true}).plan;
+   const cards=buildKRCardSignals({current:old,expected:phase.expected,now:at,history:hp.bySymbol,quotes:q,basis:b,config:{settings:settingsCase},confirmed:true,officialHistory:true,requireMatchingDate:true});
+   const newRows=run({kr:kp,history:hp,krConfig:{revision:3,settings:settingsCase,signalOnly:true},engine:oldUS});
+   for(const [id,symbol] of Object.entries(krAliases)){
+    const v=newRows[isaId(symbol)];
+    assert.deepEqual([v.type,v.reason,v.date],[old.rows[id].type,old.rows[id].reason,phase.expected],capMode+' '+last+' '+id);
+    assert.deepEqual([v.type,v.reason],[cards.rows[id].type,cards.rows[id].reason],capMode+' '+last+' '+id+' card');
+    assert.equal(v.evaluated,true);isaCount++;
+    const tId='toss-kr|KR:KRX-ETF:'+symbol,t=newRows[tId];
+    if(!t)continue;
+    const calendar=resolveKRCalendar(at,KR_REVIEWED_SCHEDULE_2026),quote=kp.byId['KR:KRX-ETF:'+symbol];
+    const prior=krDecision({account:'toss-kr',symbol,quote,basis:basis[tId],expected:calendar.expected,confirmed:confirmKRCloseDate(calendar,quote,symbol),calendarConfirmed:calendar.confirmed});
+    assert.deepEqual([t.type,t.reason,t.date],[prior.label==='매도 검토'?'sell':'wait',prior.reason,phase.expected]);
+    tossCount++;
+   }
+  }
+ }
+ assert.equal(isaCount,54);assert.ok(tossCount>0);
+ console.log('PASS stage9 domestic existing ISA plan/cards '+isaCount+' and Toss recovery '+tossCount+' same-input comparisons (synthetic)');
+ // Record intended stricter checks, not formula differences or reclassified signals.
+ const actual=run({engine:oldUS});
+ assert.equal(actual[usId('CONY')].evaluated,false);
+ assert.equal(actual[usId('SPCX')].evaluated,false);
+ assert.equal(actual[usId('CONY')].type,'stop');
+ assert.equal(actual[usId('SPCX')].type,'wait');
+ // They are existing policy/reference results, NOT verified technical conclusions.
+ const splitBad=structuredClone(daily);splitBad.bySymbol.SCHD.trend.ma20=1;
+ assert.equal(run({engine:oldUS,daily:splitBad})[usId('SCHD')].evidenceState,'unavailable');
+ assert.equal(run({engine:oldUS,usConfig:{...input.usConfig,revision:4}})[usId('SCHD')].evaluated,false);
+ assert.equal(run({engine:oldUS,fx:{...input.fx,manual:true}})[usId('SCHD')].evaluated,false);
+ assert.equal(run({engine:oldUS,now:new Date('2026-12-11T16:00:00Z')})[usId('SCHD')].evaluated,false);
+ console.log('PASS stage9 intentional safety differences, CONY policy/SPCX reference baseline (new technical signals still pending)');
 }

@@ -1,0 +1,19 @@
+# IEUM INVEST — project development rules
+Owner/author: 박정호 (Park Jungho). AI development assistant: 이음.
+Date: 2026-12-26 KST. This supplements, and does not replace, PROJECT_HANDOFF.md, SUCCESS_BASELINES.md and V17_DEPLOYMENT_CHECKLIST.md.
+
+## Mandatory pre-change review
+- Read latest successful baseline and handoff. Inspect UI, API, synchronization, storage, data, decisions, deployment dependencies. Reuse working implementation; minimize isolated changes. Preserve existing tests and verified records.
+- Separate synthetic, live-data, real-device and production verification; do not equate CI success with deployment. No main merge, production Worker, database, credentials, schedules, real holdings, automated order or additional cost without separately authorized scope.
+- Maintain adaptive browser layout for phone (including foldable widths), tablet, laptop and desktop; key status visible without excessive scrolling. No temporary diagnostic menu in user UI.
+- Assess simple vs complex work to reduce unnecessary usage; do not claim automatic model changes without capability.
+
+## Owner's updated analysis requirements (2026-12-26)
+- All registered instrument types receive technical BUY/WAIT/STOP review signals when sufficient verified evidence exists. Include CONY and SPCX (confirm actual symbol/instrument identity; do not infer issuer from a nickname). Risk level or the user's pre-existing automatic-buy pause must not suppress objective technical assessment. Unknown category/data must fail closed with a distinct reason; do not fabricate bars/indicators, silently assign a product type, or apply a private account policy to another account.
+- Separate technical direction and supporting metrics from fundamental/product evidence, and separately show account/owner constraints, including CONY automatic purchase pause, KR linked purchases, caps, schedule and recovery review. Do not silently resume or execute an order; final decisions are the user's. STOP means no additional purchase, not sell; existing review-only sell context must remain distinct.
+- Types: index tracking, growth/theme tracking, dividend/income tracking, dividend growth, covered-call/options income, concentrated/high-risk option income, equity REIT, mortgage REIT, ordinary stocks, special/high-volatility products and other verified categories as needed. Technical strategy parameters require data and validation; none of the proposed weights are a validated recommendation. Long indicators need enough verified history (e.g. 200 sessions for MA200, extra history for comparisons); retain exact session and price adjustment basis.
+- The shared signal color contract is BUY blue #2563EB, WAIT green #16A34A, STOP red #E53935. Visible text required, not color alone; check contrast on light/dark themes. Apply to signals only, never change profit/loss or unrelated chart semantics. This is required for dashboard/cards/graphs and both cumulative PDFs; prior screenshots may document old versions.
+- Distinguish technical WAIT from unavailable evidence, and do not show provisional/stale data as current. Explain metric values, formulas, thresholds, decisions, date and evidence limitations.
+
+## Two cumulative PDFs
+Update technical manual and educational textbook together after each stage, preserve existing completed material, integrate new chapters in logical order (requirements/design/implementation/verification/deployment), not appended standalone leaflets. Include user credit; white chart background, large legible Korean, labeled axes/units, clear legends/arrows. For every instrument category explain rationale for technical indicators, calculation formulas/thresholds/decision sequence, real verified examples (source/date/adjusted basis), backtest and failures/limitations. Explicitly distinguish synthetic fixtures from real data and proposed vs implemented criteria; do not imply investment performance. Render and verify complete PDFs.
