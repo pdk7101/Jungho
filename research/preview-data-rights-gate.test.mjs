@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewPreviewRights} from './preview-data-rights-gate.mjs';
+const source={provider:'synthetic',evidenceRef:'synthetic-test-only',personalAnalysisAllowed:true,current:true};
+const input={scope:'owner-private',sources:[source]};
+test('explicit private evidence shape',()=>assert.equal(reviewPreviewRights(input).allowed,true));
+for(const scope of ['public','commercial',undefined])test('deny scope '+scope,()=>assert.equal(reviewPreviewRights({...input,scope}).allowed,false));
+test('empty sources',()=>assert.equal(reviewPreviewRights({...input,sources:[]}).allowed,false));
+for(const patch of [{provider:''},{evidenceRef:''},{personalAnalysisAllowed:false},{current:false}])test('deny '+JSON.stringify(patch),()=>assert.equal(reviewPreviewRights({...input,sources:[source,{...source,...patch}]}).allowed,false));
+test('missing input',()=>assert.equal(reviewPreviewRights(null).allowed,false));
