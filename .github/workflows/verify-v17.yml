@@ -112,6 +112,8 @@ jobs:
         run: node scripts/verify-research-listing-aware-history.mjs
       - name: Research provider request cost (synthetic)
         run: node scripts/verify-research-provider-request-cost.mjs
+      - name: Research historical evidence snapshot checks
+        run: node scripts/verify-research-historical-evidence.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)

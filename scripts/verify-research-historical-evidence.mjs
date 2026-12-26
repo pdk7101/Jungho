@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {instrument} from '../instrument-registry.mjs';
+import {listingAwareHistory} from '../research/listing-aware-history.mjs';
+import {tradingDate} from './us-close-calendar.mjs';
+const e=JSON.parse(fs.readFileSync(new URL('../research/historical-evidence-20261226.json',import.meta.url)));
+const date=x=>typeof x==='string'&&/^\d{8}$/.test(x)&&
+ Number.isFinite(Date.parse(x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6)+'T00:00:00Z'))&&
+ new Date(x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===x;
+const s=e.US.sessions;let n=0;
+const test=fn=>{fn();n++;};
+test(()=>assert.equal(s.length,252));
+test(()=>assert(s.every((d,i)=>date(d)&&(!i||s[i-1]<d))));
+test(()=>assert.deepEqual([s[0],s.at(-1)],['20251224','20261224']));
+test(()=>assert(s.every(d=>d<=e.asOf)));
+test(()=>assert.equal(s.filter(d=>d.startsWith('2026')).length,247));
+test(()=>assert(s.filter(d=>d.startsWith('2026')).every(tradingDate)));
+test(()=>{const expected=[];for(let d=new Date('2026-01-01T00:00:00Z');d<=new Date('2026-12-24T00:00:00Z');d.setUTCDate(d.getUTCDate()+1)){const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))expected.push(k);}assert.deepEqual(s.filter(d=>d.startsWith('2026')),expected);});
+test(()=>assert.deepEqual([s.includes('20261224'),s.includes('20261225'),s.includes('20261127')],[true,false,true]));
+test(()=>assert.deepEqual(e.KR.observedSessions,['20261224']));
+test(()=>assert.equal(e.listings.length,16));
+test(()=>assert.equal(new Set(e.listings.map(x=>x.instrumentId)).size,16));
+test(()=>assert(e.listings.every(x=>{const [market,venue,symbol]=x.instrumentId.split(':');return instrument({market,venue,symbol,name:symbol}).id===x.instrumentId&&date(x.date)&&x.date<=e.asOf&&x.source.startsWith('https://');})));
+test(()=>assert(e.listings.every(x=>x.verified===false)));
+test(()=>assert.equal(e.listings.filter(x=>x.kind==='PRIMARY_LISTING').length,8));
+test(()=>{const x=e.listings.find(x=>x.instrumentId==='US:US:SPCX');assert.equal(x.kind,'PRIMARY_FIRST_TRADE');assert.equal(s.filter(d=>d>=x.date).length,136);});
+test(()=>assert.equal(e.listings.find(x=>x.instrumentId==='US:US:SPYM').kind,'PRIMARY_TICKER_CHANGE'));
+test(()=>assert.deepEqual([e.US.verified,e.KR.verified,e.execute,e.analysisReady],[false,false,false,false]));
+test(()=>{const i=instrument({market:'US',venue:'US',symbol:'SPCX',name:'SpaceX'});const x=e.listings.find(x=>x.instrumentId===i.id);const result=listingAwareHistory({instrument:i,expected:s.at(-1),calendar:{...e.US,market:'US',venue:'US',kind:'historical-actual'},listing:x,inventory:{verified:true,source:'synthetic',instrumentId:i.id,dates:[]}});assert.equal(result.status,'UNAVAILABLE');assert.equal(result.reason,'CALENDAR_EVIDENCE');assert.equal(result.missing,null);});
+console.log('PASS '+n+' research evidence checks; source snapshots are review-only, not execution/analysis authorization');
