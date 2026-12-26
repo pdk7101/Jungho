@@ -20,3 +20,9 @@ Update technical manual and educational textbook together after each stage, pres
 
 ## Master storyboard requirement
 Read PROJECT_STORYBOARD.md at every continuation. Register every new owner requirement with stable ID, dependencies, acceptance criteria, status and completion evidence. Reconcile prior handoffs and cumulative PDFs; never silently omit an unfinished requirement. Update storyboard after each verified stage and preserve it across chats and devices. Reflect roadmap and evidence in both cumulative PDFs.
+
+## General audience and zero-cost automatic decisions (owner requirement, 2026-12-26)
+- Target beginners and general investors across short, medium, long and income horizons. Owner examples and account policies are configurable individual fixtures, not global defaults. Preserve existing owner configuration.
+- Automatic decision support is mandatory: deterministic technical analysis, explainable BUY/WAIT/STOP, separate sell review, candidate discovery, risk and budget review. No automatic orders or paid AI API. Missing evidence is unavailable, not WAIT. Start with verified close-based analysis; intraday and fundamentals only where free licensed data permits.
+- Before every feature verify official free quotas, rights, capacity and safety margin; no automatic paid upgrade. Reuse licensed common data, isolate private account data, deduplicate by instrument/session/rule version, prefer local calculation. Optimize, narrow or defer when limits are unknown or exceeded. No claim of unlimited users.
+- Explain decisions in beginner-friendly Korean with optional technical details. Compare investment horizons without forcing a strategy. All thresholds remain hypotheses until validated.
