@@ -12,17 +12,17 @@ Every new owner requirement gets a stable ID, dependencies, status, acceptance c
 | S05 | Free quota, retries, alerts, retention with verified backup; no additional cost | research/partial; live verification pending |
 | S06 | Canonical registry, account separation, holdings, valuation, dividends | existing baseline; regression required |
 | S07 | 252 verified sessions, adjusted history, technical metrics | synthetic CI 51902464647 success; actual history pending |
-| S08 | All instrument types technical BUY/WAIT/STOP, including CONY/SPCX; identity and type verified | provisional rules CI 51903147000 success; registry bridge CI 51903398699 pending; actual classification/backtest pending |
-| S09 | Technical result separate from owner pause, caps, account constraints, sell review; no order execution | next 10-5 |
-| S10 | Signal colors blue BUY, green WAIT, red STOP; accessible text and responsive layout; no extra buttons | pending UI integration |
+| S08 | All instrument types technical BUY/WAIT/STOP, including CONY/SPCX; identity and type verified | provisional rules CI 51903147000 success; registry bridge CI 51903398699 success; actual classification/backtest pending |
+| S09 | Technical result separate from owner pause, caps, account constraints, sell review; no order execution | research matrix CI 51904163657 success; actual account policy adapter pending |
+| S10 | Signal colors blue BUY, green WAIT, red STOP; accessible text and responsive layout; no extra buttons | isolated preview browser CI 51904866443 success; runtime integration and devices pending |
 | S11 | Regular/opportunity accumulation, prior-close reservation guidance, whole-share constraints, monthly budget | research; validation pending |
 | S12 | Dividend reinvestment and adjustable 1–50 year projections, principal/assets/shares/net cash flow/goal year | research; integration pending |
 | S13 | Discovery: industry, candidates, financial/risk, valuation/timing, long-term rules | planned |
 | S14 | Actual data backtests, costs/FX/dividends, failure cases, real devices, full regression | pending |
 | S15 | IEUM INVEST branding, logo, Android/monitor/web, name clearance | provisional; release pending |
-| S16 | Two cumulative PDFs, logical chapter order, owner credit, white graphs, real examples, formulas, full rendering | v0.28 baseline; updates pending |
+| S16 | Two cumulative PDFs, logical chapter order, owner credit, white graphs, real examples, formulas, full rendering | v0.28 baseline; 10-8 cumulative update next |
 | S17 | Separate production authorization, rollback and final verification | pending |
-Current execution: 10-4 registry technical routing CI; then 10-5 policy separation, 10-6 signal UI, 10-7 regression, 10-8 cumulative PDFs. Follow dependencies rather than table row order alone. Synthetic success is not actual market validation. No production or order authorization.
+Current execution: 10-2 through 10-7 research checks passed; next 10-8 cumulative PDFs, then actual evidence, policy adapter, runtime integration and device validation. Follow dependencies rather than table row order alone. Synthetic success is not actual market validation. No production or order authorization.
 
 ## S13 — Investment discovery (planned)
 - S13.1 Industry selection: growth, capital flows, outlook, evidence and risks.
