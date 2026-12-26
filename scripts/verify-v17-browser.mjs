@@ -203,9 +203,25 @@ frame.addEventListener('load',async()=>{
    check(win.innerWidth===width&&win.innerHeight===height,'actual viewport '+win.innerWidth+'x'+win.innerHeight);
    check(doc.getElementById('account-summary')?.getBoundingClientRect().width>0,'account summary missing');
    check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'horizontal overflow '+doc.documentElement.scrollWidth+'/'+doc.documentElement.clientWidth);
+   // Compare the same rendered synthetic DOM with only the density CSS disabled.
+   const density=doc.getElementById('v17-first-screen-density')?.sheet;
+   check(density,'density stylesheet missing');
+   const firstCard=()=>doc.querySelector('#funds .fund[data-id]').getBoundingClientRect().top+win.scrollY;
+   const pageHeight=()=>doc.documentElement.scrollHeight;
+   let oldTop,oldHeight;
+   try{density.disabled=true;oldTop=firstCard();oldHeight=pageHeight();}
+   finally{density.disabled=false;}
+   const newTop=firstCard(),newHeight=pageHeight();
+   check(oldTop-newTop>=8,'first card not closer: '+oldTop+' -> '+newTop);
+   check(newHeight<=oldHeight+2,'page height increased: '+oldHeight+' -> '+newHeight);
+   for(const id of ['account-summary-total','toss-total-invested','toss-total-value','toss-total-profit','kiwoom-total-invested','kiwoom-total-value','kiwoom-total-profit','account-dividend-total','account-live-state','v17-close-readiness']){
+    const el=doc.getElementById(id),r=el?.getBoundingClientRect();
+    check(r&&r.width>0&&r.height>0&&win.getComputedStyle(el).visibility==='visible','core information hidden: '+id);
+   }
+   check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'density horizontal overflow');
    const kr=verifyGrid(doc,win,'funds','.fund[data-id]',6);
    const us=verifyGrid(doc,win,'us-cards','.us-card',5);
-   lines.push('PASS '+width+'x'+height+' KR '+kr+' US '+us);
+   lines.push('PASS '+width+'x'+height+' KR '+kr+' US '+us+' first-card '+Math.round(oldTop)+'->'+Math.round(newTop)+' page '+oldHeight+'->'+newHeight);
   }catch(e){failures++;lines.push('FAIL '+width+'x'+height+' '+e.message)}
   results.textContent=lines.join(' | ');
  }
