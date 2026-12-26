@@ -388,7 +388,7 @@ function paintDailyStatus(){
  const stamp=Date.parse(loadTime||'');
  const time=Number.isFinite(stamp)?new Date(stamp).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인';
  const collected=dated.length?date(dated[0])+(dated[0]!==dated.at(-1)?'~'+date(dated.at(-1)):''):'미확인';
- el.textContent='기술 분석용 확정 일봉 · 최신 거래일 '+(expected?count+'/5 · 필요 '+date(expected):'확인 대기')+' · 사용 일봉 기준 '+collected+' · 공개 자료 시각 '+time+(rows.some(q=>q.verifiedPrivate===true)?' · 검증된 비공개 일봉 반영':'');
+ el.textContent='미국 기본 분석 종목 확정 일봉 · 최신 거래일 '+(expected?count+'/'+(FUNDS.length+1)+' · 필요 '+date(expected):'확인 대기')+' · 사용 일봉 기준 '+collected+' · 공개 자료 시각 '+time+(rows.some(q=>q.verifiedPrivate===true)?' · 검증된 비공개 일봉 반영':'');
 }
 async function refresh(){
  const el=$('us-updated');
