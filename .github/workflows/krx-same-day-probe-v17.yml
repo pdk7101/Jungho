@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   probe:
-    if: github.ref == 'refs/heads/development/ieum-invest-recovery-20261225'
+    if: github.ref == 'refs/heads/development/ieum-invest-recovery-20261225' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -15,7 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Two bounded public data GETs for 40 observed historical sessions
+      - name: One-time owner-confirmed bounded 252-session continuity check
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
-        run: node scripts/probe-public-data-kr-40.mjs
+          FSC_252_QUOTA_CONFIRMED_KST: '20261226'
+        run: node scripts/probe-public-data-kr-252.mjs
