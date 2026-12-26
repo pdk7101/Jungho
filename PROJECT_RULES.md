@@ -47,3 +47,7 @@ Complete, verify and release the owner's free personal investment decision tool 
 
 ## 2026-12-26 — ChatGPT usage economy (owner reconfirmed)
 Prioritize actual personal-use implementation and verified release readiness while usage is available; reuse proven code, narrow edits, batch related checks and avoid redundant tool calls or repeated full analyses. Do not skip safety, licensing, regression or cumulative documentation. Keep explanations focused. If usage becomes unavailable, preserve the current checkpoint and continue design/analysis when feasible; do not claim the remaining allowance, automatic model changes or unattended continuation unless actually observable.
+
+
+## 2026-12-26 — Consistent current project branding in cumulative documents
+Use IEUM INVEST on every cover, running header/footer and current project identity line, including imported historical pages. Preserve historical version numbers, dates, source references, repository and endpoint identifiers; explicitly mark former project names as historical when needed. Audit all pages for obsolete running brand labels and verify the actual rendered pages after every cumulative update. Credit 박정호 first and AI assistant 이음 separately.
