@@ -234,8 +234,13 @@ const mobileHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'
 const mobileSummary=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
 assert.match(mobileHtml,/<h1>투자 현황<\/h1>/);
 assert.ok(!mobileHtml.includes('기존 KRX 조회 실패 · 통합 조회 별도'));
-assert.ok(mobileHtml.includes('국내 6종목 저장 종가'));
-assert.ok(mobileHtml.includes('국내 종가 일부 확인'));
+assert.ok(mobileHtml.includes('국내 기본 6종목 저장 종가'));
+assert.ok(mobileHtml.includes('국내 기본 종가 일부 확인'));
+ assert.match(mobileHtml, /id="ieum-close-header"/);
+ assert.match(mobileHtml, /id="signal" hidden/);
+ const unifiedDashboard=fs.readFileSync(new URL('../dashboard-unified-v17.mjs',import.meta.url),'utf8');
+ assert.ok(unifiedDashboard.includes("getElementById('ieum-close-header')"));
+ assert.ok(unifiedDashboard.includes("r.count+'/'+r.total"));
 assert.ok(mobileHtml.includes('서버 저장 확정 일봉 사용'));
 assert.ok(mobileHtml.includes('과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.'));
 assert.ok(mobileHtml.includes('최신 공식 종가가 확인되지 않아 매수판단을 보류합니다.'));
