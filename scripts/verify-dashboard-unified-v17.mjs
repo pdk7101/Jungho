@@ -1195,3 +1195,88 @@ import {removedCardSelectors} from '../dashboard-unified-v17.mjs';
  assert.equal(calls.length,3);
  console.log('PASS strategy profiles: identity, account separation, US replay routing, unknown WAIT, no policy transfer');
 }
+
+{
+ const {evaluateAnalysisShadow,replaySavedBars,jepqSavedDirection}=await import('../dashboard-unified-v17.mjs');
+ const at=new Date('2026-12-12T06:00:00Z'),phase=krHistorySessions(at,KR_REVIEWED_SCHEDULE_2026),expected=closeContext(at).expected;
+ let m=initialPreview();
+ const add=(account,symbol,venue)=>{const r=previewAdd(m,{account,symbol,venue,name:symbol});m=r.model;return r.id;};
+ const jepq=add('toss-us','JEPQ'),unknown=add('toss-us','NEWT'),unknownISA=add('kiwoom-isa','123456','KOSPI'),newKR=add('toss-kr','123456','KOSPI'),archived=add('toss-us','ARCH');
+ m.state.holdings[archived].archived=true;
+ const basis=Object.fromEntries(Object.values(m.state.holdings).filter(h=>!m.added.includes(h.id)).map(h=>[h.id,{qty:1,avgKRW:9500}]));
+ basis['toss-kr|KR:KRX-ETF:329200']={qty:1,avgKRW:8000};
+ const synced={revision:3,basis},newBasis={[jepq]:{qty:.1,avgKRW:150000},[unknown]:{qty:0},[unknownISA]:{qty:0},[newKR]:{qty:1,avgKRW:8000}};
+ // Synthetic official close-shaped data, not actual market values.
+ const kr={byId:{}},history={schema:'kr-history-cache-v17',cachedOnly:true,bySymbol:{}};
+ for(const symbol of ['329200','0167B0','469070','0131V0','455030','278530']){
+  const id='KR:KRX-ETF:'+symbol;
+  history.bySymbol[symbol]=phase.sessions.map((date,j)=>({code:symbol,date,open:9000,high:10200,low:8500,close:j===39?8800:9000,volume:100}));
+  kr.byId[id]={id,symbol,venue:'KRX-ETF',currency:'KRW',date:phase.expected,close:8800};
+ }
+ kr.byId['KR:KOSPI:123456']={id:'KR:KOSPI:123456',symbol:'123456',venue:'KOSPI',currency:'KRW',date:phase.expected,close:8800};
+ const dates=[];
+ for(let d=new Date(expected.slice(0,4)+'-'+expected.slice(4,6)+'-'+expected.slice(6)+'T00:00:00Z');dates.length<40;d.setUTCDate(d.getUTCDate()-1)){const k=d.toISOString().slice(0,10).replaceAll('-','');if(tradingDate(k))dates.unshift(k);}
+ const bars=dates.map((date,j)=>({date,open:100-j*.1,high:102,low:90,close:100-j*.1,volume:100}));
+ const daily={schema:'us-private-daily-v17',cachedOnly:true,expectedDate:expected,bySymbol:{}};
+ for(const symbol of ['SCHD','AGNC','SPYM','JEPQ','NEWT']){
+  const metrics=replaySavedBars({rows:bars,market:'US',symbol,expected})[0].metrics;
+  daily.bySymbol[symbol]={symbol,date:expected,expectedDate:expected,barCount:40,currency:'USD',close:bars.at(-1).close,bars,source:'Alpaca SIP split daily',valuationSource:'Alpaca SIP raw daily',status:'ready',analysisVersion:3,low20:metrics.low20,high20:metrics.high20,ma5:metrics.ma5,ma20:metrics.ma20,trend:metrics};
+ }
+ const calls=[],engine={session:()=>({calendarKnown:true,open:false,expected}),evaluate(id,source,cap){
+  calls.push([id,source.session.expected,cap]);assert.equal(source.x.date,expected);assert.equal(source.qty,1);
+  // Even a mutating adapter cannot change the supplied packet.
+  source.x.bars[0].close=1;
+  return {type:id==='agnc'?'sell':'buy',title:'fixture '+id,qty:999,amountKRW:999};
+ }};
+ const settings={...rules,capMode:'manual',robotCap:10000,spaceCap:10000,solCap:10000};
+ const input={model:m,registryConfirmed:true,legacy:synced,records:newBasis,positionConfirmed:true,kr,history,daily,krConfig:{revision:3,settings,signalOnly:true},usConfig:{revision:3,caps:{schd:200000,agnc:210000,spym:220000}},fx:{rate:1400,date:'20261212',observedAt:'2026-12-12T01:00:00Z',source:'fixture',manual:false},engine,now:at};
+ const before=JSON.stringify(input),r=evaluateAnalysisShadow(input),byId=Object.fromEntries(r.rows.map(row=>[row.id,row]));
+ const row=(account,symbol,venue=account==='toss-us'?'US':'KRX-ETF')=>byId[account+'|'+(account==='toss-us'?'US':'KR')+':'+venue+':'+symbol];
+ assert.equal(r.schema,'ieum-analysis-shadow-v1');assert.equal(r.mode,'shadow');assert.equal(r.status,'evaluated');
+ assert.equal(r.rows.length,Object.keys(m.state.holdings).length-1);assert.equal(byId[archived],undefined);
+ assert.ok(r.rows.every(x=>x.reviewOnly&&!Object.hasOwn(x,'qty')&&!Object.hasOwn(x,'amountKRW')));
+ assert.equal(row('toss-us','JEPQ').type,jepqSavedDirection({daily,basis:newBasis[jepq],confirmed:true,now:at}).type);
+ assert.equal(row('toss-us','JEPQ').date,expected);assert.equal(row('toss-us','JEPQ').evidenceState,'verified');
+ assert.equal(row('toss-us','SCHD').type,'buy');assert.equal(row('toss-us','AGNC').type,'sell');assert.equal(row('toss-us','SPYM').type,'buy');
+ assert.deepEqual(calls.map(x=>x[0]).sort(),['agnc','schd','spym']);assert.equal(calls.find(x=>x[0]==='schd')[2],200000);
+ assert.equal(row('toss-us','CONY').type,'stop');assert.equal(row('toss-us','CONY').evaluated,false);
+ assert.equal(row('toss-us','SPCX').type,'wait');assert.equal(byId[unknown].evaluated,false);assert.equal(byId[unknownISA].type,'wait');
+ assert.equal(row('kiwoom-isa','329200').type,'buy');assert.equal(row('kiwoom-isa','0167B0').type,'buy');
+ assert.equal(row('toss-kr','329200').type,'sell');assert.equal(row('toss-kr','329200').evidenceKind,'close');
+ assert.equal(byId[newKR].type,'sell');assert.equal(byId[newKR].evidenceKind,'close');assert.equal(history.bySymbol['123456'],undefined);
+ assert.equal(JSON.stringify(input),before);
+ console.log('PASS shadow integration: all routes, independent accounts, review-only sell, no quantities, no mutation');
+ const run=patch=>Object.fromEntries(evaluateAnalysisShadow({...input,...patch}).rows.map(x=>[x.id,x]));
+ const usId=symbol=>'toss-us|US:US:'+symbol,isaId=symbol=>'kiwoom-isa|KR:KRX-ETF:'+symbol;
+ const missingRobot={...history,bySymbol:{...history.bySymbol,'469070':history.bySymbol['469070'].slice(1)}};
+ let x=run({history:missingRobot});
+ assert.equal(x[isaId('469070')].type,'wait');assert.equal(x[isaId('329200')].type,'wait');assert.equal(x[isaId('0167B0')].type,'buy');
+ assert.equal(x[usId('SCHD')].type,'buy');
+ const bad={...daily,bySymbol:{...daily.bySymbol,JEPQ:{...daily.bySymbol.JEPQ,trend:{...daily.bySymbol.JEPQ.trend,ma20:1}}}};
+ x=run({daily:bad});assert.equal(x[jepq].type,'wait');assert.equal(x[jepq].evidenceState,'unavailable');assert.equal(x[usId('SCHD')].type,'buy');
+ assert.equal(run({daily:{...daily,cachedOnly:false}})[usId('SCHD')].type,'wait');
+ assert.equal(run({positionConfirmed:false})[jepq].evaluated,false);
+ assert.equal(run({positionConfirmed:false})[newKR].evaluated,false);
+ assert.equal(run({legacy:null})[usId('SCHD')].evaluated,false);
+ assert.equal(run({legacy:null})[usId('CONY')].type,'stop');
+ assert.equal(run({krConfig:{...input.krConfig,revision:4}})[isaId('0167B0')].type,'wait');
+ assert.equal(run({usConfig:{...input.usConfig,revision:4}})[usId('SCHD')].type,'wait');
+ assert.equal(run({usConfig:{...input.usConfig,caps:{schd:-1}}})[usId('SCHD')].type,'wait');
+ assert.equal(run({fx:{...input.fx,manual:true}})[usId('SCHD')].type,'wait');
+ assert.equal(run({fx:{...input.fx,observedAt:'2026-12-13T00:00:00Z'}})[usId('SCHD')].type,'wait');
+ assert.equal(run({engine:{...engine,session:()=>({calendarKnown:true,open:true,expected})}})[usId('SCHD')].evaluated,false);
+ assert.equal(run({engine:{...engine,session:()=>({calendarKnown:true,open:false,expected:'20261210'})}})[usId('SCHD')].evaluated,false);
+ assert.equal(run({engine:{...engine,evaluate(){throw Error('adapter');}}})[usId('SCHD')].type,'wait');
+ assert.equal(run({kr:{...kr,byId:{...kr.byId,'KR:KRX-ETF:329200':{...kr.byId['KR:KRX-ETF:329200'],venue:'KOSPI'}}}})[isaId('329200')].type,'wait');
+ assert.equal(run({now:new Date('2026-12-11T02:00:00Z')})[isaId('0167B0')].type,'wait');
+ const noReg=evaluateAnalysisShadow({...input,registryConfirmed:false});assert.equal(noReg.status,'blocked');assert.deepEqual(noReg.rows,[]);
+ const duplicate=structuredClone(m);const duplicateId='KR:KOSPI:329200',duplicateHoldingId='kiwoom-isa|'+duplicateId;
+ duplicate.state.catalog[duplicateId]={...m.state.catalog['KR:KRX-ETF:329200'],id:duplicateId,venue:'KOSPI'};
+ duplicate.state.holdings[duplicateHoldingId]={id:duplicateHoldingId,account:'kiwoom-isa',instrumentId:duplicateId,archived:false};duplicate.added.push(duplicateHoldingId);
+ assert.equal(evaluateAnalysisShadow({...input,model:duplicate}).reason,'registry_ambiguous');
+ const forged=structuredClone(m);forged.state.holdings[jepq].account='kiwoom-isa';
+ assert.equal(evaluateAnalysisShadow({...input,model:forged}).reason,'registry_identity');
+ assert.equal(evaluateAnalysisShadow({...input,now:new Date(NaN)}).reason,'invalid_clock');
+ assert.equal(JSON.stringify(input),before);
+ console.log('PASS shadow safety: missing linked evidence, wrong identity, stale revision and data, open market, archive, exception isolation');
+}
