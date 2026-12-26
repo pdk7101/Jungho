@@ -31,3 +31,6 @@ Current execution: 10-2 through 10-7 research checks passed; next 10-8 cumulativ
 - S13.4 Valuation and entry timing: fundamental valuation separately from verified technical direction; reuse S07–S09.
 - S13.5 Long-term investment criteria: horizon, accumulation, risk and review conditions; no automatic purchase or sale.
 Acceptance: explain inclusion/exclusion and sources, dates, limitations; compare candidates, avoid duplicate exposure, allow user-approved watchlist/registry addition without altering holdings. Validate on actual historical data without lookahead, document both PDFs. Dependencies: verified data and technical engine; fundamental evidence and discovery data availability/free quota must be assessed before implementation. No claim of completed discovery.
+
+## S16 v0.29 review checkpoint
+Both cumulative PDFs: 76 pages each. Duplicate outer footer numbering corrected; all 152 pages rendered, sequential outer footers verified, body above y=840 unchanged by text and pixel comparison against v0.29 review. Historical source footers retained. Full editorial audit, real market examples and publication readiness remain pending. Next stage 11 actual evidence validation; S13 discovery remains planned.
