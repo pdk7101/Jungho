@@ -110,6 +110,8 @@ jobs:
         run: node scripts/verify-research-history-readiness.mjs
       - name: Research listing-aware history (synthetic)
         run: node scripts/verify-research-listing-aware-history.mjs
+      - name: Research provider request cost (synthetic)
+        run: node scripts/verify-research-provider-request-cost.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)
