@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check existing Alpaca SIP raw daily source (no storage or publish)
+      - name: Check existing Alpaca SIP raw and split daily sources (no storage or publish)
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
@@ -27,27 +27,20 @@ jobs:
           if(!key||!secret){console.log('STOP missing existing probe credentials');process.exit(1);}
           const code=fs.readFileSync('private-us-scheduled-worker-v17.js','utf8');
           // Same production-candidate parser and 100-day SIP request, no scheduled handler or DB.
-          const api=new Function('crypto',code.replace('export default {','const worker={')+'\nreturn {dailyContext,alpacaDaily,analyzeDaily};')(globalThis.crypto);
+          const api=new Function('crypto',code.replace('export default {','const worker={')+'\nreturn {dailyContext,alpacaDaily,analyzeDaily,pairedAlpacaDaily};')(globalThis.crypto);
           const expected='20261224';
           if(api.dailyContext(Date.parse('2026-12-26T00:00:00Z'))!==expected)throw Error('Unexpected calendar');
-          const load=api.alpacaDaily(key,secret);
-          let exact=0,ready=0,attempted=0;
+          const raw=api.alpacaDaily(key,secret),split=api.alpacaDaily(key,secret,fetch,'split');
+          let ready=0,attempted=0;
           for(const symbol of ['SCHD','AGNC','SPYM','CONY','SPCX','JEPQ']){
             attempted++;
             try{
-              const r=await load(symbol,expected);
-              if(r.status!==200){
-                console.log(symbol,'HTTP',r.status);
-                if([401,403,429].includes(r.status)){console.log('STOP authorization or quota');break;}
-                continue;
-              }
-              const result=api.analyzeDaily(symbol,r.rows,expected);
-              const latest=result?.date===expected;
-              if(latest)exact++;
-              if(latest&&result.status==='ready'&&result.barCount===40)ready++;
-              console.log(symbol,'HTTP 200','exact',latest?'yes':'no','history',result?.status||'unavailable','valid bars',result?.barCount||0);
+              const r=await api.pairedAlpacaDaily(symbol,expected,raw,split);
+              console.log(symbol,'HTTP',r.status,'paired ready',r.ok===true?'yes':'no','reason',r.reason||'none','bars',r.analysis?.barCount||0);
+              if(r.ok===true&&r.analysis.barCount===40)ready++;
+              if([401,403,429].includes(r.status))break;
             }catch{console.log(symbol,'request or schema failure');}
           }
-          console.log('SIP raw exact',exact+'/6','40-session ready',ready+'/6','attempts',attempted);
+          console.log('SIP paired ready',ready+'/6','attempts',attempted);
           if(ready!==6)process.exitCode=1;
           JS
