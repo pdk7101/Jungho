@@ -108,6 +108,8 @@ jobs:
         run: node scripts/verify-kr-history-targeted-v17.mjs
       - name: Research long history inventory (synthetic)
         run: node scripts/verify-research-history-readiness.mjs
+      - name: Research listing-aware history (synthetic)
+        run: node scripts/verify-research-listing-aware-history.mjs
       - name: Research technical metrics (synthetic)
         run: node scripts/verify-research-technical-metrics.mjs
       - name: Research technical direction (synthetic)
