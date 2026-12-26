@@ -17,6 +17,17 @@ const checks={
   if(!$('plan').textContent.includes('종목·수량·예산 직접 선택')||!$('plan').textContent.includes('실제 주문 아님'))throw Error('production direction-only plan missing');
  };
  checkDirections();
+ const previewCard=$('funds').querySelector('.fund'),legacyBadge=previewCard.querySelector('.status'),legacyText=legacyBadge.textContent;
+ const previewInput={preview:true,holding:{id:'synthetic-account',instrumentId:'synthetic-instrument'},technical:{instrumentId:'synthetic-instrument',direction:'BUY',researchOnly:true,evidenceStatus:'VERIFIED_INPUT'},policy:{holdingId:'synthetic-account',confirmed:true,paused:true,capBlocked:false,scheduleBlocked:false,linkedBlocked:false}};
+ for(const theme of ['#ffffff','#172033']){
+  const host=document.createElement('div');host.style.background=theme;previewCard.append(host);
+  window.__testTechnicalPreview(document,host,previewInput);window.__testTechnicalPreview(document,host,previewInput);
+  const signal=host.querySelector('[data-research-technical-signal]');
+  if(!signal||signal.textContent!=='매수'||getComputedStyle(signal).borderInlineStartColor!=='rgb(37, 99, 235)'||!host.textContent.includes('자동매수 중지 유지')||host.querySelectorAll('[data-ieum-technical-preview]').length!==1)throw Error('technical preview signal or policy');
+  if(document.documentElement.scrollWidth>innerWidth+2)throw Error('technical preview overflow');
+  window.__testTechnicalPreview(document,host,{preview:false});if(host.children.length)throw Error('technical preview cleanup');host.remove();
+ }
+ if(previewCard.querySelector('.status')!==legacyBadge||legacyBadge.textContent!==legacyText)throw Error('legacy badge changed');
  const closeHost=$('v17-close-readiness');
  if(!closeHost||closeHost.querySelector('[data-research-collection-alerts]'))throw Error('research preview not disabled by default');
  const existing=closeHost.textContent;
@@ -265,9 +276,9 @@ const server=createServer(async(req,res)=>{
   if(name==='__viewport.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(viewportHarness);return;}
   const file=path.resolve(root,name);
   if(!file.startsWith(root+path.sep))throw Error('path');
-  let body=await fs.readFile(file,'utf8');
+  let body=await fs.readFile(name.startsWith('research/')&&/^research\/[a-z-]+\.mjs$/.test(name)?path.resolve(name):file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
-  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
+  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';import {paintTechnicalPreview} from './research/dashboard-technical-preview.mjs';window.__testTechnicalPreview=paintTechnicalPreview;window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
   if(Object.hasOwn(checks,name)&&!url.searchParams.has('layout-only'))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}
