@@ -7,3 +7,5 @@ for(const [name,patch,count] of [['user cap',{userCap:5},5],['eligible cap',{eli
 for(const [name,patch] of [['unknown',{limit:undefined}],['negative',{used:-1}],['fraction',{unitCost:1.5}],['zero cost',{unitCost:0}],['unsafe',{limit:Number.MAX_SAFE_INTEGER+1}],['NaN',{safety:NaN}],['rights',{rightsConfirmed:false}],['string',{limit:'200'}]]) test(name,()=>assert.equal(planQuota({...base,...patch}).allowed,false));
 test('missing input',()=>assert.equal(planQuota().allowed,false));
 test('safe large deductions',()=>assert.equal(planQuota({...base,used:Number.MAX_SAFE_INTEGER,reserved:Number.MAX_SAFE_INTEGER}).available,0));
+
+for (const input of [null,undefined,0,'invalid',[],true]) test('invalid quota input '+String(input),()=>assert.deepEqual(planQuota(input),{allowed:false,reason:'invalid-or-unknown-budget',available:0,count:0,planned:0}));
