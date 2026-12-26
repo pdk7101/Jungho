@@ -22,6 +22,33 @@ export function validate(j,t,dates){
  const ok=n.every((x,i)=>{const [o,h,l,c,v]=x.values;return x.code===t.code&&x.date===dates[i]&&x.values.every(Number.isSafeInteger)&&o>0&&h>0&&l>0&&c>0&&v>=0&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l;});
  return ok?{ok:true,digest:createHash('sha256').update(JSON.stringify(n)).digest('hex')}:{ok:false,reason:'date, identity or OHLCV validation failed'};
 }
+// Report fixed categories only. Never emit error.message, stack, cause, URL, headers, or body.
+const transportCodes=Object.freeze({
+ EAI_AGAIN:'dns temporary',ENOTFOUND:'dns lookup',ECONNREFUSED:'connection refused',
+ ECONNRESET:'connection reset',EPIPE:'connection closed',ETIMEDOUT:'timeout',
+ UND_ERR_CONNECT_TIMEOUT:'timeout',UND_ERR_HEADERS_TIMEOUT:'timeout',UND_ERR_BODY_TIMEOUT:'timeout',
+ UND_ERR_SOCKET:'connection closed',CERT_HAS_EXPIRED:'tls certificate',
+ DEPTH_ZERO_SELF_SIGNED_CERT:'tls certificate',SELF_SIGNED_CERT_IN_CHAIN:'tls certificate',
+ UNABLE_TO_VERIFY_LEAF_SIGNATURE:'tls certificate',UNABLE_TO_GET_ISSUER_CERT_LOCALLY:'tls certificate',
+ ERR_TLS_CERT_ALTNAME_INVALID:'tls certificate'
+});
+export function classifyFailure(error,phase){
+ if(phase==='validate')return 'response validation exception';
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'timeout or abort';
+ if(phase==='json'&&error?.name==='SyntaxError')return 'invalid JSON';
+ const codes=[error?.code,error?.cause?.code];
+ for(const code of codes)if(typeof code==='string'&&Object.hasOwn(transportCodes,code))return transportCodes[code];
+ return phase==='json'?'response body processing failure':phase==='request'?'transport failure unknown':'request preparation failure';
+}
+export function classifyHTTP(status){
+ if(!Number.isInteger(status)||status<100||status>599)return 'invalid HTTP status';
+ if(status>=300&&status<400)return 'redirect refused';
+ if(status===401||status===403)return 'access rejected';
+ if(status===429)return 'rate limited';
+ if(status>=500)return 'upstream HTTP failure';
+ if(status>=400)return 'request rejected';
+ return status>=200&&status<300?'success':'unexpected HTTP status';
+}
 export async function run({env={},fetchFn=fetch,log=console.log}={}){
  const dates=await datesFromFixture();
  const result={valid:0,requests:0,analysisReady:false};
@@ -33,19 +60,26 @@ export async function run({env={},fetchFn=fetch,log=console.log}={}){
  if(/%[0-9a-f]{2}/i.test(key)){try{key=decodeURIComponent(key)}catch{log('Invalid key encoding; zero requests');return result;}}
  if(!key){log('Missing secret; zero requests');return result;}
  for(const t of targets){
+  let phase='prepare';
   try{
    const u=new URL('https://apis.data.go.kr/1160100/'+t.service+'/'+t.op);
    // End is exclusive; single page only, never auto-paginate.
    u.search=new URLSearchParams({serviceKey:key,resultType:'json',pageNo:'1',numOfRows:'252',beginBasDt:dates[0],endBasDt:'20261225',srtnCd:t.code});
    result.requests++;
-   const r=await fetchFn(u,{redirect:'error',signal:AbortSignal.timeout(20000)});
-   log('SOURCE 금융위원회 공공데이터포털 dataset',t.dataset,'한국거래소 원천; HTTP',r.status);
-   if(!r.ok){log('Stopped: HTTP failure; no retry');break;}
-   const v=validate(await r.json(),t,dates);
+   phase='request';
+   // Manual mode exposes a redirect status but never follows the Location.
+   const r=await fetchFn(u,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+   const status=r?.status, category=classifyHTTP(status);
+   log('SOURCE 금융위원회 공공데이터포털 dataset',t.dataset,'한국거래소 원천; HTTP',Number.isInteger(status)&&status>=100&&status<=599?status:'unknown');
+   if(category!=='success'||r?.ok!==true){log('Stopped:',category==='success'?'inconsistent HTTP response':category,'; no retry');break;}
+   phase='json';
+   const body=await r.json();
+   phase='validate';
+   const v=validate(body,t,dates);
    if(!v.ok){log('Stopped:',v.reason,'; no retry');break;}
    log('PASS',t.dataset,t.code,'252/252',dates[0],dates.at(-1),'sha256',v.digest);
    result.valid++;
-  }catch(e){log('Stopped: '+(e?.name==='TimeoutError'?'timeout':e?.name==='SyntaxError'?'invalid JSON':'transport/processing error')+'; no retry');break;}
+  }catch(e){log('Stopped:',classifyFailure(e,phase),'; no retry');break;}
  }
  log('SUMMARY valid instruments',result.valid,'of 2; requests',result.requests,'of 2; no raw data stored; analysisReady=false');
  return result;
