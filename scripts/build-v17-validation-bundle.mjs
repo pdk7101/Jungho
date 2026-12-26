@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url);
 const dest=path.resolve('v17-validation-bundle');
 const staticFiles=['readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs','research/dashboard-collection-bridge.mjs','research/collection-alerts.mjs','research/dashboard-alert-view.mjs'];
+const previewOnly=['research/free-shadow-adapter.mjs','research/free-execution-gate.mjs','research/feature-entitlement.mjs','research/free-quota-plan.mjs'];
 const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js','private-portfolio-sync-worker.js'];
  // The future production deployment must ship the same dependencies as the
  // validated dashboard, without publishing synthetic fixtures or Workers.
@@ -36,14 +37,18 @@ async function write(relative,body){
  const target=path.join(dest,relative);await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,body);
  manifest.push({path:relative,sha256:createHash('sha256').update(body).digest('hex')});
 }
-for(const name of staticFiles){
+for(const name of [...staticFiles,...previewOnly]){
  const body=await fs.readFile(new URL(name,root),'utf8');
  for(const match of body.matchAll(/(?:from\s+['"]|src=["'])(\.[^'"]+)['"]/g)){
   const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1].split('?')[0]));
-  if(!staticFiles.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
+  if(!staticFiles.includes(dependency)&&!previewOnly.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
  }
  await write('preview/'+name,body);
 }
+const {evaluateFreeShadow}=await import(new URL('file://'+path.join(dest,'preview/research/free-shadow-adapter.mjs')));
+const blocked=evaluateFreeShadow({rightsConfirmed:false,verifiedData:true});
+if(blocked.status!=='blocked'||blocked.reason!=='rights-unconfirmed'||blocked.rows.length!==0)throw Error('Packaged free shadow guard failed');
+console.log('PASS: packaged free shadow import and rights guard (preview only)');
 await write('preview/us-quotes.json',JSON.stringify({market:'US',currency:'USD',isRealtime:false,fx:{ok:false},items:[],sourceNote:'Isolated preview fixture. No market price or account data.'})+'\n');
 for(const name of ['quotes.json','intraday-quotes.json','metrics.json','metric-history.json'])await write('preview/'+name,JSON.stringify({ok:false,items:[],rows:[],sourceNote:'Synthetic empty fixture; no production prices or account data.'})+'\n');
 execFileSync(process.execPath,['scripts/stamp-assets.js',path.join(dest,'preview/index.html')],{env:{...process.env,GITHUB_SHA:process.env.GITHUB_SHA||'0'.repeat(40)},stdio:'inherit'});
