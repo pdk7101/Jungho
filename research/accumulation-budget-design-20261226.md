@@ -1,0 +1,15 @@
+# IEUM INVEST — accumulation budget design (research draft)
+Owner: 박정호 (Park Jungho). AI assistant: 이음.
+Dependencies: instrument-analysis-design-20261226.md; technical-decision-hypotheses-20261226.md. No runtime or order changes.
+
+## Budget ledger
+Monthly contribution B is user configured, not inferred from holdings. Illustrative B=1,000,000 KRW. Compare baseline allocation alpha=1 against alpha=0.9,0.8,0.7,0.5; none adopted. Base envelope=floor(B*alpha), opportunity envelope=B-base. Keep prior cash, dividends, FX and new contributions separately; dividends may be reinvested only once. Available cash=min(settled spendable cash, remaining authorized envelope). Reserve fees and FX buffer before sizing. Never borrow or sell to fund a purchase. No automatic orders.
+
+## Decision and sizing
+Base candidate on eligible scheduled trading days; technical STOP and unavailable block new candidate under conservative variant; test a separate unconditional benchmark, not a production override. WAIT base eligibility only in explicitly tested policy. Opportunity candidate requires verified data, eligible account and a declared pullback hypothesis, e.g. 5/10/15 percent below trailing 60-session high with positive MA200 slope; thresholds are experimental. Avoid duplicate trigger on same instrument/session using unique ledger key. Evaluate caps and target weights before sizing. Whole-share route: q=floor(min(available cash, instrument remaining cap)/(estimated unit KRW cost including FX and fees)); if q<1 defer, never force minimum share beyond budget. Fractional route only when broker supports it and existing rules allow it. KR linked purchases must respect existing group constraints and combined affordability. CONY account pause remains; unknown identity blocks candidate. No automatic sell. Unused opportunity reserve remains cash, rollover versus release next month requires explicit policy; test both without assuming additional contributions.
+
+## Illustrative example
+B=1,000,000, alpha=.7 => base 700,000 and reserve 300,000 KRW. If base spent 650,000, remaining base 50,000. Estimated all-in unit cost 60,000 => zero whole shares, defer. Reserve cannot silently cover base. If reserve spent 120,000, remaining reserve 180,000. Total spent 770,000, remaining 230,000 before other ledger adjustments. Not actual account data.
+
+## Planned tests (not executed)
+Budget zero; insufficient one-share funds; fees exceed envelope; duplicate session; concurrent candidates atomic reservation; cancelled candidate releases reservation; partial fill reconciles actual cost; FX unavailable blocks foreign sizing; month boundary; dividend double count; CONY pause; KR linked group insufficient funds; stale data; no pullback; reserve never triggered. Compare equal cash contributions, cash-inclusive total returns, drawdown, missed upside, fees, turnover and idle cash over chronological out-of-sample periods. No lookahead; signal at completed close and next eligible session execution assumption. No production, database, credentials, schedules, holdings or paid service changes. PDF integration and master storyboard reconciliation pending verification.
