@@ -32,3 +32,6 @@ Plan extensible free/paid entitlements while current zero additional cost remain
 
 ## Service mode switch
 Owner requires SERVICE_MODE=0 free-only (current default), 1 future mixed free/paid. Separate server-verified user entitlement from mode; mixed-mode simulation cannot activate paid features, billing or costs. Invalid mode fails closed. Future environment policy design may proceed independently when authorized; no unattended execution assumed. Scaffold 8d516c3deb41d50416cc8a63114a27d60cee8c26.
+
+## Owner-only survivability
+Even with zero external users or revenue, owner must be able to use core investment analysis within verified free resources. Do not require commercial subscription or revenue for owner core. Prefer local computation, licensed cached data, export/recovery and existing mobile collection. No bypass of provider rights or quotas. One-time download sale, subscription and free distribution are future business candidates only.
