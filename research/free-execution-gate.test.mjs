@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewExecution} from './free-execution-gate.mjs';
+const b={feature:'technical-analysis',kind:'local',rightsConfirmed:true,verifiedData:true};
+const q={limit:100,used:20,reserved:10,inflight:0,safety:10,unitCost:3,userCap:30,eligible:40};
+test('local works without quota',()=>assert.deepEqual(reviewExecution(b),{allowed:true,reason:'local-plan-only',networkRequests:0}));
+test('local works with exhausted network quota',()=>assert.equal(reviewExecution({...b,quota:{limit:0}}).allowed,true));
+test('local missing verified data',()=>assert.equal(reviewExecution({...b,verifiedData:false}).allowed,false));
+test('rights missing',()=>assert.equal(reviewExecution({...b,rightsConfirmed:false}).allowed,false));
+test('premium disabled even with tier claim',()=>assert.equal(reviewExecution({...b,feature:'premium-ai',tier:'paid'}).allowed,false));
+test('network plan requires reservation',()=>assert.deepEqual(reviewExecution({...b,kind:'network',quota:q}),{allowed:true,reason:'reservation-required',networkRequests:60,count:20}));
+test('network quota exhausted',()=>assert.equal(reviewExecution({...b,kind:'network',quota:{...q,used:100}}).allowed,false));
+test('network quota missing',()=>assert.equal(reviewExecution({...b,kind:'network'}).allowed,false));
+test('unknown execution kind',()=>assert.equal(reviewExecution({...b,kind:'other'}).allowed,false));
+test('null input',()=>assert.equal(reviewExecution(null).allowed,false));
