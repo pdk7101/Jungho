@@ -511,6 +511,27 @@ main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto
 @media(max-width:420px){#holdings-settings .pos-row,#holdings-settings .us-krw-form-row,#holdings-settings .v17-basis-head{grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,1fr));gap:5px}#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-size:.74rem}#holdings-settings .pos-row input,#holdings-settings .us-krw-form-row input{font-size:.8rem;padding:8px 4px}}
 #holdings-settings #positionMessage:empty,#holdings-settings #us-holding-message:empty,#holdings-settings #toss-domestic-message:empty,#holdings-settings #toss-other-us-message:empty{display:none}
 #holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-weight:650;line-height:1.4}
+
+/* 19-5-3-3: fluid viewport layout; preserve existing DOM and card detail controls. */
+main{width:100%;max-width:2100px;padding-inline:clamp(10px,1.5vw,28px);padding-top:clamp(10px,1.5vw,20px)}
+main #funds.funds,
+main #us-panel .us-cards{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+ gap:clamp(8px,1vw,14px);
+ align-items:stretch;
+}
+main #funds>.fund,main #us-panel .us-cards .us-card{min-width:0;max-width:100%}
+main #funds .v17-fund-heading,
+main #us-panel .us-list-top{min-width:0}
+main #funds .v17-fund-heading .v17-fund-price{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+main #us-panel .us-list-price{white-space:normal;overflow-wrap:anywhere}
+@media (max-height:760px){
+ main{padding-top:10px}
+ main>header{margin-bottom:9px}
+ main>.panel{margin-bottom:9px}
+ #account-summary{padding-block:11px}
+ #account-summary .account-dividend{margin-top:8px;padding-top:8px}
+}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
 <header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
