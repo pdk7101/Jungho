@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {evaluateFreeShadow} from './free-shadow-adapter.mjs';
+import {evaluateAnalysisShadow} from '../dashboard-unified-v17.mjs';
+const base={rightsConfirmed:true,verifiedData:true,analysis:{registryConfirmed:false}};
+test('preserve existing engine registry guard',()=>assert.deepEqual(evaluateFreeShadow(base),evaluateAnalysisShadow(base.analysis)));
+test('zero quota does not bypass existing engine guard',()=>assert.deepEqual(evaluateFreeShadow({...base,quota:{limit:0}}),evaluateAnalysisShadow(base.analysis)));
+test('rights missing blocks',()=>assert.equal(evaluateFreeShadow({...base,rightsConfirmed:false}).reason,'rights-unconfirmed'));
+test('unverified data blocks',()=>assert.equal(evaluateFreeShadow({...base,verifiedData:false}).reason,'data-unavailable'));
+test('invalid inputs block',()=>{for(const x of [null,undefined,[],1,'x'])assert.equal(evaluateFreeShadow(x).status,'blocked');});
+test('malformed analysis fails closed',()=>assert.equal(evaluateFreeShadow({...base,analysis:null}).status,'blocked'));
+test('blocked results contain no signals',()=>assert.deepEqual(evaluateFreeShadow({...base,verifiedData:false}).rows,[]));
