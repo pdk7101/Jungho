@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest-v6.json">
 <link rel="icon" type="image/svg+xml" href="./ieum-invest-logo.svg">
 <link rel="shortcut icon" href="./ieum-invest-logo.svg">
-<link rel="apple-touch-icon" sizes="192x192" href="stock-app-icon-v6-192.png">
+<link rel="apple-touch-icon" sizes="192x192" href="./ieum-invest-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <title>IEUM INVEST · 투자 현황</title>
 <style>
@@ -14,7 +14,7 @@
 h1{font-size:1.55rem;margin:4px 0}h2{font-size:1.05rem;margin:0 0 12px}p{margin:6px 0;line-height:1.5}
 small,.sub{font-size:.81rem;color:#a8b5ce}.pill{border-radius:999px;padding:5px 10px;font-size:.77rem;background:#20304a}
 header,.flex{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ieum-brand{display:inline-flex;align-items:center;gap:6px;font-weight:750;letter-spacing:.04em}.ieum-brand .ieum-logo{width:24px;height:24px;object-fit:contain;border-radius:4px;flex:none}header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
+.ieum-brand{display:inline-flex;align-items:center;gap:6px;font-weight:750;letter-spacing:.04em}.ieum-brand .ieum-logo{width:clamp(36px,9vw,52px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;flex:none}header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
 button:disabled{opacity:.5}.outline{background:#273650}.panel,.fund,.detail{background:#19253a;border:1px solid #35435a;border-radius:15px;padding:15px;margin-bottom:12px}
 #updated{font-size:.82rem;color:#b5c3d8;margin-top:5px}#notice{font-size:.82rem;color:#b7c9e0;margin:10px 0 14px}
 .error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#bbc5d6!important}
@@ -569,7 +569,7 @@ main>#v17-status-fold:not([open]),main>#v17-reference-fold:not([open]){padding:8
 }
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
-<header><div><small class="ieum-brand"><svg class="ieum-logo" viewBox="0 0 128 128" aria-hidden="true" width="24" height="24"><rect width="128" height="128" fill="#FFFFFF"/><g transform="translate(-3 9)" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path stroke="#2563EB" d="M27,57 L45,39 Q57,27 69,39 L77,47"/><path stroke="#E53935" d="M49,55 L57,63 Q69,75 81,63 L99,45"/><path stroke="#16A34A" d="M80,33 L99,33 L99,52"/></g></svg> <span>IEUM INVEST</span></small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="ieum-close-header" aria-live="polite">확정 종가 확인 중</span><span id="signal" hidden>확인 중</span></header>
+<header><div><small class="ieum-brand"><img class="ieum-logo" src="./ieum-invest-logo.svg" alt="" width="52" height="52"> <span>IEUM INVEST</span></small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="ieum-close-header" aria-live="polite">확정 종가 확인 중</span><span id="signal" hidden>확인 중</span></header>
 <section class="panel account-summary" id="account-summary" aria-labelledby="account-summary-title">
  <div class="account-head"><h2 id="account-summary-title">전체 계좌 현황</h2><button type="button" id="account-summary-recalc" title="자동 조회 외 필요할 때만 사용">↻ 전체 최신정보 조회</button></div>
  <p id="account-live-state" role="status">토스·KRX·미국 시세 자동 확인 중…</p>

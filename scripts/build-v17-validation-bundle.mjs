@@ -5,9 +5,22 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url);
 const dest=path.resolve('v17-validation-bundle');
-const staticFiles=['readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs','research/dashboard-collection-bridge.mjs','research/collection-alerts.mjs','research/dashboard-alert-view.mjs'];
+const staticFiles=['ieum-invest-logo.svg','ieum-invest-icon-192.png','ieum-invest-icon-512.png','manifest-v6.json','readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs','research/dashboard-collection-bridge.mjs','research/collection-alerts.mjs','research/dashboard-alert-view.mjs'];
 const previewOnly=['research/free-shadow-view.mjs','research/free-shadow-adapter.mjs','research/free-execution-gate.mjs','research/feature-entitlement.mjs','research/free-quota-plan.mjs'];
 const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js','private-portfolio-sync-worker.js'];
+// Preserve the approved logo and both installed-app fallbacks in the bundle.
+const brandManifest=JSON.parse(await fs.readFile(new URL('manifest-v6.json',root),'utf8'));
+for(const icon of brandManifest.icons){
+ if(!staticFiles.includes(icon.src))throw Error('Missing brand manifest icon: '+icon.src);
+ const bytes=await fs.readFile(new URL(icon.src,root));
+ if(icon.type==='image/png'){
+  const [w,h]=icon.sizes.split('x').map(Number);
+  if(bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||bytes.readUInt32BE(16)!==w||bytes.readUInt32BE(20)!==h)throw Error('Invalid brand PNG: '+icon.src);
+ }
+}
+const approvedLogo=await fs.readFile(new URL('ieum-invest-logo.svg',root));
+if(createHash('sha256').update(approvedLogo).digest('hex')!=='dfab7d572704445ce3778719a99bcda6f845b91e4af92b40c377aa98fa345e62')throw Error('Approved logo bytes changed');
+console.log('PASS: approved IEUM INVEST logo and manifest icon dimensions');
  // The future production deployment must ship the same dependencies as the
  // validated dashboard, without publishing synthetic fixtures or Workers.
  const productionWorkflow=await fs.readFile(new URL('.github/workflows/pages.yml',root),'utf8');
@@ -38,6 +51,7 @@ async function write(relative,body){
  manifest.push({path:relative,sha256:createHash('sha256').update(body).digest('hex')});
 }
 for(const name of [...staticFiles,...previewOnly]){
+ if(name.endsWith('.png')){await write('preview/'+name,await fs.readFile(new URL(name,root)));continue;}
  const body=await fs.readFile(new URL(name,root),'utf8');
  for(const match of body.matchAll(/(?:from\s+['"]|src=["'])(\.[^'"]+)['"]/g)){
   const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1].split('?')[0]));
