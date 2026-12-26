@@ -118,6 +118,8 @@ jobs:
         run: node scripts/verify-research-technical-policy-review.mjs
       - name: Research technical signal view (synthetic)
         run: node scripts/verify-research-technical-signal-view.mjs
+      - name: Research dashboard technical preview (synthetic)
+        run: node scripts/verify-research-dashboard-technical-preview.mjs
       - name: Research history budget (synthetic)
         run: node scripts/verify-research-history-budget.mjs
       - name: Research history planner (synthetic)
