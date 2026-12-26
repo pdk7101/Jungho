@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {evaluateOwnerFreeShadow as run} from './owner-free-shadow.mjs';
+const now=new Date('2026-12-26T00:00:00Z');
+const record={provider:'fixture',scope:'personal-analysis',allowed:true,reviewed:true,evidenceRef:'synthetic-only',validFrom:'2026-12-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
+const input={scope:'owner-private',providers:['fixture'],rightsRecords:[record],verifiedData:true,analysis:{now,registryConfirmed:false}};
+test('rights cannot bypass existing registry audit',()=>assert.equal(run(input).reason,'registry_unconfirmed'));
+test('no rights records',()=>assert.equal(run({...input,rightsRecords:[]}).status,'blocked'));
+test('caller boolean cannot bypass rights',()=>assert.equal(run({...input,rightsConfirmed:true,rightsRecords:[]}).status,'blocked'));
+test('public scope denied',()=>assert.equal(run({...input,scope:'public'}).status,'blocked'));
+test('unverified data denied',()=>assert.equal(run({...input,verifiedData:false}).status,'blocked'));
+test('missing input denied',()=>assert.equal(run(null).status,'blocked'));
