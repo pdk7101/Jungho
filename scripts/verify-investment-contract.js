@@ -700,7 +700,8 @@ equal(usRenders,2,'US edits trigger card and portfolio re-render');
 // The mobile US portfolio has one private live price feed with safe EOD fallback.
 // Redundant TradingView widget and old USD editor must never reappear.
 truth(usDashboardCode.includes("'직전 확정 종가 '+date(x.date)")&&
- usDashboardCode.includes("기술 분석용 확정 일봉"),
+ usDashboardCode.includes("미국 기본 분석 종목 확정 일봉")&&
+ usDashboardCode.includes("count+'/'+(FUNDS.length+1)"),
  'US fallback is explicitly dated as completed previous-session close');
 truth(usDashboardCode.includes("'장중 시세 미연결'")&&
  usDashboardCode.includes("'장중 시세 조회 실패'")&&
@@ -1213,6 +1214,12 @@ truth(fakeCards.innerHTML.includes('Finnhub 장중 체결')&&
 truth(fakeCards.innerHTML.includes('role="button" tabindex="0"')&&
  fakeCards.innerHTML.includes('aria-pressed="true"'),
  'new structured US card can be operated from keyboard and announces selected state');
+cardCtx.$=id=>id==='v17-chart-hub'?{id}:fakeCards;
+cardCtx.renderTestCards();
+truth(fakeCards.innerHTML.includes('role="button" tabindex="0"')&&fakeCards.innerHTML.includes('aria-pressed="true"'),
+ 'unified cards retain accessible selection without automatic scrolling');
+cardCtx.$=()=>fakeCards;
+
 const closeQuote={kind:'usd-close',amount:56000,usd:40,fxRate:1400};
 fakeWin.ISA_US_KRW.priceKrw=()=>closeQuote;
 fakeWin.ISA_PERSONAL_US.state=()=>({configured:true,fetching:false,error:''});
@@ -1402,6 +1409,7 @@ equal(totalData.kiwoom.value,37400,'Kiwoom total comes from 6 domestic ETF calcu
 truth(cards['toss-total-value'].textContent.includes('3,300원')&&
  cards['kiwoom-total-invested'].textContent.includes('36,000원'),
  'top portfolio cards render totals in KRW without USD amounts');
+truth(cards['toss-total-profit'].textContent==='-190원'&&cards['kiwoom-total-profit'].textContent==='+1,400원'&&cards['toss-total-profit-rate'].textContent==='-5.44%', 'account profit and return use the displayed account valuation and cost');
 truth(cards['account-summary-total'].textContent.includes('전체 평가 합계')&&
  cards['account-summary-total'].textContent.includes('평가손익 +1,210원 (+3.06%)'),
  'combined mixed-date reference includes signed KRW evaluation gain and percentage');
