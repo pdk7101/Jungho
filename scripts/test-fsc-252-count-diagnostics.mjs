@@ -64,3 +64,9 @@ for(const [horizon,n] of [['short',25],['medium',65],['long',205]]){
 }
 assert.equal(horizonPriceDirection({horizon:'income',history:partial(252)}).direction,'UNAVAILABLE');
 console.log('PASS horizon price hypotheses: 19 assertions; no live signals or orders');
+
+const {horizonProductReview}=await import('../research/horizon-product-review.mjs');
+const fullHistory={market:'KR',expected:dates.at(-1),verifiedSessions:dates,evidenceConfirmed:true,bars:dates.map(date=>({date,open:100,high:101,low:99,close:100,volume:100}))};
+const combined=(extra={})=>horizonProductReview({horizon:'long',type:'dividend',history:fullHistory,...extra});
+assert.equal(combined().direction,'WAIT');assert.equal(combined({type:'unknown'}).direction,'UNAVAILABLE');assert.equal(combined({horizon:'income'}).reason,'INCOME_EVIDENCE');assert.equal(combined({horizon:'income',incomeEvidence:{reviewed:true,sustainable:false,financialRiskAcceptable:true}}).direction,'STOP');assert.equal(combined({horizon:'income',incomeEvidence:{reviewed:true,sustainable:true,financialRiskAcceptable:true}}).direction,'WAIT');assert.equal(combined().analysisReady,false);assert.deepEqual(combined().orders,[]);
+console.log('PASS horizon product review: 7 assertions; synthetic only');
