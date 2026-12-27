@@ -32,8 +32,7 @@ function read(key){
 // A confirmed cloud connection makes the shared, owner-entered KRW cost basis
 // authoritative on both devices. Keep official snapshots separate and intact.
 function sharedBasis(){
- const scoped=k=>{try{return window.ISA_SYNC_CONNECTION?JSON.parse(window.ISA_SYNC_CONNECTION.getItem(localStorage,k)||'null')||{}:read(k)}catch(_){return {}}};
- const c=scoped('isa-portfolio-sync-config-v1'),b=scoped('isa-portfolio-sync-base-v1');
+ const c=read('isa-portfolio-sync-config-v1'),b=read('isa-portfolio-sync-base-v1');
  return typeof c.url==='string'&&c.url===b.url&&Number.isSafeInteger(b.revision)&&b.revision>0&&
   !!b.data&&typeof b.data==='object';
 }
