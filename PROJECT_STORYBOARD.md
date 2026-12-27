@@ -295,3 +295,7 @@ Owner 박정호 approved Chrome, Microsoft Edge, Firefox, Safari and Samsung Int
 ### SYNC-REG-01C — 2026-12-27 browser automation checkpoint
 - Ubuntu 26.04 incompatibility resolved by pinning Ubuntu 24.04 (83ebadb3756c3a973ec087e4c4beff4bb361c6f0). UTF-8 fixture correction (0a6d0219befcc52bbaef73687e5b9a917f226ca1); wait for import-triggered reload (92a895b4c9fdcdf3c1fd8d5e12cbfed5bb236d52).
 - CI 52060696386: Edge, Chrome, Playwright Firefox and WebKit all success; full regression 52060696433 success. Synthetic intercepted requests only. Actual Windows/mobile, Safari and Samsung Internet device acceptance and full restart/privacy-policy scenarios remain pending. No production deployment. Cumulative PDFs pending.
+
+
+### SYNC-REG-01D — owner baseline confirmation (2026-12-27)
+Owner reported normal connection on existing operational program. This is user-reported baseline evidence, not acceptance of the new consent candidate. Preserve existing connection and records. Next: isolated candidate acceptance with synthetic credentials and records before scoped deployment approval. Do not disconnect existing production session or change browser privacy settings. No production change.
