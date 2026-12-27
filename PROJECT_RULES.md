@@ -58,3 +58,10 @@ Owner 박정호 approved Chrome, Microsoft Edge, Firefox, Safari and Samsung Int
 
 ## 2026-12-27 — Chapter progression and verification economy
 Owner requires moving to the next development stage after successful verification. Do not repeat unchanged successful browser or function tests unless a relevant change or defect warrants it. Automated browser phase closed (52063919278); actual device acceptance deferred to final deployment. Continue chapter-level implementation and verification; interrupt only for material owner decisions. Preserve cumulative PDFs and report missing evidence honestly.
+
+
+## 2026-12-27 KST — superseding owner reporting and release rules
+- Maintain cumulative dated development results (KST), linked to stable storyboard IDs: requirements, implementation, verification evidence, deployment URL/revision, owner acceptance, blockers and next steps. Never count investigation or repeated tests as new implementation.
+- Reconcile latest Dec 26–27 evidence against all storyboard items before new feature development. Distinguish design, implementation, synthetic verification, actual evidence, deployment and owner acceptance. Preserve earlier successful evidence; no redundant tests unless affected by change or defect.
+- Release each independently completed unit or small dependency group through the existing approved deployment route, verify the actual served program and owner acceptance before continuing; retain separate production authorization and safety gates. Do not accumulate unreviewed releases or create unnecessary test environments.
+- This supersedes the earlier per-stage PDF cadence: update both cumulative PDFs only when the current development unit is fully completed and verified; maintain lightweight daily records meanwhile. Preserve all other document quality requirements.
