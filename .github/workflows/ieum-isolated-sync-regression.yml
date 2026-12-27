@@ -1,7 +1,7 @@
-name: IEUM isolated sync regression
+name: IEUM rollback drill regression
 on:
   push:
-    branches: [review/sync-consent-isolated-20261227]
+    branches: [review/sync-rollback-drill-20261227]
     paths:
       - '.github/workflows/ieum-isolated-sync-regression.yml'
       - 'scripts/verify-sync-races-v17.mjs'
