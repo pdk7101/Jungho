@@ -33,3 +33,4 @@ jobs:
           node scripts/verify-research-provider-history-gate.mjs
           node scripts/verify-research-integrated-history.mjs
           node scripts/verify-research-dashboard-collection-bridge.mjs
+          node scripts/verify-research-dashboard-collection-preview.mjs
