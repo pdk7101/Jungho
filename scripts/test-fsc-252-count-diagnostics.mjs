@@ -75,3 +75,13 @@ const {explainHorizonProduct}=await import('../research/horizon-product-explanat
 const explanation=explainHorizonProduct({horizon:'long',type:'dividend',history:fullHistory});assert.equal(explanation.direction,'WAIT');assert.equal(explanation.checks.length,8);assert.equal(explanation.metrics.ma200,100);assert.equal(explanation.priceDirection,'WAIT');assert.equal(explanation.analysisReady,false);assert.deepEqual(explanation.orders,[]);
 const absent=explainHorizonProduct({});assert.equal(absent.direction,'UNAVAILABLE');assert.equal(absent.metrics,null);assert.deepEqual(absent.checks,[]);assert.equal(absent.summary,'필수 시세 또는 종목 유형 증거 부족');
 console.log('PASS horizon product explanation: 10 assertions; synthetic only');
+
+const {dashboardHorizonPreview,paintHorizonPreview}=await import('../research/dashboard-horizon-preview.mjs');
+const previewInput={horizon:'long',type:'dividend',history:fullHistory};
+assert.equal(dashboardHorizonPreview({input:previewInput}),null);assert.equal(dashboardHorizonPreview({preview:true,input:previewInput}),null);
+const node=()=>({dataset:{},children:[],textContent:'',append(x){this.children.push(x)}});
+const host=node();host.querySelector=()=>{const x=host.children.find(x=>x.dataset.horizonPreview);if(x)x.remove=()=>{host.children=host.children.filter(y=>y!==x)};return x};
+const existing=node();host.append(existing);const doc={getElementById:()=>host,createElement:node};
+assert.equal(paintHorizonPreview(doc),false);assert.equal(host.children.length,1);
+const opts={preview:true,synthetic:true,input:previewInput};assert.equal(paintHorizonPreview(doc,opts),true);assert.equal(host.children.length,2);assert.ok(host.children[1].children.some(x=>x.textContent.includes('보류')));assert.equal(paintHorizonPreview(doc,opts),true);assert.equal(host.children.length,2);assert.equal(paintHorizonPreview(doc),false);assert.deepEqual(host.children,[existing]);assert.equal(dashboardHorizonPreview(opts).analysisReady,false);
+console.log('PASS dashboard horizon preview: 12 assertions, synthetic DOM only');
