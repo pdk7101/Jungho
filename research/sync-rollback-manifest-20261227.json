@@ -1,0 +1,40 @@
+{
+  "baseline": "b6ad8f18545465129aa87e1ce221f2f1fc52b780",
+  "candidate": "d06bbad4ec70138f264e35e88561967606bde27d",
+  "files": [
+    {
+      "path": "portfolio-sync.js",
+      "baselineBlob": "564ed4dfabafd6ffb41e2807687b979ad95327ad",
+      "candidateBlob": "fe933c19a3d9b619f91e9ab9460bb61e891df54a"
+    },
+    {
+      "path": "portfolio-totals.js",
+      "baselineBlob": "de4403e665b6fea2526daa4754d262548bd61cb8",
+      "candidateBlob": "265dfffd5fce5d465c30b8da706e1611b5b32719"
+    },
+    {
+      "path": "dashboard-unified-v17.mjs",
+      "baselineBlob": "9a63d1d681eff4452ed6b69c2c2105090b7b2f20",
+      "candidateBlob": "8e54e40520d7376b4d9b5afc4be0d865e10e778c"
+    },
+    {
+      "path": "registry-consolidated-v17.mjs",
+      "baselineBlob": "a86902d31b2282ceb5db2b3f320878bbe272ac86",
+      "candidateBlob": "8d6e9d805695304a5d05eec5969e2e394332c7e3"
+    },
+    {
+      "path": "registry-cloud-client-v17.mjs",
+      "baselineBlob": "881312c0e2289aae847b88216909d6e57f426169",
+      "candidateBlob": "c00e9163c40ed74f2980604314c98a73e596611f"
+    },
+    {
+      "path": "payout-unified-v17.mjs",
+      "baselineBlob": "abe68b2b01ef24648d8af4cf066a470ef4dc5ed9",
+      "candidateBlob": "7d777ab65285580910635ce31d40c0e6a869a71a"
+    }
+  ],
+  "baselineIsDeployed": false,
+  "deployedRevisionVerified": false,
+  "rollbackExecuted": false,
+  "policy": "Restore source only after verifying exact deployed revision; preserve browser storage, credentials, portfolio, Worker and DB; no force push or deployment without approval."
+}
