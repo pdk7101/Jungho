@@ -299,3 +299,7 @@ Owner 박정호 approved Chrome, Microsoft Edge, Firefox, Safari and Samsung Int
 
 ### SYNC-REG-01D — owner baseline confirmation (2026-12-27)
 Owner reported normal connection on existing operational program. This is user-reported baseline evidence, not acceptance of the new consent candidate. Preserve existing connection and records. Next: isolated candidate acceptance with synthetic credentials and records before scoped deployment approval. Do not disconnect existing production session or change browser privacy settings. No production change.
+
+
+### SYNC-REG-01D — independent remembered-tab checkpoint
+Test commit 5ff34889777c3bcebc18785c321f5e07ca3cf21e; CI 52061876362 all four jobs successful; full regression 52061876545 successful. Explicit remembered consent restores in independent tab without session credential duplication; synthetic only. Actual device acceptance and scoped deployment pending.
