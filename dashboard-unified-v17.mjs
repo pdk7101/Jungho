@@ -1,3 +1,4 @@
+import {paintHorizonPreview} from './research/dashboard-horizon-preview.mjs';
 import {dashboardCollectionBridge} from './research/dashboard-collection-bridge.mjs';
 import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
@@ -1250,6 +1251,10 @@ export function mountUnified(doc,win){
   const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
   const closeArgs={model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,referenceDaily:reference?.daily,now:decisionNow};
   paintCloseReadiness(doc,closeArgs);
+  // Explicit synthetic preview only; never consume holdings or live history.
+  if(win.IEUM_HORIZON_SYNTHETIC_PREVIEW?.enabled===true){
+   try{paintHorizonPreview(doc,{preview:true,synthetic:true,input:win.IEUM_HORIZON_SYNTHETIC_PREVIEW.input});}catch(_){/* existing dashboard remains unchanged */}
+  }else paintHorizonPreview(doc);
   // Explicit in-memory research opt-in only; no URL, storage, or production activation.
   if(win.IEUM_RESEARCH_ALERT_PREVIEW===true){
    try{
