@@ -123,3 +123,20 @@ const usArgs=cachedArgs(usInput,'SPLIT_ADJUSTED',['raw-test','split-test']);
 const usOutput=ownerProviderHorizonReview(usArgs);assert.equal(usOutput.metrics.sma20,100);assert.equal(usOutput.diagnostics.changed.length,40);assert.equal(usOutput.analysisReady,false);
 assert.equal(ownerProviderHorizonReview({...usArgs,review:{...usArgs.review,revisionReviewed:false}}).reason,'evidence-unconfirmed');
 console.log('PASS cached provider to owner horizon: 22 synthetic assertions; no live input or orders');
+
+const fscInput=makeKR(dates);
+fscInput.entitlement.provider='FSC';
+fscInput.fscCache={dataset:'15094806',instrumentId:cacheInstrument.id,currency:'KRW',batchId:fscInput.batchId,artifactId:'fsc-test',asof:fscInput.asOf,priceBasis:'PUBLISHED_TRADE_PRICE',sessionBasis:'PROVIDER_DAILY',response:{header:{resultCode:'00'},body:{totalCount:dates.length,pageNo:1,numOfRows:252,items:{item:dates.map(basDt=>({basDt,srtnCd:'329200',mkp:'100',hipr:'101',lopr:'99',clpr:'100',trqu:'100'}))}}}};
+delete fscInput.kr;
+const fscArgs=cachedArgs(fscInput,'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED',['fsc-test']);
+assert.equal(ownerProviderHorizonReview(fscArgs).status,'research-only');
+assert.equal(ownerProviderHorizonReview(fscArgs).metrics.sma200,100);
+assert.equal(ownerProviderHorizonReview({...fscArgs,records:[]}).status,'blocked');
+for(const mutate of [x=>x.fscCache.response.body.items.item.pop(),x=>x.fscCache.response.body.totalCount--,x=>x.fscCache.dataset='15094808',x=>x.fscCache.response.body.items.item[0].srtnCd='000000',x=>x.fscCache.response.body.items.item[0].hipr='1',x=>x.fscCache.response.body.pageNo=2]){
+ const x=structuredClone(fscInput);mutate(x);assert.equal(ownerProviderHorizonReview({...fscArgs,input:x}).status,'blocked');
+}
+assert.equal(ownerProviderHorizonReview(fscArgs).analysisReady,false);
+assert.deepEqual(ownerProviderHorizonReview(fscArgs).orders,[]);
+const fscStock=structuredClone(fscInput);fscStock.identity={...cacheInstrument,id:'KR:KOSPI:003280',venue:'KOSPI',symbol:'003280',type:'equity'};fscStock.fscCache.instrumentId=fscStock.identity.id;fscStock.fscCache.dataset='15094808';for(const row of fscStock.fscCache.response.body.items.item)row.srtnCd='003280';
+assert.equal(ownerProviderHorizonReview(cachedArgs(fscStock,'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED',['fsc-test'])).status,'research-only');
+console.log('PASS FSC cached intake: 12 synthetic assertions');
