@@ -270,3 +270,7 @@ Owner 박정호; AI assistant 이음. Source 031ddc0c20b862b3bec3fd7051292ab3a67
 
 ## 2026-12-27 — GA-07G39 isolated freshness review verified
 Owner 박정호; AI assistant 이음. Source 3ca1c7f82f7ff66376db03cafc60efe24fc64ee3; tests 21d6400d8538f1d44394dc29fc0599be05b21ecf; CI 52050990345 job 160941733586 success, logs confirm 18 existing tests plus 9 count, 4 missing-date, 8 gap-location and 8 freshness assertions. Pure diagnostic distinguishes awaiting publication, overdue, unverified deadline, historical gap and unknown; always analysisReady=false. No actual deadline/calendar integration, no new provider requests, no production changes. Next verify publication contract and calendar evidence, integrate only verified deadline. Cumulative v0.49 PDFs pending.
+
+
+## SYNC-REG-01 — recurring credential loss and cross-browser compatibility
+2026-12-27 owner screenshots: expected GitHub Pages origin, IndexedDB database isa-sync-device-v1 exists with one object store; localStorage contains only two unrelated keys, CONFIG absent. Actual IndexedDB current record and loss cause unverified. Owner requires support beyond Chrome. Acceptance matrix Chrome, Edge, Firefox, Safari, Samsung Internet on supported desktop/mobile platforms: connection, reload, browser restart, update, partial storage loss, explicit disconnect, denied persistence, no credential leakage or portfolio overwrite. Browser/profile isolation respected; no automatic cross-origin credential sharing. Synthetic and real-device evidence distinguished. Priority incident before GA-07G40. No production changes.
