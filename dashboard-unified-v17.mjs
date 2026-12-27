@@ -26,8 +26,6 @@ const krIds={tsofr:'sofr',treit:'reit',ttr:'tr',tspace:'space',trobot:'robot'};
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const day=(now)=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).map(p=>[p.type,p.value]));return x.year+x.month+x.day;};
 import {validFx,inputNumber,editNewBasis} from './registry-valuation-v17.mjs';
-const syncItem=(storage,key)=>globalThis.window?.ISA_SYNC_CONNECTION?globalThis.window.ISA_SYNC_CONNECTION.getItem(storage,key):storage.getItem(key);
-
 export function cachedCommonFx(common,now=Date.now()){
  if(common?.version!==1)return null;
  const rows=Object.values(common.us||{});if(!rows.length)return null;
@@ -41,7 +39,7 @@ export {confirmedLegacy};
 export function diagnoseKRSettings(storage){
  const fail=reason=>({config:null,reason});
  try{
-  const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1'));
+  const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1'));
   const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',keys=['isa-rules','isa-unattended-order-plan-v1'],labels=['매수상한·예산 설정','정기매수 계획'];
   if(c?.url!==url||b?.url!==url)return fail('기존 동기화 연결 기준 미확인');
   if(!Number.isSafeInteger(b.revision)||b.revision<1)return fail('동기화 버전 미확인');
@@ -71,7 +69,7 @@ export function confirmedKRSettings(storage){return diagnoseKRSettings(storage).
 export function confirmedKRSignalSettings(storage){
  const fail=reason=>({config:null,reason});
  try{
-  const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1'));
+  const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1'));
   const url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync',key='isa-rules';
   if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(b.revision)||b.revision<1)return fail('동기화 연결·버전 확인 대기');
   if(typeof b.data?.[key]!=='string'||storage.getItem(key)!==b.data[key])return fail('매수 기준 설정 동기화 확인 대기');
@@ -1487,7 +1485,7 @@ export function krHistoryStatus(history,context=null){
 
 export function confirmedMonthlyLimit(storage,revision){
  try{
-  const b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')),c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')),k='isa-unattended-order-plan-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
+  const b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')),c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')),k='isa-unattended-order-plan-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
   if(c?.url!==url||b?.url!==url||!Number.isSafeInteger(revision)||revision<1||b.revision!==revision||typeof b.data?.[k]!=='string'||storage.getItem(k)!==b.data[k])return null;
   const n=JSON.parse(b.data[k]).monthlyMax;
   return Number.isSafeInteger(n)&&n>0?n:null;
@@ -1571,7 +1569,7 @@ export function auditedUSCardSnapshot(daily,now=new Date()){
 }
 export function confirmedUSReplayConfig(storage,revision){
  try{
-  const b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null'),c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),k='isa-us-signal-limits-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
+  const b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')||'null'),c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')||'null'),k='isa-us-signal-limits-v1',url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
   if(b?.url!==url||c?.url!==url||!Number.isSafeInteger(revision)||revision<1||b.revision!==revision||!Object.hasOwn(b.data||{},k)||storage.getItem(k)!==b.data[k])return null;
   const caps=b.data[k]===null?{}:JSON.parse(b.data[k]);
   if(!caps||typeof caps!=='object'||Array.isArray(caps))return null;
