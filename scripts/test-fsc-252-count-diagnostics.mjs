@@ -95,3 +95,31 @@ const {ownerHorizonBatch}=await import('../research/owner-horizon-batch.mjs');
 const batchArgs={...ownerArgs,instruments:[ownerArgs.instrument],packets:[ownerArgs.packet],expectedByMarket:{KR:ownerArgs.expected}};
 assert.equal(ownerHorizonBatch(batchArgs).rows[0].status,'research-only');assert.equal(ownerHorizonBatch({...batchArgs,packets:[]}).rows[0].reason,'missing-packet');assert.equal(ownerHorizonBatch({...batchArgs,packets:[ownerArgs.packet,ownerArgs.packet]}).rows[0].reason,'duplicate-packet');assert.equal(ownerHorizonBatch({...batchArgs,instruments:[ownerArgs.instrument,ownerArgs.instrument]}).reason,'registry-ambiguous');assert.equal(ownerHorizonBatch({...batchArgs,scope:'public'}).status,'blocked');assert.equal(ownerHorizonBatch(batchArgs).analysisReady,false);assert.deepEqual(ownerHorizonBatch(batchArgs).orders,[]);
 console.log('PASS owner horizon batch: 7 synthetic assertions');
+
+const {reviewProviderHistory,ownerProviderHorizonReview}=await import('../research/provider-history-intake.mjs');
+const cacheInstrument={...ownerArgs.instrument,venue:'KRX-ETF',symbol:'329200',name:'Synthetic ETF',currency:'KRW'};
+const ev=evidenceId=>({confirmed:true,evidenceId});
+const makeKR=sessions=>({identity:cacheInstrument,asOf:sessions.at(-1),listingDate:sessions[0],expectedDates:sessions,batchId:'test-batch',
+ calendar:ev('calendar-test'),identityEvidence:ev('identity-test'),
+ entitlement:{...ev('entitlement-test'),provider:'KRX',freeOnly:true,privateUseAuthorized:true,observedOn:sessions[0],validThrough:sessions.at(-1)},
+ kr:{endpoint:'KRX_ETF_DAILY',instrumentId:cacheInstrument.id,currency:'KRW',batchId:'test-batch',artifactId:'kr-test',priceBasis:'PUBLISHED_TRADE_PRICE',sessionBasis:'PROVIDER_DAILY',adjustment:'UNSPECIFIED',rows:sessions.map(BAS_DD=>({BAS_DD,ISU_CD:'329200',TDD_OPNPRC:'100',TDD_HGPRC:'101',TDD_LWPRC:'99',TDD_CLSPRC:'100',ACC_TRDVOL:'100'}))}});
+const makeReview=(input,priceBasis,artifactIds)=>({evidenceId:'independent-test',reviewed:true,instrumentId:input.identity.id,provider:input.entitlement.provider,batchId:input.batchId,asOf:input.asOf,expected:input.expectedDates.at(-1),priceBasis,artifactIds,sessions:[...input.expectedDates],calendarEvidenceId:input.calendar.evidenceId,identityEvidenceId:input.identityEvidence.evidenceId,entitlementEvidenceId:input.entitlement.evidenceId,revisionReviewed:true,sessionCoverageReviewed:true,adjustmentReviewed:true,volumeReviewed:true});
+const cachedArgs=(input,priceBasis,artifactIds)=>({scope:'owner-private',now:ownerArgs.now,records:[{...ownerArgs.records[0],provider:input.entitlement.provider}],instrument:input.identity,input,review:makeReview(input,priceBasis,artifactIds),expected:input.expectedDates.at(-1),horizon:'long'});
+const krArgs=cachedArgs(makeKR(dates),'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED',['kr-test']);
+const cacheRun=extra=>ownerProviderHorizonReview({...krArgs,...extra});
+assert.equal(cacheRun().status,'research-only');assert.equal(cacheRun().result.direction,'WAIT');assert.equal(cacheRun().metrics.sma200,100);
+assert.equal(cacheRun().analysisReady,false);assert.deepEqual(cacheRun().orders,[]);assert.equal(reviewProviderHistory(krArgs.input).bars,undefined);
+assert.equal(cacheRun({scope:'public'}).status,'blocked');assert.equal(cacheRun({records:[]}).status,'blocked');
+for(const review of [undefined,{...krArgs.review,artifactIds:['different']},{...krArgs.review,adjustmentReviewed:false},{...krArgs.review,priceBasis:'UNSPECIFIED'},{...krArgs.review,sessions:dates.slice(1)},{...krArgs.review,calendarEvidenceId:'different'}])assert.equal(cacheRun({review}).reason,'evidence-unconfirmed');
+const gapInput=structuredClone(krArgs.input);gapInput.kr.rows.pop();assert.equal(cacheRun({input:gapInput}).reason,'MISSING_DATES');
+const shortArgs=cachedArgs(makeKR(dates.slice(-40)),'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED',['kr-test']);
+const shortResult=ownerProviderHorizonReview(shortArgs);assert.equal(shortResult.status,'blocked');assert.equal(shortResult.metrics.sma20,100);assert.equal(shortResult.metrics.sma200,null);
+const usIdentity={id:'US:US:TEST',market:'US',venue:'US',symbol:'TEST',name:'Synthetic US',currency:'USD',type:'dividend'};
+const usSessions=dates.slice(-40),etClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'});
+const stamp=d=>[4,5].map(h=>d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T0'+h+':00:00Z').find(t=>etClock.format(new Date(t))==='00');
+const usSeries=(adjustment,price)=>({adjustment,endpoint:'ALPACA_V2_SINGLE',symbol:'TEST',instrumentId:usIdentity.id,currency:'USD',feed:'sip',timeframe:'1Day',sessionBasis:'PROVIDER_DAILY',batchId:'test-batch',artifactId:adjustment+'-test',asof:usSessions.at(-1),pages:[{requestToken:null,symbol:'TEST',next_page_token:null,bars:usSessions.map(d=>({t:stamp(d),o:price,h:price+1,l:price-1,c:price,v:100}))}]});
+const usInput={...makeKR(usSessions),identity:usIdentity,raw:usSeries('raw',200),split:usSeries('split',100)};usInput.entitlement={...usInput.entitlement,provider:'ALPACA',feed:'sip'};delete usInput.kr;
+const usArgs=cachedArgs(usInput,'SPLIT_ADJUSTED',['raw-test','split-test']);
+const usOutput=ownerProviderHorizonReview(usArgs);assert.equal(usOutput.metrics.sma20,100);assert.equal(usOutput.diagnostics.changed.length,40);assert.equal(usOutput.analysisReady,false);
+assert.equal(ownerProviderHorizonReview({...usArgs,review:{...usArgs.review,revisionReviewed:false}}).reason,'evidence-unconfirmed');
+console.log('PASS cached provider to owner horizon: 22 synthetic assertions; no live input or orders');

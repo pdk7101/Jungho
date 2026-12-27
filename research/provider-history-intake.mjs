@@ -1,6 +1,9 @@
 // Offline research intake only. Metadata is a caller attestation, not authenticated
 // provider evidence. No network, persistence, signals, credential handling or orders.
 import {instrument} from '../instrument-registry.mjs';
+import {reviewOwnerAnalysisRights} from './owner-analysis-rights.mjs';
+import {ownerHorizonReview} from './owner-horizon-review.mjs';
+import {partialPriceMetrics} from './partial-price-metrics.mjs';
 const fields=['open','high','low','close','volume'];
 const date=d=>typeof d==='string'&&/^\d{8}$/.test(d)&&Number.isFinite(Date.parse(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z'))&&new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').toISOString().slice(0,10).replaceAll('-','')===d;
 const tag=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(s);
@@ -49,7 +52,7 @@ function krx(series,i,allowed,batch){
  }
  return finiteRows(rows,allowed);
 }
-export function reviewProviderHistory(input={}){
+function inspectProviderHistory(input={},onAccepted){
  const base={verified:false,analysisReady:false,execute:false,orders:[],deletions:[],coverage:0};
  const wait=reason=>({...base,status:'UNAVAILABLE',reason});
  if(!input||typeof input!=='object')return wait('INPUT');
@@ -74,8 +77,50 @@ export function reviewProviderHistory(input={}){
  }
  const missing=expectedDates.filter(d=>!a.has(d)),changed=[];
  if(b)for(const d of expectedDates){if(a.has(d)&&fields.some(k=>a.get(d)[k]!==b.get(d)[k]))changed.push(d);}
+ if(onAccepted)onAccepted({i,bars:expectedDates.filter(d=>a.has(d)).map(d=>(b??a).get(d)),missing});
  return {...base,status:'INTAKE_ONLY',reason:missing.length?'MISSING_DATES':expectedDates.length<252?'SHORT_HISTORY':changed.length?'SPLIT_DIFFERENCES_REVIEW':'STRUCTURE_ONLY',
   instrumentId:i.id,provider:entitlement.provider,coverage:a.size,expected:expectedDates.length,missing,changed,
   // Same batch does not prove vendor revision consistency; no evidence ID becomes trusted here.
   entitlementAuthenticated:false,revisionConfirmed:false,sessionCoverageConfirmed:false,adjustmentConfirmed:false};
+}
+
+export function reviewProviderHistory(input={}){
+ return inspectProviderHistory(input);
+}
+
+// Existing cached provider artifacts only. The independent review record is a
+// caller-supplied attestation tied to the exact batch, not authenticated here.
+// Never persist, request data, or grant rights. No automatic trade permission.
+export function ownerProviderHorizonReview({scope,records,now,instrument:registered,input,review,expected,horizon,incomeEvidence}={}){
+ const deny=(reason,diagnostics=null)=>({status:'blocked',reason,diagnostics,result:null,metrics:null,analysisReady:false,orders:[]});
+ let i;try{i=instrument(registered);}catch{return deny('identity-or-date');}
+ if(registered.id!==i.id||!date(expected)||input?.identity?.id!==i.id||
+    !Array.isArray(input?.expectedDates)||input.expectedDates.at(-1)!==expected||!date(input.asOf)||input.asOf<expected)return deny('identity-or-date');
+ const provider=i.market==='US'?'ALPACA':'KRX';
+ const rights=reviewOwnerAnalysisRights({scope,records,now,providers:[provider]});
+ if(!rights.allowed)return deny(rights.reason);
+ let normalized;
+ const diagnostics=inspectProviderHistory(input,data=>{normalized=data;});
+ if(!normalized)return deny(diagnostics.reason,diagnostics);
+ if(normalized.missing.length)return deny('MISSING_DATES',diagnostics);
+ const artifactIds=i.market==='US'?[input.raw.artifactId,input.split.artifactId]:[input.kr.artifactId];
+ const priceBasis=i.market==='US'?'SPLIT_ADJUSTED':'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED';
+ const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,n)=>v===b[n]);
+ if(!review||!tag(review.evidenceId)||review.reviewed!==true||
+    review.instrumentId!==i.id||review.provider!==provider||review.batchId!==input.batchId||
+    review.asOf!==input.asOf||review.expected!==expected||review.priceBasis!==priceBasis||
+    !same(review.artifactIds,artifactIds)||!same(review.sessions,input.expectedDates)||
+    review.calendarEvidenceId!==input.calendar.evidenceId||
+    review.identityEvidenceId!==input.identityEvidence.evidenceId||
+    review.entitlementEvidenceId!==input.entitlement.evidenceId||
+    review.revisionReviewed!==true||review.sessionCoverageReviewed!==true||
+    review.adjustmentReviewed!==true||review.volumeReviewed!==true)return deny('evidence-unconfirmed',diagnostics);
+ const bars=normalized.bars,verifiedSessions=[...input.expectedDates];
+ const partial=partialPriceMetrics({bars,sessions:verifiedSessions,expected,evidenceConfirmed:true});
+ if(!partial.metrics)return deny(partial.reason,diagnostics);
+ const packet={provider,instrumentId:i.id,market:i.market,expected,bars,verifiedSessions,
+    identityReviewed:true,calendarReviewed:true,sourceReviewed:true,adjustmentReviewed:true,volumeReviewed:true};
+ const out=ownerHorizonReview({scope,records,now,instrument:registered,packet,expected,horizon,incomeEvidence});
+ return {...out,diagnostics,metrics:partial.metrics,readiness:partial.readiness,priceBasis,reviewEvidenceId:review.evidenceId,
+    analysisReady:false,orders:[]};
 }
