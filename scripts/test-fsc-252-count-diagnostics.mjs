@@ -1,6 +1,6 @@
 // IEUM INVEST | Owner: 박정호; AI assistant: 이음.
 import assert from 'node:assert/strict';
-import {validate,targets,datesFromFixture} from './probe-public-data-kr-252.mjs';
+import {validate,targets,datesFromFixture,classifyMissingSessions} from './probe-public-data-kr-252.mjs';
 const dates=await datesFromFixture(),t=targets[0];
 const rows=dates.map(basDt=>({basDt,srtnCd:t.code,mkp:'100',hipr:'110',lopr:'90',clpr:'105',trqu:'1000'}));
 const check=(item,totalCount,numOfRows=252,pageNo=1)=>validate({response:{header:{resultCode:'00'},body:{items:{item},totalCount,numOfRows,pageNo}}},t,dates);
@@ -20,3 +20,13 @@ assert.deepEqual(check(rows.slice(0,251),251).missingDates,[dates.at(-1)]);
 assert.deepEqual(check(rows.filter((_,i)=>i!==125),251).missingDates,[dates[125]]);
 assert.deepEqual(check([{...rows[0],basDt:'secret-like-invalid-value'}],1).missingDates,dates);
 console.log('PASS FSC missing-date diagnostics: 4 offline assertions; zero API requests');
+
+assert.equal(classifyMissingSessions(dates,[dates.at(-1)]),'latest sessions missing');
+assert.equal(classifyMissingSessions(dates,dates.slice(-2)),'latest sessions missing');
+assert.equal(classifyMissingSessions(dates,[dates[0]]),'historical or mixed gaps');
+assert.equal(classifyMissingSessions(dates,[dates[125],dates.at(-1)]),'historical or mixed gaps');
+assert.equal(classifyMissingSessions(dates,dates),'historical or mixed gaps');
+assert.equal(classifyMissingSessions(dates,[]),'unknown');
+assert.equal(classifyMissingSessions(dates,['invalid']),'unknown');
+assert.equal(classifyMissingSessions(dates,[dates.at(-1),dates.at(-1)]),'unknown');
+console.log('PASS FSC gap location: 8 offline assertions; zero API requests');
