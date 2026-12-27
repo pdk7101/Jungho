@@ -1,0 +1,34 @@
+{
+  "base": "b6ad8f18545465129aa87e1ce221f2f1fc52b780",
+  "patch": "315976cb804e7d89e468094af31d9680595806bf",
+  "files": [
+    {
+      "path": "dashboard-unified-v17.mjs",
+      "count": 5
+    },
+    {
+      "path": "payout-unified-v17.mjs",
+      "count": 3
+    },
+    {
+      "path": "portfolio-sync.js",
+      "count": 6
+    },
+    {
+      "path": "portfolio-totals.js",
+      "count": 1
+    },
+    {
+      "path": "registry-cloud-client-v17.mjs",
+      "count": 3
+    },
+    {
+      "path": "registry-consolidated-v17.mjs",
+      "count": 2
+    }
+  ],
+  "status": "in-memory patch match only",
+  "resolution": "restore status branch reconciled explicitly",
+  "runtimeVerified": false,
+  "deployed": false
+}
