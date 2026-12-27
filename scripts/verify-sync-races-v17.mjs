@@ -371,3 +371,7 @@ console.log('PASS: last confirmed reference isolated to authenticated tab; no st
  assert.equal(state[pos],edited[pos]);
 }
 console.log('PASS: production origin V16/V17 record continuity, payouts, preview GET-only and conflict preservation');
+
+// Dedicated credential-consent regression; run with the existing sync suite.
+await import('../research/sync-credential-consent.test.mjs');
+await import('./verify-sync-consent-v17.mjs');
