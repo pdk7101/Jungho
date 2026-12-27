@@ -21,7 +21,7 @@ export function validate(j,t,dates){
   const safe=x=>Number.isSafeInteger(x)&&x>=0?x:null;
   const total=safe(int(b?.totalCount)),pageSize=safe(int(b?.numOfRows)),page=safe(int(b?.pageNo));
   const expected=new Set(dates),observed=new Set(rows.map(x=>x?.basDt).filter(d=>expected.has(d)));
-  return {ok:false,reason:'count mismatch',counts:{expected:dates.length,returned:rows.length,total,pageSize,page,missingExpected:dates.length-observed.size}};
+  return {ok:false,reason:'count mismatch',counts:{expected:dates.length,returned:rows.length,total,pageSize,page,missingExpected:dates.length-observed.size},missingDates:dates.filter(d=>!observed.has(d))};
  }
  const n=rows.map(x=>({date:x?.basDt,code:x?.srtnCd,values:['mkp','hipr','lopr','clpr','trqu'].map(k=>int(x?.[k]))})).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const ok=n.every((x,i)=>{const [o,h,l,c,v]=x.values;return x.code===t.code&&x.date===dates[i]&&x.values.every(Number.isSafeInteger)&&o>0&&h>0&&l>0&&c>0&&v>=0&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l;});
@@ -81,7 +81,7 @@ export async function run({env={},fetchFn=fetch,log=console.log}={}){
    const body=await r.json();
    phase='validate';
    const v=validate(body,t,dates);
-   if(!v.ok){if(v.counts)log('COUNT_DIAGNOSTICS',JSON.stringify(v.counts));log('Stopped:',v.reason,'; no retry');break;}
+   if(!v.ok){if(v.counts){log('COUNT_DIAGNOSTICS',JSON.stringify(v.counts));log('MISSING_EXPECTED_DATES',JSON.stringify(v.missingDates));}log('Stopped:',v.reason,'; no retry');break;}
    log('PASS',t.dataset,t.code,'252/252',dates[0],dates.at(-1),'sha256',v.digest);
    result.valid++;
   }catch(e){log('Stopped:',classifyFailure(e,phase),'; no retry');break;}
