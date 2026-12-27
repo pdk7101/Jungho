@@ -1,5 +1,6 @@
 // Offline research intake only. Metadata is a caller attestation, not authenticated
 // provider evidence. No network, persistence, signals, credential handling or orders.
+import {normalizeFsc} from './fsc-normalize.mjs';
 import {instrument} from '../instrument-registry.mjs';
 import {reviewOwnerAnalysisRights} from './owner-analysis-rights.mjs';
 import {ownerHorizonReview} from './owner-horizon-review.mjs';
@@ -56,19 +57,12 @@ function krx(series,i,allowed,batch){
 function fsc(series,i,allowed,batch,asOf){
  const dataset=i.venue==='KRX-ETF'?'15094806':'15094808';
  if(!series||series.dataset!==dataset||series.instrumentId!==i.id||series.currency!=='KRW'||series.batchId!==batch||!tag(series.artifactId)||series.asof!==asOf||series.priceBasis!=='PUBLISHED_TRADE_PRICE'||series.sessionBasis!=='PROVIDER_DAILY')return null;
- const h=series.response?.header,b=series.response?.body;
+ const b=series.response?.body;
  const integer=x=>typeof x==='string'&&/^\d+$/.test(x)?Number(x):typeof x==='number'?x:NaN;
- if(!['00','0'].includes(String(h?.resultCode))||integer(b?.totalCount)!==allowed.size||integer(b?.pageNo)!==1||integer(b?.numOfRows)<allowed.size)return null;
- const item=b?.items?.item,rows=Array.isArray(item)?item:item&&typeof item==='object'?[item]:[];
- if(rows.length!==allowed.size)return null;
- const bars=[];
- for(const r of rows){
-  if(r?.srtnCd!==i.symbol)return null;
-  const x={date:r.basDt,open:integer(r.mkp),high:integer(r.hipr),low:integer(r.lopr),close:integer(r.clpr),volume:integer(r.trqu)};
-  if(fields.some(k=>!Number.isSafeInteger(x[k])))return null;
-  bars.push(x);
- }
- return finiteRows(bars,allowed);
+ if(integer(b?.pageNo)!==1||!Number.isSafeInteger(integer(b?.numOfRows))||integer(b?.numOfRows)<allowed.size)return null;
+ const v=normalizeFsc({response:series.response},{code:i.symbol},[...allowed]);
+ if(!v.ok)return null;
+ return finiteRows(v.rows.map(({date,values:[open,high,low,close,volume]})=>({date,open,high,low,close,volume})),allowed);
 }
 function inspectProviderHistory(input={},onAccepted){
  const base={verified:false,analysisReady:false,execute:false,orders:[],deletions:[],coverage:0};
