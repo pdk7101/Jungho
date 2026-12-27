@@ -895,3 +895,7 @@ Owner 박정호; AI assistant 이음. Source 031ddc0c20b862b3bec3fd7051292ab3a67
 
 ## 2026-12-27 — GA-07G39 isolated freshness review verified
 Owner 박정호; AI assistant 이음. Source 3ca1c7f82f7ff66376db03cafc60efe24fc64ee3; tests 21d6400d8538f1d44394dc29fc0599be05b21ecf; CI 52050990345 job 160941733586 success, logs confirm 18 existing tests plus 9 count, 4 missing-date, 8 gap-location and 8 freshness assertions. Pure diagnostic distinguishes awaiting publication, overdue, unverified deadline, historical gap and unknown; always analysisReady=false. No actual deadline/calendar integration, no new provider requests, no production changes. Next verify publication contract and calendar evidence, integrate only verified deadline. Cumulative v0.49 PDFs pending.
+
+
+## 2026-12-27 — priority incident: laptop sync credential recovery
+Owner reports phone normal, laptop again shows no saved connection. Pause GA-07G40. Compared portfolio-sync.js main blob 564ed4dfabafd6ffb41e2807687b979ad95327ad, prior preservation blob 04397b225247dfedb65e40283b986cf2964a812a, development blob 567ba398bffac44f529145e93cbc35d8eb321ed7. Main conflates missing and unavailable; development distinguishes them. Both retain same-origin localStorage/IndexedDB recovery. Actual laptop origin/profile/storage state unknown. Do not reset keys, clear storage, change phone or deploy. Next owner read-only origin/profile check; never collect secret values. Require reload/restart and update regression before closure.
