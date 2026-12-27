@@ -1,6 +1,7 @@
 // IEUM INVEST | Owner: 박정호; AI assistant: 이음.
 // Isolated, two-GET maximum read-only continuity check; no raw retention.
 import {readFile} from 'node:fs/promises';
+import {normalizeFsc} from '../research/fsc-normalize.mjs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 export const targets=Object.freeze([
@@ -12,7 +13,6 @@ export async function datesFromFixture(){
  if(!Array.isArray(dates)||dates.length!==252||dates[0]!=='20251215'||dates.at(-1)!=='20261224'||dates.some((d,i)=>typeof d!=='string'||!/^\d{8}$/.test(d)||(i&&dates[i-1]>=d)))throw Error('Unexpected observed session fixture');
  return dates;
 }
-const int=x=>typeof x==='string'&&/^\d+$/.test(x)?Number(x):typeof x==='number'?x:NaN;
 // Classify the location of gaps, not their cause. Never promote incomplete evidence.
 export function classifyMissingSessions(dates,missing){
  if(!Array.isArray(dates)||!dates.length||!Array.isArray(missing)||!missing.length)return 'unknown';
@@ -21,18 +21,8 @@ export function classifyMissingSessions(dates,missing){
  return missing.length<dates.length&&dates.slice(-missing.length).every(d=>unique.has(d))?'latest sessions missing':'historical or mixed gaps';
 }
 export function validate(j,t,dates){
- const h=j?.response?.header,b=j?.response?.body;
- if(!['00','0'].includes(String(h?.resultCode)))return {ok:false,reason:'provider rejected'};
- const item=b?.items?.item,rows=Array.isArray(item)?item:item&&typeof item==='object'?[item]:[];
- if(int(b?.totalCount)!==dates.length||rows.length!==dates.length){
-  const safe=x=>Number.isSafeInteger(x)&&x>=0?x:null;
-  const total=safe(int(b?.totalCount)),pageSize=safe(int(b?.numOfRows)),page=safe(int(b?.pageNo));
-  const expected=new Set(dates),observed=new Set(rows.map(x=>x?.basDt).filter(d=>expected.has(d)));
-  return {ok:false,reason:'count mismatch',counts:{expected:dates.length,returned:rows.length,total,pageSize,page,missingExpected:dates.length-observed.size},missingDates:dates.filter(d=>!observed.has(d))};
- }
- const n=rows.map(x=>({date:x?.basDt,code:x?.srtnCd,values:['mkp','hipr','lopr','clpr','trqu'].map(k=>int(x?.[k]))})).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
- const ok=n.every((x,i)=>{const [o,h,l,c,v]=x.values;return x.code===t.code&&x.date===dates[i]&&x.values.every(Number.isSafeInteger)&&o>0&&h>0&&l>0&&c>0&&v>=0&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l;});
- return ok?{ok:true,digest:createHash('sha256').update(JSON.stringify(n)).digest('hex')}:{ok:false,reason:'date, identity or OHLCV validation failed'};
+ const v=normalizeFsc(j,t,dates);
+ return v.ok?{ok:true,digest:createHash('sha256').update(JSON.stringify(v.rows)).digest('hex')}:v;
 }
 // Report fixed categories only. Never emit error.message, stack, cause, URL, headers, or body.
 const transportCodes=Object.freeze({
