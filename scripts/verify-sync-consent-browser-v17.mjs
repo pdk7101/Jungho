@@ -54,6 +54,13 @@ try{
  assert.equal(await page.evaluate(k=>!!localStorage.getItem(k),cfg),true);assert.equal(await dbCount(page),1);
  await page.reload();await page.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('자동 동기화 완료'));
  assert.equal(await page.locator('#portfolio-sync-remember').isChecked(),true);
+ // A new tab in the same browser profile must restore explicit persistent consent.
+ const rememberedTab=await context.newPage();await rememberedTab.goto(pageURL);
+ await rememberedTab.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('자동 동기화 완료'));
+ assert.equal(await rememberedTab.locator('#portfolio-sync-remember').isChecked(),true);
+ assert.equal(await rememberedTab.evaluate(k=>sessionStorage.getItem(k),temp),null);
+ assert.equal(await dbCount(rememberedTab),1);
+ await rememberedTab.close();
  assert.equal(calls.includes('PUT'),false);
  console.log('PASS '+(channel||engine)+': session restore, independent tab, explicit disconnect, remember opt-in, local/IDB separation and unchanged records');
 }finally{await browser.close()}
