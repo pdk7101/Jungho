@@ -11,7 +11,10 @@ for(const day of Object.keys(KR_REVIEWED_SCHEDULE_2026.sessions)){
  const a=Object.entries(KR_REVIEWED_SCHEDULE_2026.sessions).filter(([d,v])=>d<=day&&v).map(([d])=>d).slice(-40);
  assert.deepEqual(api.repairSessions(day),a.length===40&&a.at(-1)===day?a:null,day);
 }
-assert.equal(api.repairSessions('20270104'),null);
+assert.equal(api.repairSessions('20270104').at(-1),'20270104');
+assert.equal(api.repairSessions('20270101'),null);
+assert.equal(api.repairSessions('20270104').includes('20270101'),false);
+assert.equal(api.repairSessions('20270201'),null);
 const full=sessions.flatMap(trade_date=>symbols.map(symbol=>({symbol,trade_date})));
 assert.deepEqual(api.missingRepairDates(sessions,full),{missing:[],request:[]});
 const last=sessions.at(-2),older=sessions.at(-3);
