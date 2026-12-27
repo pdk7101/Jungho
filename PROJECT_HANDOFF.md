@@ -939,3 +939,7 @@ Owner 박정호; AI assistant 이음. Isolated non-production branch review/sync
 - Regression run 52063805712, job 160982686276: both passes successful.
 - Browser matrix run 52063919278: Firefox 160983050122, WebKit 160983050427, Edge 160983050512, Chrome 160983050544 all successful. Synthetic intercepted traffic only; no real device or production acceptance.
 - Status: isolated automated gate passed. Exact deployed revision, actual device acceptance, owner release approval and both cumulative PDFs remain pending. No production, real records or credentials changed.
+
+
+### SYNC-REG-01G — isolated source rollback drill, 2026-12-27
+Owner 박정호; AI assistant 이음. Manifest e032e3bdf9e1e00110fa2e08d0d64d2e7ae1038f. Drill branch review/sync-rollback-drill-20261227 restored six runtime blobs to main baseline b6ad8f18545465129aa87e1ce221f2f1fc52b780; final restoration fb5bdc9c2b98ddaaab93e6ec9059f26c03636c8f. All six blob IDs matched; comparison with main showed only seven test/policy/workflow files differ. CI commit 3b1c929983ea71054ddcec86e168a048c8652a1d, run 52065302892 job 160987424685, both synthetic regression passes successful. Source rollback drill passed, not a production rollback or candidate-to-baseline real storage migration test. Exact deployed revision, actual device acceptance, owner approval and cumulative PDF update remain pending. No main, production, real data, credentials or Worker changes.
