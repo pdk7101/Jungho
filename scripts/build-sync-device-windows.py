@@ -58,7 +58,7 @@ def build(src,dest):
     assert '"' not in command and '%' not in command and len(command)<7000
     bat='@echo off\r\nsetlocal DisableDelayedExpansion\r\ncd /d "%~dp0"\r\n"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "'+command+'"\r\nif errorlevel 1 echo Unable to open local test. Do not change security settings.\r\npause\r\n'
     files['START_TEST.bat']=bat.encode('ascii')
-    readme=(src/'README.txt').read_text().replace('1. 압축을 풉니다. Windows에 Python 3가 이미 설치되어 있으면 START_TEST.bat를 실행합니다.','1. 압축을 풉니다. START_TEST.bat를 더블클릭합니다. Windows 기본 PowerShell을 사용하며 Python 설치가 필요 없습니다.').replace('   설치되어 있지 않다면 새 유료 서비스나 프로그램을 구입하지 마세요. 실행 불가로 보고합니다.','   Windows 보안 정책으로 실행이 제한되면 설정을 바꾸지 말고 실행 불가로 알려주세요.')
+    readme=(src/'README.txt').read_text(encoding='utf-8').replace('1. 압축을 풉니다. Windows에 Python 3가 이미 설치되어 있으면 START_TEST.bat를 실행합니다.','1. 압축을 풉니다. START_TEST.bat를 더블클릭합니다. Windows 기본 PowerShell을 사용하며 Python 설치가 필요 없습니다.').replace('   설치되어 있지 않다면 새 유료 서비스나 프로그램을 구입하지 마세요. 실행 불가로 보고합니다.','   Windows 보안 정책으로 실행이 제한되면 설정을 바꾸지 말고 실행 불가로 알려주세요.')
     files['README.txt']=readme.encode('utf-8')
     for n,content in files.items():(dest/n).write_bytes(content)
     new={**old,'launcher':'Windows PowerShell (built-in); no installation; loopback only','files':{n:hashlib.sha256(content).hexdigest() for n,content in files.items()}}
