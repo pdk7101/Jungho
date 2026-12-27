@@ -39,3 +39,12 @@ console.log('PASS FSC freshness review: 8 offline assertions; zero API requests'
 const w={gapLocation:'latest sessions missing',publicationEarliestMs:200,windowVerified:true,nowMs:199};
 for(const [input,status] of [[w,'awaiting-publication'],[{...w,nowMs:200},'publication-window-open'],[{...w,nowMs:999},'publication-window-open'],[{...w,windowVerified:false},'deadline-unverified'],[{...w,nowMs:300,deadlineVerified:true,publicationDueMs:300},'publication-overdue'],[{...w,deadlineVerified:true,publicationDueMs:100},'deadline-unverified']])assert.deepEqual(reviewFreshness(input),{status,analysisReady:false});
 console.log('PASS FSC publication window: 6 offline assertions; zero API requests');
+
+const {indicatorReadiness}=await import('./history-indicator-readiness.mjs');
+const ready=n=>indicatorReadiness({sessions:n,continuityVerified:true});
+for(const [key,n] of Object.entries({sma5:5,sma20:20,sma60:60,sma200:200,rsi14:15,sma200Slope5:205,drawdown252:252})){
+ assert.equal(ready(n-1).indicators[key].ready,false);assert.equal(ready(n-1).indicators[key].missing,1);assert.equal(ready(n).indicators[key].ready,true);
+}
+assert.equal(ready(252).analysisReady,false);
+for(const input of [{sessions:252},{sessions:-1,continuityVerified:true},{sessions:NaN,continuityVerified:true}])assert.ok(Object.values(indicatorReadiness(input).indicators).every(x=>!x.ready&&x.missing===null));
+console.log('PASS indicator history readiness: seven boundary groups and four safety cases');
