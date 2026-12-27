@@ -1352,7 +1352,9 @@ export function mountUnified(doc,win){
    const q=kr.byId[i.id],v=krDecision({account:h.account,symbol:i.symbol,quote:q,basis:legacyKR?.basis?.[h.id]??(positionConfirmed?records?.[h.id]:null),expected:expectedKR,confirmed:confirmKRCloseDate(calendar,q,i.symbol)&&registryConfirmed&&!result.ambiguous&&(!!legacyKR?.basis?.[h.id]||positionConfirmed&&!!records?.[h.id]),calendarConfirmed:calendar.confirmed});
    const planRow=h.account==='kiwoom-isa'?isaPlan.rows[isaIds[i.symbol]]:null;
    const cardRow=h.account==='kiwoom-isa'?cardSignals?.rows?.[isaIds[i.symbol]]:null;
-   const advice=cardRow?.prior?{label:directionLabel(cardRow.prior.type)+' ('+cardRow.prior.date+' 기준)',reason:cardRow.prior.reason+' · 최신 확정 일봉 대기'+(cardRow.prior.historyOnly?' · 저장 공식 일봉 참고':'')}:planRow?{label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')}:v;
+   const cardView=cardRow?krSummaryCardView(cardRow):null;
+   // Reuse the exact card's gated decision, never an independent stale plan.
+   const advice=krUnifiedAdvice({signalOnly,cardView,planRow,fallback:v});
    if(h.account==='toss-kr')krChartAdvice[i.id]={...advice,date:q?.date||null};
    const line=doc.createElement('p');line.className='sub';line.textContent=names[h.account]+' · '+(i.name||i.symbol)+' · '+advice.label+' · '+advice.reason+' · 확정 종가 '+(q?.date||'미확인')+' · 실제 주문 아님';root.append(line);
   }
@@ -1940,6 +1942,17 @@ export function krCardPriceBand(id,plan,basis,settings,date){
  }else return null;
  if(classify(bar.close)!==row.type)return null;
  return {price:bar.close,ma5:t.ma5,ma20:t.ma20,avg:basis?.avgKRW,edges,classify,date,nonPrice:id==='reit'?'연동 적립 조건 기준':id==='sofr'?'정기 적립 일정 기준':null};
+}
+// Recovered from the verified preview baseline; card presentation has priority.
+export function krUnifiedAdvice({signalOnly=false,cardView=null,planRow=null,fallback=null}={}){
+ if(signalOnly&&cardView)return {label:cardView.label+(cardView.historical?' (과거 참고)':''),reason:cardView.reason};
+ if(planRow)return {label:planRow.type==='buy'?(signalOnly?'매수':'매수 검토'):planRow.type==='stop'?'중지':'보류',reason:planRow.reason+(!signalOnly&&planRow.qty>0?' · '+planRow.qty+'주':'')};
+ return fallback||{label:'보류',reason:'확정 자료 확인 대기'};
+}
+export function krSummaryCardView(row){
+ if(!row)return null;
+ if(row.prior)return {label:directionLabel(row.prior.type)+' ('+row.prior.date+' 기준)',reason:row.prior.reason+' · 최신 확정 일봉 대기'+(row.prior.historyOnly?' · 저장 공식 일봉 참고':''),historical:row.prior.historyOnly===true};
+ return {label:directionLabel(row.type),reason:row.reason||'확정 자료 확인 대기',historical:false};
 }
 export function paintKRSignalCards(doc,snapshot){
  const cards=doc.getElementById('funds'),plan=doc.getElementById('plan'),title=doc.getElementById('domestic-plan-title');
