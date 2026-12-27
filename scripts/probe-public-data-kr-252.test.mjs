@@ -35,3 +35,6 @@ test('body failures distinct from transport errors, no body or error text',async
 });
 test('inconsistent success flag and status fail closed',async()=>{const lines=[];const data=await run({env,fetchFn:async()=>({ok:false,status:200,json:()=>assert.fail('No body')}),log:(...a)=>lines.push(a.join(' '))});assert.equal(data.requests,1);assert.match(lines.join(' '),/inconsistent HTTP response/)});
 test('validation exception is distinct and never exposes provider objects',async()=>{const lines=[];const data=await run({env,fetchFn:async()=>({ok:true,status:200,json:async()=>({get response(){throw Error(env.DATA_GO_KR_SERVICE_KEY)}})}),log:(...a)=>lines.push(a.join(' '))});assert.equal(data.requests,1);assert.match(lines.join(' '),/response validation exception/);assert.ok(!lines.join(' ').includes(env.DATA_GO_KR_SERVICE_KEY))});
+
+// Execute the dedicated count diagnostics within the existing offline CI entry point.
+await import('./test-fsc-252-count-diagnostics.mjs');
