@@ -48,3 +48,11 @@ for(const [key,n] of Object.entries({sma5:5,sma20:20,sma60:60,sma200:200,rsi14:1
 assert.equal(ready(252).analysisReady,false);
 for(const input of [{sessions:252},{sessions:-1,continuityVerified:true},{sessions:NaN,continuityVerified:true}])assert.ok(Object.values(indicatorReadiness(input).indicators).every(x=>!x.ready&&x.missing===null));
 console.log('PASS indicator history readiness: seven boundary groups and four safety cases');
+
+const {partialPriceMetrics}=await import('../research/partial-price-metrics.mjs');
+const partial=(n,price=i=>100+i)=>{const sessions=dates.slice(-n);return {sessions,expected:sessions.at(-1),evidenceConfirmed:true,bars:sessions.map((date,i)=>({date,close:price(i)}))}};
+const m40=partialPriceMetrics(partial(40));assert.equal(m40.metrics.sma5,137);assert.equal(m40.metrics.sma20,129.5);assert.equal(m40.metrics.sma60,null);assert.equal(m40.metrics.rsi14,100);assert.equal(m40.analysisReady,false);
+assert.equal(partialPriceMetrics(partial(205)).metrics.sma200Slope5,1);assert.equal(partialPriceMetrics(partial(204)).metrics.sma200Slope5,null);
+assert.equal(partialPriceMetrics(partial(252,()=>100)).metrics.rsi14,50);assert.equal(partialPriceMetrics(partial(252,i=>300-i)).metrics.rsi14,0);assert.ok(Math.abs(partialPriceMetrics(partial(252,i=>300-i)).metrics.drawdown252-(49/300-1)*100)<1e-9);
+const bad=partial(40);bad.bars[0].date=bad.bars[1].date;assert.equal(partialPriceMetrics(bad).metrics,null);assert.equal(partialPriceMetrics({...partial(40),evidenceConfirmed:false}).metrics,null);
+console.log('PASS partial price metrics: 12 assertions; no live data or trading signals');
