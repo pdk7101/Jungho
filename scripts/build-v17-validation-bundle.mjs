@@ -60,6 +60,12 @@ for(const name of [...staticFiles,...previewOnly]){
  const previewBody=name==='readonly-preview-v17.html'?body.replace('</main>','<section><h2>무료 투자 판단 시험</h2><div id="ieum-free-shadow-result" aria-live="polite"></div></section></main>').replace('</body>','<script type="module">import {paintFreeShadow} from "./research/free-shadow-view.mjs"; paintFreeShadow(document,document.getElementById("ieum-free-shadow-result"),null);</script></body>'):body;
  let output=previewBody;
  if(name==='dashboard-unified-v17.mjs'){
+  const horizonAnchor='  paintCloseReadiness(doc,closeArgs);';
+  if(!output.includes(horizonAnchor))throw Error('Horizon preview anchor missing');
+  output="import {paintHorizonPreview} from './research/dashboard-horizon-preview.mjs';\n"+output.replace(horizonAnchor,horizonAnchor+`\n  if(doc.documentElement.dataset.v17Readonly==='true'&&win.IEUM_HORIZON_SYNTHETIC_PREVIEW?.enabled===true){
+   try{paintHorizonPreview(doc,{preview:true,synthetic:true,input:win.IEUM_HORIZON_SYNTHETIC_PREVIEW.input});}catch(_){paintHorizonPreview(doc);}
+  }else paintHorizonPreview(doc);
+`);
   const anchor='  const fundingLine=doc.createElement(\'p\');';
   if(!output.includes(anchor))throw Error('Free preview integration anchor missing');
   output="import {evaluateFreeShadow} from './research/free-shadow-adapter.mjs';\nimport {paintFreeShadow} from './research/free-shadow-view.mjs';\n"+output.replace(anchor,`  const freeHost=doc.getElementById('ieum-free-shadow-result');
@@ -71,6 +77,9 @@ for(const name of [...staticFiles,...previewOnly]){
  }
  await write('preview/'+name,output);
 }
+const {dashboardHorizonPreview}=await import(new URL('file://'+path.join(dest,'preview/research/dashboard-horizon-preview.mjs')));
+if(dashboardHorizonPreview({preview:true})!==null)throw Error('Packaged horizon preview guard failed');
+console.log('PASS: packaged horizon preview dependency import and default guard');
 const {evaluateFreeShadow}=await import(new URL('file://'+path.join(dest,'preview/research/free-shadow-adapter.mjs')));
 const blocked=evaluateFreeShadow({rightsConfirmed:false,verifiedData:true});
 if(blocked.status!=='blocked'||blocked.reason!=='rights-unconfirmed'||blocked.rows.length!==0)throw Error('Packaged free shadow guard failed');
