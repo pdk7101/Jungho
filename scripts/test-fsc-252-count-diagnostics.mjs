@@ -70,3 +70,8 @@ const fullHistory={market:'KR',expected:dates.at(-1),verifiedSessions:dates,evid
 const combined=(extra={})=>horizonProductReview({horizon:'long',type:'dividend',history:fullHistory,...extra});
 assert.equal(combined().direction,'WAIT');assert.equal(combined({type:'unknown'}).direction,'UNAVAILABLE');assert.equal(combined({horizon:'income'}).reason,'INCOME_EVIDENCE');assert.equal(combined({horizon:'income',incomeEvidence:{reviewed:true,sustainable:false,financialRiskAcceptable:true}}).direction,'STOP');assert.equal(combined({horizon:'income',incomeEvidence:{reviewed:true,sustainable:true,financialRiskAcceptable:true}}).direction,'WAIT');assert.equal(combined().analysisReady,false);assert.deepEqual(combined().orders,[]);
 console.log('PASS horizon product review: 7 assertions; synthetic only');
+
+const {explainHorizonProduct}=await import('../research/horizon-product-explanation.mjs');
+const explanation=explainHorizonProduct({horizon:'long',type:'dividend',history:fullHistory});assert.equal(explanation.direction,'WAIT');assert.equal(explanation.checks.length,8);assert.equal(explanation.metrics.ma200,100);assert.equal(explanation.priceDirection,'WAIT');assert.equal(explanation.analysisReady,false);assert.deepEqual(explanation.orders,[]);
+const absent=explainHorizonProduct({});assert.equal(absent.direction,'UNAVAILABLE');assert.equal(absent.metrics,null);assert.deepEqual(absent.checks,[]);assert.equal(absent.summary,'필수 시세 또는 종목 유형 증거 부족');
+console.log('PASS horizon product explanation: 10 assertions; synthetic only');
