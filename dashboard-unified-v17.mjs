@@ -443,7 +443,7 @@ export function paintNewUSCards(doc,rows){
      if(!r.direction?.date)add(band,'div','sub','보유기록 미확인 · 기술적 참고 구간 · 현재 판단 보류');
      m.replaceWith(band);shown=true;}
    }
-   if(!shown){add(m,'div','us-ma-foot','가격별 판단 구간 · 검증된 확정 일봉·참고환율 확인 대기');}
+   if(!shown){add(m,'div','sub','가격별 판단 구간 · 검증된 확정 일봉·참고환율 확인 대기');}
   }
   const holdings=add(card,'div','us-card-holding','');
   add(holdings,'div','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+precise(r.avgKRW));
@@ -1986,8 +1986,17 @@ export function paintKRSignalCards(doc,snapshot){
   const ma=card.querySelector('.fund-ma20');
   let graph=card.querySelector('.v17-kr-price-band');
   const html=r.band&&doc.defaultView?.ISA_US_SIGNAL?.priceBand?.(r.band);
-  if(ma){
-   if(!graph){graph=doc.createElement('div');graph.className='v17-kr-price-band';ma.after(graph);}
+  // In a read-only preview legacy MA markup may be absent even when the
+  // independently audited shared history is complete. Do not depend on it.
+  if(ma||typeof card.insertBefore==='function'){
+   if(!graph){
+    graph=doc.createElement('div');graph.className='v17-kr-price-band';
+    if(ma)ma.after(graph);
+    else{
+     const anchor=card.querySelector('.kr-div-card-info')||reason;
+     card.insertBefore(graph,anchor?.parentNode===card?anchor:null);
+    }
+   }
    if(html){
     graph.innerHTML=html;
     if(r.band.nonPrice){const note=doc.createElement('small');note.textContent=r.band.nonPrice+' · 가격 상한 없음';graph.append(note);}
@@ -1998,7 +2007,14 @@ export function paintKRSignalCards(doc,snapshot){
     const note=doc.createElement('div');note.className='sub';note.textContent=r.reason||'동일 거래일 공식 일봉·투자 기준 확인 대기';
     panel.append(heading,note);graph.append(panel);
    }
-   ma.hidden=true;ma.style.display='none';
+   if(ma){ma.hidden=true;ma.style.display='none';}
+   const basisLine=card.querySelector('.v17-distinct-basis');
+   if(basisLine){
+    const original=basisLine.dataset.ieumOriginalBasis??basisLine.textContent;
+    basisLine.dataset.ieumOriginalBasis=original;
+    const date=r.band?.date;
+    basisLine.textContent=html&&/^\d{8}$/.test(date||'')?original.replace(/매매 판단 일봉 .*/, '매매 판단 일봉 '+date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)):original;
+   }
   }else if(graph)graph.remove();
   // Mirror the already calculated card direction in the domestic detail, never recalculate it.
   const detail=doc.getElementById('details')?.querySelector('[data-kr-detail-id="'+card.dataset.id+'"]');
