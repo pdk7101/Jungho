@@ -3,6 +3,8 @@ import {aliases} from './legacy-registry-preview.mjs';
 import {instrument,holdingId} from './instrument-registry.mjs';
 import {validFx,chooseValuationQuote,valueNewPosition} from './registry-valuation-v17.mjs';
 import {closeContext} from './scripts/us-close-calendar.mjs';
+const syncItem=(storage,key)=>globalThis.window?.ISA_SYNC_CONNECTION?globalThis.window.ISA_SYNC_CONNECTION.getItem(storage,key):storage.getItem(key);
+
 const accounts=['kiwoom-isa','toss-kr','toss-us'];
 const keys={'kiwoom-isa':'isa-private-positions-v1','toss-kr':'isa-private-toss-domestic-holdings-v1','toss-us':'isa-us-holdings-v1'};
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
@@ -93,7 +95,7 @@ export function consolidated(model,{legacyBasis={},newBasis={},inputs={},legacyC
 export function confirmedLegacy(storage){
  const sync='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
  try{
-  const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')||'null');
+  const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null');
   if(c?.url!==sync||b?.url!==sync||!Number.isSafeInteger(b.revision)||b.revision<1||!b.data||!Object.values(keys).every(k=>Object.hasOwn(b.data,k)&&storage.getItem(k)===b.data[k]))return null;
   return {revision:b.revision,basis:readLegacyBasis(storage)};
  }catch(_){return null;}

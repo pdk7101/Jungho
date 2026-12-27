@@ -1,5 +1,7 @@
 import {initialPreview,previewAdd} from './registry-ui-preview.mjs';
 import {instrument,holdingId} from './instrument-registry.mjs';
+const syncItem=(storage,key)=>globalThis.window?.ISA_SYNC_CONNECTION?globalThis.window.ISA_SYNC_CONNECTION.getItem(storage,key):storage.getItem(key);
+
 // Tokens stay in memory, never localStorage, URL, logs or GitHub.
 export function workerOrigin(raw){
  const u=new URL(String(raw).trim());
@@ -65,7 +67,7 @@ const V17_ORIGIN='https://jungho-v17.pdk7101.workers.dev';
 export function sharedRegistryRead(storage,fetchImpl=fetch){
  const read=()=>{
   try{
-   const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')||'null');
+   const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null');
    if(c?.url!==SYNC_ORIGIN+'/sync'||b?.url!==c.url||!Number.isSafeInteger(b.revision)||b.revision<1||typeof c.token!=='string'||c.token.length<32)return null;
    return c.token;
   }catch(_){return null;}
@@ -85,8 +87,8 @@ export function sharedRegistryRead(storage,fetchImpl=fetch){
 export function sharedOwnerWrite(storage,fetchImpl=fetch){
  const read=()=>{
   try{
-   if(storage.getItem('isa-portfolio-sync-disconnected-v1')==='1')return null;
-   const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')||'null');
+   if(syncItem(storage,'isa-portfolio-sync-disconnected-v1')==='1')return null;
+   const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null');
    return c?.url===SYNC_ORIGIN+'/sync'&&b?.url===c.url&&Number.isSafeInteger(b.revision)&&b.revision>0&&typeof c.token==='string'&&c.token.length>=32?c.token:null;
   }catch(_){return null;}
  };

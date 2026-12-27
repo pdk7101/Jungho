@@ -29,6 +29,7 @@ export function planCredentialConnect({active='none',recovery='missing',scope=DE
     if(sessionAvailable!==true)return deny('session-storage-unavailable');
     return {ok:true,reason:'session-only',writeSession:true,writePersistent:false,requestPersistence:false};
   }
+  if(view.state==='active-session')return deny('disconnect-session-first');
   if(view.state!=='existing'&&explicitRemember!==true)return deny('explicit-consent-required');
   if(persistentAvailable!==true)return deny('persistent-storage-unavailable');
   return {ok:true,reason:view.state==='existing'?'preserve-existing':'explicit-opt-in',

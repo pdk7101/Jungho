@@ -17,6 +17,7 @@ for(const recovery of ['existing','restored']){
 }
 assert.equal(plan({...ready,active:'remember'}).reason,'disconnect-remembered-first');
 assert.equal(plan({...ready,active:'session'}).reason,'session-only');
+assert.equal(plan({...ready,active:'session',scope:'remember',explicitRemember:true}).reason,'disconnect-session-first');
 assert.equal(plan({...ready,sessionAvailable:false}).reason,'session-storage-unavailable');
 assert.equal(plan({...ready,scope:'remember',explicitRemember:true,persistentAvailable:false}).reason,'persistent-storage-unavailable');
 assert.equal(plan({...ready,credentialsValid:false}).reason,'invalid-credentials');
