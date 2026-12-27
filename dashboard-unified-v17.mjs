@@ -1076,7 +1076,7 @@ export function mountUnified(doc,win){
    const holdings=doc.getElementById('holdings-settings');
    const label=holdings?.querySelector(':scope > summary');if(label)label.textContent='보유종목·수량·평단 관리';
    const sync=doc.getElementById('portfolio-sync-panel');
-   const syncLabel=sync?.querySelector(':scope > summary');if(syncLabel)syncLabel.textContent='연결 관리';
+   const syncLabel=sync?.querySelector(':scope > summary');if(syncLabel)syncLabel.textContent='개인 투자기록 자동 동기화 · 노트북 / 휴대폰';
   }
  }
  mountManagementLayout(doc,win);
