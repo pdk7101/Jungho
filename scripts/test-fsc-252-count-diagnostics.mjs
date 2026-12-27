@@ -30,3 +30,8 @@ assert.equal(classifyMissingSessions(dates,[]),'unknown');
 assert.equal(classifyMissingSessions(dates,['invalid']),'unknown');
 assert.equal(classifyMissingSessions(dates,[dates.at(-1),dates.at(-1)]),'unknown');
 console.log('PASS FSC gap location: 8 offline assertions; zero API requests');
+
+const {reviewFreshness}=await import('./fsc-freshness-review.mjs');
+const f={gapLocation:'latest sessions missing',nowMs:100,publicationDueMs:200,deadlineVerified:true};
+for(const [input,status] of [[f,'awaiting-publication'],[{...f,nowMs:200},'publication-overdue'],[{...f,nowMs:201},'publication-overdue'],[{...f,deadlineVerified:false},'deadline-unverified'],[{...f,publicationDueMs:null},'deadline-unverified'],[{...f,nowMs:NaN},'deadline-unverified'],[{...f,gapLocation:'historical or mixed gaps'},'historical-gap'],[{},'unknown']])assert.deepEqual(reviewFreshness(input),{status,analysisReady:false});
+console.log('PASS FSC freshness review: 8 offline assertions; zero API requests');
