@@ -18,5 +18,5 @@ jobs:
       - name: One-time owner-confirmed bounded 252-session continuity check
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
-          FSC_252_QUOTA_CONFIRMED_KST: '20261226'
+          FSC_252_QUOTA_CONFIRMED_KST: '20261227'
         run: node scripts/probe-public-data-kr-252.mjs
