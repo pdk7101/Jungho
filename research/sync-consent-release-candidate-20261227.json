@@ -27,8 +27,18 @@
       "count": 2
     }
   ],
-  "status": "in-memory patch match only",
+  "status": "isolated candidate committed; release gate blocked by identical baseline regressions",
   "resolution": "restore status branch reconciled explicitly",
   "runtimeVerified": false,
-  "deployed": false
+  "deployed": false,
+  "candidateSha": "3a8b4020e8488e1da0191249171b82c46da6e54e",
+  "branch": "review/sync-consent-isolated-20261227",
+  "tests": {
+    "syntax": "6/6 pass",
+    "dedicatedPolicyAndVM": "2/2 pass",
+    "fullBaseline": "2/2 fail at line 223",
+    "fullCandidate": "2/2 fail at line 223",
+    "fixedFixtureClock": "both fail at line 233 twice",
+    "browser": "pending"
+  }
 }
