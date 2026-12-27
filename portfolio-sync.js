@@ -302,11 +302,26 @@ function mount(){
    if(!remember&&stored)return status('저장 연결을 해제한 후 임시 연결을 선택하세요.');
    if(temporary&&stored)return status('다른 탭의 저장 연결 감지 · 연결 해제 후 다시 연결하세요.');
    if(remember){
-    // Keep the existing remembered path. A temporary session must be explicitly
-    // disconnected before converting to persistent storage.
-    if(temporary)return status('임시 연결을 해제한 후 연결정보 기억을 선택하세요.');
-    if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);
-    save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);
+    // Explicit remember consent permits promotion of the same temporary connection only.
+    if(temporary){
+     if(!prev||prev.url!==url||prev.token!==token)return status('기존 임시 연결과 동일한 연결정보만 기억할 수 있습니다.');
+     const oldBase=localStorage.getItem(BASE),oldStop=localStorage.getItem(DEVICE_KEY),tempBase=sessionStorage.getItem(SESSION_BASE),tempConfig=sessionRaw();
+     try{
+      if(tempBase===null)localStorage.removeItem(BASE);else localStorage.setItem(BASE,tempBase);
+      localStorage.setItem(CONFIG,tempConfig);localStorage.removeItem(DEVICE_KEY);
+      if(localStorage.getItem(CONFIG)!==tempConfig)throw Error('persistent_storage_unavailable');
+      sessionStorage.removeItem(SESSION_CONFIG);sessionStorage.removeItem(SESSION_BASE);
+     }catch(e){
+      localStorage.removeItem(CONFIG);
+      if(oldBase===null)localStorage.removeItem(BASE);else localStorage.setItem(BASE,oldBase);
+      if(oldStop===null)localStorage.removeItem(DEVICE_KEY);else localStorage.setItem(DEVICE_KEY,oldStop);
+      sessionStorage.setItem(SESSION_CONFIG,tempConfig);if(tempBase!==null)sessionStorage.setItem(SESSION_BASE,tempBase);
+      throw e;
+     }
+    }else{
+     if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);
+     save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);
+    }
     busy=true;try{const remembered=await rememberDeviceConnection({url,token});deviceBackupWarning=validDeviceConfig({url,token})&&!remembered.ok;}finally{busy=false;}
    }else{
     if(!prev||prev.url!==url||prev.token!==token)sessionStorage.removeItem(SESSION_BASE);
