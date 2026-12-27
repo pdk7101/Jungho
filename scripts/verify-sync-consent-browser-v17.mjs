@@ -19,14 +19,18 @@ const calls=[];
 try{
  await context.route('**/*',async r=>{
   const u=r.request().url();
-  if(u===pageURL)return r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><div id="dashboard-settings"></div><script src="portfolio-sync.js"></script>'});
-  if(u===pageURL+'portfolio-sync.js')return r.fulfill({contentType:'text/javascript',body:source});
+  if(u===pageURL)return r.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><div id="dashboard-settings"></div><script src="portfolio-sync.js"></script>'});
+  if(u===pageURL+'portfolio-sync.js')return r.fulfill({contentType:'text/javascript; charset=utf-8',body:source});
   if(u===worker){calls.push(r.request().method());return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization','access-control-allow-methods':'GET, OPTIONS'},body:JSON.stringify({revision:1,data:records})});}
   return r.abort();
  });
- const page=await context.newPage();await page.goto(pageURL);
+ const page=await context.newPage();
+ page.on('pageerror',e=>console.log('Synthetic page error:',e.name));
+ await page.goto(pageURL);
+ await page.locator('#portfolio-sync-status').waitFor({state:'attached'});
+ console.log('Initial panel mounted');
  const status=page.locator('#portfolio-sync-status');
- await page.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('저장된 연결 없음'));
+ await page.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('저장된 연결 없음')).catch(async e=>{console.log('Initial status:',await status.textContent());throw e});
  await page.locator('#portfolio-sync-panel summary').click();
  assert.equal(await page.locator('#portfolio-sync-remember').isChecked(),false);
  await page.locator('#portfolio-sync-token').fill(token);await page.locator('#portfolio-sync-connect').click();
