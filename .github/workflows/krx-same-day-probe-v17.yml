@@ -22,3 +22,5 @@ jobs:
         run: node scripts/probe-public-data-kr-252.mjs
 
 # 2026-12-27 owner reconfirmed no separate usage and authorized bounded diagnostic probe #18.
+
+# 2026-12-27 owner continuation after bounded-call approval request; missing-session diagnostic.
