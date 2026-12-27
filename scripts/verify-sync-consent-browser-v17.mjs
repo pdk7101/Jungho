@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
-const {chromium}=createRequire(import.meta.url)('playwright');
+const engines=createRequire(import.meta.url)('playwright');
+const engine=process.env.IEUM_BROWSER_ENGINE||'chromium';
+assert.ok(['chromium','firefox','webkit'].includes(engine),'unsupported engine');
+const channel=process.env.IEUM_BROWSER_CHANNEL||'';
+assert.ok(!channel||(engine==='chromium'&&['chrome','msedge'].includes(channel)),'unsupported channel');
 const source=fs.readFileSync(new URL('../portfolio-sync.js',import.meta.url),'utf8');
 const pageURL='https://pdk7101.github.io/Jungho/';
 const worker='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
@@ -9,7 +13,7 @@ const token='synthetic-only-never-real-credential-123456';
 const cfg='isa-portfolio-sync-config-v1',base='isa-portfolio-sync-base-v1',temp='isa-portfolio-sync-session-v1',tempBase='isa-portfolio-sync-session-base-v1';
 const keys=source.match(/const KEYS=(\[.*?\]);/)[1].match(/'([^']+)'/g).map(k=>k.slice(1,-1));
 const records=Object.fromEntries(keys.map(k=>[k,null]));records[keys[0]]=JSON.stringify({sample:{qty:2}});
-const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+const browser=await engines[engine].launch({headless:true,...(channel?{channel}:{}),...(engine==='chromium'&&!channel&&process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const context=await browser.newContext({viewport:{width:390,height:844}});
 const calls=[];
 try{
@@ -46,5 +50,5 @@ try{
  await page.reload();await page.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('자동 동기화 완료'));
  assert.equal(await page.locator('#portfolio-sync-remember').isChecked(),true);
  assert.equal(calls.includes('PUT'),false);
- console.log('PASS Chromium: session restore, independent tab, explicit disconnect, remember opt-in, local/IDB separation and unchanged records');
+ console.log('PASS '+(channel||engine)+': session restore, independent tab, explicit disconnect, remember opt-in, local/IDB separation and unchanged records');
 }finally{await browser.close()}
