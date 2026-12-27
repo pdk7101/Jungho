@@ -35,3 +35,7 @@ const {reviewFreshness}=await import('./fsc-freshness-review.mjs');
 const f={gapLocation:'latest sessions missing',nowMs:100,publicationDueMs:200,deadlineVerified:true};
 for(const [input,status] of [[f,'awaiting-publication'],[{...f,nowMs:200},'publication-overdue'],[{...f,nowMs:201},'publication-overdue'],[{...f,deadlineVerified:false},'deadline-unverified'],[{...f,publicationDueMs:null},'deadline-unverified'],[{...f,nowMs:NaN},'deadline-unverified'],[{...f,gapLocation:'historical or mixed gaps'},'historical-gap'],[{},'unknown']])assert.deepEqual(reviewFreshness(input),{status,analysisReady:false});
 console.log('PASS FSC freshness review: 8 offline assertions; zero API requests');
+
+const w={gapLocation:'latest sessions missing',publicationEarliestMs:200,windowVerified:true,nowMs:199};
+for(const [input,status] of [[w,'awaiting-publication'],[{...w,nowMs:200},'publication-window-open'],[{...w,nowMs:999},'publication-window-open'],[{...w,windowVerified:false},'deadline-unverified'],[{...w,nowMs:300,deadlineVerified:true,publicationDueMs:300},'publication-overdue'],[{...w,deadlineVerified:true,publicationDueMs:100},'deadline-unverified']])assert.deepEqual(reviewFreshness(input),{status,analysisReady:false});
+console.log('PASS FSC publication window: 6 offline assertions; zero API requests');
