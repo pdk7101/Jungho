@@ -238,6 +238,46 @@ function decision(id){
 // Presentation only: keep the existing sell-risk assessment in the reason.
 function displayDirection(type){return type==='buy'?'buy':type==='stop'||type==='sell'?'stop':'wait';}
 function displayLabel(type){const kind=displayDirection(type);return kind==='buy'?'매수':kind==='stop'?'중지':'보류';}
+// Read-only price scenarios: freeze verified indicators and evaluate the existing rule.
+function priceBand({price,ma5,ma20,avg,edges=[],classify,date}){
+ if(!valid(price)||!valid(ma5)||!valid(ma20)||typeof classify!=='function')return '';
+ const points=[1,...edges.filter(valid).flatMap(n=>[Math.floor(n),Math.ceil(n),Math.floor(n)+1]).filter(n=>Number.isSafeInteger(n)&&n>1)].sort((a,b)=>a-b);
+ const cuts=[...new Set(points)],ranges=[];
+ for(let i=0;i<cuts.length;i++){
+  const lo=cuts[i],hi=i+1<cuts.length?cuts[i+1]-1:null,type=displayDirection(classify(lo));
+  const prev=ranges.at(-1);if(prev?.type===type)prev.hi=hi;else ranges.push({lo,hi,type});
+ }
+ const markers=[{name:'기준가',v:price,c:'#ffffff'},{name:'5일선',v:ma5,c:'#fbbf24'},{name:'20일선',v:ma20,c:'#4ade80'},{name:'평단',v:avg,c:'#c084fc'}].filter(m=>valid(m.v));
+ const values=markers.map(m=>m.v),boundaries=ranges.slice(1).map(r=>r.lo),near=boundaries.filter(n=>n>=price*.5&&n<=price*1.5);
+ const min=Math.min(...values,...near),max=Math.max(...values,...near),pad=Math.max((max-min)*.10,price*.015,1),left=Math.max(1,min-pad),right=max+pad;
+ const x=v=>3+Math.max(0,Math.min(314,314*(v-left)/(right-left)));
+ const colors={buy:'#2563eb',wait:'#64748b',stop:'#b83c48'},labelColors={buy:'#93c5fd',wait:'#cbd5e1',stop:'#fca5a5'};
+ const fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:0});
+ // Use viewport-relative coordinates rather than a fixed-aspect viewBox.
+ // The existing CSS controls height; only horizontal geometry follows width.
+ const px=n=>(n/320*100).toFixed(5)+'%',py=n=>(n/144*100).toFixed(5)+'%';
+ const line=(x1,y1,x2,y2,color,width)=>'<line x1="'+px(x1)+'" y1="'+py(y1)+'" x2="'+px(x2)+'" y2="'+py(y2)+'" stroke="'+color+'" stroke-width="'+width+'"/>';
+ const bars=ranges.map(r=>{const a=x(r.lo),b=x(r.hi===null?right:r.hi+1),w=b-a;return w>0?'<rect x="'+px(a)+'" y="'+py(57)+'" width="'+px(w)+'" height="'+py(28)+'" fill="'+colors[r.type]+'"/>'+(w>=37?'<text x="'+px((a+b)/2)+'" y="'+py(75)+'" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">'+displayLabel(r.type)+'</text>':''):'';}).join('');
+ // Keep label lanes separate; glyph sizes and marker radii do not stretch.
+ const marks=markers.map(m=>{const top=m.name==='기준가'||m.name==='5일선',lx=m.name==='기준가'||m.name==='20일선'?71:249,yy=top?57:85,elbow=top?44:101,ty=top?14:121,mx=x(m.v);
+  return line(mx,yy,mx,elbow,m.c,1)+line(mx,elbow,lx,elbow,m.c,1)+line(lx,elbow,lx,top?36:111,m.c,1)+'<circle cx="'+px(mx)+'" cy="'+py(yy)+'" r="2.5" fill="'+m.c+'"/><text x="'+px(lx)+'" y="'+py(ty)+'" text-anchor="middle" font-size="10" fill="'+m.c+'">'+m.name+'</text><text x="'+px(lx)+'" y="'+py(ty+15)+'" text-anchor="middle" font-size="11" font-weight="600" fill="'+m.c+'">'+fmt(m.v)+'원</text>';
+ }).join('');
+ const ticks=boundaries.filter(v=>v>left&&v<right).map(v=>line(x(v),57,x(v),85,'#e2e8f0',.8)).join('');
+ const rangeText=r=>r.hi===null?(r.lo===1?'전 가격 구간':fmt(r.lo)+'원 이상'):r.lo===1?fmt(r.hi)+'원 이하':r.lo===r.hi?fmt(r.lo)+'원':fmt(r.lo)+'~'+fmt(r.hi)+'원';
+ return '<div class="us-card-ma20 v17-price-band"><div class="us-ma-heading"><b>가격별 판단 구간</b></div><svg class="v17-responsive-price-svg" width="100%" height="144" style="display:block" role="img" aria-label="가격 위치 및 판단 구간">'+bars+ticks+marks+'</svg>'+
+  '<div style="font-size:.78rem;line-height:1.6">'+ranges.map(r=>'<div style="display:flex;justify-content:space-between;gap:6px"><span style="color:'+labelColors[r.type]+'">■ '+displayLabel(r.type)+'</span><span>'+rangeText(r)+'</span></div>').join('')+
+  (!ranges.some(r=>r.type==='stop')?'<div style="display:flex;justify-content:space-between;gap:6px"><span style="color:#fca5a5">■ 중지</span><span>현재 조건에서 없음</span></div>':'')+'</div>'+
+  '<div style="font-size:.71rem;color:#9fb4cc;margin-top:4px">'+esc(/^\d{8}$/.test(date||'')?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6):date||'')+' 확정 일봉 기준 · 참고 가격 구간</div></div>';
+}
+function cardPriceBand(id){
+ const source=quote(id),v=decision(id),p=source.krw?.amount,usd=source.usdPrice,x=source.x;
+ if(source.session?.open||!latest(x)||x.date!==source.session?.expected||!valid(p)||!valid(usd)||source.krw?.manual)return '';
+ const rate=p/usd,t=x.trend,cap=getLimit(id);
+ const edges=[cap,source.avg,(x.low20+(x.high20-x.low20)*.3)*rate,t.ma20*.9*rate,t.ma20*.99*rate,t.ma20*rate,t.ma20*1.05*rate];
+ const paused=id==='cony'&&read('isa-cony-autobuy-plan-v1')?.status!=='review';
+ const classify=price=>paused?'stop':evaluate(id,{...source,usdPrice:price/rate,krw:{...source.krw,amount:price}},cap).type;
+ return priceBand({price:p,ma5:t.ma5*rate,ma20:t.ma20*rate,avg:source.avg,edges,classify,date:x.date});
+}
 function cardStatus(id){
  const v=decision(id);
  const kind=displayDirection(v.type);
@@ -320,7 +360,7 @@ function mount(){
  '<p class="us-small" id="us-signal-limits-note"></p></details>';
  const settingsRoot=$('cap-settings');
  if(settingsRoot)settingsRoot.appendChild(holder);else container.appendChild(holder);
- window.ISA_US_SIGNAL={evaluate,decision,cardLine,cardStatus,detailLine,settings,refreshSummary,session:usSession};
+ window.ISA_US_SIGNAL={evaluate,decision,cardLine,cardStatus,detailLine,settings,refreshSummary,priceBand,cardPriceBand,session:usSession};
  updateLimitsUI();
  window.addEventListener('isa-us-quotes-refreshed',render);
  document.addEventListener('isa-toss-broker-data',render);

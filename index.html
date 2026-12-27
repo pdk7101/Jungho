@@ -3,24 +3,24 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
 <link rel="manifest" href="manifest-v6.json">
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon-v5.png">
-<link rel="shortcut icon" type="image/png" href="./favicon-v5.png">
-<link rel="apple-touch-icon" sizes="192x192" href="stock-app-icon-v6-192.png">
+<link rel="icon" type="image/svg+xml" href="./ieum-invest-logo.svg">
+<link rel="shortcut icon" href="./ieum-invest-logo.svg">
+<link rel="apple-touch-icon" sizes="192x192" href="./ieum-invest-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
-<title>내 투자 대시보드 · 토스·키움</title>
+<title>IEUM INVEST · 투자 현황</title>
 <style>
 :root{font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif;color-scheme:dark;background:#0e1627;color:#eaf0fb}
 *{box-sizing:border-box}body{margin:0;padding:0}main{max-width:900px;margin:auto;padding:20px 13px 60px}
 h1{font-size:1.55rem;margin:4px 0}h2{font-size:1.05rem;margin:0 0 12px}p{margin:6px 0;line-height:1.5}
 small,.sub{font-size:.81rem;color:#a8b5ce}.pill{border-radius:999px;padding:5px 10px;font-size:.77rem;background:#20304a}
 header,.flex{display:flex;justify-content:space-between;align-items:center;gap:12px}
-header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
+.ieum-brand{display:inline-flex;align-items:center;gap:6px;font-weight:750;letter-spacing:.04em}.ieum-brand .ieum-logo{width:clamp(36px,9vw,52px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;flex:none}header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
 button:disabled{opacity:.5}.outline{background:#273650}.panel,.fund,.detail{background:#19253a;border:1px solid #35435a;border-radius:15px;padding:15px;margin-bottom:12px}
 #updated{font-size:.82rem;color:#b5c3d8;margin-top:5px}#notice{font-size:.82rem;color:#b7c9e0;margin:10px 0 14px}
 .error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#bbc5d6!important}
 .legend{font-size:.82rem;display:flex;gap:14px;margin-bottom:13px;flex-wrap:wrap}
 .legend b{font-size:1rem}.funds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fund{margin:0;padding:13px;cursor:pointer}
-#signal{flex-shrink:0;white-space:nowrap}.fund.selected{outline:2px solid #709dff}.fund strong{display:block;font-size:1.05rem;margin:6px 0}.title{font-size:.89rem;font-weight:700}
+#signal{flex-shrink:0;white-space:nowrap}#ieum-close-header{max-width:48%;text-align:right;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.fund.selected{outline:2px solid #709dff}.fund strong{display:block;font-size:1.05rem;margin:6px 0}.title{font-size:.89rem;font-weight:700}
 .status{display:inline-flex;align-items:center;font-size:.9rem;font-weight:850;margin-top:7px;padding:4px 12px;border:1px solid currentColor;border-radius:7px;letter-spacing:.04em}.trendline{display:block;margin-top:8px;font-size:.77rem;color:#d6c9a3}.context{font-size:.8rem;color:#a8b5ce;margin:7px 0}.leg20{display:flex;gap:16px;flex-wrap:wrap;font-size:.77rem;color:#c9d3e6;margin:6px 0 9px}.legend-dot{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}.keep{color:#74a9ff}
 .state-stop{color:#ff697b}.state-buy{color:#70a7ff}.state-wait{color:#acb7c9}
 .detail{margin-top:15px}select,input{width:100%;background:#101b2e;color:#fff;border:1px solid #596a85;border-radius:10px;padding:11px;font-size:1rem;min-width:0}
@@ -32,6 +32,18 @@ label{font-size:.82rem;color:#b9c6db;display:block;margin-bottom:8px}
 svg{display:block;width:100%;height:105px}.long{height:auto}
 .kr-trend-chart{height:auto;min-height:180px;max-height:270px}
 .kr-chart-signal-note{font-size:.73rem;color:#adbfd8;margin:6px 0 10px;line-height:1.5}
+#v17-chart-hub .kr-trend-chart{display:block;width:100%;height:clamp(180px,54vw,270px);min-height:0;max-height:270px}
+body:has(#v17-chart-hub) :is(.fund[data-id],.us-card[data-us],#us-other-holding-card,[data-v17-new-us],[data-toss-div-card]){cursor:pointer}
+body:has(#v17-chart-hub) .v17-chart-selected{outline:2px solid #74a6ff;outline-offset:-2px}
+body:has(#v17-chart-hub) .us-list-arrow{display:none}
+#v17-chart-hub .metrics,#v17-chart-hub .us-statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:11px 0}
+#v17-chart-hub .metrics>div,#v17-chart-hub .us-statgrid>div{background:#1c2d48;border-radius:8px;padding:9px 8px;color:#adbfda;font-size:.74rem}
+#v17-chart-hub .metrics small{font-size:inherit}
+#v17-chart-hub .v17-price-band{box-sizing:border-box;width:100%;padding:10px;border:1px solid #405670;border-radius:10px;background:#12273f;margin:10px 0}
+#v17-chart-hub .v17-price-band svg{width:100%;height:144px;max-height:210px}
+#v17-chart-hub .us-ledger[data-v17-detail-finance]{box-sizing:border-box;width:100%;overflow-wrap:anywhere}
+#v17-chart-hub .metrics strong,#v17-chart-hub .us-statgrid strong{display:block;color:#eaf0fb;font-size:.87rem;margin-top:5px;line-height:1.4}
+@media(max-width:620px){#v17-chart-hub .metrics,#v17-chart-hub .us-statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .divider{height:1px;background:#35435a;margin:14px 0}
 .range{height:10px;border-radius:6px;background:#556176;position:relative;margin:16px 4px}
 .range .low{background:#0ea37f;height:100%;position:absolute;left:0;border-radius:6px}
@@ -98,7 +110,7 @@ details[open]>summary{margin-bottom:12px}
 @media(max-width:560px){.sol-inputs{grid-template-columns:1fr}}
 
 /* Four US symbols, shown in KRW first; underlying market data remains USD. */
-#us-panel{border-color:#4c6e9c}
+#us-panel{width:100%;min-width:0;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none}
 .us-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
 .us-head h2{margin:0}
 .us-header-button{padding:9px 12px;font-size:.82rem}
@@ -214,14 +226,14 @@ details[open]>summary{margin-bottom:12px}
 
 /* Single full-width US stock row on mobile and desktop, like Korean stock list. */
 /* American stock cards use the same structure as Korean ETF cards. */
-#us-panel .us-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin:12px 0}
+#us-panel .us-cards{display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
 #us-panel .us-card.us-list-row{
  display:block;width:100%;min-width:0;text-align:left;
- border:1px solid #455b78;border-radius:13px;background:#14233a;
- padding:16px;color:#eaf0fb;line-height:1.5;cursor:pointer
+ border:1px solid #35435a;border-radius:15px;background:#19253a;
+ padding:13px;color:#eaf0fb;line-height:1.5;cursor:pointer;max-width:100%;overflow-wrap:anywhere
 }
 #us-panel .us-card.us-list-row.us-selected{
- border:2px solid #77a9ff;padding:15px
+ border:2px solid #77a9ff;padding:12px
 }
 #us-panel .us-card.us-list-row:focus-visible{
  outline:2px solid #a7c8fa;outline-offset:2px
@@ -351,13 +363,25 @@ details[open]>summary{margin-bottom:12px}
 .account-summary-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .account-summary-table th,.account-summary-table td{padding:9px 6px;vertical-align:middle;min-width:0}
 .account-summary-table thead th{font-size:.75rem;font-weight:650;color:#b7c8df;text-align:right}
-.account-summary-table thead th:first-child{width:31%;text-align:left}
+.account-summary-table thead th:first-child{width:28%;text-align:left}
+.account-summary-table [data-profit="loss"],#account-stock-summary [data-profit="loss"]{color:#8abaff}
+.account-summary-table [data-profit="gain"],#account-stock-summary [data-profit="gain"]{color:#ff9ca4}
+#account-stock-summary table{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 10px}
+#account-stock-summary th,#account-stock-summary td{padding:6px 3px;border-bottom:1px solid #354660;vertical-align:middle;text-align:right;overflow-wrap:anywhere;font-size:clamp(.67rem,2.6vw,.85rem);font-variant-numeric:tabular-nums}
+#account-stock-summary th:first-child{width:30%;text-align:left}
+#account-stock-summary td small,.account-summary-table .account-profit-rate{display:block;font-weight:500;font-size:.7rem}
+#account-stock-summary h4{margin:10px 0 3px;font-size:.85rem}
+@media(max-width:480px){.account-summary-table tbody tr.account-main-row td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px;font-size:.72rem}.account-summary-table thead th{padding:6px 3px;font-size:.68rem}}
 .account-summary-table tbody tr.account-main-row th,.account-summary-table tbody tr.account-main-row td{border-top:1px solid #40526d}
 .account-summary-table tbody th{text-align:left;font-size:.88rem;line-height:1.4}
 .account-summary-table tbody th small{display:block;color:#9fb4d0;font-weight:500;font-size:.7rem;margin-top:2px}
 .account-summary-table tbody tr.account-main-row td{text-align:right;white-space:nowrap;font-weight:750;font-variant-numeric:tabular-nums;font-size:clamp(.74rem,2.8vw,.95rem);letter-spacing:-.025em}
 .account-summary-table tbody tr.account-source-row td{padding:0 6px 10px;text-align:left;font-size:.72rem;color:#9fb6d2;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-.account-summary-combined{font-size:.85rem;font-weight:700;border-top:1px solid #40526d;padding-top:11px;margin-top:5px;line-height:1.6}
+#v17-close-readiness{font-size:.73rem;line-height:1.6;margin:5px 0;color:#a7b8d0;overflow-wrap:anywhere}
+#v17-close-readiness p{margin:2px 0}
+#v17-close-readiness [data-state="ready"]{color:#9bd6b4}
+#v17-close-readiness [data-state="waiting"]{color:#ffe2ad}
+.account-summary-combined{font-size:.85rem;font-weight:800;text-align:center;border-top:1px solid #40526d;border-bottom:1px solid #40526d;padding:11px 0;margin:5px 0 8px;line-height:1.6}
 .account-summary-foot{font-size:.73rem;color:#a7b8d0}
 .account-dividend{border-top:1px solid #40526d;margin-top:12px;padding-top:12px}
 .account-dividend-title{font-size:.78rem;color:#b7c8df;font-weight:600}
@@ -402,7 +426,20 @@ details[open]>summary{margin-bottom:12px}
 #account-summary .account-actions{gap:8px}
 .account-dividend-info{margin:5px 0 0;padding:0;border:0;background:none;box-shadow:none;font-size:.73rem;color:#a7b8d0}
 .account-dividend-info>summary{cursor:pointer}
-@media(min-width:760px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:561px){#us-panel .us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#v17-new-us-cards{display:contents}
+#v17-new-us-cards[hidden]{display:none}
+/* Match the domestic grid's outer edges, gutters and compact card padding.
+   Keep IDs and DOM hierarchy for all existing rendering and settings handlers. */
+#us-panel .us-head,#us-panel #us-updated,#us-panel #us-live-badge{min-width:0;max-width:100%}
+#us-panel .us-head>div{min-width:0}
+#us-panel #us-chart-panel{min-width:0;max-width:100%}
+main.v17-compact-cards #us-panel .us-card.us-list-row{padding:11px}
+main.v17-compact-cards #us-panel .us-card.us-list-row.us-selected{padding:10px}
+#us-panel .us-card .v17-price-band{width:100%;min-width:0;max-width:100%}
+#us-panel .us-card[data-v17-new-us]{cursor:default}
+#us-panel [data-v17-new-us] .us-list-top{grid-template-columns:minmax(0,1fr) auto}
+#us-panel [data-v17-new-us] .us-header-button{display:inline-block;margin-top:10px}
 
 #v17-management-hub{margin-top:12px}
 #v17-management-hub h2{margin:0 0 10px;font-size:1.05rem}
@@ -447,30 +484,118 @@ main.v17-compact-cards #funds .kr-div-card-line small.v17-routine-payout,
 main.v17-compact-cards #us-cards .us-card-dividend small.v17-routine-payout{display:none}
 main.v17-compact-cards #us-cards .us-card-holding>small.v17-duplicate-basis{display:none}
 main.v17-compact-cards #funds .band-tag{align-self:flex-start}
+/* Match US card graph styling without changing price or signal calculations. */
+.v17-price-band{min-width:0;max-width:100%}
+.v17-price-band .v17-responsive-price-svg{width:100%;max-width:100%;height:105px;display:block}
+#funds .v17-kr-price-band .v17-responsive-price-svg,#v17-chart-hub .v17-price-band .v17-responsive-price-svg{height:144px}
+#funds .v17-kr-price-band{margin:6px 0;min-width:0}
+#funds .v17-kr-price-band .v17-price-band{box-sizing:border-box;width:100%;padding:9px;border:1px solid #405670;border-radius:12px;background:#12273f;line-height:1.5}
+#funds .v17-kr-price-band svg{width:100%;height:144px;max-width:100%}
+#funds .v17-kr-price-band .us-ma-heading{font-size:1rem;color:#e3eefc}
+main.v17-compact-cards #funds .fund:has(.v17-kr-price-band) .band-tag,
+main.v17-compact-cards #funds .fund:has(.v17-kr-price-band) .v17-fund-cap,
+main.v17-compact-cards #funds .fund:has(.v17-prior-signal) .eod-reason{display:none}
+main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto;white-space:nowrap;font-size:1.1rem}
+
+
+/* One consistent holding editor: name, quantity and KRW average only. */
+#holdings-settings .pos-row,#holdings-settings .us-krw-form-row{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr));align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #35435a}
+#holdings-settings .us-krw-form-row>strong{grid-column:auto;font-size:.84rem;overflow-wrap:anywhere}
+#holdings-settings .pos-name{overflow-wrap:anywhere}
+#holdings-settings .pos-row label,#holdings-settings .us-krw-form-row label{font-size:0;margin:0;min-width:0}
+#holdings-settings .pos-row input,#holdings-settings .us-krw-form-row input{font-size:.86rem;width:100%;min-width:0;box-sizing:border-box;padding:9px 6px}
+#holdings-settings .pos-sub,#holdings-settings .toss-holding-preview,#holdings-settings .us-krw-optional,#holdings-settings label:has(input[data-kind="brokerPrice"]){display:none}
+#holdings-settings .v17-inline-basis>[hidden]{display:none!important}
+#holdings-settings .v17-inline-basis>button{grid-column:2/-1}
+#holdings-settings .v17-basis-head{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr));gap:8px;font-size:.75rem;color:#b7c8dd;padding:5px 0}
+@media(max-width:420px){#holdings-settings .pos-row,#holdings-settings .us-krw-form-row,#holdings-settings .v17-basis-head{grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,1fr));gap:5px}#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-size:.74rem}#holdings-settings .pos-row input,#holdings-settings .us-krw-form-row input{font-size:.8rem;padding:8px 4px}}
+#holdings-settings #positionMessage:empty,#holdings-settings #us-holding-message:empty,#holdings-settings #toss-domestic-message:empty,#holdings-settings #toss-other-us-message:empty{display:none}
+#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-weight:650;line-height:1.4}
+
+/* 19-5-3-3: fluid viewport layout; preserve existing DOM and card detail controls. */
+main{width:100%;max-width:2100px;padding-inline:clamp(10px,1.5vw,28px);padding-top:clamp(10px,1.5vw,20px)}
+main #funds.funds,
+main #us-panel .us-cards{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+ gap:clamp(8px,1vw,14px);
+ align-items:stretch;
+}
+main #funds>.fund,main #us-panel .us-cards .us-card{min-width:0;max-width:100%}
+main #funds .v17-fund-heading,
+main #us-panel .us-list-top{min-width:0}
+main #funds .v17-fund-heading .v17-fund-price{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+main #us-panel .us-list-price{white-space:normal;overflow-wrap:anywhere}
+@media (max-height:760px){
+ main{padding-top:10px}
+ main>header{margin-bottom:9px}
+ main>.panel{margin-bottom:9px}
+ #account-summary{padding-block:11px}
+ #account-summary .account-dividend{margin-top:8px;padding-top:8px}
+}
+</style>
+<style id="v17-first-screen-density">
+/* 19-5-3-5: first-screen density, without hiding account/status information. */
+main>header{margin-bottom:8px}
+#v17-management-hub{margin-block:0 8px;padding:10px 12px}
+#v17-management-hub h2{margin:0 0 6px}
+#v17-management-hub #dashboard-settings{margin-top:6px;padding:7px 9px}
+#account-summary{padding:10px 12px;margin-bottom:8px}
+#account-summary #account-live-state{margin:3px 0 5px}
+#account-summary #v17-close-readiness{margin:3px 0}
+#account-summary .account-summary-combined{padding:6px 0;margin:4px 0}
+#account-summary .account-summary-table th,#account-summary .account-summary-table td{padding-block:5px}
+#account-summary .account-summary-table .account-source-row td{padding-block:0 5px}
+#account-summary .account-more{margin-top:6px;padding-top:5px}
+#account-summary .account-dividend{margin-top:6px;padding-top:6px}
+#account-summary .account-dividend-breakdown{margin-top:3px}
+main>.legend{gap:4px 12px;margin-bottom:6px}
+main>#v17-card-density{min-height:42px;padding:7px 10px;margin-bottom:6px}
+main>#v17-status-fold:not([open]),main>#v17-reference-fold:not([open]){padding:8px 12px;margin-bottom:8px}
+@media(min-width:900px){
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center
+ }
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) h2,
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) #dashboard-settings{margin:0}
+ #account-summary:not(:has(details[open])){
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);column-gap:16px;align-items:start
+ }
+ #account-summary:not(:has(details[open]))>:not(.account-dividend){grid-column:1;min-width:0}
+ #account-summary:not(:has(details[open]))>.account-head{grid-column:1/-1}
+ #account-summary:not(:has(details[open]))>.account-dividend{
+  grid-column:2;grid-row:2/span 8;min-width:0;overflow-wrap:anywhere;
+  margin:0;padding:5px 0 5px 14px;border-top:0;border-left:1px solid #40526d
+ }
+}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
-<header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
+<header><div><small class="ieum-brand"><img class="ieum-logo" src="./ieum-invest-logo.svg" alt="" width="52" height="52"> <span>IEUM INVEST</span></small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="ieum-close-header" aria-live="polite">확정 종가 확인 중</span><span id="signal" hidden>확인 중</span></header>
 <section class="panel account-summary" id="account-summary" aria-labelledby="account-summary-title">
  <div class="account-head"><h2 id="account-summary-title">전체 계좌 현황</h2><button type="button" id="account-summary-recalc" title="자동 조회 외 필요할 때만 사용">↻ 전체 최신정보 조회</button></div>
  <p id="account-live-state" role="status">토스·KRX·미국 시세 자동 확인 중…</p>
+ <div id="v17-close-readiness" class="sub" aria-live="polite">국내·미국 확정 종가 기준일 확인 중</div>
+ <p id="account-summary-total" class="account-summary-combined">계좌 합계 확인 중</p>
  <table class="account-summary-table" aria-label="증권사별 투자금과 평가금액">
-  <thead><tr><th scope="col">증권사</th><th scope="col">총투자금</th><th scope="col">평가금액</th></tr></thead>
+  <thead><tr><th scope="col">증권사</th><th scope="col">총투자금</th><th scope="col">평가금액</th><th scope="col">평가손익</th></tr></thead>
   <tbody>
    <tr class="account-main-row">
     <th scope="row">토스증권<small>국내·미국 주식</small></th>
     <td><b id="toss-total-invested">확인 중</b></td>
     <td><b id="toss-total-value">확인 중</b></td>
+    <td><b id="toss-total-profit">확인 중</b><small id="toss-total-profit-rate" class="account-profit-rate"></small></td>
    </tr>
-   <tr class="account-source-row"><td colspan="3"><span id="toss-total-source">보유정보 확인 중</span></td></tr>
+   <tr class="account-source-row"><td colspan="4"><span id="toss-total-source">보유정보 확인 중</span></td></tr>
    <tr class="account-main-row">
-    <th scope="row">키움증권<small>중개형 ISA 6종목</small></th>
+    <th scope="row">키움증권<small id="kiwoom-account-count">중개형 ISA 6종목</small></th>
     <td><b id="kiwoom-total-invested">확인 중</b></td>
     <td><b id="kiwoom-total-value">확인 중</b></td>
+    <td><b id="kiwoom-total-profit">확인 중</b><small id="kiwoom-total-profit-rate" class="account-profit-rate"></small></td>
    </tr>
-   <tr class="account-source-row"><td colspan="3"><span id="kiwoom-total-source">보유정보 확인 중</span></td></tr>
+   <tr class="account-source-row"><td colspan="4"><span id="kiwoom-total-source">보유정보 확인 중</span></td></tr>
   </tbody>
  </table>
- <p id="account-summary-total" class="account-summary-combined">계좌 합계 확인 중</p>
+ <p id="account-unified-status" class="account-summary-foot" role="status" hidden></p>
+ <details id="account-stock-summary" class="account-more"><summary>종목별 투자금·평가금액·평가손익</summary><div id="account-stock-summary-rows" class="account-summary-foot" role="status">확인된 종목별 기록 대기</div></details>
  <p id="account-last-confirmed" class="account-summary-foot" role="status" hidden></p>
  <details id="account-details" class="account-more">
   <summary>기준일·계산 근거·수동 보정 (필요할 때만)</summary>
@@ -486,7 +611,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
   <details class="account-dividend-info"><summary>분배금 기록·확인 사항</summary><p class="account-dividend-source" id="account-dividend-source"></p></details>
  </div>
 </section>
-<section class="panel" id="v17-auto-status" aria-label="자동 조회 상태"><b>자동 조회 상태</b><p id="v17-auto-sync" class="sub" role="status">투자기록 연결 확인 중</p><p id="v17-auto-kr" class="sub">국내 공식 종가 확인 중</p><p id="v17-auto-us" class="sub">미국 시세 확인 중</p><button type="button" id="v17-auto-repair" class="outline" hidden>연결 확인 · 복구</button><p class="sub">공급원 지연 시 이전 기준일을 표시합니다. 실제 증권사 잔고 자동 연동은 연결된 경우만 가능합니다.</p></section><section class="panel" id="v17-extension"><div class="flex"><div><b>신규 종목 관리</b><p class="sub">기존 보유기록은 유지합니다. 추가 종목은 별도 관리 화면에서 등록·수량·평단·분배금을 설정하세요.</p></div><a class="us-header-button" href="./registry-preview-v17.html">종목 추가 · 관리</a></div><details id="v17-unified-panel" open><summary>기존 + 신규 종목 통합 참고 평가</summary><p class="sub">동기화된 직접 입력 수량·평단과 확인된 시세로 계산합니다. 기존 증권사 합계에 더하지 않으며 새 매매 자동 반영은 아닙니다. 신규 국내 종목 시세가 없으면 해당 평가액은 미확인으로 표시합니다.</p><p id="v17-unified-status" class="sub" role="status">동기화 연결 확인 대기</p><div id="v17-unified-rows"></div><details id="v17-unified-auth-settings"><summary>신규 투자기록 인증 (필요 시)</summary><form id="v17-unified-auth"><label>신규 투자기록 조회용 암호<input id="v17-unified-token" type="password" required minlength="32" autocomplete="off" placeholder="POSITION_RECORD_TOKEN"></label><button type="submit">신규 기록 조회 연결 (이 탭만)</button></form></details><button type="button" id="v17-unified-refresh" class="outline">통합 평가 다시 조회</button><p class="sub">누적 배당금은 상단에서 자동 대조하며 중복 범위가 불명확한 금액은 합산하지 않습니다.</p></details><details><summary>신규 미국 종목 시세 · 보류</summary><p id="v17-extra-us-status" class="sub" role="status">v17 시세 목록 확인 대기</p><div id="v17-extra-us-list"></div><p class="sub">감시 목록이며 실제 보유수량 또는 매수 주문이 아닙니다. 기존 전체 합계와 별도입니다.</p></details></section>
+<section class="panel" id="v17-auto-status" aria-label="자동 조회 상태"><b>자동 조회 상태</b><p id="v17-auto-sync" class="sub" role="status">투자기록 연결 확인 중</p><p id="v17-auto-kr" class="sub">국내 공식 종가 확인 중</p><p id="v17-auto-us" class="sub">미국 시세 확인 중</p><button type="button" id="v17-auto-repair" class="outline" hidden>연결 확인 · 복구</button><p class="sub">공급원 지연 시 이전 기준일을 표시합니다. 실제 증권사 잔고 자동 연동은 연결된 경우만 가능합니다.</p></section><section class="panel" id="v17-extension"><div class="flex"><div><b>신규 종목 관리</b><p class="sub">기존 보유기록은 유지합니다. 추가 종목은 별도 관리 화면에서 등록·수량·평단·분배금을 설정하세요.</p></div><a class="us-header-button" href="./registry-preview-v17.html">종목 추가 · 관리</a></div><details id="v17-unified-panel" open><summary>기존 + 신규 종목 통합 참고 평가</summary><p class="sub">동기화된 직접 입력 수량·평단과 확인된 시세로 계산합니다. 확인된 전체 종목의 참고 평가를 상단 자동합계에 반영합니다. 직접 입력·증권사 전체 잔고에는 더하지 않으며 새 매매 자동 반영은 아닙니다. 신규 국내 종목 시세가 없으면 해당 평가액은 미확인으로 표시합니다.</p><p id="v17-unified-status" class="sub" role="status">동기화 연결 확인 대기</p><div id="v17-unified-rows"></div><details id="v17-unified-auth-settings"><summary>신규 투자기록 인증 (필요 시)</summary><form id="v17-unified-auth"><label>신규 투자기록 조회용 암호<input id="v17-unified-token" type="password" required minlength="32" autocomplete="off" placeholder="POSITION_RECORD_TOKEN"></label><button type="submit">신규 기록 조회 연결 (이 탭만)</button></form></details><button type="button" id="v17-unified-refresh" class="outline">통합 평가 다시 조회</button><p class="sub">누적 배당금은 상단에서 자동 대조하며 중복 범위가 불명확한 금액은 합산하지 않습니다.</p></details><details><summary>신규 미국 종목 시세 · 보류</summary><p id="v17-extra-us-status" class="sub" role="status">v17 시세 목록 확인 대기</p><div id="v17-extra-us-list"></div><p class="sub">감시 목록이며 실제 보유수량 또는 매수 주문이 아닙니다. 기존 전체 합계와 별도입니다.</p></details></section>
 <details class="panel" id="dashboard-settings"><summary><b>관리 설정 (최초 연결·오류·수동 수정 시)</b></summary><p class="sub">평소에는 열 필요가 없습니다. 연결된 자료는 자동 조회합니다. 실제 보유기록 변경, 최초 인증, 충돌 해결만 직접 확인하세요.</p>
 <details class="panel" id="toss-broker-config">
  <summary><b>토스 공식 계좌 연결</b></summary>
@@ -575,22 +700,19 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
  <div id="toss-broker-holdings" class="toss-broker-holdings">계좌 연결 후 조회 가능합니다.</div>
 </details>
 
-  <p class="fieldset-note">여기서 보유수량·원화 평단가를 수정하고 다른 입력칸을 누르면 종목 손익과 계좌별 매수원가·전체 합계에 자동 반영됩니다. 키움 ISA 6종목, 토스 국내 9종목, 토스 미국 5종목(소수점 수량 허용)을 각각 한 번씩 입력합니다. 미국 평단도 달러가 아닌 원화로 입력하세요. 기존 기록을 불러오며, 동기화 연결 시 다른 기기에도 반영됩니다. 실제 증권사 계좌나 주문은 변경되지 않습니다.</p>
-  <h3>국내 ETF · 키움 ISA 6종목</h3>
-  <div id="positions"></div>
-  <p id="positionMessage" class="fieldset-note" role="status">국내 ETF 보유정보 입력 대기</p>
-  <h3>국내 주식 · 토스 일반계좌</h3>
-  <div id="toss-domestic-positions"></div>
-  <p id="toss-domestic-message" class="fieldset-note" role="status">토스 국내 9종목의 수량·평단과 원화 단가(선택)를 직접 보정할 수 있습니다. 과거 사진·KRX 참고가격은 실제 토스 잔고와 다를 수 있으며, 기록한 실제 계좌 합계는 덮어쓰지 않습니다.</p>
-  <h3>미국 주식 · 토스 SCHD / AGNC / SPYM / CONY</h3>
-  <div id="us-krw-editor"></div>
-  <p id="us-holding-message" class="fieldset-note" role="status">미국 주식 보유정보 입력 대기</p>
+  
+  <h3>키움 ISA</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="positions"></div>
+  <p id="positionMessage" class="fieldset-note" role="status"></p>
+  <h3>토스 국내</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="toss-domestic-positions"></div>
+  <p id="toss-domestic-message" class="fieldset-note" role="status"></p>
+  <h3>토스 미국</h3><div class="v17-basis-head" aria-hidden="true"><span>종목</span><span>보유수량</span><span>원화 평단가</span></div><div id="us-krw-editor"></div>
+  <p id="us-holding-message" class="fieldset-note" role="status"></p>
   <h3>토스 미국 · 나머지 1종목</h3>
   <div id="toss-other-us-positions"></div>
-  <p id="toss-other-us-message" class="fieldset-note" role="status">스페이스X 사진 기록의 보유수량·평단을 직접 보정할 수 있습니다. 실시간 시세는 별도 확인이 필요합니다.</p>
-  <details class="account-edit" id="account-edit">
+  <p id="toss-other-us-message" class="fieldset-note" role="status"></p>
+  <details class="account-edit" id="account-edit" hidden>
    <summary>계좌 전체 합계 직접 입력 · 수정 (선택)</summary>
-   <p class="fieldset-note">토스는 국내 9종목과 미국 5종목이 포함되므로 4종목의 시세만으로 전체 평가액을 계산하지 않습니다. 토스증권 앱의 전체 계좌 금액을 입력하면 상단에 반영됩니다. 키움은 6종목 시세 기준 자동 계산이 가능하며, 증권사 앱 합계를 우선 표시하고 싶을 때만 입력하세요.</p>
+   
    <h3>토스증권 · 계좌 전체</h3>
    <div class="grid">
     <label>총투자금 (원)<input id="account-toss-invested" type="number" min="0" step="1" placeholder="주식 매수원금 전체"></label>
@@ -625,7 +747,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
  </details>
 </details>
 <div class="legend"><span class="state-buy"><b>●</b> 매수 · 조건 충족(주문 아님)</span><span class="state-stop"><b>●</b> 중지 · 상한 초과</span><span class="state-wait"><b>●</b> 보류 · 미충족·확인 필요</span></div>
-<details class="panel" id="summary">
+<details class="panel" id="summary" hidden style="display:none">
  <summary><b id="domestic-plan-title">국내 ETF 매수계획 · 거래일 조건 점검</b></summary>
  
  <div id="plan">시세 확인 중</div>
@@ -665,7 +787,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 </details>
 <section id="us-panel" class="panel">
  <div class="us-head">
-  <div><h2>미국 주식 · 5종목</h2><p class="sub">원화 참고가격 · 보유손익 · 분배금</p></div>
+  <div><h2 id="v17-us-card-heading">미국 주식 · 5종목</h2><p class="sub">원화 참고가격 · 보유손익 · 분배금</p></div>
   <details class="us-advance-actions"><summary>개별 조회</summary>
    <div class="us-head-actions">
     <button class="us-header-button" id="us-live-refresh" type="button">장중가격 조회</button>
@@ -689,7 +811,7 @@ main.v17-compact-cards #funds .band-tag{align-self:flex-start}
 </details>
 <details class="detail" id="detail"><summary><b>종목별 차트 · 종가 / 5일선 / 20일선</b></summary>
   <select id="selection"></select>
-  <div id="details"></div>
+  <div id="details" class="us-detail"></div>
 </details>
 
 <footer>참고 분석 · 실제 주문은 증권사에서 직접 확인하세요.</footer>
@@ -706,6 +828,7 @@ var FUNDS=[
 {id:'tr',name:'KODEX 200TR',code:'278530',plan:'기준가 대비 -5% 감시'}
 ];
 var defaults={robotCap:9500,spaceCap:9700,solCap:10000,trBase:31150,dailyBudget:'',capMode:'ma'},settings=Object.assign({},defaults);
+var verifiedKRHistory=null;
 var positions={},byId={},liveQuotes={},liveSource=null,liveError=null,liveBusy=false,lastLiveCheckedAt=null,selected='reit',manual={},loadTime=null,dataSignature=null;
 var el=function(x){return document.getElementById(x);};
 var valid=function(n){return n!==null&&n!==undefined&&String(n).trim()!==''&&Number.isFinite(Number(n))&&Number(n)>0;};
@@ -1229,8 +1352,43 @@ function accountTotals(){
   count:FUNDS.length
  };
 }
+// In-memory projection only. Preserve the newer audited close even if a
+// concurrently running direct request fails or returns an older trading day.
+function mergeAuditedKR(next){
+ var merged=Object.assign({},next),packet=verifiedKRHistory;
+ if(!packet||!window.ISA_PRIVATE_KRX?.configured?.())return merged;
+ var expected=quoteReadiness(new Date()).expected;
+ if(packet.expectedDate!==expected)return merged;
+ packet.items.forEach(function(x){
+  var old=merged[x.id];
+  if(!hasBars(old)||old.date<x.date)merged[x.id]=x;
+ });
+ return merged;
+}
+function applyVerifiedPrivateHistory(packet){
+ if(!window.ISA_PRIVATE_KRX?.configured?.()||packet?.schema!=='v17-audited-kr-charts'||packet.expectedDate!==quoteReadiness(new Date()).expected||!Array.isArray(packet.items))return false;
+ var ids=new Set();
+ if(!packet.items.length||packet.items.some(function(x){
+  var fund=FUNDS.find(function(f){return f.id===x.id;});
+  if(!fund||fund.code!==x.code||ids.has(x.id)||!hasBars(x)||x.date!==packet.expectedDate||x.bars.at(-1)?.date!==x.date||x.bars.at(-1)?.close!==x.close)return true;
+  ids.add(x.id);return false;
+ }))return false;
+ var prev=verifiedKRHistory?.expectedDate===packet.expectedDate?verifiedKRHistory.items:[];
+ // Do not silently replace a conflicting same-date previously audited close.
+ var safe=packet.items.filter(function(x){var old=prev.find(function(y){return y.id===x.id;});return !old||old.close===x.close;});
+ verifiedKRHistory={...packet,items:[...prev.filter(function(x){return !safe.some(function(y){return x.id===y.id;});}),...safe]};
+ var next=mergeAuditedKR(byId);
+ var changed=FUNDS.some(function(f){return next[f.id]!==byId[f.id];});
+ if(changed){byId=next;loadTime=new Date().toISOString();render();}
+ var state=quoteReadiness(new Date());
+ if(state.ready>0){el('signal').textContent='국내 기본 종목 '+state.ready+'/6 · '+day(state.expected).slice(5)+(state.ready===6?'':' 일부 확인');el('alert').textContent='서버 저장 공식 일봉과 확정 종가 대조 · '+state.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';}
+ return changed;
+}
 window.ISA_KR_APP={
+ applyVerifiedPrivateHistory:applyVerifiedPrivateHistory,
  accountTotals:accountTotals,
+ chartForBars:function(bars,market){return chart(bars,market);},
+ selectChart:function(id){if(!FUNDS.some(function(f){return f.id===id;}))return false;selected=id;el('selection').value=id;render();return true;},
  renderCards:function(){return render();},
  refresh:function(){return refresh();},
  pairPlan:pairPlan,
@@ -1249,6 +1407,7 @@ window.ISA_KR_APP={
  }
 };
 function chart(bars){
+ var market=arguments[1];
  // Only completed Korean daily bars: intraday quotes must never be mixed into MA curves.
  if(!Array.isArray(bars)||bars.length<40)return '<p class="sub">확정 일봉 40개 미만 · 5·20일선 그래프 보류</p>';
  var last=bars.slice(-20);
@@ -1264,13 +1423,13 @@ function chart(bars){
   return '<p class="sub">이동평균 계산 확인 필요 · 차트 표시 보류</p>';
  var lo=Math.min.apply(null,all.concat(ma5s,ma20s));
  var hi=Math.max.apply(null,all.concat(ma5s,ma20s));
- var diff=Math.max(1,hi-lo),left=48,right=326,top=13,bottom=120;
+ var diff=Math.max(market==='US'?.01:1,hi-lo),left=48,right=326,top=13,bottom=120;
  var xAt=function(i){return left+i*(right-left)/(last.length-1);};
  var yAt=function(value){return bottom-(bottom-top)*(value-lo)/diff;};
  var plot=function(values){return values.map(function(v,i){
   return xAt(i).toFixed(1)+','+yAt(v).toFixed(1);
  }).join(' ');};
- var wonAxis=function(v){return Math.round(v).toLocaleString('ko-KR');};
+ var wonAxis=function(v){return market==='US'?v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(v).toLocaleString('ko-KR');};
  var dateLabel=function(v){
   var t=String(v||'').replace(/-/g,'');
   return /^[0-9]{8}$/.test(t)?t.slice(4,6)+'/'+t.slice(6,8):'날짜 미확인';
@@ -1462,11 +1621,11 @@ function render(){
  }).join('');
  document.dispatchEvent(new Event('isa-rendered'));
  Array.from(list.querySelectorAll('[data-id]')).forEach(function(node){
-  node.onclick=function(){selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();};
-  node.onkeydown=function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();}};
+  node.onclick=function(){if((el('v17-chart-hub')?.id==='v17-chart-hub'))return;selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();};
+  node.onkeydown=function(ev){if((el('v17-chart-hub')?.id==='v17-chart-hub'))return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selected=node.dataset.id;el('selection').value=selected;el('detail').open=true;render();}};
  });
  var f=FUNDS.find(function(x){return x.id===selected;}),x=byId[f.id],z=cardDecision(f,prepared,priorPlan),v=z.v,d=el('details');
- if(!hasBars(x)){d.innerHTML='<p class="sub">정확한 일봉이 확인되지 않아 이동평균과 평단 인하 효과를 계산하지 않습니다.</p>';return;}
+ if(!hasBars(x)){d.innerHTML='<h3>'+safe(f.name)+'</h3><p class="us-small">국내 ETF · '+safe(f.code)+'</p><p class="us-small">정확한 일봉이 확인되지 않아 이동평균과 평단 인하 효과를 계산하지 않습니다.</p>';return;}
  var p=(prepared||z.reference)&&valid(v.close)?v.close:current(x,f.id),b=band(x,p),h=holding(f.id,p);
  var t=x.trend,low=Number(x.low20),high=Number(x.high20);
  var pos=Math.max(0,Math.min(100,(p-low)/(high-low)*100));
@@ -1484,19 +1643,20 @@ function render(){
   }
  }else costText='<p class="sub">보유 평단가와 수량을 입력하면 평단 인하 여부 및 예상 매수 후 평단을 계산합니다. 수량 0이면 미보유로 처리합니다.</p>';
  var vol=valid(t.avgVolume20)&&t.avgVolume20>0&&Number.isFinite(t.volumeToday)?(t.volumeToday/t.avgVolume20).toFixed(2)+'배':'미확인';
- d.innerHTML='<div class="divider"></div><div class="flex"><strong>'+money(p)+'</strong><span class="status state-'+v.type+'">'+safe(cardDecisionLabel(z))+'</span></div>'+
- '<p class="sub">'+(freshQuote(f.id)?'현재 표시 가격은 비공식 당일 조회가 · 5·20일선 및 박스권은 '+day(x.date)+' 확정 일봉 기준':'KRX 공식 확정 종가 '+day(x.date))+' · 20거래일 '+day(x.rangeStart)+'~'+day(x.rangeEnd)+'</p>'+
+ d.innerHTML='<h3>'+safe(f.name)+'</h3><p class="us-small">국내 ETF · '+safe(f.code)+' · 키움 ISA</p>'+
+ '<p class="us-small">기술분석: '+(freshQuote(f.id)?'현재 표시 가격은 비공식 당일 조회가 · 5·20일선 및 박스권은 '+day(x.date)+' 확정 일봉 기준':'KRX 공식 확정 종가 '+day(x.date))+' · 20거래일 '+day(x.rangeStart)+'~'+day(x.rangeEnd)+'</p>'+
  chart(x.bars)+
  '<div class="leg20"><span><i class="legend-dot" style="background:#f87171"></i>종가</span><span><i class="legend-dot" style="background:#24bf9a"></i>5일선</span><span><i class="legend-dot" style="background:#eab308"></i>20일선</span><span><i class="legend-dot" style="background:#6b829f;height:8px;width:5px"></i>거래량</span></div>'+
- '<div class="metrics"><div><small>20거래일 저가</small><strong>'+money(low)+'</strong></div><div><small>20거래일 고가</small><strong>'+money(high)+'</strong></div><div><small>하단 30% 기준</small><strong>'+money(b.b30)+'</strong></div><div><small>하단 20% 기준</small><strong>'+money(b.b20)+'</strong></div><div><small>5일 이동평균</small><strong>'+avgMoney(t.ma5)+'</strong></div><div><small>20일 이동평균</small><strong>'+avgMoney(t.ma20)+'</strong></div></div>'+
- '<p class="context">현재 '+safe(b.name)+' · 종가와 20일선 차이 '+(ratio>=0?'+':'')+ratio.toFixed(2)+'% · 거래량(이전 20일 평균 대비) '+vol+'</p>'+
- '<p class="context"><b>이동평균 해석:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
+ '<div class="metrics"><div><small>종가</small><strong>'+money(x.close)+'</strong></div><div><small>5일 이동평균</small><strong>'+avgMoney(t.ma5)+'</strong></div><div><small>20일 이동평균</small><strong>'+avgMoney(t.ma20)+'</strong></div><div><small>20거래일 저가</small><strong>'+money(low)+'</strong></div><div><small>20거래일 고가</small><strong>'+money(high)+'</strong></div><div><small>하단 30% 기준</small><strong>'+money(b.b30)+'</strong></div><div><small>하단 20% 기준</small><strong>'+money(b.b20)+'</strong></div></div>'+
+ '<div class="us-decision-block us-decision-'+v.type+'" data-kr-detail-id="'+safe(f.id)+'">'+
+ '<div class="us-decision-head"><b data-kr-detail-title>'+safe(f.name)+' · 기술적 참고: '+safe(v.title||cardDecisionLabel(z))+'</b><span class="us-decision-kind" data-kr-detail-kind>'+safe(cardDecisionLabel(z))+'</span></div>'+
+ '<p data-kr-detail-reason>'+safe(v.info)+'</p>'+
+ '<p class="us-small">현재 '+safe(b.name)+' · 표시가격과 20일선 차이 '+(ratio>=0?'+':'')+ratio.toFixed(2)+'% · 거래량(이전 20일 평균 대비) '+vol+'</p>'+
+ '<p class="us-small">'+safe(f.plan)+' · <span data-kr-detail-basis>'+safe(z.basis)+'</span> · 실제 주문 아님</p></div>'+
+ '<p class="us-small"><b>이평선 판단:</b> '+safe(trend(x))+' · 5일선 '+(t.ma5Rising?'상승·횡보':'하락')+' / 20일선 '+(t.maRising?'상승·횡보':'하락')+'</p>'+
  '<div class="range"><span class="low" style="width:30%"></span><span class="point" style="left:'+pos+'%"></span></div>'+
- '<div class="notice-block">'+safe(z.basis)+' · '+safe(v.info)+'</div>'+costText+
- '<p class="sub"><a href="https://data.krx.co.kr/" target="_blank" rel="noopener noreferrer">KRX 종가 확인</a> · <a href="https://finance.naver.com/item/main.naver?code='+encodeURIComponent(f.code)+'" target="_blank" rel="noopener noreferrer">종목 최신가격 직접 확인</a></p>'+
- '<div class="divider"></div><label>키움 확인 가격 직접 입력 (선택)<input type="number" id="manual" min="1" step="1" placeholder="입력하면 참고 계산, 5·20일선은 기존 종가" value="'+(valid(manual[f.id])?manual[f.id]:'')+'"></label>'+
- '<p class="fieldset-note">수동 가격은 5·20일선 계산을 바꾸지 않습니다. 수동 가격 입력 시 신규 매수 신호는 보수적으로 대기 처리합니다.</p>';
- el('manual').onchange=function(ev){if(valid(ev.target.value))manual[f.id]=Number(ev.target.value);else delete manual[f.id];render();};
+ '<div class="us-ledger"><b>평단 변동 상세 · 키움 ISA</b>'+costText+'</div>'+
+ '<p class="sub"><a href="https://data.krx.co.kr/" target="_blank" rel="noopener noreferrer">KRX 종가 확인</a> · <a href="https://finance.naver.com/item/main.naver?code='+encodeURIComponent(f.code)+'" target="_blank" rel="noopener noreferrer">종목 최신가격 직접 확인</a></p>';
 }
 async function refreshLiveQuotes(){
  if(window.ISA_livePriceFetch?.officialOnly){
@@ -1520,13 +1680,13 @@ async function refreshLiveQuotes(){
   var oldestAge=rows.length?Math.max.apply(null,rows.map(function(q){return Math.max(0,Math.floor((Date.now()-new Date(q.tradeAt).getTime())/60000));})):null;
   if(target)target.textContent='조회 '+checked+' · 당일 체결 '+count+'/6 · 직접 '+(count-published)+' / 지연 게시 '+published+
     ' · 마지막 체결 후 최대 '+oldestAge+'분 (종목별 상이) · 5·20일선은 확정 일봉 기준'+(result.partial?' · 일부 미확인':'');
-  if(el('signal'))el('signal').textContent='당일 체결 '+count+'/6';
+  if(el('signal'))el('signal').textContent='국내 기본 체결 '+count+'/6';
   if(el('alert'))el('alert').textContent='검증된 오늘 체결가 '+count+'종목 적용. 게시 보조시세는 지연될 수 있습니다. 미확인 '+(6-count)+
    '종목은 장중 매수 신호 대기. 주식모으기 중지·재개는 증권사에서 별도 실행.';
  }catch(e){
   liveQuotes={};liveSource=null;liveError=String(e.message||e);lastLiveCheckedAt=new Date().toISOString();
   if(target)target.textContent='당일 시세 미확인 · '+liveError.slice(0,160);
-  if(el('signal'))el('signal').textContent='당일 체결 0/6';
+  if(el('signal'))el('signal').textContent='국내 기본 체결 0/6';
   if(el('alert'))el('alert').textContent='오늘 현재가를 검증하지 못했습니다. 오래된 일봉을 오늘 가격이라고 표시하지 않으며, 장중 신규 매수 신호를 대기합니다.';
  }finally{liveBusy=false;render();}
 }
@@ -1552,6 +1712,7 @@ async function refreshOnce(){
   if(!Array.isArray(data.items))throw Error('잘못된 자료 형식');
   var next={};data.items.forEach(function(x){if(FUNDS.some(function(f){return f.id===x.id;}))next[x.id]=x;});
   if(!FUNDS.every(function(f){return !!next[f.id];}))throw Error('일부 종목 데이터 누락');
+  next=mergeAuditedKR(next);
   var newSignature=JSON.stringify(FUNDS.map(function(f){var x=next[f.id];return [x.ok,x.date,x.close,x.low20,x.high20,x.trend&&x.trend.ma5,x.trend&&x.trend.ma20];}));
   byId=next;loadTime=data.fetchedAt||null;
   var first=oldSignature===null,priceChanged=!first&&newSignature!==oldSignature,collectionChanged=!first&&loadTime!==oldFetchedAt;
@@ -1564,8 +1725,8 @@ async function refreshOnce(){
   var expected=String(data.latestExpected||'');
   var readiness=quoteReadiness(new Date());
   var missingRequested=privateMode&&readiness.awaiting;
-  el('signal').textContent=readiness.awaiting?'최신 종가 '+readiness.ready+'/6 · '+(readiness.newest?day(readiness.newest).slice(5)+' 참고':'미확인'):
-   (readiness.intraday?'전일 종가 6/6 · 장중 미연결':'최신 종가 6/6 · '+day(readiness.expected).slice(5));
+  el('signal').textContent=readiness.awaiting?'국내 기본 종목 '+readiness.ready+'/6 · '+(readiness.newest?day(readiness.newest).slice(5)+' 참고':'미확인'):
+   (readiness.intraday?'국내 기본 전일 6/6 · 장중 미연결':'국내 기본 종목 6/6 · '+day(readiness.expected).slice(5));
   el('updated').textContent=(privateMode?'개인 조회: ':'게시 자료: ')+fetchedTime+
    ' · 마지막 공식 종가 '+lastDay+
    (missingRequested?' · 필요한 거래일 '+day(readiness.expected)+' · 최신 '+readiness.ready+'/6종목':'');
@@ -1597,7 +1758,8 @@ async function refreshOnce(){
    if(restored&&Array.isArray(restored.items)){
     var cached={};restored.items.forEach(function(x){cached[x.id]=x;});
     if(FUNDS.every(function(f){return hasBars(cached[f.id]);})){
-     byId=cached;loadTime=restored.fetchedAt||null;
+     byId=mergeAuditedKR(cached);
+     loadTime=FUNDS.some(function(f){return hasBars(byId[f.id])&&(!hasBars(cached[f.id])||byId[f.id].date>cached[f.id].date);})?new Date().toISOString():restored.fetchedAt||null;
      dataSignature=JSON.stringify(FUNDS.map(function(f){var x=cached[f.id];return [x.ok,x.date,x.close];}));
     }else restored=null;
    }
@@ -1607,9 +1769,17 @@ async function refreshOnce(){
    }
    render();document.dispatchEvent(new Event('isa-kr-private-data'));
   }
+  var auditedState=quoteReadiness(new Date());
+  if(verifiedKRHistory?.expectedDate===auditedState.expected&&auditedState.ready>0){
+   el('signal').textContent='국내 기본 종목 '+auditedState.ready+'/6 · '+day(auditedState.expected).slice(5)+(auditedState.ready===6?'':' 일부 확인');
+   el('checked').textContent='직접 조회 실패 · 서버 저장 확정 일봉 사용';
+   el('alert').textContent='KRX 직접 조회 실패 · 서버 저장 공식 일봉·종가 대조 '+auditedState.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';
+   return;
+  }
   var knownDates=FUNDS.map(function(f){return byId[f.id];}).filter(hasBars).map(function(x){return x.date;}).sort();
   var knownDay=knownDates.length?day(knownDates[knownDates.length-1]):null;
-  el('signal').textContent=location.origin==='https://jungho-v17-preview.pages.dev'?'저장 시세 기준':(knownDay?'최신 조회 실패 · 종가 '+knownDay:'자료 확인 실패');
+  // Distinguish the six-fund direct KRX request from overall account valuation.
+  el('signal').textContent=auditedState.ready===6?'국내 기본 6종목 저장 종가 · '+day(auditedState.expected):auditedState.ready>0?'국내 기본 종가 일부 확인 '+auditedState.ready+'/6':(knownDay?'KRX 직접 조회 실패 · 종가 '+knownDay:'KRX 직접 조회 실패');
   el('checked').textContent='화면 확인 실패: '+new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
   el('alert').textContent='최신 KRX 공식 조회 실패: '+String(err.message||err)+
    (knownDay?' · 보관된 '+knownDay+' 종가는 과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.':
@@ -1719,4 +1889,4 @@ if(reload)reload.addEventListener('click',update);
 document.addEventListener('isa-kr-private-data',update);
 update();
 })();
-</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
+</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=history-cleanup-20261218"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>

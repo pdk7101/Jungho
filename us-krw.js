@@ -18,6 +18,18 @@ const storage=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
 function holdings(){return storage('isa-us-holdings-v1')||{}}
 function fx(){
+ // Shared account valuation is the authoritative conversion basis for all
+ // USD indicators. Do not mix a newly published local FX with stored amounts.
+ const shared=window.ISA_SHARED_QUOTES;
+ if(shared?.valuationEnabled?.()){
+  const common=shared.valuationData?.();
+  const rows=common?.version===1?Object.values(common.us||{}):[];
+  const first=rows[0],rate=first?.fxRate,when=first?.fxAt,age=Date.now()-Date.parse(when);
+  if(typeof rate!=='number'||!Number.isFinite(rate)||rate<700||rate>3000||
+     !Number.isFinite(age)||age<0||age>3*86400000||
+     !rows.every(q=>q?.fxRate===rate&&q.fxAt===when))return null;
+  return {rate,source:'공통 계좌평가 참고환율',when,manual:false};
+ }
  const r=window.ISA_US_APP?.getData?.()?.fx;
  if(!r?.ok||!finitePositive(r.usdKrw)||!r.observedAt)return null;
  const age=Date.now()-new Date(r.observedAt).getTime();
@@ -64,7 +76,7 @@ function priceKrw(id,priceUsd){
 const LEDGER_KEY='isa-us-distributions-krw-v1';
 let ledgerSelected='cony';
 // Preserve four strategy holdings; the fifth holding shares the existing receipt ledger only.
-const payoutSymbol=id=>ITEMS.includes(String(id||'').toUpperCase())||String(id||'').toLowerCase()==='spacex';
+const payoutSymbol=id=>ITEMS.includes(String(id||'').toUpperCase())||String(id||'').toLowerCase()==='spacex'||/^v17:(?:kiwoom-isa\|kr:(?:krx-etf|kospi|kosdaq):[0-9a-z]{6}|toss-kr\|kr:(?:krx-etf|kospi|kosdaq):[0-9a-z]{6}|toss-us\|us:us:[a-z][a-z0-9.\-]{0,14})$/.test(String(id||'').toLowerCase());
 function ledgerEntries(){
  const raw=storage(LEDGER_KEY);
  if(!Array.isArray(raw))return [];
@@ -181,11 +193,15 @@ function primaryPrice(id,priceUsd){
  return '<span class="us-won-main">원화 미확인</span>'+
   '<small>환율 정보가 없어 환산 보류 · 달러 원본 '+dollar+'</small>';
 }
-function metricPrice(priceUsd){
- if(!finitePositive(priceUsd))return '<span>미확인</span>';
+function metricPriceParts(priceUsd){
+ if(!finitePositive(priceUsd))return {value:'미확인',note:''};
  const r=fx();
- return r?'<span>'+won(priceUsd*r.rate)+'</span><small class="us-usd-note">'+usd(priceUsd)+' · 동일 참고환율 환산</small>':
- '<span>원화 환산 불가</span><small class="us-usd-note">달러 원본 '+usd(priceUsd)+'</small>';
+ return r?{value:won(priceUsd*r.rate),note:usd(priceUsd)+' · 동일 참고환율 환산'}:
+ {value:'원화 환산 불가',note:'달러 원본 '+usd(priceUsd)};
+}
+function metricPrice(priceUsd){
+ const p=metricPriceParts(priceUsd);
+ return '<span>'+p.value+'</span>'+(p.note?'<small class="us-usd-note">'+p.note+'</small>':'');
 }
 function dividendPrice(amountUsd){
  if(!finitePositive(amountUsd))return '미확인';
@@ -705,7 +721,7 @@ function mount(){
  const d=$('holdings-settings');if(d)d.addEventListener('toggle',()=>{if(d.open)renderForm();});
  renderForm();
  applyPersonalLink();
- window.ISA_US_KRW={cardLine,compactLine,primaryPrice,metricPrice,dividendPrice,detailLine,basisKrw:positionKrw,fx,priceKrw,totalKrw,distributionStats,netDividend,payoutStorageDiagnostic,payoutDiagnosticText};
+ window.ISA_US_KRW={cardLine,compactLine,primaryPrice,metricPrice,metricPriceParts,dividendPrice,detailLine,basisKrw:positionKrw,fx,priceKrw,totalKrw,distributionStats,netDividend,payoutStorageDiagnostic,payoutDiagnosticText,refreshRate:showRate};
  showRate();
  window.addEventListener('isa-us-quotes-refreshed',()=>render());
  window.addEventListener('isa-personal-us-quote-refreshed',()=>render());

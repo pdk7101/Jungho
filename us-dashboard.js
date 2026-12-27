@@ -7,7 +7,7 @@ const FUNDS=[
  {id:'spym',ticker:'SPYM',name:'SPDR Portfolio S&P 500 ETF',type:'미국 S&P500 ETF',hint:'분배금 재투자 우선순위 3'},
  {id:'cony',ticker:'CONY',name:'YieldMax COIN Option Income Strategy ETF',type:'고위험 커버드콜 ETF',hint:'230~250주 목표 · 분배금/NAV/병합 별도 주의'}
 ];
-let data=null,selected='cony',loadTime=null;
+let data=null,selected='cony',loadTime=null,privateAudited=null;
 const $=id=>document.getElementById(id);
 const valid=n=>n!==null&&n!==undefined&&String(n).trim()!==''&&Number.isFinite(Number(n))&&Number(n)>0;
 const num=n=>Number(n);
@@ -50,7 +50,8 @@ function distribution(x){
  return {available:recent.length>0,recent,total:recent.reduce((s,d)=>s+d.perShare,0),
   last:x.dividends.at(-1)||null,reason:recent.length?'최근 90일 제공처 기록 기준, 향후 분배금 보장 없음':'최근 90일 지급 이벤트 미확인'};
 }
-function chart(x){
+function chart(x,market='US'){
+ const shared=window.ISA_KR_APP?.chartForBars?.(x.bars,market);if(shared)return shared;
  const b=x.bars,last=b.slice(-20);
  const closes=last.map(d=>d.close),ma5s=last.map((d,i)=>b.slice(i+16,i+21).reduce((s,e)=>s+e.close,0)/5);
  const ma20s=last.map((d,i)=>b.slice(i+1,i+21).reduce((s,e)=>s+e.close,0)/20);
@@ -121,6 +122,7 @@ function priceSource(f,x,wonQuote){
   '시세 확인 대기 · '+reason};
 }
 function movingAverageCard(x,wonQuote){
+ const band=window.ISA_US_SIGNAL?.cardPriceBand?.(x?.id);if(band)return band;
  const ma20=Number(x?.trend?.ma20),ma5=Number(x?.trend?.ma5);
  // Compare the displayed KRW price with USD daily-bar indicators translated
  // using one reference FX rate. Never call it a true KRW historical MA.
@@ -200,7 +202,19 @@ function otherHoldingCard(){
  const r=window.ISA_PORTFOLIO_TOTALS?.row?.('us','spacex');
  const receipt=window.ISA_US_KRW?.netDividend?.('spacex');
  const has=n=>n!==null&&n!==undefined&&Number.isFinite(Number(n));
- const price=valid(r?.unitPrice)?wonAmount(r.unitPrice):'가격 미확인';
+ const privateBar=typeof data==='undefined'?null:data?.extraQuotes?.spacex;
+ const commonDay=String(r?.priceDate||'').match(/^([0-9]{4})-?([0-9]{2})-?([0-9]{2})/)?.slice(1).join('')||null;
+ const latestDay=privateBar?.verifiedPrivate?privateBar.date:null;
+ const converted=latestDay&&commonDay&&latestDay>commonDay&&r?.priceMode==='us-reference'?
+  window.ISA_US_KRW?.priceKrw?.('spacex',privateBar.close):null;
+ const showPrivate=converted?.kind==='usd-close'&&valid(converted.amount);
+ const price=showPrivate?wonAmount(converted.amount):valid(r?.unitPrice)?wonAmount(r.unitPrice):'가격 미확인';
+ // SPCX has no independent buy rule. Use its verified daily indicators for
+ // the same read-only visual, without introducing any buy or stop threshold.
+ const session=window.ISA_US_SIGNAL?.session?.(),fx=Number(window.ISA_US_KRW?.fx?.()?.rate);
+ const verified=privateBar?.verifiedPrivate===true&&session?.calendarKnown===true&&privateBar.date===session.expected&&fresh(privateBar)&&privateBar.bars?.length>=40&&privateBar.bars.every(b=>b.date>='20260612')&&privateBar.bars.at(-1)?.close===privateBar.close&&valid(fx)&&valid(privateBar.close)&&valid(privateBar.trend?.ma5)&&valid(privateBar.trend?.ma20);
+ const band=verified?window.ISA_US_SIGNAL?.priceBand?.({price:privateBar.close*fx,ma5:privateBar.trend.ma5*fx,ma20:privateBar.trend.ma20*fx,avg:r?.avg,edges:[],classify:()=> 'wait',date:privateBar.date}):'';
+ const referenceBand=band||'<div class="us-card-ma20"><div class="us-ma-heading">가격별 판단 구간 · 확인 대기</div><div>검증된 확정 일봉·참고환율 확인 후 표시</div></div>';
  const qty=has(r?.qty)?fmtQty(r.qty):'미입력';
  const avg=valid(r?.avg)?wonAmount(r.avg,2):'미입력';
  const pnl=has(r?.profit)?Number(r.profit):null;
@@ -211,12 +225,14 @@ function otherHoldingCard(){
  const stamp=Date.parse(rawDate);
  const label=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:
   Number.isFinite(stamp)?new Date(stamp).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'기준일 미확인';
- const source=r?.priceSource?.includes('Finnhub')?'Finnhub 장중 체결 · 참고환율':(r?.priceSource||'시세 미연결');
+ const source=showPrivate?'검증된 '+date(latestDay)+' 확정 종가 × 참고환율 · 공통 계좌평가 기준 '+String(r.priceDate).slice(0,10)+' (별도)':
+  r?.priceSource?.includes('Finnhub')?'Finnhub 장중 체결 · 참고환율':(r?.priceSource||'시세 미연결');
  return '<div class="us-card us-list-row" id="us-other-holding-card">'+
   '<span class="us-list-top"><strong class="us-list-ticker">스페이스X</strong><b class="us-list-price">'+text(price)+'</b></span>'+
   '<span class="us-list-subtitle">토스 보유 미국 기타 종목 · SPCX · 나스닥</span>'+
-  '<span class="us-list-source">'+text(source+' · '+label)+'</span>'+
+  '<span class="us-list-source">'+text(showPrivate?source:source+' · '+label)+'</span>'+
   '<div class="us-card-signal state-wait"><strong class="us-card-signal-action">보류</strong><span class="us-card-signal-note">별도 매수 기준 미설정</span></div>'+
+  referenceBand+
   '<div class="us-card-holding">보유 '+text(qty)+' · 평단 '+text(avg)+
   (has(r?.value)?'<div class="us-card-pnl">참고 평가금액 '+wonAmount(r.value)+'</div>':'')+
   (pnl!==null?'<div class="us-card-pnl '+(pnl>=0?'us-positive':'us-negative')+'">평가손익 '+signedWon(pnl)+(rate===null?'':' ('+pct(rate)+')')+'</div>':'')+
@@ -226,13 +242,22 @@ function otherHoldingCard(){
 }
 function cards(){
  const host=$('us-cards');if(!host)return;
+ // Preserve the independently rendered new-position group across legacy refreshes.
+ const candidateGroup=$('v17-new-us-cards');
+ const newGroup=candidateGroup?.id==='v17-new-us-cards'&&candidateGroup.parentElement===host?candidateGroup:null;
  // Match the vertical Korean ETF cards: price, source, MA20 reference, holdings and P/L.
  host.innerHTML=FUNDS.map(f=>{
   const x=market(f),px=price(f),
    q=window.ISA_US_KRW?.priceKrw?.(f.id,px);
   const common=window.ISA_SHARED_QUOTES?.valuationEnabled?.()?window.ISA_PORTFOLIO_TOTALS?.row?.('us',f.id):null;
-  const krwPrice=common?(valid(common.unitPrice)?wonAmount(common.unitPrice):'공통 평가가격 미확인'):(valid(q?.amount)?wonAmount(q.amount):'원화 가격 미확인');
-  const source=common?{short:(common.priceSource||'공통 평가가격 확인 중')+(common.priceDate?' · '+common.priceDate:''),type:''}:priceSource(f,x,q);
+  const oldDay=String(common?.priceDate||'').match(/^(\d{4})-?(\d{2})-?(\d{2})/)?.slice(1).join('')||null;
+  const privateNewer=!!x?.verifiedPrivate&&!!oldDay&&x.date>oldDay&&common?.priceMode==='us-reference';
+  // Do not display a stale common account valuation as the quote used to
+  // compare newly verified 20-day averages. Account P/L remains unchanged.
+  const cardQuote=privateNewer&&q?.kind==='usd-close'&&valid(q.amount);
+  const krwPrice=cardQuote?wonAmount(q.amount):common?(valid(common.unitPrice)?wonAmount(common.unitPrice):'공통 평가가격 미확인'):(valid(q?.amount)?wonAmount(q.amount):'원화 가격 미확인');
+  const source=cardQuote?{short:'검증된 '+date(x.date)+' 확정 종가 × 참고환율 · 공통 계좌평가 기준 '+String(common.priceDate).slice(0,10)+' (별도)',type:'close'}:
+   common?{short:(common.priceSource||'공통 평가가격 확인 중')+(common.priceDate?' · '+common.priceDate:'')+(privateNewer?' · 일봉 '+date(x.date)+'과 날짜 다름':''),type:''}:priceSource(f,x,q);
   const selectedClass=selected===f.id?'us-selected':'';
   const priceMeaning=q?.manual?'토스 직접 입력 · 오늘 가격':
    q?.kind==='finnhub-private'?'개인 체결가 · 원화 환산':
@@ -240,8 +265,7 @@ function cards(){
    q?.kind==='usd-close'?'확정 종가 '+date(x?.date)+' × 참고환율 · 현재가 아님':
    '원화 참고가격 미확인';
   return '<div role="button" tabindex="0" class="us-card us-list-row '+selectedClass+'" data-us="'+f.id+
-   '" aria-label="'+text(f.ticker+' '+krwPrice+' '+source.short)+'" aria-pressed="'+
-   (selected===f.id?'true':'false')+'">'+
+   '" aria-label="'+text(f.ticker+' '+krwPrice+' '+source.short)+'" aria-pressed="'+(selected===f.id?'true':'false')+'">'+
    '<span class="us-list-top"><strong class="us-list-ticker">'+f.ticker+'</strong>'+
     '<b class="us-list-price">'+text(krwPrice)+'</b>'+
     '<span class="us-list-arrow" aria-hidden="true">›</span></span>'+
@@ -261,12 +285,13 @@ function cards(){
   action.classList.add('state-'+state);if(action.textContent==='대기')action.textContent='보류';
  });
  host.querySelectorAll('[data-us]').forEach(btn=>{
-  const select=()=>{selected=btn.dataset.us;render();const detail=$('us-chart-panel');if(detail)detail.open=true;};
+  const select=()=>{if(($('v17-chart-hub')?.id==='v17-chart-hub'))return;selected=btn.dataset.us;render();const detail=$('us-chart-panel');if(detail)detail.open=true;};
   btn.addEventListener('click',select);
   btn.addEventListener('keydown',e=>{
-   if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}
+   if(!($('v17-chart-hub')?.id==='v17-chart-hub')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select();}
   });
  });
+ if(newGroup)host.append(newGroup);
 }
 function details(){
  const f=FUNDS.find(f=>f.id===selected),x=market(f),px=x?Number(x.close):null,host=$('us-details');
@@ -276,10 +301,10 @@ function details(){
  const split=x.splits||[];
  let section='<h3>'+f.ticker+' · '+text(f.name)+'</h3><p class="us-small">'+text(f.type)+' · '+text(f.hint)+'</p>'+
  '<p class="us-small">기술분석: '+date(x.date)+' 확정 일봉 · 장중 시세와 별개</p>'+
- (window.ISA_US_SIGNAL?.detailLine?.(f.id)||'')+chart(x)+'<p class="us-legend">빨강 종가 · 초록 5일선 · 노랑 20일선 (원본 달러 차트)</p>'+
- '<div class="us-statgrid"><div>종가<strong>'+metric(x.close)+'</strong></div><div>5일선<strong>'+metric(t.ma5)+'</strong></div>'+
- '<div>20일선<strong>'+metric(t.ma20)+'</strong></div><div>20일 저가<strong>'+metric(x.low20)+'</strong></div>'+
- '<div>20일 고가<strong>'+metric(x.high20)+'</strong></div><div>하단 30% · 20%<strong>'+metric(z.b30)+' / '+metric(z.b20)+'</strong></div></div>'+
+ chart(x)+'<p class="us-legend">빨강 종가 · 초록 5일선 · 노랑 20일선 · 회색 거래량 (원본 달러 차트)</p>'+
+ '<div class="us-statgrid"><div>종가<strong>'+metric(x.close)+'</strong></div><div>5일 이동평균<strong>'+metric(t.ma5)+'</strong></div>'+
+ '<div>20일 이동평균<strong>'+metric(t.ma20)+'</strong></div><div>20거래일 저가<strong>'+metric(x.low20)+'</strong></div>'+
+ '<div>20거래일 고가<strong>'+metric(x.high20)+'</strong></div><div>하단 30% 기준<strong>'+metric(z.b30)+'</strong></div><div>하단 20% 기준<strong>'+metric(z.b20)+'</strong></div></div>'+ (window.ISA_US_SIGNAL?.detailLine?.(f.id)||'')+
  '<p class="us-small">이평선 판단: <b>'+text(trend(x))+'</b>. 매수 조건은 개인 평단·비중·현금 여력을 함께 보세요.</p>'+ '<p class="us-small">원화 5·20일선과 박스권은 각각의 달러 지표에 동일 참고환율을 곱한 값입니다. 날짜별 실제 환율을 적용한 원화 이동평균은 아닙니다.</p>'+ (window.ISA_US_KRW?.detailLine?.(f.id,px)||'');
  if(div.available){
   section+='<p class="us-small"><b>최근 90일 세전 배당·분배금 합계(주당):</b> '+divPrice(div.total)+' · 월평균 환산 약 '+divPrice(div.total/3)+' (세전 참고)</p>'+
@@ -325,6 +350,46 @@ function mergeDaily(previous,next,now=Date.now()){
   newFX:fxOK(oldFX)?oldFX:{ok:false,reason:'유효한 환율 없음'};
  return {...next,items,extraQuotes:spcx.ok?{spacex:spcx}:{},fx};
 }
+// Apply only the already-audited, exact-date private daily snapshot supplied by
+// V17's authenticated read path. No extra fetch, key or persistence is introduced.
+function mergePrivateRows(){
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data?.expectedDate;
+ if(!data||!privateAudited||privateAudited.expectedDate!==expected)return;
+ data=mergeDaily(data,{...data,items:privateAudited.items,extraQuotes:privateAudited.extraQuotes,fx:data.fx});
+}
+function applyVerifiedPrivateDaily(packet){
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected;
+ if(!expected||packet?.schema!=='v17-audited-us-cards'||packet.expectedDate!==expected||
+    !Array.isArray(packet.items)||!packet.extraQuotes||typeof packet.extraQuotes!=='object')return false;
+ const ids={schd:'SCHD',agnc:'AGNC',spym:'SPYM',cony:'CONY',spacex:'SPCX'};
+ const all=[...packet.items,...Object.values(packet.extraQuotes)],seen=new Set();
+ const validPrivate=q=>{
+  if(!q||!Object.hasOwn(ids,q.id)||q.ticker!==ids[q.id]||seen.has(q.id)||q.verifiedPrivate!==true||
+     q.source!=='Alpaca SIP split daily (verified raw close)'||q.ok!==true||
+     q.date!==expected||q.currency!=='USD'||!(q.close>0)||!Number.isFinite(q.close)||
+     !Array.isArray(q.bars)||q.bars.length!==40||q.bars.at(-1)?.date!==expected||
+     q.bars.at(-1)?.close!==q.close||!Number.isFinite(q.trend?.ma5)||
+     !Number.isFinite(q.trend?.ma20))return false;
+  seen.add(q.id);return true;
+ };
+ if(!all.every(validPrivate)||packet.items.some(q=>q.id==='spacex')||
+    Object.keys(packet.extraQuotes).some(k=>k!=='spacex'||packet.extraQuotes[k]?.id!=='spacex'))return false;
+ privateAudited=packet;
+ if(data){mergePrivateRows();paintDailyStatus();render();window.dispatchEvent(new Event('isa-us-quotes-refreshed'));}
+ return true;
+}
+// Keep the status in sync with the exact merged rows used by the cards.
+function paintDailyStatus(){
+ const el=$('us-updated');if(!el||!data)return;
+ const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data.expectedDate;
+ const rows=[...FUNDS.map(f=>market(f)),data.extraQuotes?.spacex].filter(fresh);
+ const count=rows.filter(q=>q.date===expected).length;
+ const dated=rows.map(q=>q.date).sort();
+ const stamp=Date.parse(loadTime||'');
+ const time=Number.isFinite(stamp)?new Date(stamp).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인';
+ const collected=dated.length?date(dated[0])+(dated[0]!==dated.at(-1)?'~'+date(dated.at(-1)):''):'미확인';
+ el.textContent='미국 기본 분석 종목 확정 일봉 · 최신 거래일 '+(expected?count+'/'+(FUNDS.length+1)+' · 필요 '+date(expected):'확인 대기')+' · 사용 일봉 기준 '+collected+' · 공개 자료 시각 '+time+(rows.some(q=>q.verifiedPrivate===true)?' · 검증된 비공개 일봉 반영':'');
+}
 async function refresh(){
  const el=$('us-updated');
  if(el)el.textContent='미국장 일봉을 확인 중…';
@@ -333,14 +398,8 @@ async function refresh(){
   if(!r.ok)throw Error('HTTP '+r.status);
   const d=await r.json();
   if(d.market!=='US'||d.currency!=='USD'||!Array.isArray(d.items))throw Error('미국장 일봉 형식 미확인');
-  data=mergeDaily(data,d);loadTime=d.fetchedAt;
-  const expected=window.ISA_US_SIGNAL?.session?.()?.expected||data.expectedDate;
-  const count=FUNDS.filter(f=>market(f)?.date===expected).length;
-  const spcx=data.extraQuotes?.spacex;
-  const extraCount=spcx&&fresh(spcx)&&spcx.date===expected?1:0;
-  const time=loadTime?new Date(loadTime).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인';
-  const dated=FUNDS.map(f=>market(f)?.date).filter(Boolean).sort();
-  el.textContent='기술 분석용 확정 일봉 · 최신 거래일 '+(expected?count+extraCount+'/5 · 필요 '+date(expected):'확인 대기')+' · 수집 기준 '+(dated.length?date(dated[0])+(dated[0]!==dated.at(-1)?'~'+date(dated.at(-1)):''):'미확인')+' · 조회 '+time;
+  data=mergeDaily(data,d);mergePrivateRows();loadTime=d.fetchedAt;
+  paintDailyStatus();
  }catch(e){if(el)el.textContent='미국장 새 자료 조회 실패 · 마지막 확인 자료 유지: '+String(e.message||e);}
  render();
  window.dispatchEvent(new Event('isa-us-quotes-refreshed'));
@@ -348,9 +407,12 @@ async function refresh(){
 window.ISA_US_APP={
  refresh,
  getData:()=>data,
+ selectChart:id=>{if(!FUNDS.some(f=>f.id===id))return false;selected=id;render();return true;},
+ chartForBars:(bars,market)=>Array.isArray(bars)&&bars.length===40&&bars.every(b=>valid(b.close))?chart({bars},market):'',
  getPrice:id=>{if(id==='spacex'){const live=window.ISA_PERSONAL_US?.quote?.(id),x=data?.extraQuotes?.spacex;return live?.usd??(x?.ticker==='SPCX'&&fresh(x)&&x.date>='20260612'?Number(x.close):null);}
   const f=FUNDS.find(x=>x.id===id);return f?price(f):null;},
  getPosition:id=>(read('isa-us-holdings-v1')||{})[id]||{},
+ applyVerifiedPrivateDaily,
  applyFromLocal:()=>render(),
  rerender:()=>render()
 };

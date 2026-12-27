@@ -49,6 +49,14 @@ assert.equal(next(new Date('2026-12-01T12:00:00Z'),reviewed).nextSession,'202612
 assert.equal(resolve(new Date('2026-12-01T23:30:00Z'),reviewed).expected,'20261201');
 assert.equal(krHistorySessions(new Date('2026-12-01T23:30:00Z'),reviewed).sessions.length,40);
 assert.equal(krHistorySessions(new Date('2026-12-01T23:30:00Z'),reviewed).sessions.includes('20261009'),false);
-assert.equal(resolve(new Date('2027-01-04T00:00:00Z'),reviewed).confirmed,false);
-assert.equal(next(new Date('2026-12-30T12:00:00Z'),reviewed).confirmed,false);
+assert.equal(next(new Date('2026-12-30T12:00:00Z'),reviewed).nextSession,'20270104');
+assert.equal(next(new Date('2027-01-04T00:00:00Z'),reviewed).expected,'20261230');
+assert.equal(next(new Date('2027-01-04T00:59:00Z'),reviewed).nextSession,'20270104');
+assert.equal(resolve(new Date('2027-01-04T01:00:00Z'),reviewed).confirmed,false);
+assert.equal(resolve(new Date('2027-01-04T07:29:00Z'),reviewed).confirmed,false);
+assert.equal(next(new Date('2027-01-04T07:30:00Z'),reviewed).nextSession,'20270105');
+assert.equal(krHistorySessions(new Date('2027-01-04T07:30:00Z'),reviewed).sessions.length,40);
+assert.equal(krHistorySessions(new Date('2027-01-04T07:30:00Z'),reviewed).sessions.includes('20270101'),false);
+assert.equal(next(new Date('2027-01-22T08:00:00Z'),reviewed).nextSession,'20270125');
+assert.equal(resolve(new Date('2027-02-01T00:00:00Z'),reviewed).confirmed,false);
 console.log('PASS bounded published KRX schedule, holidays, special hours and no extrapolation');

@@ -217,8 +217,13 @@ const unifiedEnv={...scheduledEnv,KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIF
  return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:'20261130',byId,errors:[],historyRows:[{id:'reit',code:'329200',date:'20261130',open:100,high:110,low:90,close:105,volume:10}]});
 }},DB:{prepare(sql){return {bind(...args){return {...this,args}},async first(){return null},async run(){unifiedWrites.push(sql);return {success:true}}}},async batch(items){unifiedWrites.push('history batch');return items.map(()=>({success:true}))}}};
 const unifiedJobs=[];
-await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
-await Promise.all(unifiedJobs);
+// Scope the synthetic fixture clock to the scheduled test, never runtime code.
+const originalNow=Date.now;
+try {
+ Date.now=()=>Date.parse('2026-11-30T11:00:00Z');
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
+ await Promise.all(unifiedJobs);
+} finally { Date.now=originalNow; }
 assert.deepEqual(unifiedCalls,['/api/krx-dynamic-close']);
 assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')));
 assert.ok(unifiedWrites.includes('history batch'));
@@ -230,7 +235,10 @@ const mobileHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'
 const mobileSummary=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
 assert.match(mobileHtml,/<h1>투자 현황<\/h1>/);
 assert.ok(!mobileHtml.includes('기존 KRX 조회 실패 · 통합 조회 별도'));
-assert.ok(mobileHtml.includes('저장 시세 기준'));
+// Current baseline distinguishes verified stored bars from historical reference bars.
+assert.ok(mobileHtml.includes('직접 조회 실패 · 서버 저장 확정 일봉 사용'));
+assert.ok(mobileHtml.includes('과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.'));
+assert.ok(mobileHtml.includes('최신 공식 종가가 확인되지 않아 매수판단을 보류합니다.'));
 assert.ok(mobileHtml.includes('최신 KRX 공식 조회 실패'));
 assert.ok(mobileSummary.includes('전체 평가 합계'));
 assert.ok(!mobileSummary.includes('과거 참고 합계 (토스 실계좌 미연결)'));

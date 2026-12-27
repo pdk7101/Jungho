@@ -45,3 +45,4 @@ export function unifiedPayouts(model,{legacy=null,records={},registryConfirmed=f
  const overlap=valid?vals.reduce((n,x)=>n+x.overlap,0):null,unknown=vals.reduce((n,x)=>n+x.unknown,0);
  return {accounts:result,recorded:known(recorded)?recorded:null,overlap,unknown,ambiguous,complete:valid&&legacy.complete===true&&overlap===0&&unknown===0&&known(recorded)};
 }
+

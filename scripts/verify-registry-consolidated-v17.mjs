@@ -34,3 +34,15 @@ assert.equal(consolidated(model,{...opts,newConfirmed:false}).all.cost,null);
 assert.equal(consolidated(model,{...opts,inputs:{...inputs,fx:null}}).all.value,null);
 assert.equal(consolidated(model,{...opts,newBasis:{}}).all.cost,null);
 console.log('PASS: shared reference FX, read-only legacy input, account identity, confirmed complete valuation, separate distributions');
+
+
+{
+ const old={expectedDate:'20261223',bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:'20261223',close:10}}};
+ const latest={expectedDate:'20261224',bySymbol:{SCHD:{symbol:'SCHD',currency:'USD',date:'20261224',close:11,source:'Alpaca SIP raw daily'}}};
+ assert.equal(mergeReferenceDaily(old,latest),latest);
+ assert.equal(mergeReferenceDaily(latest,old),latest);
+ assert.equal(mergeReferenceDaily(old,null),old);
+ assert.equal(mergeReferenceDaily(old,{expectedDate:'invalid'}),old);
+ assert.equal(mergeReferenceDaily(null,latest),latest);
+ console.log('PASS newer US snapshot selection and missing-source fallback');
+}
