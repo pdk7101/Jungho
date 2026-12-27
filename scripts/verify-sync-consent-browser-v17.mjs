@@ -35,7 +35,8 @@ try{
  assert.equal(await page.locator('#portfolio-sync-remember').isChecked(),false);
  await page.locator('#portfolio-sync-token').fill(token);await page.locator('#portfolio-sync-connect').click();
  await page.locator('#portfolio-sync-cloud').waitFor({state:'visible'});
- await page.locator('#portfolio-sync-cloud').click();
+ // Import changes local records and deliberately reloads the document.
+ await Promise.all([page.waitForEvent('load'),page.locator('#portfolio-sync-cloud').click()]);
  await page.waitForFunction(()=>document.querySelector('#portfolio-sync-status')?.textContent.includes('자동 동기화 완료'));
  assert.deepEqual(await page.evaluate(([cfg,base,temp,tempBase,key])=>[localStorage.getItem(cfg),localStorage.getItem(base),!!sessionStorage.getItem(temp),!!sessionStorage.getItem(tempBase),JSON.parse(localStorage.getItem(key)).sample.qty],[cfg,base,temp,tempBase,keys[0]]),[null,null,true,true,2]);
  const dbCount=async p=>p.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('isa-sync-device-v1',1);q.onsuccess=()=>{const db=q.result;const r=db.transaction('connection').objectStore('connection').count();r.onsuccess=()=>{db.close();resolve(r.result)};r.onerror=reject};q.onerror=reject;}));
