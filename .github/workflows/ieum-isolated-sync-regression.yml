@@ -1,0 +1,25 @@
+name: IEUM isolated sync regression
+on:
+  push:
+    branches: [review/sync-consent-isolated-20261227]
+    paths:
+      - '.github/workflows/ieum-isolated-sync-regression.yml'
+      - 'scripts/verify-sync-races-v17.mjs'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Synthetic regression first pass
+        run: node scripts/verify-sync-races-v17.mjs
+      - name: Synthetic regression second pass
+        if: always()
+        run: node scripts/verify-sync-races-v17.mjs
