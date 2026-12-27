@@ -7,7 +7,7 @@ for(const [direction,label,accent] of [['BUY','매수','#2563EB'],['WAIT','보�
  assert.equal(v.label,label);assert.equal(v.accent,accent);assert.equal(v.date,input.date);assert.equal(n.textContent,label);assert.equal(n.dataset.researchTechnicalSignal,direction);assert.ok(n.style.cssText.includes(accent));assert.equal(JSON.stringify(input),before);
 }
 for(const input of [null,{}, {direction:'BUY',researchOnly:true,evidenceStatus:'UNAVAILABLE'},{direction:'INVALID',researchOnly:true,evidenceStatus:'VERIFIED_INPUT'}]){
- const v=technicalSignalView(input);assert.equal(v.direction,'WAIT');assert.equal(v.label,'보류 · 자료 미확인');assert.equal(v.date,null);
+ const v=technicalSignalView(input);assert.equal(v.direction,'UNAVAILABLE');assert.equal(v.label,'판단 불가 · 자료 미확인');assert.equal(v.accent,'#64748B');assert.equal(v.date,null);
 }
 const luminance=hex=>{const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const v=technicalSignalView(null);assert.ok((luminance(v.background)+.05)/(luminance(v.foreground)+.05)>=4.5);
