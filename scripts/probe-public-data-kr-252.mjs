@@ -17,7 +17,12 @@ export function validate(j,t,dates){
  const h=j?.response?.header,b=j?.response?.body;
  if(!['00','0'].includes(String(h?.resultCode)))return {ok:false,reason:'provider rejected'};
  const item=b?.items?.item,rows=Array.isArray(item)?item:item&&typeof item==='object'?[item]:[];
- if(int(b?.totalCount)!==dates.length||rows.length!==dates.length)return {ok:false,reason:'count mismatch'};
+ if(int(b?.totalCount)!==dates.length||rows.length!==dates.length){
+  const safe=x=>Number.isSafeInteger(x)&&x>=0?x:null;
+  const total=safe(int(b?.totalCount)),pageSize=safe(int(b?.numOfRows)),page=safe(int(b?.pageNo));
+  const expected=new Set(dates),observed=new Set(rows.map(x=>x?.basDt).filter(d=>expected.has(d)));
+  return {ok:false,reason:'count mismatch',counts:{expected:dates.length,returned:rows.length,total,pageSize,page,missingExpected:dates.length-observed.size}};
+ }
  const n=rows.map(x=>({date:x?.basDt,code:x?.srtnCd,values:['mkp','hipr','lopr','clpr','trqu'].map(k=>int(x?.[k]))})).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const ok=n.every((x,i)=>{const [o,h,l,c,v]=x.values;return x.code===t.code&&x.date===dates[i]&&x.values.every(Number.isSafeInteger)&&o>0&&h>0&&l>0&&c>0&&v>=0&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l;});
  return ok?{ok:true,digest:createHash('sha256').update(JSON.stringify(n)).digest('hex')}:{ok:false,reason:'date, identity or OHLCV validation failed'};
@@ -76,7 +81,7 @@ export async function run({env={},fetchFn=fetch,log=console.log}={}){
    const body=await r.json();
    phase='validate';
    const v=validate(body,t,dates);
-   if(!v.ok){log('Stopped:',v.reason,'; no retry');break;}
+   if(!v.ok){if(v.counts)log('COUNT_DIAGNOSTICS',JSON.stringify(v.counts));log('Stopped:',v.reason,'; no retry');break;}
    log('PASS',t.dataset,t.code,'252/252',dates[0],dates.at(-1),'sha256',v.digest);
    result.valid++;
   }catch(e){log('Stopped:',classifyFailure(e,phase),'; no retry');break;}
