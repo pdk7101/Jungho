@@ -14,3 +14,9 @@ assert.equal(check(rows[0],1).counts.returned,1);
 assert.equal(check([],0,-1,'invalid').counts.pageSize,null);
 assert.equal(check([],0,-1,'invalid').counts.page,null);
 console.log('PASS FSC count diagnostics: 9 offline assertions; zero API requests');
+
+assert.deepEqual(check(rows.slice(1),251).missingDates,[dates[0]]);
+assert.deepEqual(check(rows.slice(0,251),251).missingDates,[dates.at(-1)]);
+assert.deepEqual(check(rows.filter((_,i)=>i!==125),251).missingDates,[dates[125]]);
+assert.deepEqual(check([{...rows[0],basDt:'secret-like-invalid-value'}],1).missingDates,dates);
+console.log('PASS FSC missing-date diagnostics: 4 offline assertions; zero API requests');
