@@ -21,3 +21,4 @@ jobs:
           node scripts/verify-research-technical-signal-view.mjs
           node scripts/verify-research-dashboard-technical-preview.mjs
           node scripts/verify-research-provider-history-intake.mjs
+          node scripts/verify-research-registry-technical-direction.mjs
