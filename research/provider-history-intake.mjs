@@ -52,16 +52,34 @@ function krx(series,i,allowed,batch){
  }
  return finiteRows(rows,allowed);
 }
+// FSC cached single-page response; no network or raw retention.
+function fsc(series,i,allowed,batch,asOf){
+ const dataset=i.venue==='KRX-ETF'?'15094806':'15094808';
+ if(!series||series.dataset!==dataset||series.instrumentId!==i.id||series.currency!=='KRW'||series.batchId!==batch||!tag(series.artifactId)||series.asof!==asOf||series.priceBasis!=='PUBLISHED_TRADE_PRICE'||series.sessionBasis!=='PROVIDER_DAILY')return null;
+ const h=series.response?.header,b=series.response?.body;
+ const integer=x=>typeof x==='string'&&/^\d+$/.test(x)?Number(x):typeof x==='number'?x:NaN;
+ if(!['00','0'].includes(String(h?.resultCode))||integer(b?.totalCount)!==allowed.size||integer(b?.pageNo)!==1||integer(b?.numOfRows)<allowed.size)return null;
+ const item=b?.items?.item,rows=Array.isArray(item)?item:item&&typeof item==='object'?[item]:[];
+ if(rows.length!==allowed.size)return null;
+ const bars=[];
+ for(const r of rows){
+  if(r?.srtnCd!==i.symbol)return null;
+  const x={date:r.basDt,open:integer(r.mkp),high:integer(r.hipr),low:integer(r.lopr),close:integer(r.clpr),volume:integer(r.trqu)};
+  if(fields.some(k=>!Number.isSafeInteger(x[k])))return null;
+  bars.push(x);
+ }
+ return finiteRows(bars,allowed);
+}
 function inspectProviderHistory(input={},onAccepted){
  const base={verified:false,analysisReady:false,execute:false,orders:[],deletions:[],coverage:0};
  const wait=reason=>({...base,status:'UNAVAILABLE',reason});
  if(!input||typeof input!=='object')return wait('INPUT');
  let i;try{i=instrument(input.identity);}catch{return wait('IDENTITY');}
- const {identity,asOf,listingDate,expectedDates,entitlement,calendar,identityEvidence,batchId,raw,split,kr}=input;
+ const {identity,asOf,listingDate,expectedDates,entitlement,calendar,identityEvidence,batchId,raw,split,kr,fscCache}=input;
  if(identity.id!==i.id||identity.currency!==i.currency||!date(asOf)||!date(listingDate)||listingDate>asOf||!tag(batchId))return wait('IDENTITY_OR_DATE');
  if(!boolEvidence(calendar)||!boolEvidence(identityEvidence)||!Array.isArray(expectedDates)||!expectedDates.length||expectedDates.length>252||
  expectedDates.some((d,n)=>!date(d)||d<listingDate||d>asOf||(n&&d<=expectedDates[n-1])))return wait('EXPECTED_DATES');
- if(!boolEvidence(entitlement)||entitlement.provider!==(i.market==='US'?'ALPACA':'KRX')||
+ if(!boolEvidence(entitlement)||entitlement.provider!==(i.market==='US'?'ALPACA':fscCache?'FSC':'KRX')||
  entitlement.freeOnly!==true||entitlement.privateUseAuthorized!==true||
  !date(entitlement.observedOn)||!date(entitlement.validThrough)||entitlement.observedOn>asOf||entitlement.validThrough<asOf||
  (i.market==='US'&&entitlement.feed!=='sip'))return wait('ENTITLEMENT_UNCONFIRMED');
@@ -72,8 +90,8 @@ function inspectProviderHistory(input={},onAccepted){
   if(!a||!b||raw.artifactId===split.artifactId||raw.asof!==split.asof||raw.asof!==asOf)return wait('PAIR_METADATA_OR_ROWS');
   if(a.size!==b.size||[...a.keys()].some(d=>!b.has(d)))return wait('PAIR_DATES');
  }else{
-  a=krx(kr,i,allowed,batchId);
-  if(!a)return wait('KRX_METADATA_OR_ROWS');
+  a=fscCache?fsc(fscCache,i,allowed,batchId,asOf):krx(kr,i,allowed,batchId);
+  if(!a)return wait(fscCache?'FSC_METADATA_OR_ROWS':'KRX_METADATA_OR_ROWS');
  }
  const missing=expectedDates.filter(d=>!a.has(d)),changed=[];
  if(b)for(const d of expectedDates){if(a.has(d)&&fields.some(k=>a.get(d)[k]!==b.get(d)[k]))changed.push(d);}
@@ -96,14 +114,14 @@ export function ownerProviderHorizonReview({scope,records,now,instrument:registe
  let i;try{i=instrument(registered);}catch{return deny('identity-or-date');}
  if(registered.id!==i.id||!date(expected)||input?.identity?.id!==i.id||
     !Array.isArray(input?.expectedDates)||input.expectedDates.at(-1)!==expected||!date(input.asOf)||input.asOf<expected)return deny('identity-or-date');
- const provider=i.market==='US'?'ALPACA':'KRX';
+ const provider=i.market==='US'?'ALPACA':input?.fscCache?'FSC':'KRX';
  const rights=reviewOwnerAnalysisRights({scope,records,now,providers:[provider]});
  if(!rights.allowed)return deny(rights.reason);
  let normalized;
  const diagnostics=inspectProviderHistory(input,data=>{normalized=data;});
  if(!normalized)return deny(diagnostics.reason,diagnostics);
  if(normalized.missing.length)return deny('MISSING_DATES',diagnostics);
- const artifactIds=i.market==='US'?[input.raw.artifactId,input.split.artifactId]:[input.kr.artifactId];
+ const artifactIds=i.market==='US'?[input.raw.artifactId,input.split.artifactId]:[input.fscCache?.artifactId??input.kr.artifactId];
  const priceBasis=i.market==='US'?'SPLIT_ADJUSTED':'PUBLISHED_TRADE_PRICE_NO_ADJUSTMENT_NEEDED';
  const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,n)=>v===b[n]);
  if(!review||!tag(review.evidenceId)||review.reviewed!==true||
