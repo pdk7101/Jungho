@@ -1,0 +1,44 @@
+name: IEUM consent browser check
+on:
+  push:
+    branches: [development/ieum-invest-recovery-20261225]
+    paths:
+      - '.github/workflows/ieum-consent-browser-check.yml'
+      - 'scripts/verify-sync-consent-browser-v17.mjs'
+      - 'portfolio-sync.js'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - engine: chromium
+            channel: msedge
+            install: msedge
+          - engine: chromium
+            channel: chrome
+            install: chrome
+          - engine: firefox
+            channel: ''
+            install: firefox
+          - engine: webkit
+            channel: ''
+            install: webkit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: node scripts/verify-sync-consent-browser-v17.mjs
+        env:
+          IEUM_BROWSER_ENGINE: ${{ matrix.engine }}
+          IEUM_BROWSER_CHANNEL: ${{ matrix.channel }}
