@@ -290,3 +290,8 @@ Owner 박정호; AI assistant 이음. Code candidate 315976cb804e7d89e468094af31
 
 ## SYNC-REG-01C — five-browser acceptance requirement (2026-12-27)
 Owner 박정호 approved Chrome, Microsoft Edge, Firefox, Safari and Samsung Internet support. Prioritize Edge and Chrome on Windows, Chrome and Samsung Internet on Android, Safari on Apple devices, Firefox on supported platforms. Priority is an engineering decision, not a verified market-share ranking. Reuse Chromium engine tests but separately verify actual browser privacy/storage settings, first-use consent, reload, full restart, session restoration, update, disconnect, denied storage, cross-tab conflicts, record preservation and responsive UI. Chromium/Firefox/WebKit automation is engine-level evidence only; actual Edge, Chrome, Firefox, Safari and Samsung Internet device acceptance remains separate. CI #911 (52059243468) completed successfully; dedicated policy/runtime tests wired into existing sync suite by 2d2e02951a99a66cc987867d6e5745ca7f104b97; dedicated browser harness not yet executed. No production changes. Cumulative PDFs pending.
+
+
+### SYNC-REG-01C — 2026-12-27 browser automation checkpoint
+- Ubuntu 26.04 incompatibility resolved by pinning Ubuntu 24.04 (83ebadb3756c3a973ec087e4c4beff4bb361c6f0). UTF-8 fixture correction (0a6d0219befcc52bbaef73687e5b9a917f226ca1); wait for import-triggered reload (92a895b4c9fdcdf3c1fd8d5e12cbfed5bb236d52).
+- CI 52060696386: Edge, Chrome, Playwright Firefox and WebKit all success; full regression 52060696433 success. Synthetic intercepted requests only. Actual Windows/mobile, Safari and Samsung Internet device acceptance and full restart/privacy-policy scenarios remain pending. No production deployment. Cumulative PDFs pending.
