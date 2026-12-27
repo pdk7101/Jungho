@@ -56,3 +56,11 @@ assert.ok(Math.abs(partialPriceMetrics(partial(205)).metrics.sma200Slope5-1)<1e-
 assert.equal(partialPriceMetrics(partial(252,()=>100)).metrics.rsi14,50);assert.equal(partialPriceMetrics(partial(252,i=>300-i)).metrics.rsi14,0);assert.ok(Math.abs(partialPriceMetrics(partial(252,i=>300-i)).metrics.drawdown252-(49/300-1)*100)<1e-9);
 const bad=partial(40);bad.bars[0].date=bad.bars[1].date;assert.equal(partialPriceMetrics(bad).metrics,null);assert.equal(partialPriceMetrics({...partial(40),evidenceConfirmed:false}).metrics,null);
 console.log('PASS partial price metrics: 12 assertions; no live data or trading signals');
+
+const {horizonPriceDirection}=await import('../research/horizon-price-direction.mjs');
+for(const [horizon,n] of [['short',25],['medium',65],['long',205]]){
+ const run=history=>horizonPriceDirection({horizon,history});
+ assert.equal(run(partial(n)).direction,'BUY');assert.equal(run(partial(n,i=>300-i)).direction,'STOP');assert.equal(run(partial(n,()=>100)).direction,'WAIT');assert.equal(run(partial(n-1)).direction,'UNAVAILABLE');assert.equal(run(partial(n)).analysisReady,false);assert.deepEqual(run(partial(n)).orders,[]);
+}
+assert.equal(horizonPriceDirection({horizon:'income',history:partial(252)}).direction,'UNAVAILABLE');
+console.log('PASS horizon price hypotheses: 19 assertions; no live signals or orders');
