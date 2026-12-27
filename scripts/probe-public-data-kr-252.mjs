@@ -13,6 +13,13 @@ export async function datesFromFixture(){
  return dates;
 }
 const int=x=>typeof x==='string'&&/^\d+$/.test(x)?Number(x):typeof x==='number'?x:NaN;
+// Classify the location of gaps, not their cause. Never promote incomplete evidence.
+export function classifyMissingSessions(dates,missing){
+ if(!Array.isArray(dates)||!dates.length||!Array.isArray(missing)||!missing.length)return 'unknown';
+ const unique=new Set(missing);
+ if(unique.size!==missing.length||missing.some(d=>!dates.includes(d)))return 'unknown';
+ return missing.length<dates.length&&dates.slice(-missing.length).every(d=>unique.has(d))?'latest sessions missing':'historical or mixed gaps';
+}
 export function validate(j,t,dates){
  const h=j?.response?.header,b=j?.response?.body;
  if(!['00','0'].includes(String(h?.resultCode)))return {ok:false,reason:'provider rejected'};
@@ -81,7 +88,7 @@ export async function run({env={},fetchFn=fetch,log=console.log}={}){
    const body=await r.json();
    phase='validate';
    const v=validate(body,t,dates);
-   if(!v.ok){if(v.counts){log('COUNT_DIAGNOSTICS',JSON.stringify(v.counts));log('MISSING_EXPECTED_DATES',JSON.stringify(v.missingDates));}log('Stopped:',v.reason,'; no retry');break;}
+   if(!v.ok){if(v.counts){log('COUNT_DIAGNOSTICS',JSON.stringify(v.counts));log('MISSING_EXPECTED_DATES',JSON.stringify(v.missingDates));log('GAP_LOCATION',classifyMissingSessions(dates,v.missingDates));}log('Stopped:',v.reason,'; no retry');break;}
    log('PASS',t.dataset,t.code,'252/252',dates[0],dates.at(-1),'sha256',v.digest);
    result.valid++;
   }catch(e){log('Stopped:',classifyFailure(e,phase),'; no retry');break;}
