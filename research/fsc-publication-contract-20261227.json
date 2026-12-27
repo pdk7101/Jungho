@@ -1,0 +1,25 @@
+{
+  "owner": "박정호",
+  "assistant": "이음",
+  "reviewed": "20261227",
+  "sources": [
+    "https://www.data.go.kr/catalog/15094808/openapi.json",
+    "https://www.data.go.kr/catalog/15094806/openapi.json"
+  ],
+  "datasets": [
+    "15094808",
+    "15094806"
+  ],
+  "timezone": "Asia/Seoul",
+  "businessDayOffset": 1,
+  "earliestPublicationLocal": "13:00",
+  "guaranteedDeadline": null,
+  "calendarVerified": false,
+  "analysisReady": false,
+  "case": {
+    "missing": "20261224",
+    "candidatePublicationDate": "20261228",
+    "confirmed": false
+  },
+  "note": "After 13:00 is an earliest publication window, not a guaranteed deadline. Do not label overdue solely at 13:00. Not suitable as sole pre-open latest-close source."
+}
