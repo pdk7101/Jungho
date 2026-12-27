@@ -1,0 +1,23 @@
+name: Isolated IEUM analysis integration checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/review/sync-consent-isolated-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline research regression
+        run: |
+          node scripts/verify-research-technical-metrics.mjs
+          node scripts/verify-research-technical-direction.mjs
+          node scripts/verify-research-technical-policy-review.mjs
+          node scripts/verify-research-technical-signal-view.mjs
+          node scripts/verify-research-dashboard-technical-preview.mjs
+          node scripts/verify-research-provider-history-intake.mjs
