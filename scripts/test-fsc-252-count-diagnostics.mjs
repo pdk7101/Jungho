@@ -1,0 +1,16 @@
+// IEUM INVEST | Owner: 박정호; AI assistant: 이음.
+import assert from 'node:assert/strict';
+import {validate,targets,datesFromFixture} from './probe-public-data-kr-252.mjs';
+const dates=await datesFromFixture(),t=targets[0];
+const rows=dates.map(basDt=>({basDt,srtnCd:t.code,mkp:'100',hipr:'110',lopr:'90',clpr:'105',trqu:'1000'}));
+const check=(item,totalCount,numOfRows=252,pageNo=1)=>validate({response:{header:{resultCode:'00'},body:{items:{item},totalCount,numOfRows,pageNo}}},t,dates);
+assert.equal(check(rows,252).ok,true);
+assert.deepEqual(check(rows.slice(0,100),252,100).counts,{expected:252,returned:100,total:252,pageSize:100,page:1,missingExpected:152});
+assert.equal(check(rows.slice(0,251),251).counts.missingExpected,1);
+assert.equal(check(rows,253).counts.total,253);
+assert.equal(check([], 'secret-like-invalid-value').counts.total,null);
+assert.equal(check([rows[0],rows[0]],2).counts.missingExpected,251);
+assert.equal(check(rows[0],1).counts.returned,1);
+assert.equal(check([],0,-1,'invalid').counts.pageSize,null);
+assert.equal(check([],0,-1,'invalid').counts.page,null);
+console.log('PASS FSC count diagnostics: 9 offline assertions; zero API requests');
