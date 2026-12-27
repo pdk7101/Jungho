@@ -46,7 +46,7 @@ try {
   } catch { } finally { $client.Close() };
  };
 } finally { $listener.Stop() };
-""".replace('__CSP__',CSP)
+""".replace('__CSP__',CSP.replace("'","''"))
 def build(src,dest):
     old=json.loads((src/'manifest.json').read_text())
     for n,h in old['files'].items():assert hashlib.sha256((src/n).read_bytes()).hexdigest()==h

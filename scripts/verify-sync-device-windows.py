@@ -36,4 +36,5 @@ with open(p.parent/'windows-launch.log','wb') as log:
  finally:
   subprocess.run(['taskkill','/PID',str(s.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
   s.wait(timeout=10)
-if (p.parent/'windows-launch.log').exists():print((p.parent/'windows-launch.log').read_text(errors='replace')[:1500])
+  log.flush()
+  print((p.parent/'windows-launch.log').read_text(errors='replace')[:1500])
