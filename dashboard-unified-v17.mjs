@@ -432,10 +432,18 @@ export function paintNewUSCards(doc,rows){
    add(m,'div','us-ma-foot','5일선 '+precise(r.ma.ma5)+' · 기준 '+fmtDate(r.ma.date)+' 확정 일봉');
    add(m,'div','us-ma-foot','달러 이평선의 원화 환산값');
   }else add(m,'div','us-ma-foot','검증된 이동평균선 확인 대기');
-  if(r.symbol==='JEPQ'&&r.direction?.date&&r.ma&&r.bandMetrics&&positive(r.quote?.fxRate)){
-   const t=r.bandMetrics,rate=r.quote.fxRate,ma20=r.ma.ma20;
-   const html=doc.defaultView?.ISA_US_SIGNAL?.priceBand?.({price:r.quote.amountKRW,ma5:r.ma.ma5,ma20,avg:r.avgKRW,edges:[.90,.95,1,1.03,1.05].map(v=>ma20*v),classify:p=>jepqPriceDirection(p/rate,t.ma20,t).type,date:r.ma.date});
-   if(html){const wrap=doc.createElement('div');wrap.innerHTML=html;m.replaceWith(wrap.firstElementChild);}
+  // The verified price-only illustration does not require private holdings.
+  // It never promotes the gated current direction or invents a missing average.
+  if(r.symbol==='JEPQ'){
+   let shown=false;
+   if(r.ma&&r.bandMetrics&&positive(r.quote?.fxRate)&&r.quote.date===r.ma.date){
+    const t=r.bandMetrics,rate=r.quote.fxRate,ma20=r.ma.ma20;
+    const html=doc.defaultView?.ISA_US_SIGNAL?.priceBand?.({price:r.quote.amountKRW,ma5:r.ma.ma5,ma20,avg:r.positionConfirmed?r.avgKRW:null,edges:[.90,.95,1,1.03,1.05].map(v=>ma20*v),classify:p=>jepqPriceDirection(p/rate,t.ma20,t).type,date:r.ma.date});
+    if(html){const wrap=doc.createElement('div');wrap.innerHTML=html;const band=wrap.firstElementChild;
+     if(!r.direction?.date)add(band,'div','sub','보유기록 미확인 · 기술적 참고 구간 · 현재 판단 보류');
+     m.replaceWith(band);shown=true;}
+   }
+   if(!shown){add(m,'div','us-ma-foot','가격별 판단 구간 · 검증된 확정 일봉·참고환율 확인 대기');}
   }
   const holdings=add(card,'div','us-card-holding','');
   add(holdings,'div','', '보유 '+(Number.isFinite(r.qty)?r.qty+'주':'미확인')+' · 평단 '+precise(r.avgKRW));
@@ -1216,6 +1224,29 @@ export function mountUnified(doc,win){
   paintNewUSCards(doc,newCards);
   const usHeading=$('v17-us-card-heading');if(usHeading)usHeading.textContent='미국 주식 · '+(5-aliases.filter(a=>a.account==='toss-us'&&excluded.has(holdingId(a.account,instrument(a)))).length+newCards.length)+'종목';
   win.ISA_ACCOUNT_SUMMARY?.setUnifiedReference?.(unifiedAccountDisplay(result,model));
+  const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
+  const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
+  const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
+  const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
+  const isaBasis={},isaQuotes={};
+  for(const h of Object.values(model.state.holdings)){
+   const i=model.state.catalog[h.instrumentId];
+   if(h.archived||h.account!=='kiwoom-isa'||i?.market!=='KR'||!isaIds[i.symbol])continue;
+   isaBasis[i.symbol]=legacyKR?.basis?.[h.id];
+   isaQuotes[i.symbol]=kr.byId[i.id];
+  }
+  // Published calendar and actual closes are separate; settings must match the saved revision.
+  const signalOnly=true;
+  const krSettingsCheck=signalOnly?confirmedKRSignalSettings(win.localStorage):diagnoseKRSettings(win.localStorage),configKR=krSettingsCheck.config;
+  const krSettingsReason=!configKR?krSettingsCheck.reason:!legacyKR||configKR.revision!==legacyKR.revision?'보유기록과 투자 설정 동기화 버전 미일치':!registryConfirmed?'종목 등록 조회 확인 대기':result.ambiguous?'중복 종목 분류 확인 대기':krSettingsCheck.reason;
+  const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
+  const expectedKR=calendar.expected;
+  if(signalOnly){
+   const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
+   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true,requireMatchingDate:true});
+   if(!confirmed)for(const row of Object.values(cardSignals.rows))row.reason=krSettingsReason;
+   paintSignals();
+  }
   const krChartAdvice={};
   for(const [account,t] of [...Object.entries(result.accounts),['all',result.all]]){
    const p=doc.createElement('p');p.className='sub';
@@ -1247,7 +1278,6 @@ export function mountUnified(doc,win){
     root.append(line);
    }
   }
-  const decisionNow=new Date(),kr=mergeKR(commonKR(common||win.ISA_SHARED_QUOTES?.valuationData?.()),dynamic),legacyKR=confirmedLegacy(win.localStorage);
   const closeArgs={model,registryConfirmed:result.registryConfirmed&&!result.ambiguous,kr,daily,referenceDaily:reference?.daily,now:decisionNow};
   paintCloseReadiness(doc,closeArgs);
   // Explicit in-memory research opt-in only; no URL, storage, or production activation.
@@ -1262,20 +1292,6 @@ export function mountUnified(doc,win){
     paintResearchAlerts(doc,alerts,{preview:true});
    }catch(e){console.warn('Research alert preview unavailable',e);}
   }
-  const direct=win.ISA_PRIVATE_KRX?.configured?.()?(win.ISA_PRIVATE_KRX.snapshot?.()||win.ISA_PRIVATE_KRX.lastGood?.()):null;
-  const decisionHistory=mergeVerifiedKRHistory(history,direct,kr,decisionNow);
-  const isaIds={'469070':'robot','0131V0':'space','0167B0':'sol','329200':'reit','455030':'sofr','278530':'tr'};
-  const isaBasis={},isaQuotes={};
-  for(const h of Object.values(model.state.holdings)){
-   const i=model.state.catalog[h.instrumentId];
-   if(h.archived||h.account!=='kiwoom-isa'||i?.market!=='KR'||!isaIds[i.symbol])continue;
-   isaBasis[i.symbol]=legacyKR?.basis?.[h.id];
-   isaQuotes[i.symbol]=kr.byId[i.id];
-  }
-  // Published calendar and actual closes are separate; settings must match the saved revision.
-  const signalOnly=true;
-  const krSettingsCheck=signalOnly?confirmedKRSignalSettings(win.localStorage):diagnoseKRSettings(win.localStorage),configKR=krSettingsCheck.config;
-  const krSettingsReason=!configKR?krSettingsCheck.reason:!legacyKR||configKR.revision!==legacyKR.revision?'보유기록과 투자 설정 동기화 버전 미일치':!registryConfirmed?'종목 등록 조회 확인 대기':result.ambiguous?'중복 종목 분류 확인 대기':krSettingsCheck.reason;
   const fundingLine=doc.createElement('p');fundingLine.className='sub';
   const fundingLimit=confirmedMonthlyLimit(win.localStorage,legacyKR?.revision);
   fundingLine.textContent='월 신규 투자예산 '+(fundingLimit===null?'설정 동기화 확인 대기':won(fundingLimit))+' · 실제 입금액 미확인 · 잔여 예산 산정 보류 · 분배금 및 계좌 이동 별도';
@@ -1337,12 +1353,7 @@ export function mountUnified(doc,win){
   }
   historyPanel.append(extraList);
   root.append(historyPanel);
-  const {calendar,plan:isaPlan}=dashboardKRPlan({signalOnly,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,settings:configKR?.settings,trQty:configKR?.trQty,settingsConfirmed:!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous});
-  const expectedKR=calendar.expected;
   if(signalOnly){
-   const confirmed=!!configKR&&!!legacyKR&&configKR.revision===legacyKR.revision&&registryConfirmed&&!result.ambiguous;
-   cardSignals=buildKRCardSignals({current:isaPlan,expected:expectedKR,now:decisionNow,history:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true?decisionHistory.bySymbol:null,quotes:isaQuotes,basis:isaBasis,config:configKR,confirmed,officialHistory:decisionHistory?.schema==='kr-history-cache-v17'&&decisionHistory.cachedOnly===true,requireMatchingDate:true});
-   paintSignals();
    const basisLine=doc.createElement('p');basisLine.className='sub';basisLine.textContent=krDisplayedBasisStatus(cardSignals);basisLine.style.margin='4px 0';historyTitle.after(basisLine);
   }
   const scheduleLine=doc.createElement('p');scheduleLine.className='sub';scheduleLine.textContent=calendar.confirmed?'공식 공지 기준 예정 거래일 '+expectedKR+' · 실제 확정 종가·일봉은 별도 검증':calendar.reason;root.append(scheduleLine);
@@ -1975,15 +1986,20 @@ export function paintKRSignalCards(doc,snapshot){
   const ma=card.querySelector('.fund-ma20');
   let graph=card.querySelector('.v17-kr-price-band');
   const html=r.band&&doc.defaultView?.ISA_US_SIGNAL?.priceBand?.(r.band);
-  if(html&&ma){
+  if(ma){
    if(!graph){graph=doc.createElement('div');graph.className='v17-kr-price-band';ma.after(graph);}
-   graph.innerHTML=html;
-   if(r.band.nonPrice){const note=doc.createElement('small');note.textContent=r.band.nonPrice+' · 가격 상한 없음';graph.append(note);}
+   if(html){
+    graph.innerHTML=html;
+    if(r.band.nonPrice){const note=doc.createElement('small');note.textContent=r.band.nonPrice+' · 가격 상한 없음';graph.append(note);}
+   }else{
+    graph.replaceChildren();
+    const panel=doc.createElement('div');panel.className='us-card-ma20 v17-price-band';
+    const heading=doc.createElement('div');heading.className='us-ma-heading';heading.textContent='가격별 판단 구간 · 확인 대기';
+    const note=doc.createElement('div');note.className='sub';note.textContent=r.reason||'동일 거래일 공식 일봉·투자 기준 확인 대기';
+    panel.append(heading,note);graph.append(panel);
+   }
    ma.hidden=true;ma.style.display='none';
-  }else{
-   if(graph)graph.remove();
-   if(ma){ma.hidden=!!r.dateMismatch;ma.style.display=r.dateMismatch?'none':'';}
-  }
+  }else if(graph)graph.remove();
   // Mirror the already calculated card direction in the domestic detail, never recalculate it.
   const detail=doc.getElementById('details')?.querySelector('[data-kr-detail-id="'+card.dataset.id+'"]');
   if(detail){

@@ -1457,3 +1457,30 @@ import {krUnifiedAdvice,krSummaryCardView} from '../dashboard-unified-v17.mjs';
  assert.match(read('dashboard-unified-v17.mjs'),/const advice=krUnifiedAdvice\(\{signalOnly,cardView,planRow,fallback:v\}\)/);
  console.log('PASS unified summary follows exact dated card and fail-closed mismatch, not stale plan');
 }
+
+{
+ // Christmas closure is not a lost domestic trading day. Same-day verified
+ // official bars produce all six price bands; missing bars remain pending.
+ const now=new Date('2026-12-27T23:00:00+09:00');
+ const phase=krHistorySessions(now,KR_REVIEWED_SCHEDULE_2026);
+ assert.equal(phase.expected,'20261224');
+ const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
+ const history={},quotes={},basis={};
+ for(const symbol of symbols){
+  history[symbol]=phase.sessions.map(date=>({code:symbol,date,open:9000,high:10200,low:8500,close:9000,volume:100}));
+  quotes[symbol]={symbol,date:phase.expected,close:9000};
+  basis[symbol]={qty:1,avgKRW:9500};
+ }
+ const build=h=>{
+  const current=dashboardKRPlan({now,history:h,quotes,basis,settings:rules,settingsConfirmed:true,signalOnly:true}).plan;
+  return buildKRCardSignals({current,expected:phase.expected,now,history:h,quotes,basis,config:{settings:rules},confirmed:true,officialHistory:true,requireMatchingDate:true});
+ };
+ const complete=build(history);
+ assert.equal(Object.values(complete.rows).filter(r=>r.band?.date===phase.expected).length,6);
+ const partial=build({...history,'0167B0':history['0167B0'].slice(0,-1)});
+ assert.equal(partial.rows.sol.type,'wait');
+ assert.equal(partial.rows.sol.band,null);
+ assert.equal(partial.rows.reit.band,null);
+ assert.ok(partial.rows.robot.band);
+ console.log('PASS Dec 27 holiday-aligned six domestic bands and fail-closed missing-bar behavior');
+}

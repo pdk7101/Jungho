@@ -19,6 +19,15 @@ const checks={
   if(!$('plan').textContent.includes('종목·수량·예산 직접 선택')||!$('plan').textContent.includes('실제 주문 아님'))throw Error('production direction-only plan missing');
  };
  checkDirections();
+ const checkPendingKR=()=>{
+  const bands=[...document.querySelectorAll('#funds .fund .v17-kr-price-band')];
+  if(bands.length!==6||bands.some(b=>!b.textContent.includes('가격별 판단 구간 · 확인 대기')||b.querySelector('svg')))throw Error('missing-evidence KR cards hide or invent price bands');
+ };
+ checkPendingKR();
+ const krFixture=Object.fromEntries([...document.querySelectorAll('#funds .fund')].map(card=>[card.dataset.id,{type:'wait',reason:'synthetic verified',band:{price:9000,ma5:9100,ma20:9200,avg:9500,edges:[8500,9500],classify:p=>p<8500?'wait':p<=9500?'buy':'wait',date:'20261224'}}]));
+ window.__testKRSignalCards(document,{expected:'20261224',rows:krFixture});
+ if(document.querySelectorAll('#funds .v17-kr-price-band svg').length!==6)throw Error('six verified domestic price bands missing');
+ window.__testKRSignalCards(document,null);checkPendingKR();
  const previewCard=$('funds').querySelector('.fund'),legacyBadge=previewCard.querySelector('.status'),legacyText=legacyBadge.textContent;
  const previewInput={preview:true,holding:{id:'synthetic-account',instrumentId:'synthetic-instrument'},technical:{instrumentId:'synthetic-instrument',direction:'BUY',researchOnly:true,evidenceStatus:'VERIFIED_INPUT'},policy:{holdingId:'synthetic-account',confirmed:true,paused:true,capBlocked:false,scheduleBlocked:false,linkedBlocked:false}};
  for(const theme of ['#ffffff','#172033']){
@@ -151,6 +160,13 @@ const checks={
  const spcx=$('us-other-holding-card').getBoundingClientRect(),added=newCard.getBoundingClientRect();
  if(window.innerWidth>=760?(Math.abs(spcx.top-added.top)>2||added.left<=spcx.left):(added.top<spcx.bottom-2||Math.abs(spcx.left-added.left)>2))throw Error('new US card responsive grid placement');
  if(document.documentElement.scrollWidth>window.innerWidth+2)throw Error('new US card horizontal overflow');
+ const jepq={...synthetic,symbol:'JEPQ',positionConfirmed:false,qty:null,avgKRW:null,direction:{type:'wait',reason:'서버 보유기록 확인 대기',date:null},quote:{...synthetic.quote,fxRate:1000},ma:{ma5:11900,ma20:11800,date:'20261208'},bandMetrics:{ma5:11.9,ma20:11.8,volumeRatio:1,deadCross:false,maRising:true}};
+ window.__testNewUSCards(document,[jepq]);
+ let j=$('v17-new-us-cards').querySelector('[data-v17-new-us="JEPQ"]');
+ if(!j.querySelector('.v17-price-band svg')||!j.textContent.includes('기술적 참고 구간')||j.querySelector('.us-card-signal-action').textContent!=='보류'||j.querySelector('.v17-price-band').textContent.includes('평단'))throw Error('JEPQ verified reference with missing basis incorrect');
+ window.__testNewUSCards(document,[{...jepq,bandMetrics:null}]);
+ j=$('v17-new-us-cards').querySelector('[data-v17-new-us="JEPQ"]');
+ if(j.querySelector('.v17-price-band svg')||!j.textContent.includes('가격별 판단 구간 · 검증된'))throw Error('JEPQ unverified band safety');
  window.__testNewUSCards(document,[]);if(!extra.hidden||getComputedStyle(extra).display!=='none'||!$('v17-us-card-heading').textContent.includes('5종목'))throw Error('clear new cards');`,
  'registry-preview-v17.html':`const $=id=>document.getElementById(id);
  if(!$('kr-file-date').value||!$('kr-file-status').textContent.includes('참고용')||$('kr-file-form').closest('details').open)throw Error('CSV optional preview missing');
@@ -218,6 +234,9 @@ frame.addEventListener('load',async()=>{
    const logoRect=logo?.getBoundingClientRect();
    check(logo?.complete&&logo.naturalWidth===1248&&logoRect?.width>=36&&logoRect.width<=52&&logoRect.right<=width,'approved logo layout/load '+width);
    check(doc.getElementById('account-summary')?.getBoundingClientRect().width>0,'account summary missing');
+   const payout=doc.querySelector('#account-summary .account-dividend').getBoundingClientRect(),table=doc.querySelector('#account-summary .account-summary-table').getBoundingClientRect();
+   check(payout.top>=table.bottom-1&&Math.abs(payout.left-table.left)<3&&Math.abs(payout.width-table.width)<3,'payout not full-width below account table '+width);
+
    check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+2,'horizontal overflow '+doc.documentElement.scrollWidth+'/'+doc.documentElement.clientWidth);
    // Compare the same rendered synthetic DOM with only the density CSS disabled.
    const density=doc.getElementById('v17-first-screen-density')?.sheet;
@@ -284,7 +303,7 @@ const server=createServer(async(req,res)=>{
   if(name.endsWith('.svg')||name.endsWith('.png')){res.writeHead(200,{'Content-Type':name.endsWith('.svg')?'image/svg+xml':'image/png','Cache-Control':'no-store'});res.end(await fs.readFile(file));return;}
   let body=await fs.readFile(name.startsWith('research/')&&/^research\/[a-z-]+\.mjs$/.test(name)?path.resolve(name):file,'utf8');
   const type=(name.endsWith('.mjs')||name.endsWith('.js'))?'text/javascript':name.endsWith('.json')?'application/json':'text/html';
-  if(name==='index.html')body=body.replace('</body>',`<script type="module">import {paintNewUSCards} from './dashboard-unified-v17.mjs';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';import {paintTechnicalPreview} from './research/dashboard-technical-preview.mjs';window.__testTechnicalPreview=paintTechnicalPreview;window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;</script></body>`);
+  if(name==='index.html'){const dashboardSrc=body.match(/src="(\.\/dashboard-unified-v17\.mjs[^"]*)"/)?.[1];assert.ok(dashboardSrc);body=body.replace('</body>',`<script type="module">import {paintNewUSCards,paintKRSignalCards} from '${dashboardSrc}';import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';import {paintTechnicalPreview} from './research/dashboard-technical-preview.mjs';window.__testTechnicalPreview=paintTechnicalPreview;window.__testResearchAlerts=paintResearchAlerts;window.__testNewUSCards=paintNewUSCards;window.__testKRSignalCards=paintKRSignalCards;</script></body>`);}
   if(Object.hasOwn(checks,name)&&!url.searchParams.has('layout-only'))body=body.replace('</body>',`<script>window.addEventListener('load',()=>{try{${checks[name]}document.body.setAttribute('data-smoke','PASS')}catch(e){document.body.setAttribute('data-smoke','FAIL:'+String(e.message))}});</script></body>`);
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(body);
  }catch(_){res.writeHead(404);res.end();}

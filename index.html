@@ -546,7 +546,7 @@ main>header{margin-bottom:8px}
 #account-summary .account-summary-table th,#account-summary .account-summary-table td{padding-block:5px}
 #account-summary .account-summary-table .account-source-row td{padding-block:0 5px}
 #account-summary .account-more{margin-top:6px;padding-top:5px}
-#account-summary .account-dividend{margin-top:6px;padding-top:6px}
+#account-summary .account-dividend{display:block;width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;margin-top:6px;padding-top:6px;border-top:1px solid #40526d;border-left:0}
 #account-summary .account-dividend-breakdown{margin-top:3px}
 main>.legend{gap:4px 12px;margin-bottom:6px}
 main>#v17-card-density{min-height:42px;padding:7px 10px;margin-bottom:6px}
@@ -557,15 +557,6 @@ main>#v17-status-fold:not([open]),main>#v17-reference-fold:not([open]){padding:8
  }
  #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) h2,
  #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) #dashboard-settings{margin:0}
- #account-summary:not(:has(details[open])){
-  display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);column-gap:16px;align-items:start
- }
- #account-summary:not(:has(details[open]))>:not(.account-dividend){grid-column:1;min-width:0}
- #account-summary:not(:has(details[open]))>.account-head{grid-column:1/-1}
- #account-summary:not(:has(details[open]))>.account-dividend{
-  grid-column:2;grid-row:2/span 8;min-width:0;overflow-wrap:anywhere;
-  margin:0;padding:5px 0 5px 14px;border-top:0;border-left:1px solid #40526d
- }
 }
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
@@ -1889,4 +1880,4 @@ if(reload)reload.addEventListener('click',update);
 document.addEventListener('isa-kr-private-data',update);
 update();
 })();
-</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=history-cleanup-20261218"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
+</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=card-bands-20261227"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
