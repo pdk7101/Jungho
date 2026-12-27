@@ -24,3 +24,5 @@ jobs:
           node scripts/verify-research-registry-technical-direction.mjs
           node scripts/verify-research-storage-retention.mjs
           node scripts/verify-research-collection-alerts.mjs
+          node scripts/verify-research-alert-dedup.mjs
+          node scripts/verify-research-dashboard-alert-view.mjs
