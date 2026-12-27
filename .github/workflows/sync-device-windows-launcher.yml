@@ -1,0 +1,30 @@
+name: Isolated Windows manual kit launcher
+on:
+  push:
+    branches: [review/sync-device-windows-launcher-20261227]
+    paths:
+      - '.github/workflows/sync-device-windows-launcher.yml'
+      - 'scripts/build-sync-device-windows.py'
+      - 'scripts/verify-sync-device-windows.py'
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d06bbad4ec70138f264e35e88561967606bde27d
+          path: pinned-candidate
+          persist-credentials: false
+      - name: Build from exact candidate blob
+        run: |
+          python -c "import pathlib,subprocess; pathlib.Path('candidate-original.js').write_bytes(subprocess.check_output(['git','-C','pinned-candidate','show','HEAD:portfolio-sync.js']))"
+          python scripts/build-sync-device-kit.py candidate-original.js old-kit
+          python scripts/build-sync-device-windows.py old-kit windows-kit
+      - name: Verify Windows built-in launcher and HTTP isolation
+        run: python scripts/verify-sync-device-windows.py windows-kit
