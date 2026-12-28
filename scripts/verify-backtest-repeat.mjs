@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {repeatBuys} from '../research/backtest-repeat.mjs';
+const deposit=(id,date,amount)=>({id,date,type:'event',event:{id,date,type:'contribution',amount,verified:true,startOfDayVerified:true}});
+const plan=(id,date,signalDate,direction='BUY')=>({id,date,type:'plan',plan:{allocationKRW:100000,mode:'synthetic',feeBps:0,shareMode:'whole',quantityStep:1,signal:{id,market:'KR',symbol:'TEST',date:signalDate,direction,verified:true,mode:'synthetic'},execution:{market:'KR',symbol:'TEST',date,nextSession:date,calendarVerified:true,verified:true,mode:'synthetic',rawPrice:10000}}});
+const steps=[deposit('d1','2026-01-05',25000),plan('p1','2026-01-05','2026-01-02'),plan('p2','2026-01-06','2026-01-05'),deposit('d2','2026-02-02',40000),plan('p3','2026-02-02','2026-01-30','STOP'),plan('p4','2026-02-03','2026-02-02','WAIT'),plan('p5','2026-02-04','2026-02-03')];
+const input={initialCash:0,steps,mode:'synthetic',sourceVerified:true};
+const run=p=>repeatBuys({...input,...p});
+const out=run({});assert.equal(out.status,'REPLAY_READY');assert.equal(out.ledger.cash,5000);assert.equal(out.ledger.holdings['KR:TEST'],6);assert.equal(out.ledger.contributions,65000);assert.deepEqual(out.decisions.map(x=>x.status),['SIMULATED_BUY','NO_AFFORDABLE_BUY','STOP','WAIT','SIMULATED_BUY']);assert.deepEqual(out.orders,[]);
+assert.equal(run({steps:[...steps,steps.at(-1)]}).reason,'STEP_ORDER');
+assert.equal(run({steps:[steps[1],steps[0],{...steps[0],id:'duplicate'}]}).reason,'LEDGER_RECONCILIATION');
+assert.equal(run({steps:[steps[2],steps[0]]}).reason,'STEP_ORDER');
+assert.equal(run({sourceVerified:false}).reason,'INPUT');
+const before=JSON.stringify(input);run({});assert.equal(JSON.stringify(input),before);
+console.log('Repeated simulated buy checks passed');
