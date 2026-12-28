@@ -555,7 +555,7 @@ function quotaWindow(now){
  const start=Math.floor(now/86400000)*86400000;
  return {windowId:new Date(start).toISOString().slice(0,10),startAt:start,resetAt:start+86400000};
 }
-async function accountAnalytics({accountId='',token='',now=0,fetcher=fetch}={}){
+async function accountAnalytics({accountId='',token='',now=0,fetcher=(url,options)=>globalThis.fetch(url,options)}={}){
  const unknown=reason=>({status:'UNKNOWN',reason,executionAuthorized:false});
  const window=quotaWindow(now);
  if(!window||typeof accountId!=='string'||!/^[a-f0-9]{32}$/i.test(accountId)||typeof token!=='string'||!token.trim()||now===window.startAt)return unknown('CONFIG_OR_WINDOW');
@@ -583,7 +583,7 @@ function diagnosticResponse(result){
  return {httpStatus:503,body:{status:'UNKNOWN',reason:result?.status==='UNKNOWN'&&reasons.has(result.reason)?result.reason:'UNCLASSIFIED',executionAuthorized:false}};
 }
 
-async function readAccountUsage(env,now,fetcher=fetch){return accountAnalytics({accountId:env.CF_ANALYTICS_ACCOUNT_ID,token:env.CF_ANALYTICS_TOKEN,now,fetcher});}
+async function readAccountUsage(env,now,fetcher=(url,options)=>globalThis.fetch(url,options)){return accountAnalytics({accountId:env.CF_ANALYTICS_ACCOUNT_ID,token:env.CF_ANALYTICS_TOKEN,now,fetcher});}
 
 async function analyticsDiagnostic(request,env,reader=readAccountUsage){
  if(env.CF_ANALYTICS_DIAGNOSTIC_ENABLED!=='true')return ownerResponse(404,{error:'path'});
