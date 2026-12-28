@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-krx-storage.mjs'
+      - 'scripts/verify-history-krx-storage.mjs'
       - 'research/history-krx-supplement.sql'
       - 'scripts/verify-history-krx-schema.py'
       - 'research/history-krx-compatible-review.mjs'
@@ -147,3 +149,5 @@ jobs:
       - run: node scripts/verify-history-krx-compatible-review.mjs
 
       - run: python3 scripts/verify-history-krx-schema.py
+
+      - run: node scripts/verify-history-krx-storage.mjs
