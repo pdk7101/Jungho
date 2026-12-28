@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {storageBudget} from '../research/history-storage-budget.mjs';
+const now=1000000,q={limit:1000,used:800,reserved:100,costPerRow:1};
+const quota={verified:true,freeOnly:true,source:'synthetic',observedAt:now,resetAt:now+10000,reads:q,writes:q,workerRequests:q};
+const run=(x={})=>storageBudget({requested:200,now,quota,...x});
+assert.equal(run().allowed,100);
+assert.equal(run({quota:{...quota,writes:{...q,costPerRow:2}}}).allowed,50);
+for(const bad of [{verified:false},{freeOnly:false},{observedAt:0},{resetAt:now},{reads:null},{writes:{...q,reserved:201}}])assert.equal(run({quota:{...quota,...bad}}).allowed,0);
+assert.equal(run().executionAuthorized,false);
+assert.equal(run().reservationRequired,true);
+console.log('Synthetic storage budget tests passed');
