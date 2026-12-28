@@ -265,12 +265,13 @@ console.log('PASS: mobile headline and account label regression contract');
   const denied=await worker.fetch(request('POST',preview,previewToken,path),env);
   assert.equal(denied.status,404);
  }
- // Preserve the pinned US-only candidate; compare the full route after removing only the separately tested position extension.
- const positionExtension="   if(url.pathname==='/quote/positions'){\n    const secret=env.V17_POSITION_READ_TOKEN;\n    if(secret===previewSecret||secret===env.V17_POSITION_WRITE_TOKEN||secret===env.V17_REGISTRY_WRITE_TOKEN||secret===env.KRX_QUOTE_TOKEN)return reply(503,{error:'position_read_not_configured'});\n    const upstream=await forwardQuote(request,env,'positions');\n    if(!upstream.ok)return reply(upstream.status,{error:'position_records_unavailable'});\n    const data=await upstream.json(),records=data?.records;\n    if(data?.schema!=='new-position-basis-v17'||!records||typeof records!=='object'||Array.isArray(records)||Object.keys(records).length>300)return reply(502,{error:'position_records_invalid'});\n    for(const row of Object.values(records)){\n     const v=row?.data;\n     if(!row||Object.keys(row).sort().join(',')!=='data,revision,updatedAt'||!Number.isSafeInteger(row.revision)||row.revision<1||typeof row.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt))||!v||Object.keys(v).sort().join(',')!=='avgKRW,netDistributionsKRW,qty'||Object.values(v).some(n=>n!==null&&(!Number.isFinite(n)||n<0||n>1e12))||v.avgKRW===0)return reply(502,{error:'position_records_invalid'});\n    }\n    return reply(200,{schema:data.schema,records});\n   }\n";
- const fullRoute=workerSource.slice(workerSource.indexOf(routeStart));
- assert.ok(fullRoute.includes(positionExtension),'position read extension must match reviewed contract');
- assert.ok(fullRoute.includes(",'/quote/positions'"));
- assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),fullRoute.replace(ownerDispatch,'').replace(",'/quote/positions'",'').replace(positionExtension,''));
+ // Preserve the unchanged main Worker contract for this client-only recovery candidate.
+ const legacyRoute=workerSource.slice(workerSource.indexOf(routeStart)).replace(ownerDispatch,'');
+ assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),legacyRoute);
+ for(const path of ['/owner/capabilities','/owner/registry','/owner/positions']){
+  const denied=await worker.fetch(request('POST',preview,previewToken,path),env);
+  assert.equal(denied.status,404);
+ }
  const restored=minimalSource.replace(extractHelper(minimalSource),'')
   .replace(" if(!env.DB)return;\n const p="," if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!env.DB||!quoteConfig(env,'krx'))return;\n const p=")
   .replace(" if(env.US_VALUATION_SCHEDULED_AUTHORIZED==='true'&&['07','08'].includes(p.hour))ctx.waitUntil(scheduledUSValuation(env).catch(()=>console.log('US_VALUATION_SCHEDULED_ERROR')));\n if(env.KR_SCHEDULED_AUTHORIZED!=='true'||!quoteConfig(env,'krx'))return;\n if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil("," if(env.KR_DYNAMIC_SCHEDULED_AUTHORIZED==='true')ctx.waitUntil(");
