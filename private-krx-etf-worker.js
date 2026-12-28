@@ -47,7 +47,8 @@ function match(day,body){
   rows.push({id:CODE.get(code),code,date:day,open,high,low,close,volume,
    officialMetrics:{nav:pos(r.NAV),marketCapKRW:pos(r.MKTCAP),
     assetsKRW:pos(r.INVSTASST_NETASST_TOTAMT),
-    shares:pos(r.LIST_SHRS),tradingValueKRW:nonNeg(r.ACC_TRDVAL)}});
+    shares:pos(r.LIST_SHRS),tradingValueKRW:nonNeg(r.ACC_TRDVAL)},
+   historySupplement:{changePrice:numeric(r.CMPPREVDD_PRC),changeRate:numeric(r.FLUC_RT),listedShares:pos(r.LIST_SHRS),source:'KRX-ETF'}});
  }
  return rows;
 }
