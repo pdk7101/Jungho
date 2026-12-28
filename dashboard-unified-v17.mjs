@@ -451,7 +451,6 @@ export function paintNewUSCards(doc,rows){
   add(holdings,'div','us-card-pnl '+(Number.isFinite(r.profit)?r.profit<0?'us-negative':'us-positive':''),'평가손익 '+signed(r.profit)+(Number.isFinite(r.returnPct)?' ('+(r.returnPct>0?'+':'')+r.returnPct.toFixed(2)+'%)':''));
   add(holdings,'div','us-card-dividend', '누적 세후 배당·분배금 '+money(r.payout));
   add(holdings,'small','sub',r.positionConfirmed?'신규 종목 통합 참고 평가에 포함 · 상단 합산 상태 별도 표시':'서버 투자기록 확인 대기');
-  const link=add(card,'a','us-header-button','수량·평단 관리');link.href='./registry-preview-v17.html';
  }
 }
 
