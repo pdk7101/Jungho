@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/backtest-compare.mjs'
+      - 'scripts/verify-backtest-compare.mjs'
       - 'research/backtest-point-in-time.mjs'
       - 'scripts/verify-backtest-point-in-time.mjs'
       - 'research/backtest-history.mjs'
@@ -43,3 +45,5 @@ jobs:
       - run: node scripts/verify-backtest-history.mjs
 
       - run: node scripts/verify-backtest-point-in-time.mjs
+
+      - run: node scripts/verify-backtest-compare.mjs
