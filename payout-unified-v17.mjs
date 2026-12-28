@@ -2,6 +2,8 @@
 // opening balances and overlapping new-symbol lifetime totals twice.
 import {aliases} from './legacy-registry-preview.mjs';
 import {holdingId,instrument} from './instrument-registry.mjs';
+const syncItem=(storage,key)=>globalThis.window?.ISA_SYNC_CONNECTION?globalThis.window.ISA_SYNC_CONNECTION.getItem(storage,key):storage.getItem(key);
+
 const accounts=['kiwoom-isa','toss-kr','toss-us'];
 const fields={'kiwoom-isa':'kiwoom','toss-kr':'domestic','toss-us':'us'};
 const legacyIds=new Set(aliases.map(a=>holdingId(a.account,instrument(a))));
@@ -10,7 +12,7 @@ const sync='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
 const known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER;
 export function confirmedPayouts(storage,totals){
  try{
-  const c=JSON.parse(storage.getItem('isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(storage.getItem('isa-portfolio-sync-base-v1')||'null');
+  const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null');
   if(c?.url!==sync||b?.url!==sync||!Number.isSafeInteger(b.revision)||b.revision<1||!b.data||!keys.every(k=>Object.hasOwn(b.data,k)&&storage.getItem(k)===b.data[k]))return null;
   if(!totals||!known(totals.all)||!Array.isArray(totals.missing)||!Array.isArray(totals.provisional))return null;
   return totals;
@@ -43,3 +45,4 @@ export function unifiedPayouts(model,{legacy=null,records={},registryConfirmed=f
  const overlap=valid?vals.reduce((n,x)=>n+x.overlap,0):null,unknown=vals.reduce((n,x)=>n+x.unknown,0);
  return {accounts:result,recorded:known(recorded)?recorded:null,overlap,unknown,ambiguous,complete:valid&&legacy.complete===true&&overlap===0&&unknown===0&&known(recorded)};
 }
+
