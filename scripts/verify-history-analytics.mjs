@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {accountAnalytics} from '../research/history-analytics.mjs';
+const now=Date.parse('2026-12-29T12:00:00Z');
+const body={data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:123.1,rowsWritten:4}}]}]}}};
+let calls=0;
+const input={accountId:'a'.repeat(32),token:'synthetic',now,fetcher:async(url,opts)=>{calls++;assert.equal(url,'https://api.cloudflare.com/client/v4/graphql');assert.equal(opts.redirect,'error');return {ok:true,json:async()=>body}}};
+assert.equal((await accountAnalytics({...input,token:''})).status,'UNKNOWN');assert.equal(calls,0);
+const result=await accountAnalytics(input);assert.equal(result.reads,124);assert.equal(result.verified,false);assert.equal(result.executionAuthorized,false);
+for(const response of [{ok:false},{ok:true,json:async()=>({errors:[{}]})},{ok:true,json:async()=>({data:{viewer:{accounts:[]}}})}])assert.equal((await accountAnalytics({...input,fetcher:async()=>response})).status,'UNKNOWN');
+console.log('Mock analytics contract passed; no live API verification');
