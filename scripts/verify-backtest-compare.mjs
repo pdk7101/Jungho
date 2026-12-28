@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {compareReplays,candidateRatios} from '../research/backtest-compare.mjs';
+const date='2026-01-05';
+const scenarios=candidateRatios.map(baseBps=>({baseBps,mode:'synthetic',conditionsId:'fixture-v1',conditionsVerified:true,events:[{id:'deposit',type:'contribution',date,verified:true,startOfDayVerified:true,amount:100000}],valuations:[{date,verified:true,preFlowQuotes:[],closeQuotes:[]}]}));
+const input={initialCash:0,scenarios,mode:'synthetic',sourceVerified:true};
+const run=p=>compareReplays({...input,...p});
+const out=run({});assert.equal(out.status,'COMPARISON_READY');assert.equal(out.results.length,5);assert.deepEqual(out.results.map(x=>x.baseBps),candidateRatios);assert.ok(out.results.every(x=>x.endingValue===100000&&x.netGain===0&&x.timeWeightedReturn===0&&x.maxDrawdown===0));assert.equal(out.policyApproved,false);assert.deepEqual(out.orders,[]);
+const patch=p=>[...scenarios.slice(0,4),{...scenarios[4],...p}];
+for(const p of [{baseBps:10000},{baseBps:5000},{mode:'historical'},{conditionsVerified:false},{conditionsId:''}])assert.equal(run({scenarios:patch(p)}).reason,'SCENARIO');
+assert.equal(run({scenarios:patch({conditionsId:'other'})}).reason,'UNMATCHED_CONDITIONS');
+assert.equal(run({scenarios:patch({events:[{...scenarios[4].events[0],amount:200000}]})}).reason,'UNMATCHED_CONDITIONS');
+assert.equal(run({scenarios:patch({valuations:[{...scenarios[4].valuations[0],date:'2026-01-06'}]})}).reason,'UNMATCHED_CONDITIONS');
+assert.equal(run({scenarios:scenarios.slice(0,4)}).reason,'INPUT');
+assert.equal(run({sourceVerified:false}).reason,'INPUT');
+assert.equal(run({scenarios:patch({valuations:[{...scenarios[4].valuations[0],verified:false}]})}).status,'INSUFFICIENT_EVIDENCE');
+console.log('Matched scenario comparison checks passed');
