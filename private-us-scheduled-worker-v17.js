@@ -249,11 +249,20 @@ async function saveBasis(db,registry,input){
 }
 async function basisRoute(request,env){
  if(!['GET','POST'].includes(request.method))return response(405,{error:'method'});
- const secret=env.POSITION_RECORD_TOKEN;
- if(typeof secret!=='string'||secret.length<32||[env.VIEW_TOKEN,env.REGISTRY_WRITE_TOKEN,env.FINNHUB_API_KEY].includes(secret))return response(503,{error:'basis_disabled'});
- if(!await authorized(request,secret))return response(401,{error:'unauthorized'});
+ const secret=env.POSITION_RECORD_TOKEN,readSecret=env.POSITION_READ_TOKEN;
+ const forbidden=[env.VIEW_TOKEN,env.REGISTRY_WRITE_TOKEN,env.FINNHUB_API_KEY];
+ const writeValid=typeof secret==='string'&&secret.length>=32&&!forbidden.includes(secret);
+ const readValid=typeof readSecret==='string'&&readSecret.length>=32&&readSecret!==secret&&!forbidden.includes(readSecret);
+ const readOnly=request.method==='GET'&&readValid&&await authorized(request,readSecret);
+ // Legacy owner authentication stays compatible; the dedicated reader never
+ // authorizes POST and never creates or updates a table.
+ if(!readOnly){
+  if(!writeValid)return response(503,{error:'basis_disabled'});
+  if(!await authorized(request,secret))return response(401,{error:'unauthorized'});
+ }
  if(!env.DB)return response(503,{error:'missing database binding'});
  try{
+  if(readOnly)return response(200,await basisList(env.DB,await readRegistryOnly(env.DB)));
   const registry=await registryFromDB(env.DB);await basisInit(env.DB);
   if(request.method==='GET')return response(200,await basisList(env.DB,registry));
   let input;try{input=await readSmallJSON(request)}catch(_){return response(400,{error:'invalid_body'});}
