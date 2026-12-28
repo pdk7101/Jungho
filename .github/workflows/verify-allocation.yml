@@ -193,3 +193,5 @@ jobs:
       - run: node scripts/verify-history-analytics.mjs
 
       - run: node scripts/verify-worker-analytics.mjs
+
+      - run: node scripts/verify-history-analytics-diagnostic-v2.mjs
