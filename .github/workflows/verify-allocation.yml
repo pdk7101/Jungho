@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-raw-import.mjs'
+      - 'scripts/verify-history-raw-import.mjs'
       - 'research/history-preflight.mjs'
       - 'scripts/verify-history-preflight.mjs'
       - 'research/history-quota.mjs'
@@ -107,3 +109,5 @@ jobs:
       - run: node scripts/verify-history-quota.mjs
 
       - run: node scripts/verify-history-preflight.mjs
+
+      - run: node scripts/verify-history-raw-import.mjs
