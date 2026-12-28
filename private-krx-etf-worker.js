@@ -160,7 +160,11 @@ function extractDynamic(group,day,body){
   const close=pos(r.TDD_CLSPRC);
   if(!close||ambiguous.has(code))continue;
   if(found.has(code)&&found.get(code).close!==close){found.delete(code);ambiguous.add(code);continue;}
-  found.set(code,{id:'KR:'+group.venue+':'+code,venue:group.venue,symbol:code,date:day,close,currency:'KRW',source:'KRX 공식 일별매매정보',historySupplement:historySupplement(r,group.venue)});
+  const supplement=historySupplement(r,group.venue);
+  // Keep the existing close for duplicate equal-close rows, but never select conflicting supplementary values.
+  const previous=found.get(code);
+  const consistent=!previous||JSON.stringify(previous.historySupplement)===JSON.stringify(supplement);
+  found.set(code,{id:'KR:'+group.venue+':'+code,venue:group.venue,symbol:code,date:day,close,currency:'KRW',source:'KRX 공식 일별매매정보',historySupplement:consistent?supplement:null});
  }
  return [...found.values()];
 }
