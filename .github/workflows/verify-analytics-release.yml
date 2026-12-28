@@ -9,3 +9,4 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/verify-worker-analytics.mjs
+      - run: node scripts/verify-analytics-one-shot.mjs
