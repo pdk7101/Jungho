@@ -171,10 +171,9 @@ async function storeKRSupplement(env,plan,p,now){
  }
  for(const key of conflicts)rows.delete(key);
  // The table must be provisioned separately; failure must not block valuation.
- for(const row of rows.values()){
-  const existing=await env.DB.prepare('SELECT close FROM kr_daily_history_v17 WHERE symbol=? AND trade_date=?').bind(row[0],row[1]).first();
-  if(existing&&existing.close!==row[2])continue;
-  await env.DB.prepare('INSERT INTO kr_history_supplement_v17(symbol,trade_date,close,change_price,change_rate,listed_shares,source,observed_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(...row).run();
+ // Bound optional writes and compare against existing history atomically.
+ for(const row of [...rows.values()].slice(0,100)){
+  await env.DB.prepare('INSERT INTO kr_history_supplement_v17(symbol,trade_date,close,change_price,change_rate,listed_shares,source,observed_at) SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM kr_daily_history_v17 WHERE symbol=? AND trade_date=? AND close<>?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(...row,row[0],row[1],row[2]).run();
  }
 }
 
