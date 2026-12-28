@@ -1,0 +1,17 @@
+name: Verify allocation research
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/allocation.mjs'
+      - 'scripts/verify-allocation.mjs'
+      - '.github/workflows/verify-allocation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-allocation.mjs
