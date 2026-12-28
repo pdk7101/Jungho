@@ -235,7 +235,8 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(status(broken),/로봇 38\/40 · 누락 2일 \(최근 20261201\) · 충돌 1일 · 최신 일봉 누락/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],close:9001}}),/종가·일봉 일치 5\/6종목/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/필요 종가 20261230 · 다음 거래일 20270104/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-02-01T00:00:00Z'),quotes}),/검증 대기 · 공식 일정 범위 밖/);
  assert.match(status(null),/조회 실패/);
  const intraday=new Date('2026-12-02T05:09:00Z');
  const during=(history=h,q=quotes)=>krHistoryStatus(history,{now:intraday,quotes:q});
@@ -246,7 +247,10 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  const guarded=dashboardKRPlan({now:intraday,history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
  assert.equal(guarded.calendar.confirmed,false);
  assert.ok(Object.values(guarded.plan.rows).every(row=>row.type==='wait'));
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T05:09:00Z'),quotes}),/장중 또는 확정 종가 대기 · 직전 확정 일봉 기준 임시 판단 가능 · 직전 완료 거래일 자료 점검 \(참고\) · 필요 종가 20261230/);
+ const januaryGuard=dashboardKRPlan({now:new Date('2027-01-04T05:09:00Z'),history:rows,quotes,basis:{},settings:{},settingsConfirmed:true,trQty:1});
+ assert.equal(januaryGuard.calendar.confirmed,false);
+ assert.ok(Object.values(januaryGuard.plan.rows).every(row=>row.type==='wait'));
 }
 console.log('PASS required-session diagnostics: missing, duplicate, conflicting, future and mismatched rows');
 
@@ -490,7 +494,7 @@ import {buildKRCardSignals,paintKRSignalCards} from '../dashboard-unified-v17.mj
  const tooOld=new Date('2026-12-03T09:00:00Z');
  assert.equal(buildKRCardSignals({current,expected:'20261203',now:tooOld,history,quotes,basis,config:{settings:rules},confirmed:true}).rows.reit.prior,null);
  paintKRSignalCards(doc,null);assert.equal(badge.textContent,'보류');assert.equal(prior,null);
- assert.match(plan.textContent,/수량·예산은 직접 결정/);
+ assert.match(plan.textContent,/종목·수량·예산 직접 선택/);
  console.log('PASS main card direction-only presentation, explicit stale reference, current wait and refresh invalidation');
 }
 

@@ -14,7 +14,7 @@ const checks={
  const checkDirections=()=>{
   const badges=[...document.querySelectorAll('#funds .fund[data-id] .status')];
   if(badges.length!==6||badges.some(b=>b.textContent.trim()!=='보류'))throw Error('production direction-only fail-closed badges');
-  if(!$('plan').textContent.includes('수량·예산은 직접 결정'))throw Error('production direction-only plan missing');
+  if(!$('plan').textContent.includes('종목·수량·예산 직접 선택')||!$('plan').textContent.includes('실제 주문 아님'))throw Error('production direction-only plan missing');
  };
  checkDirections();
  window.ISA_KR_APP.renderCards();
@@ -134,6 +134,9 @@ const checks={
  if(!$('counts').textContent.includes('15/100'))throw Error('initial render');
  $('account').value='toss-us';$('account').dispatchEvent(new Event('change'));
  $('symbol').value='QQQM';$('name').value='Synthetic test';
+ $('registration').requestSubmit();
+ if(!$('counts').textContent.includes('15/100'))throw Error('missing initial basis accepted');
+ $('initial-qty').value='1.5';$('initial-avg').value='10000';
  $('registration').requestSubmit();
  if(!$('counts').textContent.includes('16/100'))throw Error('registration');
  const card=[...document.querySelectorAll('article')].find(x=>x.textContent.includes('QQQM'));

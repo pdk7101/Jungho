@@ -5,10 +5,44 @@
 const KEYS=['isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1','isa-user-portfolio-snapshot-v1','isa-private-toss-domestic-snapshot-v1','isa-us-distributions-krw-v1','isa-kr-distribution-ledger-v1','isa-kr-distribution-baselines-v1','isa-account-dividend-totals-v1','isa-account-totals-v1','isa-account-calculation-mode-v1','isa-rules','isa-us-signal-limits-v1','isa-sol-distributions-v1','isa-sol-dist-edit-v1','isa-unattended-order-plan-v1','isa-unattended-order-status-v1','isa-cony-autobuy-plan-v1'];
 const CONFIG='isa-portfolio-sync-config-v1',BASE='isa-portfolio-sync-base-v1',BACKUP='isa-portfolio-sync-backup-v1',FIRST='isa-portfolio-sync-initial-backup-v1';
 const $=id=>document.getElementById(id);
-const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}};
-const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const MIGRATION_BACKUP_PREFIX='isa-portfolio-v17-migration-backup-v1:';
+const previewOrigin=()=>typeof location!=='undefined'&&location.origin==='https://jungho-v17-preview.pages.dev';
+const SESSION_CONFIG='isa-portfolio-sync-session-v1',SESSION_BASE='isa-portfolio-sync-session-base-v1';
+let sessionRevoked=false;
+const sessionRaw=()=>{try{return sessionStorage.getItem(SESSION_CONFIG)}catch(_){return null}};
+function connectionRaw(storage,k){
+ if(storage!==localStorage||![CONFIG,BASE,DEVICE_KEY].includes(k))return storage.getItem(k);
+ const temp=sessionRaw();
+ if(temp!==null){
+  if(sessionRevoked)return k===DEVICE_KEY?'1':null;
+  // A different tab may have enabled persistent connection. Never blend both scopes.
+  if(storage.getItem(CONFIG)!==null)return k===DEVICE_KEY?'1':null;
+  if(k===CONFIG)return temp;
+  if(k===BASE)return sessionStorage.getItem(SESSION_BASE);
+  if(k===DEVICE_KEY)return null;
+ }
+ return storage.getItem(k);
+}
+window.ISA_SYNC_CONNECTION={getItem:connectionRaw};
+const raw=k=>[CONFIG,BASE,DEVICE_KEY].includes(k)?connectionRaw(localStorage,k):localStorage.getItem(k);
+const read=k=>{try{return JSON.parse(raw(k)||'null')}catch(_){return null}};
+const writeRaw=(k,v)=>k===BASE&&sessionRaw()!==null?sessionStorage.setItem(SESSION_BASE,v):localStorage.setItem(k,v);
+const removeBase=()=>sessionRaw()!==null?sessionStorage.removeItem(SESSION_BASE):localStorage.removeItem(BASE);
+const save=(k,v)=>writeRaw(k,JSON.stringify(v));
 const snapshot=()=>Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]));
 const equal=(a,b)=>KEYS.every(k=>a?.[k]===b?.[k]);
+// Only report safe field labels and change directions against the last common
+// revision. Never log or transmit actual holdings, balances or credentials.
+function conflictSummary(base,local,remote){
+ const labels=['키움 보유수량·평단','토스 국내 보유수량·평단','토스 미국 보유수량·평단','토스 계좌 요약','토스 국내 계좌 요약','미국 분배금 기록','국내 분배금 기록','국내 분배금 기준','계좌별 배당 합계','계좌별 투자금 합계','계좌 계산 방식','국내 투자 기준','미국 투자 기준','SOL 분배금','SOL 분배금 입력','정기매수 계획','정기매수 상태','CONY 계획'];
+ const groups={local:[],cloud:[],both:[],unknown:[]};
+ for(let i=0;i<KEYS.length;i++){
+  const k=KEYS[i];if(local[k]===remote[k])continue;
+  const group=!base?'unknown':local[k]===base[k]?'cloud':remote[k]===base[k]?'local':'both';
+  groups[group].push(labels[i]);
+ }
+ return [['기기만 변경',groups.local],['클라우드만 변경',groups.cloud],['양쪽 변경',groups.both],['공통 기준 없음',groups.unknown]].filter(([,v])=>v.length).map(([title,v])=>title+' '+v.length+'건 ('+v.join(', ')+')').join(' · ');
+}
 const valid=data=>data&&Object.keys(data).length===KEYS.length&&KEYS.every(k=>Object.hasOwn(data,k)&&(data[k]===null||typeof data[k]==='string'&&(()=>{try{const x=JSON.parse(data[k]);return x!==null&&typeof x==='object'}catch(_){return false}})()));
 function merge(base,local,remote,choice){
  const data={},conflicts=[];
@@ -59,6 +93,7 @@ function deviceStore(mode,value){
  });
 }
 async function restoreDeviceConnection(store=deviceStore){
+ if(sessionRaw()!==null)return {state:validConnection(read(CONFIG))?'session':'session-conflict'};
  if(!deviceOrigin())return {state:'unsupported'};
  const raw=localStorage.getItem(CONFIG),stopped=localStorage.getItem(DEVICE_KEY),current=read(CONFIG);
  if(stopped==='1')return {state:'disconnected'};
@@ -162,9 +197,90 @@ function setQuoteCapabilities(config,result){
  return changed;
 }
 
-function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message+(deviceBackupWarning&&validDeviceConfig(read(CONFIG))&&read(DEVICE_KEY)!==1?' · 기기 연결 백업 실패 (브라우저 저장 설정 확인)':'');}
+function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message+(validConnection(read(CONFIG))&&sessionRaw()!==null?' · 임시 연결':'')+(deviceBackupWarning&&validDeviceConfig(read(CONFIG))&&read(DEVICE_KEY)!==1?' · 기기 연결 백업 실패 (브라우저 저장 설정 확인)':'');}
+function recoveryBackup(){
+ const data=snapshot(),base=read(BASE),config=read(CONFIG);
+ if(!valid(data))throw Error('기기 기록 형식 확인 필요');
+ const prior=base&&config&&base.url===config.url&&Number.isSafeInteger(base.revision)&&base.revision>0&&valid(base.data)?{revision:base.revision,data:base.data}:null;
+ return {schema:'ieum-preview-recovery-v1',createdAt:new Date().toISOString(),records:data,base:prior};
+}
+// Migration is only enabled on the existing authenticated owner origin.
+// A preview backup never grants write permission and never carries credentials.
+function planRecoveryTransfer(file,server){
+ if(file?.schema!=='ieum-preview-recovery-v1'||!valid(file.records)||!valid(server?.data)||!Number.isSafeInteger(server.revision)||server.revision<1)throw Error('복구 파일 또는 서버 기록 형식 오류');
+ const prior=file.base;
+ if(!prior||!valid(prior.data)||!Number.isSafeInteger(prior.revision)||prior.revision<1||prior.revision>server.revision||prior.revision===server.revision&&!equal(prior.data,server.data))throw Error('공통 기록 기준 확인 필요 · 자동 반영 중단');
+ const data={...server.data},changed=[],conflicts=[];
+ for(const k of KEYS){
+  const old=prior.data[k],local=file.records[k],cloud=server.data[k];
+  if(local===old||local===cloud)continue;
+  if(cloud!==old){conflicts.push(k);continue;}
+  data[k]=local;changed.push(k);
+ }
+ return {data,changed,conflicts,description:conflictSummary(prior.data,file.records,server.data)};
+}
+// Preserve a separate rollback point per cloud revision. Never overwrite a
+// previous migration backup or proceed if browser storage cannot verify it.
+function saveMigrationCheckpoint(revision,data){
+ const key=MIGRATION_BACKUP_PREFIX+revision,old=localStorage.getItem(key);
+ if(old!==null){
+  const previous=JSON.parse(old);
+  if(previous?.schema!=='ieum-owner-migration-checkpoint-v1'||previous.revision!==revision||!valid(previous.data)||!equal(previous.data,data))throw Error('기존 이전 백업과 불일치 · 기록 유지');
+  return;
+ }
+ const payload=JSON.stringify({schema:'ieum-owner-migration-checkpoint-v1',revision,createdAt:new Date().toISOString(),data});
+ localStorage.setItem(key,payload);
+ if(localStorage.getItem(key)!==payload)throw Error('이전 백업 저장 확인 실패');
+}
+async function importRecoveryFile(file,confirmApply){
+ const config=read(CONFIG);
+ if(typeof location==='undefined'||location.origin!=='https://pdk7101.github.io'||!validDeviceConfig(config)||!sameConnection(config)||busy||editing())return status('V17 운영 입력 화면에서 연결 확인 후 실행하세요');
+ busy=true;checkingAt=Date.now();
+ let cloudSaved=false,writeAttempted=false;
+ try{
+  const original=snapshot(),originalBase=raw(BASE);
+  const stable=()=>sameConnection(config)&&equal(snapshot(),original)&&raw(BASE)===originalBase&&!editing();
+  const server=await api(config,'GET');
+  if(server.readOnly===true||!stable())throw Error('운영 연결 또는 기기 기록 변경 · 반영 중단');
+  const plan=planRecoveryTransfer(file,server);
+  if(plan.conflicts.length)return status('복구 충돌 '+plan.conflicts.length+'건 · '+plan.description+' · 양쪽 기록 유지');
+  if(!plan.changed.length)return status('반영할 미리보기 변경 기록 없음');
+  if(!equal(original,server.data))return status('운영 기기 기록과 클라우드 먼저 일치 필요 · 기록 유지');
+  // The user explicitly approves the exact change set. A fresh revision check
+  // and backup precede the authorized PUT; no other field is overwritten.
+  if(typeof confirmApply!=='function'||!confirmApply('미리보기의 충돌 없는 변경 '+plan.changed.length+'건을 적용할까요?\n'+plan.description+'\n현재 운영 기록을 백업합니다.'))return status('반영 취소 · 기록 유지');
+  if(!stable())throw Error('연결·기록 기준 또는 입력 변경 · 반영 중단');
+  const fresh=await api(config,'GET');
+  if(fresh.readOnly===true||fresh.revision!==server.revision||!equal(fresh.data,server.data)||!stable())throw Error('서버 또는 기기 기록 변경 · 다시 비교 필요');
+  saveMigrationCheckpoint(fresh.revision,original);
+  if(!stable())throw Error('기록 기준 변경 · 백업만 유지');
+  writeAttempted=true;
+  const final=await api(config,'PUT',{revision:fresh.revision,data:plan.data});cloudSaved=true;
+  if(final.revision!==fresh.revision+1||!equal(final.data,plan.data)||!stable())throw Error('서버 반영 후 기기 확인 필요 · 기기 기록 유지');
+  const oldBase=raw(BASE);
+  save(BASE,{url:config.url,revision:final.revision,data:final.data});
+  let changed;
+  try{changed=apply(final.data,original,false);}
+  catch(e){try{if(oldBase===null)removeBase();else writeRaw(BASE,oldBase)}catch(_){}throw e;}
+  conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
+  status('미리보기 변경 '+plan.changed.length+'건 반영 완료 · 기존 기록 보존');
+  if(changed)location.reload();
+ }catch(e){status((cloudSaved?'클라우드 반영 후 기기 확인 필요 · ':writeAttempted?'클라우드 반영 여부 확인 필요 · ':'복구 반영 중단 · ')+(e?.message||'기록 유지'));}
+ finally{busy=false;}
+}
+function downloadRecoveryBackup(){
+ if((!previewOrigin()&&!readOnlyConflict())||editing()||busy)return status('입력 완료 후 기록 백업을 실행하세요');
+ try{
+  const file=recoveryBackup();
+  const blob=new Blob([JSON.stringify(file,null,2)],{type:'application/json'}),href=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=href;link.download='IEUM_INVEST_기기투자기록_백업_'+file.createdAt.slice(0,10)+'.json';
+  try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(href),1000);}
+  status('기기 투자기록 백업 다운로드 요청 · 양쪽 기록 유지 · 파일은 개인 기기에 보관');
+ }catch(_){status('백업 실패 · 양쪽 기록 유지');}
+}
 function choices(show,initial=false){
  $('portfolio-sync-choices').hidden=!show;
+ $('portfolio-sync-backup-local').hidden=!(previewOrigin()||show&&readOnlyConflict());
  $('portfolio-sync-local').hidden=!!previewReadConfig&&sameConnection(previewReadConfig);
  $('portfolio-sync-local').textContent=initial?'이 기기 기록을 최초 저장':'충돌 항목: 이 기기 기록 사용';
  $('portfolio-sync-cloud').textContent=initial?'클라우드 기록 가져오기':'충돌 항목: 클라우드 기록 사용';
@@ -214,13 +330,20 @@ async function sync(choice=null){
    previewReadConfig={url:config.url,token:config.token};
    setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(!equal(original,server.data)&&choice!=='cloud'&&(!base||!equal(original,base.data))){
-    previewConflict=true;conflict=true;choices(true,true);status('읽기 전용 · 기기와 클라우드 기록 다름 · 클라우드 기록 가져오기를 선택하세요');
+    previewConflict=true;conflict=true;choices(true,true);
+    const prior=base?.url===config.url&&valid(base.data)?base.data:null;
+    status('읽기 전용 · 양쪽 기록 유지 · '+conflictSummary(prior,original,server.data)+' · 최신 기록 확인 후 가져오기');
     window.ISA_ACCOUNT_SUMMARY?.refresh?.();
     if(server.quoteCapabilities?.valuation===true)void refreshValuation(true);
     return;
    }
-   const changed=apply(server.data,original,true);
+   // Persist the matching revision before applying any local record, and
+   // roll it back if backup or local application fails.
+   const oldBase=raw(BASE);
    save(BASE,{url:config.url,revision:server.revision,data:server.data});
+   let changed;
+   try{changed=apply(server.data,original,true);}
+   catch(e){try{if(oldBase===null)removeBase();else writeRaw(BASE,oldBase)}catch(_){}throw e;}
    previewConflict=false;conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
    status('읽기 전용 조회 완료 · 서버 수정 없음');
    if(changed)location.reload();
@@ -251,11 +374,11 @@ async function sync(choice=null){
   if(currentBase?.url===config.url&&Number.isSafeInteger(currentBase.revision)&&currentBase.revision>final.revision)return status('다른 탭의 최신 동기화 유지 · 다시 확인합니다');
   const nextBase={url:config.url,revision:final.revision,data:final.data};
   // If browser storage is full, stop before changing editor records.
-  const oldBase=localStorage.getItem(BASE);
+  const oldBase=raw(BASE);
   save(BASE,nextBase);
   let changed;
   try{changed=apply(final.data,original,initial);}
-  catch(e){try{if(oldBase===null)localStorage.removeItem(BASE);else localStorage.setItem(BASE,oldBase)}catch(_){}throw e;}
+  catch(e){try{if(oldBase===null)removeBase();else writeRaw(BASE,oldBase)}catch(_){}throw e;}
   const quotesChanged=setQuoteCapabilities(config,final);
   if(quoteFlags.valuation)refreshValuation(quotesChanged);
   conflict=false;choices(false);
@@ -269,19 +392,67 @@ async function sync(choice=null){
 function mount(){
  const root=$('dashboard-settings');if(!root)return;
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
- panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
+ panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><label><input type="checkbox" id="portfolio-sync-remember" style="width:auto"> 이 브라우저에서 연결정보 기억 (개인 기기만)</label><p class="sub">선택하지 않으면 현재 탭 세션에만 인증키를 저장합니다. 브라우저의 세션 복원 기능으로 유지될 수 있으므로 공용 기기에서는 사용 후 연결을 해제하세요. 기억을 선택해도 브라우저 설정에 따라 삭제될 수 있습니다. 투자기록 저장과는 별개입니다.</p><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button> <button type="button" id="portfolio-sync-backup-local" class="outline" hidden>기기 투자기록 백업</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
  root.appendChild(panel);
- let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;status('자동 동기화 연결 확인 중');}
+ // Preview can be backed up even when the cloud is offline or no common
+ // revision is known; the import still requires the verified shared baseline.
+ if(previewOrigin()){
+  const backup=$('portfolio-sync-backup-local');panel.appendChild(backup);backup.hidden=false;
+ }
+ // One migration-only action in the existing connection menu, not a new permanent navigation section.
+ if(location.origin==='https://pdk7101.github.io'){
+  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
+  const button=document.createElement('button');button.type='button';button.className='outline';button.textContent='미리보기 백업 기록 가져오기';
+  button.onclick=()=>input.click();
+  input.onchange=async()=>{const f=input.files?.[0];input.value='';if(!f)return;if(f.size>2000000)return status('복구 파일 크기 확인 필요');try{await importRecoveryFile(JSON.parse(await f.text()),message=>window.confirm(message));}catch(_){status('복구 파일 형식 확인 필요 · 기록 유지');}};
+  panel.append(button,input);
+ }
+ let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;$('portfolio-sync-remember').checked=sessionRaw()===null;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
   const url=endpoint($('portfolio-sync-url').value),token=$('portfolio-sync-token').value.trim();
   if(!url||token.length<32)return status('정확한 workers.dev 주소 및 32자 이상 전용 비밀키를 입력하세요.');
-  try{const prev=read(CONFIG);if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);busy=true;try{const remembered=await rememberDeviceConnection({url,token});deviceBackupWarning=validDeviceConfig({url,token})&&!remembered.ok;}finally{busy=false;}sync();}
+  try{
+   const prev=read(CONFIG),remember=$('portfolio-sync-remember').checked,temporary=sessionRaw()!==null,stored=localStorage.getItem(CONFIG)!==null;
+   if(!remember&&stored)return status('저장 연결을 해제한 후 임시 연결을 선택하세요.');
+   if(temporary&&stored)return status('다른 탭의 저장 연결 감지 · 연결 해제 후 다시 연결하세요.');
+   if(remember){
+    // Explicit remember consent permits promotion of the same temporary connection only.
+    if(temporary){
+     if(!prev||prev.url!==url||prev.token!==token)return status('기존 임시 연결과 동일한 연결정보만 기억할 수 있습니다.');
+     const oldBase=localStorage.getItem(BASE),oldStop=localStorage.getItem(DEVICE_KEY),tempBase=sessionStorage.getItem(SESSION_BASE),tempConfig=sessionRaw();
+     try{
+      if(tempBase===null)localStorage.removeItem(BASE);else localStorage.setItem(BASE,tempBase);
+      localStorage.setItem(CONFIG,tempConfig);localStorage.removeItem(DEVICE_KEY);
+      if(localStorage.getItem(CONFIG)!==tempConfig)throw Error('persistent_storage_unavailable');
+      sessionStorage.removeItem(SESSION_CONFIG);sessionStorage.removeItem(SESSION_BASE);
+     }catch(e){
+      localStorage.removeItem(CONFIG);
+      if(oldBase===null)localStorage.removeItem(BASE);else localStorage.setItem(BASE,oldBase);
+      if(oldStop===null)localStorage.removeItem(DEVICE_KEY);else localStorage.setItem(DEVICE_KEY,oldStop);
+      sessionStorage.setItem(SESSION_CONFIG,tempConfig);if(tempBase!==null)sessionStorage.setItem(SESSION_BASE,tempBase);
+      throw e;
+     }
+    }else{
+     if(!prev||prev.url!==url||prev.token!==token)localStorage.removeItem(BASE);
+     save(CONFIG,{url,token});localStorage.removeItem(DEVICE_KEY);
+    }
+    busy=true;try{const remembered=await rememberDeviceConnection({url,token});deviceBackupWarning=validDeviceConfig({url,token})&&!remembered.ok;}finally{busy=false;}
+   }else{
+    if(!prev||prev.url!==url||prev.token!==token)sessionStorage.removeItem(SESSION_BASE);
+    sessionStorage.setItem(SESSION_CONFIG,JSON.stringify({url,token}));
+    sessionRevoked=false;
+    if(!sameConnection({url,token}))throw Error('session_storage_unavailable');
+    deviceBackupWarning=false;
+   }
+   previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);sync();
+  }
   catch(_){status('기기 저장 실패 · 기존 기록 유지');}
  };
- $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{localStorage.setItem(DEVICE_KEY,'1');const erased=await deviceStore('disconnect');if(deviceOrigin()&&typeof indexedDB!=='undefined'&&!erased.ok){status('별도 연결 저장소 해제 실패 · 다시 시도하세요. 자동 동기화 중단');return;}}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
+ $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{if(sessionRaw()!==null&&localStorage.getItem(CONFIG)===null){sessionRevoked=true;sessionStorage.removeItem(SESSION_BASE);sessionStorage.removeItem(SESSION_CONFIG);}else{localStorage.setItem(DEVICE_KEY,'1');const erased=await deviceStore('disconnect');if(deviceOrigin()&&typeof indexedDB!=='undefined'&&!erased.ok){status('별도 연결 저장소 해제 실패 · 다시 시도하세요. 자동 동기화 중단');return;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);if(sessionRaw()!==null){sessionRevoked=true;sessionStorage.removeItem(SESSION_BASE);sessionStorage.removeItem(SESSION_CONFIG);}}}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';$('portfolio-sync-remember').checked=false;status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
  $('portfolio-sync-local').onclick=()=>sync('local');
  $('portfolio-sync-cloud').onclick=()=>sync('cloud');
+ $('portfolio-sync-backup-local').onclick=downloadRecoveryBackup;
  try{const y=sessionStorage.getItem('isa-portfolio-sync-scroll-v1');if(y!==null){sessionStorage.removeItem('isa-portfolio-sync-scroll-v1');window.addEventListener('load',()=>window.scrollTo(0,Number(y)||0),{once:true});}}catch(_){}
  lastSeen=JSON.stringify(snapshot());
  setInterval(()=>{
@@ -295,9 +466,10 @@ function mount(){
  if(c&&!deviceOrigin())sync();
  if(deviceOrigin()){
   busy=true;
-  restoreDeviceConnection().then(r=>{deviceBackupWarning=r.backupOk===false||r.state==='unavailable';if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing'||r.state==='unavailable')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
+  restoreDeviceConnection().then(r=>{deviceBackupWarning=r.backupOk===false||r.state==='unavailable';if(r.state==='disconnected'){localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);$('portfolio-sync-token').value='';status('연결 해제 상태 유지');}else if(r.state==='restored'){const restored=read(CONFIG);$('portfolio-sync-url').value=restored.url;$('portfolio-sync-token').value=restored.token;$('portfolio-sync-remember').checked=true;status('이 기기의 저장된 연결 복구 · 확인 중');}else if(r.state==='missing')status('이 브라우저에 저장된 연결 없음 · 기존 전용 비밀키로 연결 필요');else if(r.state==='session-conflict')status('다른 탭의 저장 연결 감지 · 연결 해제 후 다시 연결하세요');else if(r.state==='unavailable')status('기기 연결 저장소 일시 확인 불가 · 새로고침 후 다시 확인');}).catch(()=>status('기기 연결 저장소 확인 실패')).finally(()=>{busy=false;if(read(CONFIG))sync();});
  }
  
 }
 mount();
 })();
+

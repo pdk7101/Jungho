@@ -11,14 +11,14 @@ function device(origin){
  let responder=null,reloads=0;
  const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
- vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection};\n})();'),ctx);
+ vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup,planRecoveryTransfer,importRecoveryFile};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
  const blank=Object.fromEntries(KEYS.map(k=>[k,null]));
  const cfg={url,token};storage.setItem(CONFIG,JSON.stringify(cfg));
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,recoveryBackup:ctx.window.test.recoveryBackup,planRecoveryTransfer:ctx.window.test.planRecoveryTransfer,importRecoveryFile:ctx.window.test.importRecoveryFile,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -217,8 +217,13 @@ const unifiedEnv={...scheduledEnv,KR_DYNAMIC_SCHEDULED_AUTHORIZED:'true',KR_UNIF
  return Response.json({schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:'20261130',byId,errors:[],historyRows:[{id:'reit',code:'329200',date:'20261130',open:100,high:110,low:90,close:105,volume:10}]});
 }},DB:{prepare(sql){return {bind(...args){return {...this,args}},async first(){return null},async run(){unifiedWrites.push(sql);return {success:true}}}},async batch(items){unifiedWrites.push('history batch');return items.map(()=>({success:true}))}}};
 const unifiedJobs=[];
-await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
-await Promise.all(unifiedJobs);
+// Scope the synthetic fixture clock to the scheduled test, never runtime code.
+const originalNow=Date.now;
+try {
+ Date.now=()=>Date.parse('2026-11-30T11:00:00Z');
+ await worker.scheduled({scheduledTime:Date.parse('2026-11-30T11:00:00Z')},unifiedEnv,{waitUntil(p){unifiedJobs.push(p)}});
+ await Promise.all(unifiedJobs);
+} finally { Date.now=originalNow; }
 assert.deepEqual(unifiedCalls,['/api/krx-dynamic-close']);
 assert.ok(unifiedWrites.some(s=>s.includes('INSERT INTO kr_dynamic_close_v17')));
 assert.ok(unifiedWrites.includes('history batch'));
@@ -230,7 +235,10 @@ const mobileHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'
 const mobileSummary=fs.readFileSync(new URL('../account-summary.js',import.meta.url),'utf8');
 assert.match(mobileHtml,/<h1>투자 현황<\/h1>/);
 assert.ok(!mobileHtml.includes('기존 KRX 조회 실패 · 통합 조회 별도'));
-assert.ok(mobileHtml.includes('저장 시세 기준'));
+// Current baseline distinguishes verified stored bars from historical reference bars.
+assert.ok(mobileHtml.includes('직접 조회 실패 · 서버 저장 확정 일봉 사용'));
+assert.ok(mobileHtml.includes('과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.'));
+assert.ok(mobileHtml.includes('최신 공식 종가가 확인되지 않아 매수판단을 보류합니다.'));
 assert.ok(mobileHtml.includes('최신 KRX 공식 조회 실패'));
 assert.ok(mobileSummary.includes('전체 평가 합계'));
 assert.ok(!mobileSummary.includes('과거 참고 합계 (토스 실계좌 미연결)'));
@@ -253,6 +261,11 @@ console.log('PASS: mobile headline and account label regression contract');
  // The new block is independently exercised by verify-shared-registry-v17.mjs.
  const ownerDispatch=" if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){\n  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});\n  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});\n  return ownerWrite(request,env,path);\n }\n";
  assert.equal(workerSource.split(ownerDispatch).length,2,'exact owner dispatch occurs once');
+ for(const path of ['/owner/capabilities','/owner/registry','/owner/positions']){
+  const denied=await worker.fetch(request('POST',preview,previewToken,path),env);
+  assert.equal(denied.status,404);
+ }
+ // Preserve the unchanged main Worker contract for this client-only recovery candidate.
  const legacyRoute=workerSource.slice(workerSource.indexOf(routeStart)).replace(ownerDispatch,'');
  assert.equal(minimalSource.slice(minimalSource.indexOf(routeStart)),legacyRoute);
  for(const path of ['/owner/capabilities','/owner/registry','/owner/positions']){
@@ -346,3 +359,82 @@ console.log('PASS: last confirmed reference isolated to authenticated tab; no st
  assert.equal(state[pos],edited[pos]);
 }
 console.log('PASS: production origin V16/V17 record continuity, payouts, preview GET-only and conflict preservation');
+
+ // Actual preview conflict diagnosis: show which categories changed without
+ // exposing record values or applying either side before an explicit choice.
+ {
+  const c=device(),a='isa-private-positions-v1',b='isa-us-holdings-v1',k='isa-rules';
+  const common={...c.blank,[a]:'{"qty":1}',[b]:'{"qty":1}',[k]:'{"cap":1}'};
+  const local={...common,[a]:'{"qty":2}',[k]:'{"cap":2}'};
+  const cloud={...common,[b]:'{"qty":3}',[k]:'{"cap":3}'};
+  c.local(local);c.base(10,common);
+  c.setResponder(async()=>({revision:11,data:cloud,readOnly:true}));
+  await c.sync();
+  const status=c.el('portfolio-sync-status').textContent;
+  assert.match(status,/기기만 변경 1건 \(키움 보유수량·평단\)/);
+  assert.match(status,/클라우드만 변경 1건 \(토스 미국 보유수량·평단\)/);
+  assert.match(status,/양쪽 변경 1건 \(국내 투자 기준\)/);
+  assert.doesNotMatch(status,/\{"qty"|\{"cap"|synthetic-long-token/);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.snapshot())),local);
+  assert.equal(c.readBase().revision,10);assert.deepEqual(c.calls,['GET']);
+ }
+ // If local storage is full, a preview restore must not change recorded holdings
+ // or leave the base revision advanced after a failed backup/application.
+ for(const failKey of [BASE,'isa-portfolio-sync-initial-backup-v1','isa-private-positions-v1']){
+  const c=device();c.local(changed);c.base(7,remote);
+  const before=c.storage.getItem(BASE),local=JSON.stringify(c.snapshot());
+  c.setResponder(async()=>({revision:8,data:remote,readOnly:true}));
+  const set=c.storage.setItem;let failed=false;
+  c.storage.setItem=(k,v)=>{if(k===failKey&&!failed){failed=true;throw Error('synthetic storage full');}return set(k,v);};
+  await c.sync('cloud');
+  assert.equal(failed,true,failKey);assert.equal(c.storage.getItem(BASE),before,failKey);
+  assert.equal(JSON.stringify(c.snapshot()),local,failKey);assert.equal(c.reloads(),0);
+  assert.deepEqual(c.calls,['GET']);
+ }
+ console.log('PASS preview conflict categories and rollback on base, backup or local write failure; no cloud write');
+
+ // The export contains only explicitly allowlisted investment records and the
+ // last common revision. Credentials and arbitrary browser storage are excluded.
+ {
+  const c=device();c.local(changed);c.base(7,remote);
+  c.storage.setItem('unrelated-api-secret','test-secret-not-for-export');
+  c.setResponder(async()=>({revision:8,data:remote,readOnly:true}));
+  await c.sync();
+  assert.equal(c.el('portfolio-sync-backup-local').hidden,false);
+  const original=JSON.stringify(c.snapshot()),baseBefore=c.storage.getItem(BASE);
+  const file=JSON.parse(JSON.stringify(c.recoveryBackup()));
+  assert.equal(file.schema,'ieum-preview-recovery-v1');
+  assert.deepEqual(file.records,changed);
+  assert.deepEqual(file.base,{revision:7,data:remote});
+  assert.doesNotMatch(JSON.stringify(file),/synthetic-long-token|test-secret-not-for-export|portfolio-sync-config/);
+  assert.equal(JSON.stringify(c.snapshot()),original);
+  assert.equal(c.storage.getItem(BASE),baseBefore);
+  assert.deepEqual(c.calls,['GET']);
+ }
+ console.log('PASS private local recovery backup, no credentials, no cloud writes, no local overwrite');
+
+ // Single V17 owner migration: merge only preview changes since its common
+ // baseline. Independent cloud changes survive; conflicting fields are blocked.
+ {
+  const c=device('https://pdk7101.github.io'),a='isa-private-positions-v1',b='isa-us-holdings-v1';
+  const common={...c.blank,[a]:'{"qty":1}',[b]:'{"qty":1}'};
+  const local={...common,[a]:'{"qty":2}'},cloud={...common,[b]:'{"qty":3}'};
+  const file={schema:'ieum-preview-recovery-v1',records:local,base:{revision:5,data:common}};
+  let server={revision:6,data:cloud};
+  c.local(cloud);c.base(6,cloud);
+  c.setResponder(async(u,opt)=>{if(opt.method==='GET')return server;const body=JSON.parse(opt.body);assert.equal(body.revision,server.revision);server={revision:server.revision+1,data:body.data};return server;});
+  const plan=c.planRecoveryTransfer(file,server);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.changed)),[a]);assert.equal(plan.data[b],cloud[b]);
+  const clash=c.planRecoveryTransfer(file,{revision:6,data:{...cloud,[a]:'{"qty":9}'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(clash.conflicts)),[a]);
+  assert.throws(()=>c.planRecoveryTransfer({...file,base:null},server));
+  await c.importRecoveryFile(file,()=>false);assert.deepEqual(c.calls,['GET']);assert.equal(c.snapshot()[a],cloud[a]);
+  await c.importRecoveryFile(file,()=>true);assert.deepEqual(c.calls,['GET','GET','GET','PUT']);
+  assert.equal(server.data[a],local[a]);assert.equal(server.data[b],cloud[b]);assert.equal(c.snapshot()[a],local[a]);assert.equal(c.readBase().revision,7);
+  const preview=device('https://jungho-v17-preview.pages.dev');preview.setResponder(async()=>{throw Error('no preview request');});
+  await preview.importRecoveryFile(file,()=>true);assert.equal(preview.calls.length,0);
+  const race=device('https://pdk7101.github.io');race.local(cloud);race.base(6,cloud);let gets=0;
+  race.setResponder(async()=>({revision:++gets===1?6:7,data:cloud}));
+  await race.importRecoveryFile(file,()=>true);assert.deepEqual(race.calls,['GET','GET']);assert.equal(race.snapshot()[a],cloud[a]);
+ }
+ console.log('PASS V17 selective migration, independent cloud data preservation, explicit confirmation, race/preview/conflict gates');
