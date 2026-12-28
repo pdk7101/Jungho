@@ -47,7 +47,7 @@ for(const status of [401,403,404,503]){
 }
 {const f=fixture({fail:true});await f.panel.children[0].onclick();assert.match(f.panel.children[1].textContent,/미확인/);assert.ok(!f.panel.children[1].textContent.includes(token));ok();}
 {const f=fixture({reply:local=>{local.delete(key);return {ok:true,status:200,json:async()=>data}}});await f.panel.children[0].onclick();assert.match(f.panel.children[1].textContent,/결과 폐기/);assert.equal(f.writes.length,0);ok();}
-for(const [reason,label] of Object.entries({CONFIG_OR_WINDOW:'환경설정',API_AUTH:'인증·권한',API_LIMIT:'호출 한도',API_HTTP:'HTTP 오류',API_JSON:'응답 형식',GRAPHQL_ERROR:'GraphQL',ACCOUNT_RESPONSE:'계정 응답',GROUP_RESPONSE:'그룹 응답',METRIC_RESPONSE:'사용량 수치',NETWORK_OR_RUNTIME:'네트워크',UNCLASSIFIED:'미분류'})){
+for(const [reason,label] of Object.entries({CONFIG_OR_WINDOW:'환경설정',API_AUTH:'인증·권한',API_LIMIT:'호출 한도',API_HTTP:'HTTP 오류',API_JSON:'응답 형식',GRAPHQL_ERROR:'GraphQL',ACCOUNT_RESPONSE:'계정 응답',GROUP_RESPONSE:'그룹 응답',METRIC_RESPONSE:'사용량 수치',API_FETCH_FAILED:'Analytics API 호출 실패',NETWORK_OR_RUNTIME:'네트워크',UNCLASSIFIED:'미분류'})){
  const f=fixture({reply:()=>({ok:false,status:503,json:async()=>({status:'UNKNOWN',reason,executionAuthorized:false,secret:token})})});await f.panel.children[0].onclick();assert.ok(f.panel.children[1].textContent.includes(label));assert.match(f.panel.children[1].textContent,/실행 승인 아님/);assert.ok(!f.panel.children[1].textContent.includes(token));assert.equal(f.calls.length,1);assert.equal(f.writes.length,0);ok();
 }
 for(const body of [{status:'UNKNOWN',reason:token,executionAuthorized:false},{status:'UNKNOWN',reason:'__proto__',executionAuthorized:false},{status:'UNKNOWN',reason:'API_AUTH',executionAuthorized:true},null]){
