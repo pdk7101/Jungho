@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {adjustmentGate as run} from '../research/history-adjustment-gate.mjs';
+const inventory={status:'RAW_INVENTORY_READY',hashVerified:true,rows:[{symbol:'0167B0',trade_date:'20261224',close:100}]};
+const e={symbol:'0167B0',trade_date:'20261224',rawClose:100,adjustedClose:50,basis:'split-only',source:'synthetic',verified:true,corporateActionsVerified:true};
+assert.equal(run({inventory,evidence:[e]}).status,'ADJUSTMENT_EVIDENCE_READY');
+assert.equal(run({inventory,evidence:[e]}).backtestReady,false);
+assert.equal(run({inventory,evidence:[]}).reason,'COVERAGE');
+assert.equal(run({inventory,evidence:[{...e,rawClose:99}]}).reason,'COVERAGE');
+assert.equal(run({inventory,evidence:[{...e,corporateActionsVerified:false}]}).reason,'PROVENANCE');
+assert.equal(run({inventory,evidence:[e,e]}).reason,'DUPLICATE');console.log('Adjustment evidence checks passed');
