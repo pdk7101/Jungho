@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {reviewKRX as run} from '../research/history-krx-review.mjs';
+const previous={ISU_CD:'0167B0',BAS_DD:'20261223',TDD_CLSPRC:'100',CMPPREVDD_PRC:'0',FLUC_RT:'0',LIST_SHRS:'1000'};
+const current={...previous,BAS_DD:'20261224',TDD_CLSPRC:'105',CMPPREVDD_PRC:'5',FLUC_RT:'5'};
+const input={previous,current,symbol:'0167B0',previousDate:previous.BAS_DD,currentDate:current.BAS_DD,sourceVerified:true,adjacentVerified:true,rateTolerance:0.01};
+assert.equal(run(input).status,'NO_DISCREPANCY');
+assert.equal(run({...input,sourceVerified:false}).reason,'SOURCE');
+assert.equal(run({...input,current:{...current,TDD_CLSPRC:'50',CMPPREVDD_PRC:'0',FLUC_RT:'0',LIST_SHRS:'2000'}}).status,'REVIEW_REQUIRED');
+assert.equal(run({...input,current:{...current,LIST_SHRS:'2000'}}).sharesChanged,true);
+assert.equal(run(input).backtestReady,false);
