@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {validateHistory} from '../research/backtest-history.mjs';
+const sessions=['2026-01-05','2026-01-06'];
+const rows=sessions.map(date=>({date,market:'US',symbol:'TEST',verified:true,mode:'synthetic',source:'synthetic fixture',availableAt:date+'T22:00:00Z',closeAt:date+'T21:00:00Z',rawClose:20,adjustedClose:19,adjustmentBasis:'split-only',fx:1300,fxVerified:true,fxAvailableAt:date+'T22:00:00Z',fxSource:'synthetic fixture'}));
+const input={market:'US',symbol:'TEST',sessions,rows,calendarVerified:true,mode:'synthetic',minimumSessions:2};
+const run=p=>validateHistory({...input,...p});
+assert.equal(run({}).status,'HISTORY_INPUT_READY');
+for(const p of [{rawClose:0},{adjustedClose:0},{source:''},{verified:false},{mode:'historical'},{availableAt:'2026-01-05T20:00:00Z'},{fxVerified:false},{fx:0},{fxSource:''},{symbol:'OTHER'},{date:'2026-02-30'}])assert.equal(run({rows:[{...rows[0],...p},rows[1]]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({rows:rows.slice(0,1)}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({minimumSessions:252}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({calendarVerified:false}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({rows:[rows[0],{...rows[1],adjustmentBasis:'total-return'}]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({market:'KR',rows:rows.map(x=>({...x,market:'KR',fx:undefined,fxVerified:false}))}).status,'HISTORY_INPUT_READY');
+assert.deepEqual(run({}).orders,[]);
+console.log('History input checks passed');
