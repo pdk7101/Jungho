@@ -22,6 +22,9 @@ export function dashboardKRPlan(input={}){
  return {calendar:resolveKRCalendar(now,calendar),plan:krUnifiedClosePlan({...input,now,calendar})};
 }
 const TARGET='https://jungho-v17.pdk7101.workers.dev';
+// A local holding edit/conflict must not block authenticated read-only price retrieval.
+// confirmedLegacy remains required for account totals and investment decisions.
+export function canAutoLoadMarketData(storage){return !!sharedRegistryRead(storage);}
 const basisKeys=['isa-rules','isa-unattended-order-plan-v1','isa-private-positions-v1','isa-private-toss-domestic-holdings-v1','isa-us-holdings-v1'];
 const names={'kiwoom-isa':'키움 ISA','toss-kr':'토스 국내','toss-us':'토스 미국',all:'전체'};
 const krIds={tsofr:'sofr',treit:'reit',ttr:'tr',tspace:'space',trobot:'robot'};
@@ -1434,15 +1437,15 @@ export function mountUnified(doc,win){
  const topStatus=doc.createElement('p');topStatus.className='sub';topStatus.setAttribute('role','status');topStatus.style.cssText='overflow-wrap:anywhere;min-width:0;max-width:100%';
  if(topRefresh?.parentElement){const details=doc.createElement('details');const summary=doc.createElement('summary');summary.textContent='시세·환율 조회 상세 확인';details.style.cssText='min-width:0;max-width:100%;overflow-wrap:anywhere';details.append(summary,topStatus);topRefresh.parentElement.after(details);const mirror=()=>{topStatus.textContent=status.textContent;};mirror();if(typeof MutationObserver!=='undefined')new MutationObserver(mirror).observe(status,{childList:true,characterData:true,subtree:true});topRefresh.addEventListener('click',load);}
  win.addEventListener('storage',e=>{if(e.oldValue===e.newValue&&e.key!==null)return;if(e.key===REMOVED_LIST_KEY){render();return;}if(e.key===null||basisKeys.includes(e.key)||['isa-portfolio-sync-config-v1','isa-portfolio-sync-base-v1'].includes(e.key)){epoch++;registryConfirmed=false;positionConfirmed=false;records=null;render();status.textContent='기존 기록 변경 감지 · 자동 재조회 대기';}});
- win.addEventListener('isa-personal-us-quote-refreshed',()=>{live=win.ISA_PERSONAL_US?.scheduledSnapshot?.()||null;render();if(!model&&!busy&&Date.now()-lastLoad>60000&&confirmedLegacy(win.localStorage))load();});
+ win.addEventListener('isa-personal-us-quote-refreshed',()=>{live=win.ISA_PERSONAL_US?.scheduledSnapshot?.()||null;render();if(!model&&!busy&&Date.now()-lastLoad>60000&&canAutoLoadMarketData(win.localStorage))load();});
  // Read cached records only, at most once per five minutes while visible.
- const auto=()=>{render();if(!doc.hidden&&!busy&&Date.now()-lastLoad>=300000&&confirmedLegacy(win.localStorage))load();};
+ const auto=()=>{render();if(!doc.hidden&&!busy&&Date.now()-lastLoad>=300000&&canAutoLoadMarketData(win.localStorage))load();};
  win.addEventListener('isa-us-valuation-refreshed',render);doc.addEventListener('isa-kr-dividends-updated',render);
  doc.addEventListener('isa-kr-private-data',()=>{if(!busy&&model)render();});
  win.setInterval(auto,60000);win.addEventListener('pageshow',auto);doc.addEventListener('visibilitychange',auto);win.addEventListener('online',auto);
  // Render fail-closed direction badges even before a first confirmed sync.
  paintSignals();
- if(confirmedLegacy(win.localStorage))load();
+ if(canAutoLoadMarketData(win.localStorage))load();
 }
 
 
