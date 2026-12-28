@@ -202,6 +202,54 @@ function recoveryBackup(){
  const prior=base?.url===config?.url&&Number.isSafeInteger(base.revision)&&base.revision>0&&valid(base.data)?{revision:base.revision,data:base.data}:null;
  return {schema:'ieum-preview-recovery-v1',createdAt:new Date().toISOString(),records:data,base:prior};
 }
+// Migration is only enabled on the existing authenticated owner origin.
+// A preview backup never grants write permission and never carries credentials.
+function planRecoveryTransfer(file,server){
+ if(file?.schema!=='ieum-preview-recovery-v1'||!valid(file.records)||!valid(server?.data)||!Number.isSafeInteger(server.revision)||server.revision<1)throw Error('복구 파일 또는 서버 기록 형식 오류');
+ const prior=file.base;
+ if(!prior||!valid(prior.data)||!Number.isSafeInteger(prior.revision)||prior.revision<1||prior.revision>server.revision||prior.revision===server.revision&&!equal(prior.data,server.data))throw Error('공통 기록 기준 확인 필요 · 자동 반영 중단');
+ const data={...server.data},changed=[],conflicts=[];
+ for(const k of KEYS){
+  const old=prior.data[k],local=file.records[k],cloud=server.data[k];
+  if(local===old||local===cloud)continue;
+  if(cloud!==old){conflicts.push(k);continue;}
+  data[k]=local;changed.push(k);
+ }
+ return {data,changed,conflicts,description:conflictSummary(prior.data,file.records,server.data)};
+}
+async function importRecoveryFile(file,confirmApply){
+ const config=read(CONFIG);
+ if(typeof location==='undefined'||location.origin!=='https://pdk7101.github.io'||!validDeviceConfig(config)||!sameConnection(config)||busy||editing())return status('V17 운영 입력 화면에서 연결 확인 후 실행하세요');
+ busy=true;checkingAt=Date.now();
+ let cloudSaved=false,writeAttempted=false;
+ try{
+  const original=snapshot(),server=await api(config,'GET');
+  if(server.readOnly===true||!sameConnection(config)||!equal(snapshot(),original)||editing())throw Error('운영 연결 또는 기기 기록 변경 · 반영 중단');
+  const plan=planRecoveryTransfer(file,server);
+  if(plan.conflicts.length)return status('복구 충돌 '+plan.conflicts.length+'건 · '+plan.description+' · 양쪽 기록 유지');
+  if(!plan.changed.length)return status('반영할 미리보기 변경 기록 없음');
+  if(!equal(original,server.data))return status('운영 기기 기록과 클라우드 먼저 일치 필요 · 기록 유지');
+  // The user explicitly approves the exact change set. A fresh revision check
+  // and backup precede the authorized PUT; no other field is overwritten.
+  if(typeof confirmApply!=='function'||!confirmApply('미리보기의 충돌 없는 변경 '+plan.changed.length+'건을 적용할까요?\n'+plan.description+'\n현재 운영 기록을 백업합니다.'))return status('반영 취소 · 기록 유지');
+  if(!sameConnection(config)||!equal(snapshot(),original)||editing())throw Error('연결 또는 입력 변경 · 반영 중단');
+  const fresh=await api(config,'GET');
+  if(fresh.readOnly===true||fresh.revision!==server.revision||!equal(fresh.data,server.data)||!sameConnection(config)||!equal(snapshot(),original)||editing())throw Error('서버 또는 기기 기록 변경 · 다시 비교 필요');
+  save(BACKUP,{at:new Date().toISOString(),data:original});
+  writeAttempted=true;
+  const final=await api(config,'PUT',{revision:fresh.revision,data:plan.data});cloudSaved=true;
+  if(final.revision!==fresh.revision+1||!equal(final.data,plan.data)||!sameConnection(config)||!equal(snapshot(),original)||editing())throw Error('서버 반영 후 기기 확인 필요 · 기기 기록 유지');
+  const oldBase=raw(BASE);
+  save(BASE,{url:config.url,revision:final.revision,data:final.data});
+  let changed;
+  try{changed=apply(final.data,original,false);}
+  catch(e){try{if(oldBase===null)removeBase();else writeRaw(BASE,oldBase)}catch(_){}throw e;}
+  conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
+  status('미리보기 변경 '+plan.changed.length+'건 반영 완료 · 기존 기록 보존');
+  if(changed)location.reload();
+ }catch(e){status((cloudSaved?'클라우드 반영 후 기기 확인 필요 · ':writeAttempted?'클라우드 반영 여부 확인 필요 · ':'복구 반영 중단 · ')+(e?.message||'기록 유지'));}
+ finally{busy=false;}
+}
 function downloadRecoveryBackup(){
  if(!readOnlyConflict()||editing()||busy)return status('입력 완료 후 기록 백업을 실행하세요');
  try{
@@ -328,6 +376,14 @@ function mount(){
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
  panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><label><input type="checkbox" id="portfolio-sync-remember" style="width:auto"> 이 브라우저에서 연결정보 기억 (개인 기기만)</label><p class="sub">선택하지 않으면 현재 탭 세션에만 인증키를 저장합니다. 브라우저의 세션 복원 기능으로 유지될 수 있으므로 공용 기기에서는 사용 후 연결을 해제하세요. 기억을 선택해도 브라우저 설정에 따라 삭제될 수 있습니다. 투자기록 저장과는 별개입니다.</p><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button> <button type="button" id="portfolio-sync-backup-local" class="outline" hidden>기기 투자기록 백업</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
  root.appendChild(panel);
+ // One migration-only action in the existing connection menu, not a new permanent navigation section.
+ if(location.origin==='https://pdk7101.github.io'){
+  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
+  const button=document.createElement('button');button.type='button';button.className='outline';button.textContent='미리보기 백업 기록 가져오기';
+  button.onclick=()=>input.click();
+  input.onchange=async()=>{const f=input.files?.[0];input.value='';if(!f)return;if(f.size>2000000)return status('복구 파일 크기 확인 필요');try{await importRecoveryFile(JSON.parse(await f.text()),message=>window.confirm(message));}catch(_){status('복구 파일 형식 확인 필요 · 기록 유지');}};
+  panel.append(button,input);
+ }
  let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;$('portfolio-sync-remember').checked=sessionRaw()===null;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
