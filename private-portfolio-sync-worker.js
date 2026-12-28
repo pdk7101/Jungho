@@ -608,11 +608,17 @@ export default {async scheduled(event,env,ctx){
   try{
    if(['/quote/kr-history','/quote/kr-dynamic'].includes(url.pathname))return readKRCache(url.pathname,request,env,reply);
    if(url.pathname==='/quote/positions'){
+    const secret=env.V17_POSITION_READ_TOKEN;
+    if(secret===previewSecret||secret===env.V17_POSITION_WRITE_TOKEN||secret===env.V17_REGISTRY_WRITE_TOKEN||secret===env.KRX_QUOTE_TOKEN)return reply(503,{error:'position_read_not_configured'});
     const upstream=await forwardQuote(request,env,'positions');
-    if(!upstream.ok)return reply(upstream.status,{error:'positions_unavailable'});
-    const data=await upstream.json();
-    if(data?.schema!=='new-position-basis-v17'||!data.records||typeof data.records!=='object'||Array.isArray(data.records)||Object.keys(data.records).length>300)return reply(502,{error:'positions_invalid'});
-    return reply(200,data);
+    if(!upstream.ok)return reply(upstream.status,{error:'position_records_unavailable'});
+    const data=await upstream.json(),records=data?.records;
+    if(data?.schema!=='new-position-basis-v17'||!records||typeof records!=='object'||Array.isArray(records)||Object.keys(records).length>300)return reply(502,{error:'position_records_invalid'});
+    for(const row of Object.values(records)){
+     const v=row?.data;
+     if(!row||Object.keys(row).sort().join(',')!=='data,revision,updatedAt'||!Number.isSafeInteger(row.revision)||row.revision<1||typeof row.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt))||!v||Object.keys(v).sort().join(',')!=='avgKRW,netDistributionsKRW,qty'||Object.values(v).some(n=>n!==null&&(!Number.isFinite(n)||n<0||n>1e12))||v.avgKRW===0)return reply(502,{error:'position_records_invalid'});
+    }
+    return reply(200,{schema:data.schema,records});
    }
    if(url.pathname==='/quote/watchlist'){
     const upstream=await forwardQuote(request,env,'watchlist');
