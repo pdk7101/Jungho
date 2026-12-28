@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/backtest-spending.mjs'
+      - 'scripts/verify-backtest-spending.mjs'
       - 'research/backtest-allocation-plans.mjs'
       - 'scripts/verify-backtest-allocation-plans.mjs'
       - 'research/backtest-runner.mjs'
@@ -63,3 +65,5 @@ jobs:
       - run: node scripts/verify-backtest-runner.mjs
 
       - run: node scripts/verify-backtest-allocation-plans.mjs
+
+      - run: node scripts/verify-backtest-spending.mjs
