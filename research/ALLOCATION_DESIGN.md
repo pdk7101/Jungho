@@ -1,0 +1,16 @@
+# IEUM INVEST — allocation research design
+Owner: 박정호. AI assistance: 이음.
+Baseline: main 1e18926428126995553edaf4732d181f1fcab57c.
+Status: design only; no approved investment ratios, production integration or orders.
+Preserve existing signal engines, collection, sync, account records and credentials. No new paid services. PDF paused.
+
+## Contract
+Implement a pure ES module research/allocation.mjs, no network, storage, DOM or broker calls. Input: monthly budget in integer KRW, explicit baseline ratio in integer basis points, month-to-date actual spending separately for base and opportunity, explicit per-symbol weights and eligibility, confirmed current signal and expected trading date per market, independently verified close and FX where applicable, remaining eligible sessions per market. Missing or inconsistent data => no allocation for affected symbol; unknown actual spending => global wait. Reject duplicate canonical market/symbol keys and invalid/negative/nonfinite values. No implicit default ratios, no automatic orders, no quantity changes. Existing STOP and WAIT block both pools; do not override existing strategy. Unspent allocations remain cash; no redistribution to risky assets by default.
+Monthly base cap=floor(budget*ratioBps/10000); opportunity cap=budget-base cap. Remaining each=max(0,cap-actual spending); total remaining also bounded by max(0,budget-total actual spending). If actual exceeds either cap flag and stop new allocations until reviewed. Use safe integer arithmetic (BigInt for products if necessary). Base per-symbol cap=floor(base remaining*weightBps/10000), daily reference=floor(cap/remaining sessions). Opportunity cap per symbol=floor(opportunity remaining*weightBps/10000); opportunity trigger must be independently verified and explicitly approved; until then no opportunity allocation. Weights sum <=10000; residual cash. Never infer holdings from duplicate account entries. Return reasons, evidence dates, pool balances, proposed reference amounts and researchOnly=true, orders=[].
+## Research validation
+Compare 100:0,90:10,80:20,70:30,60:40 with identical monthly contributions and weights. No ratio adopted without approval. Historical replay only using information available at decision time; next eligible session execution assumption, transaction costs/FX/spreads, distributions and splits handled consistently; avoid lookahead and survivorship bias. If verified history unavailable report insufficient evidence, no fabricated performance. Compare ending total value including cash, total contributions, drawdown, cash drag, missed opportunities and turnover; use out-of-sample periods and stress cases. No guarantee.
+## Instant handoff
+1. Implement pure module and independent tests; verify no production imports.
+2. Test invalid inputs, stale dates, STOP/WAIT, duplicate keys, overspend, zero sessions, rounding, cross-market dates, missing FX, no opportunity trigger, cash conservation and input immutability.
+3. Review existing research technical-direction and domestic/US signal adapters; do not alter existing engines. Integration only after verified tests and approval of policy/production release.
+4. Preserve current main and last known good checkpoints; create new recovery reference after validated unit. Review old recovery dependencies before deletion; no deletion in this design step.
