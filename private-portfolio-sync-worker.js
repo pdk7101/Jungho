@@ -555,7 +555,7 @@ function quotaWindow(now){
  const start=Math.floor(now/86400000)*86400000;
  return {windowId:new Date(start).toISOString().slice(0,10),startAt:start,resetAt:start+86400000};
 }
-async function accountAnalytics({accountId,token,now,fetcher=fetch}={}){
+async function accountAnalytics({accountId='',token='',now=0,fetcher=fetch}={}){
  const unknown=reason=>({status:'UNKNOWN',reason,executionAuthorized:false});
  const window=quotaWindow(now);
  if(!window||typeof accountId!=='string'||!/^[a-f0-9]{32}$/i.test(accountId)||typeof token!=='string'||!token.trim()||now===window.startAt)return unknown('CONFIG_OR_WINDOW');
