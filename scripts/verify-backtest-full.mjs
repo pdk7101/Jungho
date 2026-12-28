@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {fullBacktest} from '../research/backtest-full.mjs';
+const frame=(date,signalDate,budget,deposit,id)=>({date,events:deposit?[{id:'d'+id,date,type:'contribution',amount:deposit,verified:true,startOfDayVerified:true}]:[],allocationInput:{budget,month:date.slice(0,7),revision:1,expectedRevision:1,rows:[{market:'KR',symbol:'TEST',weightBps:10000,signal:'BUY',eligible:true,confirmed:true,date:signalDate.replaceAll('-',''),expectedDate:signalDate.replaceAll('-',''),close:10000,sessions:1}]},executionInputs:[{mode:'synthetic',feeBps:0,shareMode:'whole',quantityStep:1,signal:{id,market:'KR',symbol:'TEST',date:signalDate,direction:'BUY',verified:true,mode:'synthetic'},execution:{market:'KR',symbol:'TEST',date,nextSession:date,calendarVerified:true,verified:true,mode:'synthetic',rawPrice:10000}}]});
+const frames=[frame('2026-01-06','2026-01-05',100000,100000,'a'),frame('2026-02-03','2026-02-02',50000,50000,'b')];
+const input={initialCash:0,frames,baseBps:8000,mode:'synthetic',sourceVerified:true};
+const valuations=frames.map((f,i)=>({date:f.date,verified:true,preFlowQuotes:i?[{market:'KR',symbol:'TEST',date:frames[i-1].date,expectedDate:frames[i-1].date,calendarVerified:true,verified:true,rawPrice:10000}]:[],closeQuotes:[{market:'KR',symbol:'TEST',date:f.date,expectedDate:f.date,calendarVerified:true,verified:true,rawPrice:10000}]}));
+const args={...input,valuations,conditionsId:'common-fixture'};
+const out=fullBacktest(args);assert.equal(out.status,'COMPARISON_READY');assert.equal(out.results.length,5);assert.equal(out.commonFrames,true);assert.equal(out.policyApproved,false);assert.deepEqual(out.orders,[]);
+for(const x of out.results)assert.equal(x.endingValue,150000);
+assert.deepEqual(out.details.map(x=>x.cash),[0,20000,30000,50000,60000]);
+assert.equal(fullBacktest({...args,sourceVerified:false}).reason,'INPUT');
+assert.equal(fullBacktest({...args,valuations:[]}).status,'INSUFFICIENT_EVIDENCE');
+console.log('Full strategy backtest checks passed');
