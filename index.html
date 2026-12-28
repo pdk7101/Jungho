@@ -17,12 +17,12 @@ header,.flex{display:flex;justify-content:space-between;align-items:center;gap:1
 .ieum-brand{display:inline-flex;align-items:center;gap:6px;font-weight:750;letter-spacing:.04em}.ieum-brand .ieum-logo{width:clamp(36px,9vw,52px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;flex:none}header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
 button:disabled{opacity:.5}.outline{background:#273650}.panel,.fund,.detail{background:#19253a;border:1px solid #35435a;border-radius:15px;padding:15px;margin-bottom:12px}
 #updated{font-size:.82rem;color:#b5c3d8;margin-top:5px}#notice{font-size:.82rem;color:#b7c9e0;margin:10px 0 14px}
-.error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#bbc5d6!important}
+.error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#16A34A!important}
 .legend{font-size:.82rem;display:flex;gap:14px;margin-bottom:13px;flex-wrap:wrap}
 .legend b{font-size:1rem}.funds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fund{margin:0;padding:13px;cursor:pointer}
 #signal{flex-shrink:0;white-space:nowrap}#ieum-close-header{max-width:48%;text-align:right;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.fund.selected{outline:2px solid #709dff}.fund strong{display:block;font-size:1.05rem;margin:6px 0}.title{font-size:.89rem;font-weight:700}
 .status{display:inline-flex;align-items:center;font-size:.9rem;font-weight:850;margin-top:7px;padding:4px 12px;border:1px solid currentColor;border-radius:7px;letter-spacing:.04em}.trendline{display:block;margin-top:8px;font-size:.77rem;color:#d6c9a3}.context{font-size:.8rem;color:#a8b5ce;margin:7px 0}.leg20{display:flex;gap:16px;flex-wrap:wrap;font-size:.77rem;color:#c9d3e6;margin:6px 0 9px}.legend-dot{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}.keep{color:#74a9ff}
-.state-stop{color:#ff697b}.state-buy{color:#70a7ff}.state-wait{color:#acb7c9}
+.state-stop{color:#E53935}.state-buy{color:#2563EB}.state-wait{color:#16A34A}
 .detail{margin-top:15px}select,input{width:100%;background:#101b2e;color:#fff;border:1px solid #596a85;border-radius:10px;padding:11px;font-size:1rem;min-width:0}
 label{font-size:.82rem;color:#b9c6db;display:block;margin-bottom:8px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -206,7 +206,7 @@ details[open]>summary{margin-bottom:12px}
 .us-trade-status{display:flex;align-items:center;gap:7px;border:1px solid #53657d;border-radius:8px;padding:7px 9px;font-weight:750;font-size:.85rem;margin:5px 0;width:100%;line-height:1.4}
 .us-trade-status.state-buy,.us-decision-buy{border-color:#437b9f;color:#9fd8ff}
 .us-trade-status.state-stop,.us-decision-stop{border-color:#a15a68;color:#ffaab9}
-.us-trade-status.state-wait,.us-decision-wait{border-color:#67788f;color:#d5deea}
+.us-trade-status.state-wait,.us-decision-wait{border-color:#16A34A;color:#16A34A}
 .us-trade-status.state-sell,.us-decision-sell{border-color:#c29363;color:#ffdcab}
 .us-signal-dot{display:block;width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
 .us-decision-block{background:#142943;border-left:4px solid #6887a5;padding:12px;border-radius:8px;margin:12px 0;font-size:.86rem;line-height:1.65}
@@ -276,8 +276,8 @@ details[open]>summary{margin-bottom:12px}
 #us-panel .us-card-signal-note{flex:1;min-width:130px;color:#e1eaf7;overflow-wrap:anywhere}
 #us-panel .us-card-signal.state-buy{border-color:#477e9c}
 #us-panel .us-card-signal.state-buy .us-card-signal-action{color:#9fd8ff}
-#us-panel .us-card-signal.state-wait{border-color:#5b6c83}
-#us-panel .us-card-signal.state-wait .us-card-signal-action{color:#d5deea}
+#us-panel .us-card-signal.state-wait{border-color:#16A34A}
+#us-panel .us-card-signal.state-wait .us-card-signal-action{color:#16A34A}
 #us-panel .us-card-signal.state-stop{border-color:#a15a68;background:#302739}
 #us-panel .us-card-signal.state-stop .us-card-signal-action{color:#ffaab9}
 #us-panel .us-card-signal.state-sell{border-color:#c29363;background:#302d32}
@@ -474,7 +474,7 @@ main.v17-compact-cards #funds .fund>.v17-fund-price{order:-3;margin:2px 0}
 #us-panel .v17-us-title .us-card-signal-action{margin:0;padding:2px 7px;white-space:nowrap}
 #us-panel .v17-us-title .state-buy{color:#9fd8ff}
 #us-panel .v17-us-title .state-stop{color:#ffaab9}
-#us-panel .v17-us-title .state-wait{color:#d5deea}
+#us-panel .v17-us-title .state-wait{color:#16A34A}
 main.v17-compact-cards #funds .fund>.v17-fund-code,
 main.v17-compact-cards #funds .fund>.v17-duplicate-basis{display:none}
 main.v17-compact-cards #funds .fund-ma20-main{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
