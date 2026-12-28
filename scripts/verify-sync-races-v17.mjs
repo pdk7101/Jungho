@@ -11,14 +11,14 @@ function device(origin){
  let responder=null,reloads=0;
  const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
- vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup};\n})();'),ctx);
+ vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup,planRecoveryTransfer,importRecoveryFile};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
  const blank=Object.fromEntries(KEYS.map(k=>[k,null]));
  const cfg={url,token};storage.setItem(CONFIG,JSON.stringify(cfg));
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,recoveryBackup:ctx.window.test.recoveryBackup,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,recoveryBackup:ctx.window.test.recoveryBackup,planRecoveryTransfer:ctx.window.test.planRecoveryTransfer,importRecoveryFile:ctx.window.test.importRecoveryFile,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -402,3 +402,29 @@ console.log('PASS: production origin V16/V17 record continuity, payouts, preview
   assert.deepEqual(c.calls,['GET']);
  }
  console.log('PASS private local recovery backup, no credentials, no cloud writes, no local overwrite');
+
+ // Single V17 owner migration: merge only preview changes since its common
+ // baseline. Independent cloud changes survive; conflicting fields are blocked.
+ {
+  const c=device('https://pdk7101.github.io'),a='isa-private-positions-v1',b='isa-us-holdings-v1';
+  const common={...c.blank,[a]:'{"qty":1}',[b]:'{"qty":1}'};
+  const local={...common,[a]:'{"qty":2}'},cloud={...common,[b]:'{"qty":3}'};
+  const file={schema:'ieum-preview-recovery-v1',records:local,base:{revision:5,data:common}};
+  let server={revision:6,data:cloud};
+  c.local(cloud);c.base(6,cloud);
+  c.setResponder(async(u,opt)=>{if(opt.method==='GET')return server;const body=JSON.parse(opt.body);assert.equal(body.revision,server.revision);server={revision:server.revision+1,data:body.data};return server;});
+  const plan=c.planRecoveryTransfer(file,server);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.changed)),[a]);assert.equal(plan.data[b],cloud[b]);
+  const clash=c.planRecoveryTransfer(file,{revision:6,data:{...cloud,[a]:'{"qty":9}'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(clash.conflicts)),[a]);
+  assert.throws(()=>c.planRecoveryTransfer({...file,base:null},server));
+  await c.importRecoveryFile(file,()=>false);assert.deepEqual(c.calls,['GET']);assert.equal(c.snapshot()[a],cloud[a]);
+  await c.importRecoveryFile(file,()=>true);assert.deepEqual(c.calls,['GET','GET','GET','PUT']);
+  assert.equal(server.data[a],local[a]);assert.equal(server.data[b],cloud[b]);assert.equal(c.snapshot()[a],local[a]);assert.equal(c.readBase().revision,7);
+  const preview=device('https://jungho-v17-preview.pages.dev');preview.setResponder(async()=>{throw Error('no preview request');});
+  await preview.importRecoveryFile(file,()=>true);assert.equal(preview.calls.length,0);
+  const race=device('https://pdk7101.github.io');race.local(cloud);race.base(6,cloud);let gets=0;
+  race.setResponder(async()=>({revision:++gets===1?6:7,data:cloud}));
+  await race.importRecoveryFile(file,()=>true);assert.deepEqual(race.calls,['GET','GET']);assert.equal(race.snapshot()[a],cloud[a]);
+ }
+ console.log('PASS V17 selective migration, independent cloud data preservation, explicit confirmation, race/preview/conflict gates');
