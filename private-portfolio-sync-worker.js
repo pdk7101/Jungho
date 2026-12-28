@@ -573,6 +573,31 @@ async function scheduledUSWithFallback(env,now=Date.now()){
   throw err;
  }
 }
+function quotaWindow(now){
+ if(!Number.isSafeInteger(now)||now<0||now>8640000000000000-86400000)return null;
+ const start=Math.floor(now/86400000)*86400000;
+ return {windowId:new Date(start).toISOString().slice(0,10),startAt:start,resetAt:start+86400000};
+}
+async function accountAnalytics({accountId,token,now,fetcher=fetch}={}){
+ const unknown={status:'UNKNOWN',executionAuthorized:false};
+ const window=quotaWindow(now);
+ if(!window||typeof accountId!=='string'||!/^[a-f0-9]{32}$/i.test(accountId)||typeof token!=='string'||!token.trim()||now===window.startAt)return unknown;
+ const query='query Usage($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { d1AnalyticsAdaptiveGroups(limit: 1, filter: {datetime_geq: $start, datetime_lt: $end}) { sum { rowsRead rowsWritten } } } } }';
+ try{
+ const response=await fetcher('https://api.cloudflare.com/client/v4/graphql',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{account:accountId,start:new Date(window.startAt).toISOString(),end:new Date(now).toISOString()}})});
+ if(!response.ok)return unknown;
+ const body=await response.json(),accounts=body?.data?.viewer?.accounts;
+ if(body.errors?.length||!Array.isArray(accounts)||accounts.length!==1)return unknown;
+ const groups=accounts[0].d1AnalyticsAdaptiveGroups;
+ if(!Array.isArray(groups)||groups.length!==1)return unknown;
+ const {rowsRead,rowsWritten}=groups[0].sum??{};
+ if(![rowsRead,rowsWritten].every(n=>Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER))return unknown;
+ return {status:'ANALYTICS_ESTIMATE',windowId:window.windowId,reads:Math.ceil(rowsRead),writes:Math.ceil(rowsWritten),queriedThrough:now,accountWide:true,verified:false,executionAuthorized:false};
+ }catch{return unknown;}
+}
+
+async function readAccountUsage(env,now,fetcher=fetch){return accountAnalytics({accountId:env.CF_ANALYTICS_ACCOUNT_ID,token:env.CF_ANALYTICS_TOKEN,now,fetcher});}
+
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
