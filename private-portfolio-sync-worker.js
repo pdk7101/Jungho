@@ -156,6 +156,28 @@ async function fetchDynamicKR(env,plan){
  return p;
 }
 // Separate cache: only validated requested instruments, monotonic source dates.
+// Optional supplemental storage; never changes the existing close cache.
+async function storeKRSupplement(env,plan,p,now){
+ if(env.KR_HISTORY_SUPPLEMENT_AUTHORIZED!=='true')return;
+ const rows=new Map(), conflicts=new Set();
+ for(const i of plan.instruments){
+  const id='KR:'+i.venue+':'+i.symbol,q=p.byId?.[id],s=q?.historySupplement;
+  if(!['KRX-ETF','KOSPI','KOSDAQ'].includes(i.venue)||!/^[0-9A-Z]{6}$/.test(i.symbol)||q?.id!==id||q.symbol!==i.symbol||q.venue!==i.venue||q.currency!=='KRW'||q.source!=='KRX 공식 일별매매정보'||!date8(q.date)||q.date>p.asOfCandidate||!validPositive(q.close)||s?.source!==i.venue||!Number.isFinite(s.changePrice)||!Number.isFinite(s.changeRate)||!Number.isSafeInteger(s.listedShares)||s.listedShares<=0)continue;
+  const d=new Date(isoDay(q.date)+'T00:00:00Z');
+  if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==isoDay(q.date)||[0,6].includes(d.getUTCDay())||+d>now||now-+d>14*86400000)continue;
+  const key=i.symbol+':'+q.date, row=[i.symbol,q.date,q.close,s.changePrice,s.changeRate,s.listedShares,i.venue,new Date(now).toISOString()];
+  if(rows.has(key)&&JSON.stringify(rows.get(key))!==JSON.stringify(row))conflicts.add(key);
+  rows.set(key,row);
+ }
+ for(const key of conflicts)rows.delete(key);
+ // The table must be provisioned separately; failure must not block valuation.
+ for(const row of rows.values()){
+  const existing=await env.DB.prepare('SELECT close FROM kr_daily_history_v17 WHERE symbol=? AND trade_date=?').bind(row[0],row[1]).first();
+  if(existing&&existing.close!==row[2])continue;
+  await env.DB.prepare('INSERT INTO kr_history_supplement_v17(symbol,trade_date,close,change_price,change_rate,listed_shares,source,observed_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(...row).run();
+ }
+}
+
 async function storeDynamicKR(env,plan,p,now=Date.now()){
  if(!env.DB||p?.schema!=='krx-dynamic-close-v17'||p.realTime!==false||!date8(p.asOfCandidate))throw Error('dynamic_cache_unconfirmed');
  const rows=[];
@@ -168,6 +190,7 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
  }
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_dynamic_close_v17 (id TEXT PRIMARY KEY, trade_date TEXT NOT NULL, close REAL NOT NULL, updated_at TEXT NOT NULL)').run();
  for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
+ try{await storeKRSupplement(env,plan,p,now);}catch(_){console.log('KR_SUPPLEMENT_STORAGE_UNAVAILABLE');}
  return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
 }
 function krScheduledPlan(payload){
