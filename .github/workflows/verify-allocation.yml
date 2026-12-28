@@ -4,6 +4,7 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'scripts/verify-worker-analytics.mjs'
       - 'research/history-analytics.mjs'
       - 'scripts/verify-history-analytics.mjs'
       - 'research/history-d1-meter.mjs'
@@ -190,3 +191,5 @@ jobs:
       - run: node scripts/verify-history-d1-meter.mjs
 
       - run: node scripts/verify-history-analytics.mjs
+
+      - run: node scripts/verify-worker-analytics.mjs
