@@ -235,7 +235,8 @@ console.log('PASS actual dashboard KR entry: same baseline decision pattern, sta
  assert.match(status(broken),/로봇 38\/40 · 누락 2일 \(최근 20261201\) · 충돌 1일 · 최신 일봉 누락/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],close:9001}}),/종가·일봉 일치 5\/6종목/);
  assert.match(status(h,{...quotes,'469070':{...quotes['469070'],date:'20261130'}}),/최신 종가 5\/6종목/);
- assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/검증 대기/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-01-04T00:00:00Z'),quotes}),/필요 종가 20261230 · 다음 거래일 20270104/);
+ assert.match(krHistoryStatus(h,{now:new Date('2027-02-01T00:00:00Z'),quotes}),/검증 대기 · 공식 일정 범위 밖/);
  assert.match(status(null),/조회 실패/);
  const intraday=new Date('2026-12-02T05:09:00Z');
  const during=(history=h,q=quotes)=>krHistoryStatus(history,{now:intraday,quotes:q});
