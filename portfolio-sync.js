@@ -196,8 +196,25 @@ function setQuoteCapabilities(config,result){
 }
 
 function status(message){if($('portfolio-sync-status'))$('portfolio-sync-status').textContent=message+(validConnection(read(CONFIG))&&sessionRaw()!==null?' · 임시 연결':'')+(deviceBackupWarning&&validDeviceConfig(read(CONFIG))&&read(DEVICE_KEY)!==1?' · 기기 연결 백업 실패 (브라우저 저장 설정 확인)':'');}
+function recoveryBackup(){
+ const data=snapshot(),base=read(BASE),config=read(CONFIG);
+ if(!valid(data))throw Error('기기 기록 형식 확인 필요');
+ const prior=base?.url===config?.url&&Number.isSafeInteger(base.revision)&&base.revision>0&&valid(base.data)?{revision:base.revision,data:base.data}:null;
+ return {schema:'ieum-preview-recovery-v1',createdAt:new Date().toISOString(),records:data,base:prior};
+}
+function downloadRecoveryBackup(){
+ if(!readOnlyConflict()||editing()||busy)return status('입력 완료 후 기록 백업을 실행하세요');
+ try{
+  const file=recoveryBackup();
+  const blob=new Blob([JSON.stringify(file,null,2)],{type:'application/json'}),href=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=href;link.download='IEUM_INVEST_기기투자기록_백업_'+file.createdAt.slice(0,10)+'.json';
+  try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(href),1000);}
+  status('기기 투자기록 백업 다운로드 요청 · 양쪽 기록 유지 · 파일은 개인 기기에 보관');
+ }catch(_){status('백업 실패 · 양쪽 기록 유지');}
+}
 function choices(show,initial=false){
  $('portfolio-sync-choices').hidden=!show;
+ $('portfolio-sync-backup-local').hidden=!(show&&readOnlyConflict());
  $('portfolio-sync-local').hidden=!!previewReadConfig&&sameConnection(previewReadConfig);
  $('portfolio-sync-local').textContent=initial?'이 기기 기록을 최초 저장':'충돌 항목: 이 기기 기록 사용';
  $('portfolio-sync-cloud').textContent=initial?'클라우드 기록 가져오기':'충돌 항목: 클라우드 기록 사용';
@@ -309,7 +326,7 @@ async function sync(choice=null){
 function mount(){
  const root=$('dashboard-settings');if(!root)return;
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
- panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><label><input type="checkbox" id="portfolio-sync-remember" style="width:auto"> 이 브라우저에서 연결정보 기억 (개인 기기만)</label><p class="sub">선택하지 않으면 현재 탭 세션에만 인증키를 저장합니다. 브라우저의 세션 복원 기능으로 유지될 수 있으므로 공용 기기에서는 사용 후 연결을 해제하세요. 기억을 선택해도 브라우저 설정에 따라 삭제될 수 있습니다. 투자기록 저장과는 별개입니다.</p><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
+ panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><label><input type="checkbox" id="portfolio-sync-remember" style="width:auto"> 이 브라우저에서 연결정보 기억 (개인 기기만)</label><p class="sub">선택하지 않으면 현재 탭 세션에만 인증키를 저장합니다. 브라우저의 세션 복원 기능으로 유지될 수 있으므로 공용 기기에서는 사용 후 연결을 해제하세요. 기억을 선택해도 브라우저 설정에 따라 삭제될 수 있습니다. 투자기록 저장과는 별개입니다.</p><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button> <button type="button" id="portfolio-sync-backup-local" class="outline" hidden>기기 투자기록 백업</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
  root.appendChild(panel);
  let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;$('portfolio-sync-remember').checked=sessionRaw()===null;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
@@ -356,6 +373,7 @@ function mount(){
  $('portfolio-sync-disconnect').onclick=async()=>{if(busy)return status('동기화 진행 중 · 완료 후 해제');if(!window.confirm('이 기기의 저장된 연결정보를 삭제할까요? 투자기록은 유지됩니다.'))return;busy=true;try{if(sessionRaw()!==null&&localStorage.getItem(CONFIG)===null){sessionRevoked=true;sessionStorage.removeItem(SESSION_BASE);sessionStorage.removeItem(SESSION_CONFIG);}else{localStorage.setItem(DEVICE_KEY,'1');const erased=await deviceStore('disconnect');if(deviceOrigin()&&typeof indexedDB!=='undefined'&&!erased.ok){status('별도 연결 저장소 해제 실패 · 다시 시도하세요. 자동 동기화 중단');return;}localStorage.removeItem(CONFIG);localStorage.removeItem(BASE);if(sessionRaw()!==null){sessionRevoked=true;sessionStorage.removeItem(SESSION_BASE);sessionStorage.removeItem(SESSION_CONFIG);}}}catch(_){status('연결 해제 저장 실패 · 다시 확인하세요.');return;}finally{busy=false;}quoteFlags={krx:false,us:false,valuation:false};valuation=null;quoteIdentity=null;previewReadConfig=null;previewConflict=false;previewScope=null;valuationReadScope=null;conflict=false;choices(false);$('portfolio-sync-token').value='';$('portfolio-sync-remember').checked=false;status('연결 해제 · 기기 기록 유지');window.ISA_KR_APP?.renderCards?.();window.ISA_US_APP?.rerender?.();window.ISA_ACCOUNT_SUMMARY?.refresh?.();};
  $('portfolio-sync-local').onclick=()=>sync('local');
  $('portfolio-sync-cloud').onclick=()=>sync('cloud');
+ $('portfolio-sync-backup-local').onclick=downloadRecoveryBackup;
  try{const y=sessionStorage.getItem('isa-portfolio-sync-scroll-v1');if(y!==null){sessionStorage.removeItem('isa-portfolio-sync-scroll-v1');window.addEventListener('load',()=>window.scrollTo(0,Number(y)||0),{once:true});}}catch(_){}
  lastSeen=JSON.stringify(snapshot());
  setInterval(()=>{
