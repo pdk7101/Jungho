@@ -389,11 +389,60 @@ async function sync(choice=null){
  }catch(e){status(String(e.message||e)+' · 기기 기록은 유지됩니다.');}
  finally{busy=false;}
 }
+// Explicit, one-shot owner diagnostic. Absent from the normal dashboard.
+function analyticsCheckMode(){
+ return location.origin==='https://pdk7101.github.io'&&
+  ['/Jungho/','/Jungho/index.html','/Jungho'].includes(location.pathname)&&
+  new URLSearchParams(location.search).get('ieum-analytics-check')==='1';
+}
+function analyticsEstimate(data){
+ if(data?.status!=='ANALYTICS_ESTIMATE'||data.verified!==false||data.executionAuthorized!==false||
+  ![data.reads,data.writes,data.queriedThrough].every(n=>Number.isSafeInteger(n)&&n>=0)||
+  data.queriedThrough>8640000000000000)return null;
+ const through=new Date(data.queriedThrough).toISOString();
+ if(data.windowId!==through.slice(0,10))return null;
+ return 'UTC '+data.windowId+' · 읽기 '+data.reads.toLocaleString('ko-KR')+'행 · 쓰기 '+data.writes.toLocaleString('ko-KR')+'행 · 조회 기준 '+through+' · 추정치 (실행 승인 아님)';
+}
+function mountAnalyticsCheck(panel){
+ if(!analyticsCheckMode())return;
+ const button=document.createElement('button'),result=document.createElement('p');
+ button.type='button';button.className='outline';button.textContent='읽기 전용 사용량 1회 조회';
+ result.className='sub';result.setAttribute('role','status');result.textContent='계정 전체 Analytics 추정치만 조회합니다. 투자기록 변경·수집 실행 없음.';
+ panel.append(button,result);
+ panel.open=true;
+ const settings=$('dashboard-settings');if(settings?.tagName==='DETAILS')settings.open=true;
+ let attempted=false;
+ button.onclick=async()=>{
+  if(attempted||!analyticsCheckMode())return;
+  let config;
+  try{
+   config=read(CONFIG);
+   if(busy||!validDeviceConfig(config)||!sameConnection(config)){
+    result.textContent='기존 운영 연결 확인 후 다시 누르세요. 비밀키를 공유하지 마세요.';return;
+   }
+  }catch(_){result.textContent='기존 연결 확인 불가 · 조회하지 않음';return;}
+  attempted=true;button.disabled=true;result.textContent='조회 중…';
+  try{
+   const response=await fetch(new URL('/owner/analytics-diagnostic',SYNC_URL).href,{
+    method:'GET',headers:{Authorization:'Bearer '+config.token,Accept:'application/json'},
+    cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+    signal:AbortSignal.timeout(15000)
+   });
+   const estimate=response.ok?analyticsEstimate(await response.json()):null;
+   if(!sameConnection(config)||!analyticsCheckMode()){
+    result.textContent='연결 변경 · 결과 폐기';return;
+   }
+   result.textContent=estimate||(response.status===404?'진단 비활성 또는 미배포 · 조회 불가':
+    response.status===401||response.status===403?'인증 확인 필요 · 조회 불가':'사용량 미확인 · 실행 승인 아님');
+  }catch(_){result.textContent='사용량 미확인 · 실행 승인 아님';}
+ };
+}
 function mount(){
  const root=$('dashboard-settings');if(!root)return;
  const panel=document.createElement('details');panel.id='portfolio-sync-panel';panel.className='panel';
  panel.innerHTML='<summary><b>개인 투자기록 자동 동기화 · 노트북 / 휴대폰</b></summary><p class="sub">기존 수량·평단·분배금·개인 설정을 비공개 저장소로 연결합니다. 시세·증권사 연결키는 공유하지 않습니다.</p><label>동기화 Worker 주소<input id="portfolio-sync-url" type="url" placeholder="https://…workers.dev" autocomplete="off"></label><label>동기화 전용 비밀키<input id="portfolio-sync-token" type="password" autocomplete="off" placeholder="32자 이상 · 두 기기 동일"></label><label><input type="checkbox" id="portfolio-sync-remember" style="width:auto"> 이 브라우저에서 연결정보 기억 (개인 기기만)</label><p class="sub">선택하지 않으면 현재 탭 세션에만 인증키를 저장합니다. 브라우저의 세션 복원 기능으로 유지될 수 있으므로 공용 기기에서는 사용 후 연결을 해제하세요. 기억을 선택해도 브라우저 설정에 따라 삭제될 수 있습니다. 투자기록 저장과는 별개입니다.</p><button type="button" id="portfolio-sync-connect">연결</button> <button type="button" id="portfolio-sync-disconnect" class="outline">연결 해제</button><p id="portfolio-sync-status" class="sub" role="status">미연결 · 기기별 기록 유지</p><p class="sub" id="portfolio-sync-quote-status">공통 시세 연결 확인 전</p><p class="sub" id="portfolio-sync-valuation-status">공통 평가가격 확인 전</p><div id="portfolio-sync-choices" hidden><button type="button" id="portfolio-sync-local">이 기기 기록 사용</button> <button type="button" id="portfolio-sync-cloud" class="outline">클라우드 기록 가져오기</button> <button type="button" id="portfolio-sync-backup-local" class="outline" hidden>기기 투자기록 백업</button><p class="sub">최초 연결 또는 동시 수정 시에만 선택합니다. 가져오기 전 기존 기기 기록을 백업합니다.</p></div>';
  root.appendChild(panel);
+ mountAnalyticsCheck(panel);
  // Preview can be backed up even when the cloud is offline or no common
  // revision is known; the import still requires the verified shared baseline.
  if(previewOrigin()){
