@@ -1,0 +1,2 @@
+# Account D1 quota evidence — 2026-12-29 KST
+Owner screenshot, daily December 28–28: 3/10 databases, 48.86k/5M rows read, 182/100k rows written, 249.86 kB/5 GB storage. These are rounded historical dashboard metrics, not live quota evidence. Existing DB has sufficient displayed storage for two empty additive tables. No migration executed. Owner approval and execution required; no new database, no enabling collection, no quota reservation capacity provisioned. Operational release lock remains.
