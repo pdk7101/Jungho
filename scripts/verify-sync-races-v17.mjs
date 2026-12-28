@@ -11,14 +11,14 @@ function device(origin){
  let responder=null,reloads=0;
  const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
- vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection};\n})();'),ctx);
+ vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
  const blank=Object.fromEntries(KEYS.map(k=>[k,null]));
  const cfg={url,token};storage.setItem(CONFIG,JSON.stringify(cfg));
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,recoveryBackup:ctx.window.test.recoveryBackup,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -382,3 +382,23 @@ console.log('PASS: production origin V16/V17 record continuity, payouts, preview
   assert.deepEqual(c.calls,['GET']);
  }
  console.log('PASS preview conflict categories and rollback on base, backup or local write failure; no cloud write');
+
+ // The export contains only explicitly allowlisted investment records and the
+ // last common revision. Credentials and arbitrary browser storage are excluded.
+ {
+  const c=device();c.local(changed);c.base(7,remote);
+  c.storage.setItem('unrelated-api-secret','test-secret-not-for-export');
+  c.setResponder(async()=>({revision:8,data:remote,readOnly:true}));
+  await c.sync();
+  assert.equal(c.el('portfolio-sync-backup-local').hidden,false);
+  const original=JSON.stringify(c.snapshot()),baseBefore=c.storage.getItem(BASE);
+  const file=JSON.parse(JSON.stringify(c.recoveryBackup()));
+  assert.equal(file.schema,'ieum-preview-recovery-v1');
+  assert.deepEqual(file.records,changed);
+  assert.deepEqual(file.base,{revision:7,data:remote});
+  assert.doesNotMatch(JSON.stringify(file),/synthetic-long-token|test-secret-not-for-export|portfolio-sync-config/);
+  assert.equal(JSON.stringify(c.snapshot()),original);
+  assert.equal(c.storage.getItem(BASE),baseBefore);
+  assert.deepEqual(c.calls,['GET']);
+ }
+ console.log('PASS private local recovery backup, no credentials, no cloud writes, no local overwrite');
