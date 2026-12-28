@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {runCycle} from '../research/backtest-cycle.mjs';
+const row={market:'KR',symbol:'TEST',weightBps:10000,signal:'BUY',eligible:true,confirmed:true,date:'20260105',expectedDate:'20260105',close:10000,sessions:2};
+const allocationInput={budget:100000,ratioBps:8000,month:'2026-01',revision:1,expectedRevision:1,rows:[row]};
+const plan={mode:'synthetic',feeBps:0,shareMode:'whole',quantityStep:1,signal:{id:'p1',market:'KR',symbol:'TEST',date:'2026-01-05',direction:'BUY',verified:true,mode:'synthetic'},execution:{market:'KR',symbol:'TEST',date:'2026-01-06',nextSession:'2026-01-06',calendarVerified:true,verified:true,mode:'synthetic',rawPrice:10000}};
+const input={allocationInput,baseBps:8000,executionInputs:[plan],mode:'synthetic',availableCash:100000,fills:[]};
+const a=runCycle(input);assert.equal(a.status,'CYCLE_READY');assert.equal(a.cash,60000);assert.equal(a.spending.baseSpent,40000);
+const b=runCycle({...input,availableCash:a.cash,fills:a.fills,allocationInput:{...allocationInput,rows:[{...row,date:'20260106',expectedDate:'20260106',sessions:1}]},executionInputs:[{...plan,signal:{...plan.signal,id:'p2',date:'2026-01-06'},execution:{...plan.execution,date:'2026-01-07',nextSession:'2026-01-07'}}]});
+assert.equal(b.status,'CYCLE_READY');assert.equal(b.cash,20000);assert.equal(b.spending.baseSpent,80000);assert.equal(b.spending.baseRemaining,0);assert.deepEqual(b.orders,[]);
+assert.equal(runCycle({...input,availableCash:0}).cash,0);
+assert.equal(runCycle({...input,allocationInput:{...allocationInput,budget:10000},fills:a.fills}).reason,'POOL_OVERSPENT');
+assert.equal(runCycle({...input,executionInputs:[]}).reason,'EXECUTION_MATCH');
+assert.equal(runCycle({...input,fills:a.fills}).status,'INSUFFICIENT_EVIDENCE');
+console.log('Integrated allocation cycle checks passed');
