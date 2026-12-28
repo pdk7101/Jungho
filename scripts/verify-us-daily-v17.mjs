@@ -101,3 +101,22 @@ await pairedStore.prepareSplit(expected);
 assert.equal((await pairedStore.load()).QQQM.attempts,1);
 assert.equal((await pairedStore.load()).QQQM.q.analysisVersion,2);
 console.log('PASS one-time raw cache migration preserves valuation and retry limits');
+
+ // A stale provider response must not replace a complete saved historical snapshot.
+ const nextSession=Date.parse('2026-11-30T22:00:00Z');
+ const oldComplete=(await store.load()).QQQM.q;
+ assert.equal(oldComplete.status,'ready');
+ assert.equal((await api.collectDaily({symbols:['QQQM'],store,fetchDaily,now:nextSession})).attempted,1);
+ let observed=(await store.load()).QQQM;
+ assert.deepEqual(observed.q,oldComplete);
+ assert.equal(observed.error,'stale_date');
+ let view=api.dailyPayload(['QQQM'],await store.load(),nextSession).bySymbol.QQQM;
+ assert.equal(view.status,'stale');assert.equal(view.ma20,null);assert.equal(view.collectionError,'stale_date');
+ assert.equal((await api.collectDaily({symbols:['DENY'],store,fetchDaily:async()=>({status:403}),now:nextSession+180000})).attempted,1);
+ view=api.dailyPayload(['DENY'],await store.load(),nextSession+180000).bySymbol.DENY;
+ assert.equal(view.status,'unavailable');assert.equal(view.collectionError,'source_denied');
+ const newer=[...raw.slice(1),{date:'20261130',open:11,high:13,low:10,close:12}];
+ assert.equal((await api.collectDaily({symbols:['QQQM'],store,fetchDaily:async()=>({status:200,rows:newer,source:'Alpaca SIP raw daily'}),now:nextSession+1800000})).attempted,1);
+ view=api.dailyPayload(['QQQM'],await store.load(),nextSession+1800000).bySymbol.QQQM;
+ assert.equal(view.status,'ready');assert.equal(view.close,12);assert.equal(view.collectionError,null);
+ console.log('PASS stale collection preserves complete saved history, distinguishes authorization denial, and promotes exact-date recovery');
