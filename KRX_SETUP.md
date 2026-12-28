@@ -2,13 +2,19 @@
 
 이 프로그램은 **한국거래소(KRX) ETF 일별매매정보 OPEN API**만으로 국내 6종목의 확정 종가, 거래량, 5·20일 이동평균선, NAV·시가총액 및 최근 중요 변화를 산출합니다.
 
-## 연결에 필요한 작업 (최초 1회)
+## 현재 IEUM INVEST 운영 방식 (2026-12-28)
 
-1. [한국거래소 KRX OPEN API](https://openapi.krx.co.kr/contents/OPP/MAIN/main/index.cmd)에서 본인 계정으로 인증키를 신청하고 관리자의 승인을 받습니다.
-2. `서비스 이용 → 증권상품 → ETF 일별매매정보`도 별도로 이용 신청하고 승인을 받습니다. 인증키만으로는 데이터를 읽을 수 없습니다.
-3. 개인 GitHub 저장소 `pdk7101/Jungho`의 **Settings → Secrets and variables → Actions → New repository secret**에서 이름이 `KRX_AUTH_KEY`인 저장소 Secret을 등록합니다. 인증키를 코드·채팅·공개 파일에 쓰지 마세요.
-4. GitHub **Actions → Free ISA ETF daily update and GitHub Pages deploy → Run workflow**를 실행합니다. 첫 수집은 최근 40거래일 이상 공식 일봉을 검증합니다. 이후 정기 실행으로 누적됩니다.
-5. [프로그램 열기](https://pdk7101.github.io/Jungho/) 후 마지막 수집 시각과 확정 일봉 기준일을 확인합니다.
+- 공개 GitHub Pages는 공식 KRX 원본 종가를 배포하지 않습니다. 공개 배포 작업에서 KRX 인증키를 주입하지 않는 것이 의도된 보안·데이터 이용 정책입니다.
+- 국내 확정 일봉은 개인 인증 Cloudflare Worker를 통하여 본인 브라우저에서 조회합니다. 기존 Worker와 설정이 있다면 그대로 사용하고, 새 Worker나 유료 서비스를 만들 필요는 없습니다.
+- 2026-12-28 운영 배포 [52253724857](https://github.com/pdk7101/Jungho/actions/runs/52253724857)에서 공개 KRX 자료 0/6 및 개인 연결의 모의 데이터 검증 통과를 확인했습니다. 이는 개인 Worker의 실제 장애 또는 정상 수집을 확인한 결과가 아닙니다.
+
+## 기존 연결을 확인하는 순서
+
+1. [IEUM INVEST 운영 프로그램](https://pdk7101.github.io/Jungho/)을 평소 사용하는 개인 기기에서 엽니다.
+2. **투자기록 관리 → 관리 설정 → 국내 KRX 시세 연결**에서 기존 연결 상태를 먼저 확인합니다. 정상 연결되어 있으면 인증정보를 다시 입력하거나 연결을 해제하지 않습니다.
+3. 연결된 기기에서는 국내 ETF 공식 종가의 기준일·조회 상태를 확인합니다. 미확인이면 오류 문구와 기준일만 기록하며, 인증키나 토큰을 공유하지 않습니다.
+4. 실제 연결이 없는 경우에만 [개인 전용 KRX 공식 종가 연결 안내](PRIVATE_KRX_SETUP.md)를 참조하여 기존 Worker 주소와 별도 개인 접근 토큰을 사용합니다.
+5. KRX API 이용 승인 여부를 별도로 확인할 필요가 있을 때는 GitHub Actions의 **KRX official API connection check (private data not published)**를 사용합니다. 이 수동 진단은 공개 운영 배포가 아니며 실제 Worker 연결과는 별개입니다.
 
 ## 자료 출처와 표시 기준
 
