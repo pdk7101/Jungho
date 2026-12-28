@@ -349,3 +349,36 @@ console.log('PASS: last confirmed reference isolated to authenticated tab; no st
  assert.equal(state[pos],edited[pos]);
 }
 console.log('PASS: production origin V16/V17 record continuity, payouts, preview GET-only and conflict preservation');
+
+ // Actual preview conflict diagnosis: show which categories changed without
+ // exposing record values or applying either side before an explicit choice.
+ {
+  const c=device(),a='isa-private-positions-v1',b='isa-us-holdings-v1',k='isa-rules';
+  const common={...c.blank,[a]:'{"qty":1}',[b]:'{"qty":1}',[k]:'{"cap":1}'};
+  const local={...common,[a]:'{"qty":2}',[k]:'{"cap":2}'};
+  const cloud={...common,[b]:'{"qty":3}',[k]:'{"cap":3}'};
+  c.local(local);c.base(10,common);
+  c.setResponder(async()=>({revision:11,data:cloud,readOnly:true}));
+  await c.sync();
+  const status=c.el('portfolio-sync-status').textContent;
+  assert.match(status,/기기만 변경 1건 \(키움 보유수량·평단\)/);
+  assert.match(status,/클라우드만 변경 1건 \(토스 미국 보유수량·평단\)/);
+  assert.match(status,/양쪽 변경 1건 \(국내 투자 기준\)/);
+  assert.doesNotMatch(status,/\{"qty"|\{"cap"|synthetic-long-token/);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.snapshot())),local);
+  assert.equal(c.readBase().revision,10);assert.deepEqual(c.calls,['GET']);
+ }
+ // If local storage is full, a preview restore must not change recorded holdings
+ // or leave the base revision advanced after a failed backup/application.
+ for(const failKey of [BASE,'isa-portfolio-sync-initial-backup-v1','isa-private-positions-v1']){
+  const c=device();c.local(changed);c.base(7,remote);
+  const before=c.storage.getItem(BASE),local=JSON.stringify(c.snapshot());
+  c.setResponder(async()=>({revision:8,data:remote,readOnly:true}));
+  const set=c.storage.setItem;let failed=false;
+  c.storage.setItem=(k,v)=>{if(k===failKey&&!failed){failed=true;throw Error('synthetic storage full');}return set(k,v);};
+  await c.sync('cloud');
+  assert.equal(failed,true,failKey);assert.equal(c.storage.getItem(BASE),before,failKey);
+  assert.equal(JSON.stringify(c.snapshot()),local,failKey);assert.equal(c.reloads(),0);
+  assert.deepEqual(c.calls,['GET']);
+ }
+ console.log('PASS preview conflict categories and rollback on base, backup or local write failure; no cloud write');
