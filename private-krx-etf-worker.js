@@ -31,6 +31,12 @@ const numeric=v=>{
 };
 const pos=v=>{const n=numeric(v);return n!==null&&n>0?n:null};
 const nonNeg=v=>{const n=numeric(v);return n!==null&&n>=0?n:null};
+function historySupplement(r,source){
+ const parse=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v.trim())?Number(v.replace(/,/g,'')):null;
+ const changePrice=parse(r.CMPPREVDD_PRC),changeRate=parse(r.FLUC_RT),listedShares=parse(r.LIST_SHRS);
+ if(!Number.isFinite(changePrice)||!Number.isFinite(changeRate)||!Number.isSafeInteger(listedShares)||listedShares<=0)return null;
+ return {changePrice,changeRate,listedShares,source};
+}
 function match(day,body){
  if(!Array.isArray(body?.OutBlock_1))throw Error('KRX 응답 형식 검증 실패');
  const rows=[];
@@ -48,7 +54,7 @@ function match(day,body){
    officialMetrics:{nav:pos(r.NAV),marketCapKRW:pos(r.MKTCAP),
     assetsKRW:pos(r.INVSTASST_NETASST_TOTAMT),
     shares:pos(r.LIST_SHRS),tradingValueKRW:nonNeg(r.ACC_TRDVAL)},
-   historySupplement:{changePrice:numeric(r.CMPPREVDD_PRC),changeRate:numeric(r.FLUC_RT),listedShares:pos(r.LIST_SHRS),source:'KRX-ETF'}});
+   historySupplement:historySupplement(r,'KRX-ETF')});
  }
  return rows;
 }
