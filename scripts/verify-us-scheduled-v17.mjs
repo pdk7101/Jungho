@@ -100,3 +100,21 @@ const upgraded=await readWatch();
 assert.equal(Object.keys(upgraded.catalog).length,16);
 assert.ok(upgraded.holdings['toss-us|US:US:QQQM']);
 console.log('PASS: shared cross-account registry, legacy upgrade and US quote integration');
+
+ // Same global gate protects every symbol following an authorization or quota failure.
+ const deniedAt=now+3600000;
+ let providerCalls=0;
+ const tickAt=(at,provider)=>api.tick({now:at,clock:()=>at,store:a,readRegistry:async()=>saved,fetchQuote:provider});
+ const denied=async()=>{providerCalls++;return {status:403};};
+ const authResult=await tickAt(deniedAt,denied);
+ assert.equal(authResult.status,'provider-auth-denied');assert.equal(authResult.attempted,1);
+ assert.equal((await tickAt(deniedAt+60000,denied)).attempted,0);
+ assert.equal(providerCalls,1);
+ const limitedAt=deniedAt+1800000;
+ const limited=await tickAt(limitedAt,async()=>{providerCalls++;return {status:429,retryAfter:'600'};});
+ assert.equal(limited.status,'provider-rate-limit');assert.equal(limited.attempted,1);
+ assert.equal((await tickAt(limitedAt+120000,denied)).attempted,0);
+ assert.equal(providerCalls,2);
+ const resume=await tickAt(limitedAt+600000,async()=>({status:200,body:{c:10,t:(limitedAt+600000)/1000}}));
+ assert.ok(resume.succeeded>0);
+ console.log('PASS intraday shared auth pause, Retry-After cooldown and automatic resume');
