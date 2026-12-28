@@ -4,7 +4,7 @@ import {KR_REVIEWED_SCHEDULE_2026} from '../kr-calendar-v17.mjs';
 const src=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
 const api=new Function(src.replace('export default {','const worker={')+'\nreturn {worker,repairSessions,missingRepairDates,targetedKRHistory};')();
 const upstream=await fs.readFile(new URL('../private-krx-etf-worker.js',import.meta.url),'utf8');
-const krx=new Function(upstream.replace('export default {','const worker={')+'\nreturn {worker,repairDates,repairHistory,candidateDays};')();
+const krx=new Function(upstream.replace('export default {','const worker={')+'\nreturn {worker,repairDates,repairHistory,candidateDays,dynamicCloses};')();
 const symbols=['329200','0167B0','469070','0131V0','455030','278530'];
 const expected='20261202',sessions=api.repairSessions(expected);
 for(const day of Object.keys(KR_REVIEWED_SCHEDULE_2026.sessions)){
@@ -53,6 +53,64 @@ assert.equal(attempts,1);
  n=0;const exhausted=await krx.repairHistory([expected],'synthetic',async()=>{n++;throw new DOMException('private','TimeoutError')});
  assert.equal(n,2);assert.deepEqual(exhausted.rows,[]);assert.equal(exhausted.errors[0].reason,'timeout');
  console.log('PASS bounded exact-date timeout retry, no extra requests on empty/auth/rate-limit/schema failure');
+}
+// Reproduce the observed Dec 7 timeout with synthetic provider responses only.
+// Diagnostic must report precise per-day attempt count even when an upstream call fails.
+{
+ const oldLog=console.log,seen=[],attempts=[];
+ try{
+  console.log=(...args)=>seen.push(args);
+  for(const [mode,expectedCalls,retryFlag,count,reason] of [
+   ['double-timeout',[12000,25000],1,0,'timeout'],
+   ['retry-success',[12000,25000],1,1,'ok'],
+   ['normal-success',[12000],0,1,'ok'],
+   ['rate-limit',[12000],0,0,'http_429']
+  ]){
+   const logsAt=seen.length,calls=[];
+   const mock=async(d,key,ms)=>{
+    calls.push(ms);
+    if(mode==='normal-success')return [row(d)];
+    if(mode==='rate-limit')throw Error('KRX HTTP 429');
+    if(mode==='retry-success'&&calls.length===2)return [row(d)];
+    throw new DOMException('synthetic failure','TimeoutError');
+   };
+   const result=await krx.repairHistory([expected],'synthetic',mock);
+   assert.deepEqual(calls,expectedCalls,mode);
+   assert.deepEqual(seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_OUTCOME'),[
+    ['KRX_HISTORY_REPAIR_OUTCOME',expected,expectedCalls.length,retryFlag,count,reason]
+   ],mode);
+   assert.equal(seen.slice(logsAt).filter(x=>x[0]==='KRX_HISTORY_REPAIR_RETRY').length,retryFlag,mode);
+   assert.equal(result.rows.length,count,mode);
+   assert.equal(result.errors.length,reason==='ok'?0:1,mode);
+  }
+ }finally{console.log=oldLog;}
+ console.log('PASS KRX repair outcome diagnostics: single/retried, success/timeout/rate limit, no payload or credential logging');
+}
+// Verify the exact incident class: one genuine official response yields a
+// valid dated close, while OHLCV is accepted only if full fields validate.
+{
+ const oldLog=console.log,captured=[];
+ try{
+  console.log=(...args)=>captured.push(args);
+  const tradeDay='20261207';
+  const bar={ISU_SRT_CD:'329200',BAS_DD:tradeDay,TDD_OPNPRC:100,TDD_HGPRC:110,TDD_LWPRC:90,TDD_CLSPRC:105,ACC_TRDVOL:10};
+  for(const valid of [true,false]){
+   captured.length=0;
+   let calls=0;
+   const body={OutBlock_1:[valid?bar:{...bar,TDD_HGPRC:null}]};
+   const result=await krx.dynamicCloses({
+    groups:[{venue:'KRX-ETF',codes:['329200']}],days:[tradeDay],key:'synthetic',
+    fetchImpl:async()=>{calls++;return Response.json(body);}
+   });
+   assert.equal(calls,1);
+   assert.equal(result.byId['KR:KRX-ETF:329200'].close,105);
+   assert.equal(result.historyRows.length,valid?1:0);
+   const diag=captured.filter(x=>x[0]==='KRX_OHLCV_EXTRACT_DIAG');
+   assert.deepEqual(diag,[['KRX_OHLCV_EXTRACT_DIAG',tradeDay,1,1,valid?1:0]]);
+   assert.ok(!diag.some(x=>x.includes(105)),'never log prices');
+  }
+ }finally{console.log=oldLog;}
+ console.log('PASS one official KRX fetch: valid close independent of OHLCV; diagnostic counts with no extra fetch');
 }
 const authEnv={KRX_VIEW_TOKEN:'synthetic-test-token-long',KRX_AUTH_KEY:'synthetic',KRX_DYNAMIC_ENABLED:'true'};
 const req=(q,token=authEnv.KRX_VIEW_TOKEN)=>new Request('https://test.invalid/api/krx-history-dates?'+q,{headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token}});
@@ -122,18 +180,11 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  const source=await fs.readFile(new URL('../private-portfolio-sync-recovery-candidate-v17.js',import.meta.url),'utf8');
  const original=await fs.readFile(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
  const withoutRecovery=source.replace("\n if(request.method==='OPTIONS'&&path==='/maintenance/kr-close-recovery')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'0','Vary':'Origin'}});",'').replace(/\/\/ One-day owner-only recovery[\s\S]*?(?=export default \{async scheduled)/,'').replace(",'\/maintenance\/kr-close-recovery'",'').replace(/\n if\(path==='\/maintenance\/kr-close-recovery'\)\{[\s\S]*?\n \}/,'');
- // Keep the historical one-day recovery candidate immutable. Verify the exact
- // inverse of the new owner-only addition against the previously deployed baseline.
- const ownerHelper="// Explicitly enabled owner-only write relay. Existing /quote routes stay read-only.\nconst OWNER_WRITE_PATHS={'/owner/registry':'/watchlist','/owner/positions':'/position-records'};\nfunction ownerWriteConfig(env){\n if(env.V17_OWNER_WRITE_ENABLED!=='true')return null;\n const cfg=quoteConfig(env,'us'),registry=env.V17_REGISTRY_WRITE_TOKEN,position=env.V17_POSITION_WRITE_TOKEN;\n if(cfg?.url!=='https://jungho-v17.pdk7101.workers.dev'||!cfg.service?.fetch)return null;\n const valid=s=>typeof s==='string'&&s.length>=32&&s!==cfg.token&&s!==env.PORTFOLIO_SYNC_TOKEN&&s!==env.V17_PREVIEW_READ_TOKEN&&s!==env.KRX_QUOTE_TOKEN;\n if(!valid(registry)||!valid(position)||registry===position)return null;\n return {cfg,registry,position};\n}\nfunction ownerResponse(status,data){\n const res=response(status,data);res.headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');return res;\n}\nasync function ownerWrite(request,env,path){\n if(new URL(request.url).search)return ownerResponse(400,{error:'query'});\n if(path==='/owner/capabilities'){\n  if(request.method!=='GET')return ownerResponse(405,{error:'method'});\n  return ownerResponse(200,{schema:'v17-owner-write-capability',enabled:!!ownerWriteConfig(env)});\n }\n if(request.method!=='POST')return ownerResponse(405,{error:'method'});\n const config=ownerWriteConfig(env);if(!config)return ownerResponse(503,{error:'owner_write_disabled'});\n if(!/^application\\/json(?:\\s*;\\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')||''))return ownerResponse(415,{error:'content_type'});\n const max=4096;\n if(Number(request.headers.get('Content-Length')||0)>max)return ownerResponse(413,{error:'size'});\n try{\n  if(!request.body)return ownerResponse(400,{error:'invalid_body'});\n  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});let size=0,raw='';\n  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();return ownerResponse(413,{error:'size'});}raw+=decoder.decode(value,{stream:true});}\n  raw+=decoder.decode();\n  let body;try{body=JSON.parse(raw);}catch(_){return ownerResponse(400,{error:'invalid_body'});}\n  if(!body||typeof body!=='object'||Array.isArray(body))return ownerResponse(400,{error:'invalid_body'});\n  // Final instrument, holding identity, input and revision validation remain with the existing US worker.\n  const token=path==='/owner/registry'?config.registry:config.position;\n  const upstream=await config.cfg.service.fetch(new Request(config.cfg.url+OWNER_WRITE_PATHS[path],{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)}));\n  if(!upstream.ok)return ownerResponse([400,409,429].includes(upstream.status)?upstream.status:502,{error:upstream.status===409?'conflict':upstream.status===400?'invalid_input':'owner_write_failed'});\n  const result=await upstream.json();\n  return ownerResponse(200,result);\n }catch(_){return ownerResponse(502,{error:'owner_write_failed'});}\n}\n";
- const ownerDispatch=" if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){\n  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});\n  if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});\n  return ownerWrite(request,env,path);\n }\n";
- assert.equal(original.split(ownerHelper).length,2,'owner helper occurs exactly once');
- assert.equal(original.split(ownerDispatch).length,2,'owner dispatch occurs exactly once');
- // Invert the reviewed date-only extension before checking the immutable historical candidate.
- const priorCalendar=original.replace("expected>'20270131'","expected>'20261231'").replace("day()>'20270131'","day()>'20261231'").replace("['20261005','20261009','20261225','20261231','20270101']","['20261005','20261009','20261225','20261231']");
- const originalLegacy=priorCalendar.replace(ownerHelper,'').replace(ownerDispatch,'');
+ // Historical one-day recovery is frozen: its inverse must match the pinned
+ // pre-owner Worker, not the evolving integration Worker. Current routes and
+ // embedded storage are exercised separately in this and other regressions.
  const {createHash}=await import('node:crypto');
- assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(originalLegacy)+'\0').update(originalLegacy).digest('hex'),'5e0e66640d7bc9b48525bebf0e768ce5eb82e542','inverse owner patch equals pinned pre-owner Worker');
- assert.equal(withoutRecovery,originalLegacy,'temporary candidate preserves base worker byte-for-byte outside recovery addition');
+ assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(withoutRecovery)+'\0').update(withoutRecovery).digest('hex'),'5e0e66640d7bc9b48525bebf0e768ce5eb82e542','historical recovery inverse matches pinned base');
  const x=new Function(source.replace('export default {','const worker={')+'\nreturn {worker,krRecoveryWindow,exactKRRecoveryData,recoverKRCloseOnce,unifiedKRPlan,KR_CODES,emptyKRRecoveryBody};')();
  const now=Date.parse('2026-12-03T02:10:00Z'),day='20261202',plan=x.unifiedKRPlan({instruments:[]});
  assert.equal(x.krRecoveryWindow(now),true);
@@ -185,4 +236,28 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  assert.equal((await x.worker.fetch(makeBody(stream(),{Authorization:'Bearer invalid'}),env)).status,401);
  console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
+ }
+
+ // SQLite-backed storage regression: malformed rows cannot abort a valid batch;
+ // repeated/conflicting upstream data cannot replace previously stored OHLCV.
+ {
+  const {DatabaseSync}=await import('node:sqlite');
+  const standalone=await import('../kr-history-store-v17.mjs');
+  const embedded=new Function(src.replace('export default {','const worker={')+'\nreturn {validateKRBar,storeKRHistory};')();
+  for(const storage of [standalone,embedded]){
+   const db=new DatabaseSync(':memory:');
+   const DB={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}}}},async batch(stmts){db.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.run());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}};
+   const base=row(expected);
+   assert.equal(storage.validateKRBar({...base,date:Number(expected)},expected),null);
+   assert.equal(storage.validateKRBar(base,'20261299'),null);
+   assert.equal(storage.validateKRBar({...base,date:'20261129'},expected),null);
+   assert.equal(storage.validateKRBar({...base,date:'20261203'},expected),null);
+   assert.deepEqual(await storage.storeKRHistory(DB,[{...base,date:Number(expected)},base,base],expected),{accepted:1,conflicts:0,inserted:1,alreadyStored:0});
+   assert.deepEqual(await storage.storeKRHistory(DB,[{...base,close:106}],expected),{accepted:1,conflicts:0,inserted:0,alreadyStored:1});
+   assert.deepEqual(await storage.storeKRHistory(DB,[row(last),{...row(last),close:106}],expected),{accepted:0,conflicts:1,inserted:0,alreadyStored:0});
+   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM kr_daily_history_v17').get().n,1);
+   assert.equal(db.prepare('SELECT close FROM kr_daily_history_v17').get().close,105);
+   db.close();
+  }
+  console.log('PASS KR historical storage: strict dates, malformed-row isolation, duplicate accounting and immutable confirmed OHLCV');
  }
