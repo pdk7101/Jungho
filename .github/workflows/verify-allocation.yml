@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-d1-array.mjs'
+      - 'scripts/verify-history-d1-array.mjs'
       - 'research/history-integrity.mjs'
       - 'scripts/verify-history-integrity.mjs'
       - 'research/history-raw-import.mjs'
@@ -115,3 +117,5 @@ jobs:
       - run: node scripts/verify-history-raw-import.mjs
 
       - run: node scripts/verify-history-integrity.mjs
+
+      - run: node scripts/verify-history-d1-array.mjs
