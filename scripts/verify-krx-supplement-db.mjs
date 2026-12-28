@@ -7,13 +7,13 @@ const now=Date.parse('2026-12-24T12:00:00Z'),i={venue:'KRX-ETF',symbol:'0167B0'}
 const q={...i,id,date:'20261224',close:100,currency:'KRW',source:'KRX 공식 일별매매정보',historySupplement:{source:i.venue,changePrice:0,changeRate:0,listedShares:1000}};
 const p={schema:'krx-dynamic-close-v17',realTime:false,asOfCandidate:q.date,byId:{[id]:q}};
 let calls=[],existing=null,fail=false;
-const DB={prepare(sql){return {bind(...args){return {async first(){return existing},async run(){calls.push({sql,args});if(fail&&sql.includes('kr_history_supplement'))throw Error('missing table');}}},async run(){calls.push({sql})}}}};
+const DB={prepare(sql){return {bind(...args){return {async first(){return existing},async run(){if(sql.includes('kr_history_supplement')&&existing&&existing.close!==args[10])return;calls.push({sql,args});if(fail&&sql.includes('kr_history_supplement'))throw Error('missing table');}}},async run(){calls.push({sql})}}}};
 const env={DB};
 const run=()=>c.store(env,{instruments:[i]},p,now);
 await run();assert.equal(calls.filter(x=>x.sql.includes('supplement')).length,0);
 env.KR_HISTORY_SUPPLEMENT_AUTHORIZED='true';calls=[];await run();
 assert.equal(calls.filter(x=>x.sql.includes('supplement')).length,1);
-assert.ok(calls.at(-1).sql.includes('DO NOTHING'));
+assert.ok(calls.at(-1).sql.includes('DO NOTHING'));assert.ok(calls.at(-1).sql.includes('WHERE NOT EXISTS'));assert.equal(calls.at(-1).args.length,11);
 assert.equal(calls.at(-1).args[2],100);
 existing={close:99};calls=[];await run();assert.equal(calls.filter(x=>x.sql.includes('supplement')).length,0);
 existing=null;q.historySupplement.listedShares=0;calls=[];await run();assert.equal(calls.filter(x=>x.sql.includes('supplement')).length,0);
