@@ -4,6 +4,7 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'scripts/verify-krx-atomic-sql.py'
       - 'private-portfolio-sync-worker.js'
       - 'scripts/verify-krx-supplement-db.mjs'
       - 'private-krx-etf-worker.js'
@@ -159,3 +160,5 @@ jobs:
       - run: node scripts/verify-krx-supplement-collector.mjs
 
       - run: node scripts/verify-krx-supplement-db.mjs
+
+      - run: python3 scripts/verify-krx-atomic-sql.py
