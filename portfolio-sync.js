@@ -29,6 +29,18 @@ const removeBase=()=>sessionRaw()!==null?sessionStorage.removeItem(SESSION_BASE)
 const save=(k,v)=>writeRaw(k,JSON.stringify(v));
 const snapshot=()=>Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]));
 const equal=(a,b)=>KEYS.every(k=>a?.[k]===b?.[k]);
+// Only report safe field labels and change directions against the last common
+// revision. Never log or transmit actual holdings, balances or credentials.
+function conflictSummary(base,local,remote){
+ const labels=['키움 보유수량·평단','토스 국내 보유수량·평단','토스 미국 보유수량·평단','토스 계좌 요약','토스 국내 계좌 요약','미국 분배금 기록','국내 분배금 기록','국내 분배금 기준','계좌별 배당 합계','계좌별 투자금 합계','계좌 계산 방식','국내 투자 기준','미국 투자 기준','SOL 분배금','SOL 분배금 입력','정기매수 계획','정기매수 상태','CONY 계획'];
+ const groups={local:[],cloud:[],both:[],unknown:[]};
+ for(let i=0;i<KEYS.length;i++){
+  const k=KEYS[i];if(local[k]===remote[k])continue;
+  const group=!base?'unknown':local[k]===base[k]?'cloud':remote[k]===base[k]?'local':'both';
+  groups[group].push(labels[i]);
+ }
+ return [['기기만 변경',groups.local],['클라우드만 변경',groups.cloud],['양쪽 변경',groups.both],['공통 기준 없음',groups.unknown]].filter(([,v])=>v.length).map(([title,v])=>title+' '+v.length+'건 ('+v.join(', ')+')').join(' · ');
+}
 const valid=data=>data&&Object.keys(data).length===KEYS.length&&KEYS.every(k=>Object.hasOwn(data,k)&&(data[k]===null||typeof data[k]==='string'&&(()=>{try{const x=JSON.parse(data[k]);return x!==null&&typeof x==='object'}catch(_){return false}})()));
 function merge(base,local,remote,choice){
  const data={},conflicts=[];
@@ -235,13 +247,20 @@ async function sync(choice=null){
    previewReadConfig={url:config.url,token:config.token};
    setQuoteCapabilities(config,{quoteCapabilities:{valuation:server.quoteCapabilities?.valuation===true}});
    if(!equal(original,server.data)&&choice!=='cloud'&&(!base||!equal(original,base.data))){
-    previewConflict=true;conflict=true;choices(true,true);status('읽기 전용 · 기기와 클라우드 기록 다름 · 클라우드 기록 가져오기를 선택하세요');
+    previewConflict=true;conflict=true;choices(true,true);
+    const prior=base?.url===config.url&&valid(base.data)?base.data:null;
+    status('읽기 전용 · 양쪽 기록 유지 · '+conflictSummary(prior,original,server.data)+' · 최신 기록 확인 후 가져오기');
     window.ISA_ACCOUNT_SUMMARY?.refresh?.();
     if(server.quoteCapabilities?.valuation===true)void refreshValuation(true);
     return;
    }
-   const changed=apply(server.data,original,true);
+   // Persist the matching revision before applying any local record, and
+   // roll it back if backup or local application fails.
+   const oldBase=raw(BASE);
    save(BASE,{url:config.url,revision:server.revision,data:server.data});
+   let changed;
+   try{changed=apply(server.data,original,true);}
+   catch(e){try{if(oldBase===null)removeBase();else writeRaw(BASE,oldBase)}catch(_){}throw e;}
    previewConflict=false;conflict=false;choices(false);lastSeen=JSON.stringify(snapshot());lastEdit=0;
    status('읽기 전용 조회 완료 · 서버 수정 없음');
    if(changed)location.reload();
