@@ -71,7 +71,8 @@ console.log('PASS: confirmed shared records, common KRX prices, integrated valua
   const extra=nodes.get('v17-new-us-cards');
   assert.equal(extra.children.length,1);assert.deepEqual(host.children,['legacy card sentinel',extra]);
   assert.equal(extra.children[0]['data-v17-new-us'],'QQQM');
-  const json=JSON.stringify(extra);assert.match(json,/보류/);assert.doesNotMatch(json,/수량·평단 관리|registry-preview-v17\.html/);assert.match(json,/보유 미확인 · 평단/);assert.match(json,/us-card-ma20/);assert.match(json,/us-card-dividend/);
+  const json=JSON.stringify(extra);assert.match(json,/보류/);assert.doesNotMatch(json,/수량·평단 관리|registry-preview-v17\.html/);assert.match(json,/보유 1주 · 평단 10,000\.00원/);assert.match(json,/us-card-ma20/);assert.match(json,/us-card-dividend/);
+  paintNewUSCards(doc,unconfirmed);assert.match(JSON.stringify(extra),/보유 미확인 · 평단/);
   paintNewUSCards(doc,[]);assert.equal(extra.children.length,0);assert.equal(extra.hidden,true);
   console.log('PASS new registered US holding cards, no duplicate legacy cards, missing basis and disconnected registry guards');
  }
