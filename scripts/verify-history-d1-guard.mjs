@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {guardedD1Storage} from '../research/history-d1-guard.mjs';
+const now=Date.parse('2026-12-24T12:00:00Z'),q={limit:100,used:0,reserved:0,costPerRow:1};
+const quota={windowId:'w',verified:true,freeOnly:true,source:'synthetic',observedAt:now,resetAt:now+10000,reads:q,writes:q,workerRequests:q};
+let calls=[],reserveOK=true,insertOK=true;
+const db={prepare(sql){return {bind(...args){return {async run(){calls.push({sql,args});return {success:true,meta:{changes:(sql.startsWith('UPDATE')?reserveOK:insertOK)?1:0}}}}}}}};
+const input={db,rows:[['0167B0','20261224',100,0,0,1000,'KRX-ETF',new Date(now).toISOString()]],quota,now,windowId:'w',authorized:true};
+assert.equal((await guardedD1Storage({...input,authorized:false})).status,'WAIT');assert.equal(calls.length,0);
+reserveOK=false;assert.equal((await guardedD1Storage(input)).status,'WAIT');assert.equal(calls.length,1);
+reserveOK=true;calls=[];assert.equal((await guardedD1Storage(input)).status,'STORAGE_READY');assert.match(calls[0].sql,/^UPDATE/);assert.match(calls[1].sql,/^INSERT/);assert.equal(calls[1].args.length,11);
+insertOK=false;assert.equal((await guardedD1Storage(input)).status,'PARTIAL_UNCERTAIN');
+console.log('D1 guard mock integration passed');
