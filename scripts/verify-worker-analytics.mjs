@@ -26,3 +26,6 @@ const bindingEnv={CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'syn
 assert.equal((await bindingContext.read(bindingEnv,now)).reads,7);
 assert.equal((await bindingContext.direct({accountId:bindingEnv.CF_ANALYTICS_ACCOUNT_ID,token:'synthetic',now})).writes,3);
 console.log('Native fetch receiver regression passed');
+
+for(const status of [301,302,303,307,308]){let n=0;const result=await c.read(bindingEnv,now,async(url,options)=>{n++;assert.equal(url,'https://api.cloudflare.com/client/v4/graphql');assert.equal(options.redirect,'manual');return {ok:false,status};});assert.equal(n,1);assert.equal(result.reason,'API_HTTP');assert.equal(result.executionAuthorized,false);}
+console.log('Manual redirect fail-closed regression passed');
