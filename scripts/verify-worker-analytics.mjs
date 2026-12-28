@@ -18,3 +18,11 @@ assert.equal((await c.diagnostic(req,{},reader)).status,404);assert.equal((await
 for(const reason of ['CONFIG_OR_WINDOW','API_AUTH','API_LIMIT','API_HTTP','API_JSON','GRAPHQL_ERROR','ACCOUNT_RESPONSE','GROUP_RESPONSE','METRIC_RESPONSE','NETWORK_OR_RUNTIME','must-not-leak']){const d=await c.diagnostic(req,env,async()=>({status:'UNKNOWN',reason,token:'must-not-leak'}));assert.equal(d.status,503);assert.equal(d.data.reason,reason==='must-not-leak'?'UNCLASSIFIED':reason);assert.equal(d.data.executionAuthorized,false);assert.ok(!JSON.stringify(d).includes('must-not-leak'));}
 for(const status of [401,403,429,500]){const x=await c.read({CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'synthetic'},now,async()=>({ok:false,status}));assert.equal(x.reason,status===429?'API_LIMIT':status===500?'API_HTTP':'API_AUTH');}
 console.log('Integrated diagnostic response cases passed');
+
+const bindingContext=vm.createContext({URL,ownerResponse:()=>{},authorized:async()=>true});
+vm.runInContext("globalThis.fetch=function(url,options){'use strict';if(this!==globalThis)throw new TypeError('Illegal invocation');return Promise.resolve({ok:true,json:async()=>({data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:7,rowsWritten:3}}]}]}}})})}",bindingContext);
+vm.runInContext(s.slice(start,end)+'\nthis.read=readAccountUsage;this.direct=accountAnalytics;',bindingContext);
+const bindingEnv={CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'synthetic'};
+assert.equal((await bindingContext.read(bindingEnv,now)).reads,7);
+assert.equal((await bindingContext.direct({accountId:bindingEnv.CF_ANALYTICS_ACCOUNT_ID,token:'synthetic',now})).writes,3);
+console.log('Native fetch receiver regression passed');
