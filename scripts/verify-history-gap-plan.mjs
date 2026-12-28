@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {planHistoryGaps as plan} from '../research/history-gap-plan.mjs';
+const sessions=Array.from({length:260},(_,i)=>new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10).replaceAll('-',''));
+const instruments=[{symbol:'A',listingVerified:true,listingDate:sessions[0],dates:sessions.slice(-70)},{symbol:'B',listingVerified:true,listingDate:sessions[250],dates:sessions.slice(-5)}];
+const input={market:'KR',sessions,expected:sessions.at(-1),calendarVerified:true,instruments,maxTasks:3};
+const a=plan(input);assert.equal(a.status,'PLAN_READY');assert.equal(a.totalMissing,187);assert.equal(a.inventory[1].required,10);assert.equal(a.inventory[1].shortListing,true);assert.equal(a.tasks.length,3);assert.equal(a.providerCalls,0);assert.equal(a.authorizationRequired,true);assert.deepEqual(a.orders,[]);
+for(const t of a.tasks)assert.ok(!instruments.find(x=>x.symbol===t.symbol).dates.includes(t.date));
+assert.equal(plan({...input,maxTasks:0}).tasks.length,0);
+assert.equal(plan({...input,calendarVerified:false}).status,'WAIT');
+assert.equal(plan({...input,instruments:[{...instruments[0],listingVerified:false}]}).status,'WAIT');
+assert.equal(plan({...input,instruments:[{...instruments[0],dates:[sessions[0],sessions[0]]}]}).status,'WAIT');
+assert.equal(plan({...input,market:'US'}).tasks[0].market,'US');
+console.log('Synthetic history gap planning checks passed');
