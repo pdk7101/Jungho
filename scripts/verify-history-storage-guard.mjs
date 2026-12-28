@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {guardedStorage} from '../research/history-storage-guard.mjs';
+const now=1000000,q={limit:10,used:0,reserved:0,costPerRow:1};
+const quota={windowId:'w',verified:true,freeOnly:true,source:'synthetic',observedAt:now,resetAt:now+10000,reads:q,writes:q,workerRequests:q};
+let reserved=0,writes=0;
+const input={rows:Array(8).fill({}),quota,now,windowId:'w',authorized:true,reserve:async(id,n)=>{if(reserved+n>10)return false;reserved+=n;return true;},write:async()=>{writes++;return true;}};
+assert.equal((await guardedStorage({...input,authorized:false})).status,'WAIT');
+assert.equal((await guardedStorage({...input,windowId:'other'})).status,'WAIT');
+const out=await Promise.all([guardedStorage(input),guardedStorage(input)]);
+assert.equal(out.filter(x=>x.status==='STORAGE_READY').length,1);
+assert.equal(writes,8);assert.equal(reserved,8);
+reserved=0;const uncertain=await guardedStorage({...input,write:async()=>{throw Error('unknown');}});
+assert.equal(uncertain.status,'PARTIAL_UNCERTAIN');assert.equal(uncertain.reserved,8);assert.equal(uncertain.attempted,1);assert.equal(uncertain.confirmed,0);
+console.log('Synthetic storage guard integration passed');
