@@ -12,5 +12,9 @@ assert.equal(x.reads,100);assert.equal(x.executionAuthorized,false);assert.equal
 assert.equal((s.match(/readAccountUsage\(/g)||[]).length,1);
 console.log('Standalone analytics helper verified; operational invocation remains disabled');
 
-const req={method:'GET',url:'https://example.com/owner/analytics-diagnostic',auth:true};let diagCalls=0;const reader=async()=>{diagCalls++;return {status:'ANALYTICS_ESTIMATE',reads:10,writes:2,token:'must-not-leak'}};const env={CF_ANALYTICS_DIAGNOSTIC_ENABLED:'true'};
+const req={method:'GET',url:'https://example.com/owner/analytics-diagnostic',auth:true};let diagCalls=0;const reader=async()=>{diagCalls++;return {status:'ANALYTICS_ESTIMATE',reads:10,writes:2,windowId:'2026-12-29',queriedThrough:now,verified:false,executionAuthorized:false,token:'must-not-leak'}};const env={CF_ANALYTICS_DIAGNOSTIC_ENABLED:'true'};
 assert.equal((await c.diagnostic(req,{},reader)).status,404);assert.equal((await c.diagnostic({...req,auth:false},env,reader)).status,401);assert.equal((await c.diagnostic({...req,method:'POST'},env,reader)).status,405);assert.equal(diagCalls,0);const d=await c.diagnostic(req,env,reader);assert.equal(d.status,200);assert.equal(d.data.executionAuthorized,false);assert.equal(d.data.token,undefined);assert.equal(diagCalls,1);
+
+for(const reason of ['CONFIG_OR_WINDOW','API_AUTH','API_LIMIT','API_HTTP','API_JSON','GRAPHQL_ERROR','ACCOUNT_RESPONSE','GROUP_RESPONSE','METRIC_RESPONSE','NETWORK_OR_RUNTIME','must-not-leak']){const d=await c.diagnostic(req,env,async()=>({status:'UNKNOWN',reason,token:'must-not-leak'}));assert.equal(d.status,503);assert.equal(d.data.reason,reason==='must-not-leak'?'UNCLASSIFIED':reason);assert.equal(d.data.executionAuthorized,false);assert.ok(!JSON.stringify(d).includes('must-not-leak'));}
+for(const status of [401,403,429,500]){const x=await c.read({CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'synthetic'},now,async()=>({ok:false,status}));assert.equal(x.reason,status===429?'API_LIMIT':status===500?'API_HTTP':'API_AUTH');}
+console.log('Integrated diagnostic response cases passed');
