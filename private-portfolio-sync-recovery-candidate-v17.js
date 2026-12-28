@@ -24,7 +24,7 @@ async function backfillKRHistory(env,expected){
  if(body.ok!==true||body.page!==page||body.latestExpected!==expected||!Array.isArray(body.rows))return;
  const saved=await storeKRHistory(env.DB,body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code),expected);
  if(saved.accepted>0&&saved.conflicts===0&&Array.isArray(body.errors)&&body.errors.length===0)await env.DB.prepare('INSERT OR IGNORE INTO kr_history_backfill_v17(trade_date,page) VALUES(?,?)').bind(expected,page).run();
- console.log('KR_HISTORY_BACKFILL',expected,page,saved.accepted,saved.conflicts);
+ console.log('KR_HISTORY_BACKFILL',expected,page,saved.accepted,saved.conflicts,saved.inserted,saved.alreadyStored);
  console.log('KR_HISTORY_BACKFILL_DIAG',expected,page,Array.isArray(body.errors)?body.errors.length:-1,new Set(body.rows.filter(q=>q&&date8(q.date)).map(q=>q.date)).size);
 }
 
@@ -76,7 +76,7 @@ async function targetedKRHistory(env,expected,sessions){
  const allowed=new Set(plan.request);
  const rows=body.rows.filter(q=>q&&allowed.has(q.date)&&REPAIR_SYMBOLS.includes(q.code)&&KR_CODES[q.id]===q.code);
  const saved=await storeKRHistory(env.DB,rows,expected);
- console.log('KR_HISTORY_TARGETED_SAVED',expected,saved.accepted,saved.conflicts,body.errors.length);
+ console.log('KR_HISTORY_TARGETED_SAVED',expected,saved.accepted,saved.conflicts,body.errors.length,saved.inserted,saved.alreadyStored);
  // Record bounded, sanitized provider outcomes, never prices or credentials.
  for(const e of body.errors.slice(0,2)){
   const reason=['empty','timeout','http_401','http_403','http_429','unavailable'].includes(e?.reason)?e.reason:'unknown';
@@ -86,7 +86,10 @@ async function targetedKRHistory(env,expected,sessions){
 // Isolated KR daily history storage. No portfolio or order writes.
 const krHistoryPositive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 function validateKRBar(row,expected){
- if(!row||typeof expected!=='string'||!/^\d{8}$/.test(expected)||!/^\d{8}$/.test(row.date)||row.date>expected||!/^\d{8}$/.test(String(row.date)))return null;
+ if(!row||typeof expected!=='string'||!/^\d{8}$/.test(expected)||typeof row.date!=='string'||!/^\d{8}$/.test(row.date)||row.date>expected)return null;
+ const limitISO=expected.slice(0,4)+'-'+expected.slice(4,6)+'-'+expected.slice(6,8);
+ const limit=new Date(limitISO+'T00:00:00Z');
+ if(!Number.isFinite(+limit)||limit.toISOString().slice(0,10)!==limitISO)return null;
  const iso=row.date.slice(0,4)+'-'+row.date.slice(4,6)+'-'+row.date.slice(6,8);
  const d=new Date(iso+'T00:00:00Z');
  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==iso||[0,6].includes(d.getUTCDay()))return null;
@@ -100,8 +103,15 @@ async function storeKRHistory(db,rows,expected){
  for(const k of conflicts)unique.delete(k);
  await db.prepare('CREATE TABLE IF NOT EXISTS kr_daily_history_v17 (symbol TEXT NOT NULL, trade_date TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(symbol,trade_date))').run();
  const bars=[...unique.values()];
- for(let i=0;i<bars.length;i+=50)await db.batch(bars.slice(i,i+50).map(b=>db.prepare('INSERT INTO kr_daily_history_v17(symbol,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(b.symbol,b.date,b.open,b.high,b.low,b.close,b.volume)));
- return {accepted:bars.length,conflicts:conflicts.size};
+ let inserted=0,knownChanges=true;
+ for(let i=0;i<bars.length;i+=50){
+  const chunk=bars.slice(i,i+50);
+  const result=await db.batch(chunk.map(b=>db.prepare('INSERT INTO kr_daily_history_v17(symbol,trade_date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(symbol,trade_date) DO NOTHING').bind(b.symbol,b.date,b.open,b.high,b.low,b.close,b.volume)));
+  // Count only actual database changes; accepted also includes already saved rows.
+  if(!Array.isArray(result)||result.length!==chunk.length||result.some(r=>![0,1].includes(r?.meta?.changes)))knownChanges=false;
+  else inserted+=result.reduce((n,r)=>n+r.meta.changes,0);
+ }
+ return {accepted:bars.length,conflicts:conflicts.size,inserted:knownChanges?inserted:null,alreadyStored:knownChanges?bars.length-inserted:null};
 }
 
 /* Private portfolio synchronization and authenticated, read-only quote forwarding.
@@ -670,7 +680,7 @@ export default {async scheduled(event,env,ctx){
    try{
     const rows=body.rows.filter(q=>q&&Object.hasOwn(KR_CODES,q.id)&&KR_CODES[q.id]===q.code);
     const saved=await storeKRHistory(env.DB,rows,body.latestExpected);
-    console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts);
+    console.log('KR_HISTORY_SCHEDULED',body.latestExpected,saved.accepted,saved.conflicts,saved.inserted,saved.alreadyStored);
     console.log('KR_HISTORY_LATEST_DIAG',body.latestExpected,rows.filter(q=>q.date===body.latestExpected).length,Array.isArray(body.errors)?body.errors.length:-1);
     if(usedUnified&&env.KR_HISTORY_BACKFILL_AUTHORIZED==='true'&&body.historyRepair==='dates-v1'){
      const sessions=repairSessions(body.latestExpected);
