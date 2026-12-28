@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-krx-fields.mjs'
+      - 'scripts/verify-history-krx-fields.mjs'
       - 'research/history-discontinuity.mjs'
       - 'scripts/verify-history-discontinuity.mjs'
       - 'research/history-adjustment-gate.mjs'
@@ -127,3 +129,5 @@ jobs:
       - run: node scripts/verify-history-adjustment-gate.mjs
 
       - run: node scripts/verify-history-discontinuity.mjs
+
+      - run: node scripts/verify-history-krx-fields.mjs
