@@ -1,7 +1,7 @@
 name: V17 isolated development verification
 on:
   push:
-    branches: [architecture-v17]
+    branches: [architecture-v17, integration-v17-20261228]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,8 @@ jobs:
         run: node scripts/verify-kis-kr-daily-candidate-v17.mjs
       - name: Targeted Korean history repair (synthetic)
         run: node scripts/verify-kr-history-targeted-v17.mjs
+      - name: Preview position read-only relay (synthetic)
+        run: node scripts/verify-preview-position-read-v17.mjs
       - name: Check preview module syntax
         run: node --check registry-ui-page.mjs && node --check dashboard-unified-v17.mjs && node --check dashboard-auto-v17.mjs
       - name: Build isolated deployment validation bundle
