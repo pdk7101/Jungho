@@ -1,7 +1,7 @@
 name: V17 isolated development verification
 on:
   push:
-    branches: [architecture-v17, integration-v17-20261228]
+    branches: [architecture-v17, integration-v17-20261228, ieum-unified-release-20261228]
   workflow_dispatch:
 permissions:
   contents: read
