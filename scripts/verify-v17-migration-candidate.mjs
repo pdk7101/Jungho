@@ -8,17 +8,18 @@ function device(origin){
  const data=new Map(),nodes=new Map(),calls=[];
  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
  const el=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:true});return nodes.get(id)};
- let responder=null,reloads=0;
- const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL,AbortController,AbortSignal,setTimeout,clearTimeout,
+ let responder=null,reloads=0,downloaded=null,clicked=0;
+ class DownloadURL extends URL{static createObjectURL(blob){downloaded=blob;return 'blob:synthetic';}static revokeObjectURL(){}}
+ const ctx={localStorage:storage,sessionStorage:storage,document:{visibilityState:'visible',activeElement:null,getElementById:el,createElement:()=>({click(){clicked++}})},window:{},location:{origin,reload:()=>reloads++},Date,JSON,URL:DownloadURL,Blob,AbortController,AbortSignal,setTimeout,clearTimeout,
  fetch:async(u,opt)=>{calls.push(opt.method);return {ok:true,json:async()=>responder(u,opt)}}};
- vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup,planRecoveryTransfer,importRecoveryFile};\n})();'),ctx);
+ vm.runInNewContext(source.replace(/\nmount\(\);\n\}\)\(\);\s*$/,'\nwindow.test={KEYS,sync,snapshot,restoreDeviceConnection,recoveryBackup,planRecoveryTransfer,importRecoveryFile,downloadRecoveryBackup,choices};\n})();'),ctx);
  const {KEYS,sync,snapshot}=ctx.window.test;
  const blank=Object.fromEntries(KEYS.map(k=>[k,null]));
  const cfg={url,token};storage.setItem(CONFIG,JSON.stringify(cfg));
  const local=(d)=>{for(const k of KEYS)d[k]===null?storage.removeItem(k):storage.setItem(k,d[k]);};
  const base=(revision,d)=>storage.setItem(BASE,JSON.stringify({url,revision,data:d}));
  const readBase=()=>JSON.parse(storage.getItem(BASE)||'null');
- return {storage,blank,sync,snapshot,local,base,readBase,el,calls,recoveryBackup:ctx.window.test.recoveryBackup,planRecoveryTransfer:ctx.window.test.planRecoveryTransfer,importRecoveryFile:ctx.window.test.importRecoveryFile,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
+ return {storage,blank,sync,snapshot,local,base,readBase,el,calls,download:()=>{ctx.window.test.downloadRecoveryBackup();return downloaded},clicked:()=>clicked,choices:ctx.window.test.choices,recoveryBackup:ctx.window.test.recoveryBackup,planRecoveryTransfer:ctx.window.test.planRecoveryTransfer,importRecoveryFile:ctx.window.test.importRecoveryFile,restoreDeviceConnection:ctx.window.test.restoreDeviceConnection,quotes:ctx.window.ISA_SHARED_QUOTES,setResponder:f=>responder=f,reloads:()=>reloads};
 }
 let d=device(),key=Object.keys(d.blank)[0],remote={...d.blank,[key]:'{"reit":{"qty":2}}'};
 d.setResponder(async()=>({revision:1,data:remote}));
@@ -123,3 +124,53 @@ console.log('PASS: first cloud restore without overwrite, delayed credential cha
   await race.importRecoveryFile(file,()=>true);assert.deepEqual(race.calls,['GET','GET']);assert.equal(race.snapshot()[a],cloud[a]);
  }
  console.log('PASS V17 selective migration, independent cloud data preservation, explicit confirmation, race/preview/conflict gates');
+
+// Preview backup is possible even offline without a verified cloud revision.
+// The resulting file remains read-only recovery material, not write permission.
+{
+ const c=device('https://jungho-v17-preview.pages.dev');
+ c.local(remote);c.storage.removeItem(CONFIG);c.storage.setItem('private-unrelated-key','never-export-this');
+ c.choices(false);
+ assert.equal(c.el('portfolio-sync-backup-local').hidden,false);
+ const blob=c.download();assert.ok(blob);assert.equal(c.clicked(),1);
+ const file=JSON.parse(await blob.text());
+ assert.deepEqual(file.records,remote);assert.equal(file.base,null);
+ assert.doesNotMatch(JSON.stringify(file),/never-export-this|synthetic-long-token|portfolio-sync-config/);
+ assert.deepEqual(c.calls,[]);assert.deepEqual(JSON.parse(JSON.stringify(c.snapshot())),remote);
+ const prod=device('https://pdk7101.github.io');assert.equal(prod.download(),null);assert.equal(prod.clicked(),0);
+}
+console.log('PASS offline preview backup, no credentials, no cloud request, no owner export shortcut');
+
+// Changes to the common revision while records are unchanged must stop
+// transfer. A durable, separate rollback point is required BEFORE a cloud PUT.
+{
+ const a='isa-private-positions-v1',prefix='isa-portfolio-v17-migration-backup-v1:',key=prefix+'6';
+ for(const mode of ['success','base-before-put','base-after-put','backup-denied','backup-silent','backup-conflict','backup-existing']){
+  const c=device('https://pdk7101.github.io'),common={...c.blank,[a]:'{"qty":1}'},desired={...common,[a]:'{"qty":2}'};
+  const file={schema:'ieum-preview-recovery-v1',records:desired,base:{revision:6,data:common}};
+  c.local(common);c.base(6,common);const generic='isa-portfolio-sync-backup-v1';c.storage.setItem(generic,'prior-backup');
+  const validCheckpoint=JSON.stringify({schema:'ieum-owner-migration-checkpoint-v1',revision:6,data:common});
+  if(mode==='backup-conflict')c.storage.setItem(key,JSON.stringify({schema:'ieum-owner-migration-checkpoint-v1',revision:6,data:desired}));
+  if(mode==='backup-existing')c.storage.setItem(key,validCheckpoint);
+  const put=c.storage.setItem;
+  c.storage.setItem=(k,v)=>{if(k===key&&mode==='backup-denied')throw Error('quota');if(k===key&&mode==='backup-silent')return;put(k,v);};
+  let reads=0,writes=0,server={revision:6,data:common};
+  c.setResponder(async(u,opt)=>{
+   if(opt.method==='GET'){reads++;if(mode==='base-before-put'&&reads===2)c.base(7,common);return server;}
+   writes++;assert.deepEqual(JSON.parse(c.storage.getItem(key)).data,common,'backup precedes PUT');
+   assert.equal(c.storage.getItem(generic),'prior-backup','pre-PUT generic backup preserved');
+   server={revision:7,data:JSON.parse(opt.body).data};
+   if(mode==='base-after-put')c.base(8,common);
+   return server;
+  });
+  await c.importRecoveryFile(file,()=>true);
+  assert.equal(writes,['success','base-after-put','backup-existing'].includes(mode)?1:0,mode);
+  assert.equal(c.snapshot()[a],['success','backup-existing'].includes(mode)?desired[a]:common[a],mode);
+  if(mode==='success'||mode==='backup-existing'||mode==='base-after-put')assert.deepEqual(JSON.parse(c.storage.getItem(key)).data,common,mode);
+  if(mode==='base-before-put')assert.equal(c.readBase().revision,7);
+  if(mode==='base-after-put')assert.equal(c.readBase().revision,8);
+  if(mode==='backup-existing')assert.equal(c.storage.getItem(key),validCheckpoint);
+  if(mode==='backup-conflict')assert.deepEqual(JSON.parse(c.storage.getItem(key)).data,desired);
+ }
+}
+console.log('PASS per-revision durable checkpoint, storage-denial abort, previous backup preserved and base races blocked');
