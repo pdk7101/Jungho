@@ -189,7 +189,8 @@ async function storeDynamicKR(env,plan,p,now=Date.now()){
  }
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kr_dynamic_close_v17 (id TEXT PRIMARY KEY, trade_date TEXT NOT NULL, close REAL NOT NULL, updated_at TEXT NOT NULL)').run();
  for(const q of rows)await env.DB.prepare('INSERT INTO kr_dynamic_close_v17(id,trade_date,close,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET trade_date=excluded.trade_date,close=excluded.close,updated_at=excluded.updated_at WHERE kr_dynamic_close_v17.trade_date<=excluded.trade_date').bind(q.id,q.date,q.close,new Date(now).toISOString()).run();
- try{await storeKRSupplement(env,plan,p,now);}catch(_){console.log('KR_SUPPLEMENT_STORAGE_UNAVAILABLE');}
+ // Release lock: quota evidence and reservation adapter are not connected yet.
+ // Do not invoke supplementary writes from the operational collection path.
  return {requested:plan.instruments.length,validated:rows.length,candidateMatched:rows.filter(q=>q.date===p.asOfCandidate).length};
 }
 function krScheduledPlan(payload){
