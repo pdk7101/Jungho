@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {pointInTime} from '../research/backtest-point-in-time.mjs';
+const sessions=['2026-01-05','2026-01-06','2026-01-07'];
+const rows=sessions.map(date=>({date,market:'US',symbol:'TEST',verified:true,mode:'synthetic',source:'fixture',availableAt:date+'T22:00:00Z',closeAt:date+'T21:00:00Z',rawClose:20,adjustedClose:19,adjustmentBasis:'split-only',fx:1300,fxVerified:true,fxAvailableAt:date+'T22:00:00Z',fxSource:'fixture',adjustmentVintageVerified:true,adjustmentAvailableAt:date+'T22:00:00Z'}));
+const history={market:'US',symbol:'TEST',sessions,rows,calendarVerified:true,mode:'synthetic'};
+const input={history,decisionAt:'2026-01-06T23:00:00Z',decisionSession:sessions[1],minimumSessions:2};
+const run=p=>pointInTime({...input,...p});
+const out=run({});assert.equal(out.status,'POINT_IN_TIME_READY');assert.equal(out.rows.length,2);assert.equal(out.rows.at(-1).date,sessions[1]);assert.deepEqual(out.orders,[]);
+assert.equal(run({decisionAt:'2026-01-06T21:30:00Z'}).reason,'FUTURE_PRICE');
+assert.equal(run({decisionSession:sessions[2]}).reason,'FUTURE_PRICE');
+assert.equal(run({minimumSessions:252}).reason,'COVERAGE');
+assert.equal(run({decisionSession:'2026-01-08'}).reason,'SESSION');
+for(const [patch,reason] of [[{fxAvailableAt:'2026-01-07T00:00:00Z'},'FUTURE_FX'],[{adjustmentVintageVerified:false},'ADJUSTMENT_VINTAGE'],[{adjustmentAvailableAt:'2026-01-07T00:00:00Z'},'ADJUSTMENT_VINTAGE']])assert.equal(run({history:{...history,rows:[rows[0],{...rows[1],...patch},rows[2]]}}).reason,reason);
+out.rows[0].rawClose=99;assert.equal(rows[0].rawClose,20);
+console.log('Point-in-time checks passed');
