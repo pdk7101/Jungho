@@ -550,6 +550,41 @@ async function scheduledUSWithFallback(env,now=Date.now()){
   throw err;
  }
 }
+function quotaWindow(now){
+ if(!Number.isSafeInteger(now)||now<0||now>8640000000000000-86400000)return null;
+ const start=Math.floor(now/86400000)*86400000;
+ return {windowId:new Date(start).toISOString().slice(0,10),startAt:start,resetAt:start+86400000};
+}
+async function accountAnalytics({accountId,token,now,fetcher=fetch}={}){
+ const unknown={status:'UNKNOWN',executionAuthorized:false};
+ const window=quotaWindow(now);
+ if(!window||typeof accountId!=='string'||!/^[a-f0-9]{32}$/i.test(accountId)||typeof token!=='string'||!token.trim()||now===window.startAt)return unknown;
+ const query='query Usage($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { d1AnalyticsAdaptiveGroups(limit: 1, filter: {datetime_geq: $start, datetime_lt: $end}) { sum { rowsRead rowsWritten } } } } }';
+ try{
+ const response=await fetcher('https://api.cloudflare.com/client/v4/graphql',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{account:accountId,start:new Date(window.startAt).toISOString(),end:new Date(now).toISOString()}})});
+ if(!response.ok)return unknown;
+ const body=await response.json(),accounts=body?.data?.viewer?.accounts;
+ if(body.errors?.length||!Array.isArray(accounts)||accounts.length!==1)return unknown;
+ const groups=accounts[0].d1AnalyticsAdaptiveGroups;
+ if(!Array.isArray(groups)||groups.length!==1)return unknown;
+ const {rowsRead,rowsWritten}=groups[0].sum??{};
+ if(![rowsRead,rowsWritten].every(n=>Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER))return unknown;
+ return {status:'ANALYTICS_ESTIMATE',windowId:window.windowId,reads:Math.ceil(rowsRead),writes:Math.ceil(rowsWritten),queriedThrough:now,accountWide:true,verified:false,executionAuthorized:false};
+ }catch{return unknown;}
+}
+
+async function readAccountUsage(env,now,fetcher=fetch){return accountAnalytics({accountId:env.CF_ANALYTICS_ACCOUNT_ID,token:env.CF_ANALYTICS_TOKEN,now,fetcher});}
+
+async function analyticsDiagnostic(request,env,reader=readAccountUsage){
+ if(env.CF_ANALYTICS_DIAGNOSTIC_ENABLED!=='true')return ownerResponse(404,{error:'path'});
+ if(request.method!=='GET'||new URL(request.url).search)return ownerResponse(405,{error:'read_only'});
+ if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
+ const result=await reader(env,Date.now());
+ if(result.status!=='ANALYTICS_ESTIMATE')return ownerResponse(503,{status:'UNKNOWN',executionAuthorized:false});
+ return ownerResponse(200,{status:result.status,windowId:result.windowId,reads:result.reads,writes:result.writes,queriedThrough:result.queriedThrough,verified:false,executionAuthorized:false});
+}
+
+
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
@@ -694,6 +729,7 @@ export default {async scheduled(event,env,ctx){
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
+ if(path==='/owner/analytics-diagnostic')return analyticsDiagnostic(request,env);
  if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
   if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
