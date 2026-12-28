@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-storage-reservation.sql'
+      - 'scripts/verify-history-storage-reservation.py'
       - 'research/history-storage-budget.mjs'
       - 'scripts/verify-history-storage-budget.mjs'
       - 'scripts/verify-krx-atomic-sql.py'
@@ -166,3 +168,5 @@ jobs:
       - run: python3 scripts/verify-krx-atomic-sql.py
 
       - run: node scripts/verify-history-storage-budget.mjs
+
+      - run: python3 scripts/verify-history-storage-reservation.py
