@@ -4,6 +4,8 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/allocation.mjs'
+      - 'research/history-gap-plan.mjs'
+      - 'scripts/verify-history-gap-plan.mjs'
       - 'research/backtest-full.mjs'
       - 'scripts/verify-backtest-full.mjs'
       - 'research/backtest-period.mjs'
@@ -83,3 +85,5 @@ jobs:
       - run: node scripts/verify-backtest-period.mjs
 
       - run: node scripts/verify-backtest-full.mjs
+
+      - run: node scripts/verify-history-gap-plan.mjs
