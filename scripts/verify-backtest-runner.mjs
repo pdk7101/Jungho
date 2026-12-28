@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {runStrategies} from '../research/backtest-runner.mjs';
+const date='2026-01-05',mode='synthetic';
+const deposit={id:'d',date,type:'event',event:{id:'d',date,type:'contribution',amount:100000,verified:true,startOfDayVerified:true}};
+const strategies=[10000,9000,8000,7000,6000].map(baseBps=>({baseBps,steps:[deposit,{id:'p',date,type:'plan',plan:{allocationKRW:baseBps*10,mode,feeBps:0,shareMode:'whole',quantityStep:1,signal:{id:'p',market:'KR',symbol:'TEST',date:'2026-01-02',direction:'BUY',verified:true,mode},execution:{market:'KR',symbol:'TEST',date,nextSession:date,calendarVerified:true,verified:true,mode,rawPrice:10000}}}]}));
+const valuations=[{date,verified:true,preFlowQuotes:[],closeQuotes:[{market:'KR',symbol:'TEST',date,expectedDate:date,calendarVerified:true,verified:true,rawPrice:11000}]}];
+const input={initialCash:0,strategies,valuations,mode,sourceVerified:true,conditionsId:'fixture'};
+const out=runStrategies(input);assert.equal(out.status,'COMPARISON_READY');assert.deepEqual(out.results.map(x=>x.endingValue),[110000,109000,108000,107000,106000]);assert.deepEqual(out.results.map(x=>x.endingCash),[0,10000,20000,30000,40000]);assert.equal(out.planGenerationVerified,false);assert.equal(out.policyApproved,false);assert.deepEqual(out.orders,[]);
+assert.equal(runStrategies({...input,strategies:strategies.slice(0,4)}).reason,'INPUT');
+assert.equal(runStrategies({...input,strategies:[...strategies.slice(0,4),strategies[0]]}).reason,'STRATEGY');
+assert.equal(runStrategies({...input,strategies:[...strategies.slice(0,4),{...strategies[4],steps:[{...deposit,event:{...deposit.event,amount:1}},strategies[4].steps[1]]}]}).reason,'CONTRIBUTION_MISMATCH');
+assert.equal(runStrategies({...input,valuations:[{...valuations[0],closeQuotes:[]}]}).status,'INSUFFICIENT_EVIDENCE');
+console.log('Integrated strategy replay checks passed');
