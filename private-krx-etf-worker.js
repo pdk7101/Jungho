@@ -100,7 +100,7 @@ async function stockClose(id,code,service,days,key){
     [x.ISU_SRT_CD,x.ISU_CD,x.ISU_SHORT_CD,x.SRT_CD].some(v=>String(v??'').trim().replace(/^A(?=\\d{6}$)/,'')===code)&&
     (String(x.BAS_DD??'').replace(/-/g,'')===day));
    const close=pos(row?.TDD_CLSPRC);
-   if(close)return {id,code,date:day,close};
+   if(close)return {id,code,date:day,close,historySupplement:historySupplement(row,service==='stk_bydd_trd'?'KOSPI':'KOSDAQ')};
   }catch(_){return {id,error:'주식 API 연결 또는 응답 확인 실패'};}
  }
  return {id,error:'최근 공식 종가 미확인'};
@@ -160,7 +160,7 @@ function extractDynamic(group,day,body){
   const close=pos(r.TDD_CLSPRC);
   if(!close||ambiguous.has(code))continue;
   if(found.has(code)&&found.get(code).close!==close){found.delete(code);ambiguous.add(code);continue;}
-  found.set(code,{id:'KR:'+group.venue+':'+code,venue:group.venue,symbol:code,date:day,close,currency:'KRW',source:'KRX 공식 일별매매정보'});
+  found.set(code,{id:'KR:'+group.venue+':'+code,venue:group.venue,symbol:code,date:day,close,currency:'KRW',source:'KRX 공식 일별매매정보',historySupplement:historySupplement(r,group.venue)});
  }
  return [...found.values()];
 }
