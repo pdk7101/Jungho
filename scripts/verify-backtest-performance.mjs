@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {performance} from '../research/backtest-performance.mjs';
+const s=(date,preFlowValue,contribution,cash,holdingsValue)=>({date,preFlowValue,contribution,cash,holdingsValue,verified:true,flowTimingVerified:true});
+const input={initialValue:1000000,sourceVerified:true,snapshots:[s('2026-01-02',1100000,500000,500000,1100000),s('2026-01-05',1440000,0,400000,1040000)]};
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+const out=performance(input);assert.equal(out.status,'PERFORMANCE_READY');assert.equal(out.endingValue,1440000);assert.equal(out.contributions,500000);assert.equal(out.netGain,-60000);near(out.timeWeightedReturn,-.01);near(out.maxDrawdown,.1);
+const run=p=>performance({...input,...p});
+const deposit=run({snapshots:[s('2026-01-02',1000000,500000,500000,1000000)]});near(deposit.timeWeightedReturn,0);assert.equal(deposit.netGain,0);
+const zero=run({initialValue:0,snapshots:[s('2026-01-02',0,100000,100000,0)]});near(zero.timeWeightedReturn,0);
+assert.equal(run({sourceVerified:false}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({snapshots:[{...input.snapshots[0],flowTimingVerified:false}]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({snapshots:[{...input.snapshots[0],verified:false}]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({snapshots:[...input.snapshots].reverse()}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({snapshots:[s('2026-02-30',1000000,0,1000000,0)]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({snapshots:[s('2026-01-02',1000000,-1,1000000,0)]}).status,'INSUFFICIENT_EVIDENCE');
+assert.equal(run({initialValue:0,snapshots:[s('2026-01-02',100000,0,100000,0)]}).status,'INSUFFICIENT_EVIDENCE');
+const before=JSON.stringify(input);performance(input);assert.equal(JSON.stringify(input),before);assert.deepEqual(out.orders,[]);
+console.log('Performance checks passed');
