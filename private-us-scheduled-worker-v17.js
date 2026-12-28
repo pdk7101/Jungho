@@ -399,8 +399,12 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
   let result;try{result=fetchSplit?await pairedAlpacaDaily(symbol,expected,fetchDaily,fetchSplit):await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
   let q=null;try{if(fetchSplit){if(result.ok===true)q={...result.analysis,close:result.valuation.close,valuationSource:result.valuation.source};}else if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
   const old=records[symbol]?.q;
-  const usable=q&&(!old||q.date>=old.date)?q:null;
-  await store.save(symbol,expected,now,usable,result.status===429?'rate_limited':q?null:'unavailable');
+  // Preserve the last complete historical snapshot when a new attempt returns
+  // only the same old date or an incomplete version of that date.
+  const usable=q&&(!old||q.date>old.date||q.date===old.date&&(old.status!=='ready'||q.status==='ready'))?q:null;
+  const error=result.status===429?'rate_limited':[401,403].includes(result.status)?'source_denied':
+   !q?'unavailable':q.date!==expected?'stale_date':q.status!=='ready'?'history_incomplete':null;
+  await store.save(symbol,expected,now,usable,error);
   if(result.status===429){await store.defer(now+30*60000);break;}
  }
  return {attempted,status:'collected'};
@@ -408,10 +412,11 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
 function dailyPayload(symbols,records,now){
  const expectedDate=dailyContext(now),bySymbol={};
  for(const symbol of symbols){
-  const q=records[symbol]?.q;
-  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait'};continue;}
+  const record=records[symbol],q=record?.q;
+  const collectionError=record?.expected===expectedDate&&['rate_limited','source_denied','unavailable','stale_date','history_incomplete'].includes(record.error)?record.error:null;
+  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait',collectionError};continue;}
   const status=q.date===expectedDate?q.status:'stale';
-  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
+  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',collectionError,...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
  }
  return {schema:'us-private-daily-v17',expectedDate,bySymbol,cachedOnly:true};
 }
