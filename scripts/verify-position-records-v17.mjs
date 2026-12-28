@@ -46,3 +46,34 @@ assert.equal((await c.save(model,us,{...data,qty:0,avgKRW:null},2)).revision,3);
 await assert.rejects(c.save(model,us,data,2),/basis_conflict/);
 assert.equal((await c.load(model))[us].data.qty,0);
 console.log('PASS: private position records, exact validation, independent accounts, revision CAS, client reconciliation and no watchlist leakage');
+
+ // Independent service-to-service read token: legacy owner token still works,
+ // but the read token cannot initialize tables or change investment records.
+ const readToken='synthetic-dedicated-position-reader-123456';
+ const readEnv={...env,POSITION_READ_TOKEN:readToken};
+ const beforeReads=sqlite.prepare('SELECT total_changes() AS n').get().n;
+ const verified=await call('/position-records',readToken,null,readEnv);
+ assert.equal(verified.status,200);assert.equal((await verified.json()).records[us].revision,3);
+ assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,beforeReads);
+ assert.equal((await call('/position-records',readToken,{id:us,revision:3,data},readEnv)).status,401);
+ assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,beforeReads);
+ assert.equal((await call('/position-records',env.VIEW_TOKEN,null,{...env,POSITION_READ_TOKEN:env.VIEW_TOKEN})).status,401);
+ assert.equal((await call('/position-records',env.REGISTRY_WRITE_TOKEN,null,{...env,POSITION_READ_TOKEN:env.REGISTRY_WRITE_TOKEN})).status,401);
+ assert.equal((await call('/position-records',token,null,readEnv)).status,200);
+ console.log('PASS distinct read-only position token, no database writes, legacy owner access preserved');
+
+ // End-to-end use of the actual sync Worker and collector Worker. This
+ // reproduces the observed HTTP 503 when the two configured credentials
+ // collide, without using any real credentials or touching actual D1.
+ const syncSource=fs.readFileSync(new URL('../private-portfolio-sync-worker.js',import.meta.url),'utf8');
+ const syncWorker=new Function('crypto',syncSource.replace('export default {','const worker={')+'\nreturn worker;')(webcrypto);
+ const previewToken='synthetic-preview-only-token-123456789';
+ const proxyEnv={V17_PREVIEW_READ_ENABLED:'true',V17_PREVIEW_READ_TOKEN:previewToken,PORTFOLIO_SYNC_TOKEN:'synthetic-owner-sync-token-123456789',US_QUOTE_URL:'https://jungho-v17.pdk7101.workers.dev',US_QUOTE_TOKEN:env.VIEW_TOKEN,V17_POSITION_READ_TOKEN:readToken,V17_POSITION_WRITE_TOKEN:token,V17_REGISTRY_WRITE_TOKEN:env.REGISTRY_WRITE_TOKEN,US_SERVICE:{fetch:request=>api.worker.fetch(request,readEnv)}};
+ const proxyReq=(method='GET')=>new Request('https://jungho-portfolio-sync.pdk7101.workers.dev/quote/positions',{method,headers:{Origin:'https://jungho-v17-preview.pages.dev',Authorization:'Bearer '+previewToken}});
+ const changesBefore=sqlite.prepare('SELECT total_changes() AS n').get().n;
+ assert.equal((await syncWorker.fetch(proxyReq(),{...proxyEnv,V17_POSITION_READ_TOKEN:token})).status,503);
+ const response=await syncWorker.fetch(proxyReq(),proxyEnv);
+ assert.equal(response.status,200);assert.equal((await response.json()).records[us].revision,3);
+ assert.equal((await syncWorker.fetch(proxyReq('POST'),proxyEnv)).status,405);
+ assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,changesBefore);
+ console.log('PASS two-Worker integration: reproduce token collision 503, distinct reader resolves GET and blocks POST; no database writes');

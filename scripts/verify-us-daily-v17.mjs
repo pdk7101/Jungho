@@ -101,3 +101,43 @@ await pairedStore.prepareSplit(expected);
 assert.equal((await pairedStore.load()).QQQM.attempts,1);
 assert.equal((await pairedStore.load()).QQQM.q.analysisVersion,2);
 console.log('PASS one-time raw cache migration preserves valuation and retry limits');
+
+ // A stale provider response must not replace a complete saved historical snapshot.
+ const nextSession=Date.parse('2026-11-30T22:00:00Z');
+ const oldComplete=(await store.load()).QQQM.q;
+ assert.equal(oldComplete.status,'ready');
+ assert.equal((await api.collectDaily({symbols:['QQQM'],store,fetchDaily,now:nextSession})).attempted,1);
+ let observed=(await store.load()).QQQM;
+ assert.deepEqual(observed.q,oldComplete);
+ assert.equal(observed.error,'stale_date');
+ let view=api.dailyPayload(['QQQM'],await store.load(),nextSession).bySymbol.QQQM;
+ assert.equal(view.status,'stale');assert.equal(view.ma20,null);assert.equal(view.collectionError,'stale_date');
+ assert.equal((await api.collectDaily({symbols:['DENY','SECOND'],store,fetchDaily:async()=>({status:403}),now:nextSession+180000})).attempted,1);
+ view=api.dailyPayload(['DENY'],await store.load(),nextSession+180000).bySymbol.DENY;
+ assert.equal(view.status,'unavailable');assert.equal(view.collectionError,'source_denied');
+ const newer=[...raw.slice(1),{date:'20261130',open:11,high:13,low:10,close:12}];
+ assert.equal((await api.collectDaily({symbols:['QQQM'],store,fetchDaily:async()=>({status:200,rows:newer,source:'Alpaca SIP raw daily'}),now:nextSession+1980000})).attempted,1);
+ view=api.dailyPayload(['QQQM'],await store.load(),nextSession+1980000).bySymbol.QQQM;
+ assert.equal(view.status,'ready');assert.equal(view.close,12);assert.equal(view.collectionError,null);
+ console.log('PASS stale collection preserves complete saved history, distinguishes authorization denial, and promotes exact-date recovery');
+
+ // A provider-wide authorization denial stops the rest of the batch and
+ // subsequent cron ticks until the shared database gate permits a retry.
+ assert.equal((await store.load()).SECOND,undefined);
+ let deniedCalls=0;
+ const deniedAt=nextSession+3600000;
+ const deny=async()=>{deniedCalls++;return {status:401};};
+ assert.equal((await api.collectDaily({symbols:['A','B'],store,fetchDaily:deny,now:deniedAt})).attempted,1);
+ assert.equal((await api.collectDaily({symbols:['B'],store,fetchDaily:deny,now:deniedAt+60000})).attempted,0);
+ assert.equal(deniedCalls,1);
+ const limitedAt=deniedAt+1800000;
+ assert.equal((await api.collectDaily({symbols:['C','D'],store,fetchDaily:async()=>({status:429,retryAfter:'3600'}),now:limitedAt})).attempted,1);
+ assert.equal((await api.collectDaily({symbols:['D'],store,fetchDaily:deny,now:limitedAt+1800000})).attempted,0);
+ assert.equal(deniedCalls,1);
+ let duplicateCalls=0;
+ assert.equal((await api.collectDaily({symbols:['D','D','D','INVALID!'],store,fetchDaily:async()=>{duplicateCalls++;return {status:200,rows:newer,source:'Alpaca SIP raw daily'};},now:limitedAt+3600000})).attempted,1);
+ assert.equal(duplicateCalls,1);
+ const originalBatch=DB.batch;let migrationBatches=0;
+ DB.batch=async stmts=>{migrationBatches++;return originalBatch.call(DB,stmts);};
+ try{await pairedStore.prepareSplit(expected);await pairedStore.prepareSplit(expected);assert.equal(migrationBatches,0);}finally{DB.batch=originalBatch;}
+ console.log('PASS daily shared auth/rate-limit backoff, Retry-After, duplicate elimination and no repeated migration batch');

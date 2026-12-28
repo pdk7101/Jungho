@@ -1,6 +1,13 @@
 // Isolated v17 collector. Not yet wired to live routes or cron.
 // All prices and attempts are private. Existing portfolio keys are untouched.
-const BATCH=10, INTERVAL=60000, FRESH=5*60000, LEASE=180000;
+const BATCH=10, INTERVAL=60000, FRESH=5*60000, LEASE=180000, AUTH_BACKOFF=30*60000;
+// Never shorten a provider's explicit Retry-After. Ignore invalid headers.
+function retryDelay(value,now,minimum){
+ if(typeof value!=='string'||!value.trim())return minimum;
+ const v=value.trim();
+ const delay=/^\d+$/.test(v)?Number(v)*1000:Date.parse(v)-now;
+ return Number.isSafeInteger(delay)&&delay>=0&&Number.isSafeInteger(now+delay)?Math.max(minimum,delay):minimum;
+}
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const validSymbol=s=>typeof s==='string'&&/^[A-Z][A-Z0-9.\-]{0,14}$/.test(s);
 function activeUS(catalog,holdings){
@@ -78,11 +85,15 @@ async function collectUS({catalog,holdings,store,fetchQuote,now=Date.now(),sessi
   const q=result?.status===200?normalize(symbol,result.body,Math.max(now,clock())):null;
   const old=records[symbol]?.quote;
   const newer=q&&(!old||Date.parse(q.tradeAt)>=Date.parse(old.tradeAt))?q:null;
-  await store.save(symbol,now,newer,result?.status===429?'upstream_429':newer?null:'unavailable-or-older');
+  await store.save(symbol,now,newer,result?.status===429?'upstream_429':[401,403].includes(result?.status)?'source_denied':newer?null:'unavailable-or-older');
   if(newer)succeeded++;
   if(result?.status===429){
-   delay=2*INTERVAL;
+   delay=retryDelay(result.retryAfter,Math.max(now,clock()),2*INTERVAL);
    return {status:'provider-rate-limit',attempted,succeeded};
+  }
+  if([401,403].includes(result?.status)){
+   delay=retryDelay(result.retryAfter,Math.max(now,clock()),AUTH_BACKOFF);
+   return {status:'provider-auth-denied',attempted,succeeded};
   }
  }
  return {status:'collected',attempted,succeeded};
@@ -95,7 +106,7 @@ function finnhubFetcher(key,fetchImpl=fetch){
   try{
    const u='https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(symbol);
    const r=await fetchImpl(u,{headers:{'X-Finnhub-Token':key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});
-   return {status:r.status,body:r.status===200?await r.json():null};
+   return {status:r.status,body:r.status===200?await r.json():null,retryAfter:r.headers?.get('Retry-After')??null};
   }catch(_){return {status:0};}
  };
 }
@@ -238,11 +249,20 @@ async function saveBasis(db,registry,input){
 }
 async function basisRoute(request,env){
  if(!['GET','POST'].includes(request.method))return response(405,{error:'method'});
- const secret=env.POSITION_RECORD_TOKEN;
- if(typeof secret!=='string'||secret.length<32||[env.VIEW_TOKEN,env.REGISTRY_WRITE_TOKEN,env.FINNHUB_API_KEY].includes(secret))return response(503,{error:'basis_disabled'});
- if(!await authorized(request,secret))return response(401,{error:'unauthorized'});
+ const secret=env.POSITION_RECORD_TOKEN,readSecret=env.POSITION_READ_TOKEN;
+ const forbidden=[env.VIEW_TOKEN,env.REGISTRY_WRITE_TOKEN,env.FINNHUB_API_KEY];
+ const writeValid=typeof secret==='string'&&secret.length>=32&&!forbidden.includes(secret);
+ const readValid=typeof readSecret==='string'&&readSecret.length>=32&&readSecret!==secret&&!forbidden.includes(readSecret);
+ const readOnly=request.method==='GET'&&readValid&&await authorized(request,readSecret);
+ // Legacy owner authentication stays compatible; the dedicated reader never
+ // authorizes POST and never creates or updates a table.
+ if(!readOnly){
+  if(!writeValid)return response(503,{error:'basis_disabled'});
+  if(!await authorized(request,secret))return response(401,{error:'unauthorized'});
+ }
  if(!env.DB)return response(503,{error:'missing database binding'});
  try{
+  if(readOnly)return response(200,await basisList(env.DB,await readRegistryOnly(env.DB)));
   const registry=await registryFromDB(env.DB);await basisInit(env.DB);
   if(request.method==='GET')return response(200,await basisList(env.DB,registry));
   let input;try{input=await readSmallJSON(request)}catch(_){return response(400,{error:'invalid_body'});}
@@ -342,7 +362,7 @@ function alpacaDaily(key,secret,fetchImpl=fetch,adjustment='raw'){
   const url=new URL('https://data.alpaca.markets/v2/stocks/'+encodeURIComponent(symbol)+'/bars');
   for(const [k,v] of Object.entries({timeframe:'1Day',start:start.toISOString().slice(0,10)+'T04:00:00Z',end:day+'T19:00:00Z',feed:'sip',adjustment,limit:'1000'}))url.searchParams.set(k,v);
   const r=await fetchImpl(url,{headers:{Accept:'application/json','APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret},redirect:'manual',signal:AbortSignal.timeout(10000)});
-  if(!r.ok)return {status:r.status};
+  if(!r.ok)return {status:r.status,retryAfter:r.headers?.get('Retry-After')??null};
   const j=await r.json();
   if(j.symbol!==symbol||!Array.isArray(j.bars)||j.next_page_token)throw Error('daily_identity');
   const rows=j.bars.map(b=>{const p=Object.fromEntries(ET.formatToParts(new Date(b.t)).map(x=>[x.type,x.value]));return {date:p.year+p.month+p.day,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v};});
@@ -352,9 +372,9 @@ function alpacaDaily(key,secret,fetchImpl=fetch,adjustment='raw'){
 // Paired collection is isolated until the decision consumer is upgraded.
 async function pairedAlpacaDaily(symbol,expected,fetchRaw,fetchSplit){
  const raw=await fetchRaw(symbol,expected);
- if(raw.status!==200||raw.source!=='Alpaca SIP raw daily')return {ok:false,status:raw.status};
+ if(raw.status!==200||raw.source!=='Alpaca SIP raw daily')return {ok:false,status:raw.status,retryAfter:raw.retryAfter};
  const split=await fetchSplit(symbol,expected);
- if(split.status!==200||split.source!=='Alpaca SIP split daily')return {ok:false,status:split.status};
+ if(split.status!==200||split.source!=='Alpaca SIP split daily')return {ok:false,status:split.status,retryAfter:split.retryAfter};
  const a=analyzeDaily(symbol,raw.rows,expected),b=analyzeDaily(symbol,split.rows,expected);
  if(a?.status!=='ready'||b?.status!=='ready'||a.bars.length!==40||b.bars.length!==40||a.bars.some((x,i)=>x.date!==b.bars[i].date||x.volume===null||b.bars[i].volume===null)||Math.abs(a.close-b.close)>0.000001)return {ok:false,status:422};
  return {ok:true,status:200,valuation:{symbol,date:a.date,close:a.close,source:raw.source},analysis:{...b,source:split.source,analysisVersion:3}};
@@ -369,6 +389,7 @@ function dailyStore(db){
   async defer(until){await db.prepare('UPDATE us_daily_gate_v17 SET next_at=MAX(next_at,?) WHERE id=1').bind(until).run();},
   async prepareSplit(expected){
    await db.prepare('CREATE TABLE IF NOT EXISTS us_split_upgrade_v17(trade_date TEXT PRIMARY KEY)').run();
+   if(await db.prepare('SELECT trade_date FROM us_split_upgrade_v17 WHERE trade_date=?').bind(expected).first())return;
    await db.batch([
     db.prepare("UPDATE us_daily_v17 SET attempts=0, attempted_at=0 WHERE expected=? AND json_valid(payload) AND json_extract(payload,'$.analysisVersion')=2 AND NOT EXISTS (SELECT 1 FROM us_split_upgrade_v17 WHERE trade_date=?)").bind(expected,expected),
     db.prepare('INSERT OR IGNORE INTO us_split_upgrade_v17(trade_date) VALUES(?)').bind(expected)
@@ -385,10 +406,12 @@ function dailyStore(db){
 async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.now()}){
  const expected=dailyContext(now);
  if(!expected||session(now).open)return {attempted:0,status:'closed-or-unknown'};
+ const requested=[...new Set(symbols)].filter(validSymbol);
+ if(!requested.length)return {attempted:0,status:'empty'};
  await store.init();
  if(fetchSplit)await store.prepareSplit(expected);
  const records=await store.load();
- const batch=symbols.filter(s=>validSymbol(s)&&!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===(fetchSplit?3:2))&&
+ const batch=requested.filter(s=>!(records[s]?.q?.date===expected&&records[s].q.status==='ready'&&records[s].q.analysisVersion===(fetchSplit?3:2))&&
   (records[s]?.expected!==expected||records[s].attempts<2&&now-records[s].attempted_at>=30*60000))
   .sort((a,b)=>(records[a]?.attempted_at||0)-(records[b]?.attempted_at||0)||a.localeCompare(b)).slice(0,3);
  if(!batch.length||!await store.claim(now))return {attempted:0,status:'cached-or-limited'};
@@ -399,19 +422,26 @@ async function collectDaily({symbols,store,fetchDaily,fetchSplit=null,now=Date.n
   let result;try{result=fetchSplit?await pairedAlpacaDaily(symbol,expected,fetchDaily,fetchSplit):await fetchDaily(symbol,expected);console.log('US_DAILY_FETCH',symbol,expected,result.status);}catch(_){console.log('US_DAILY_FETCH_ERROR',symbol,expected);result={status:0};}
   let q=null;try{if(fetchSplit){if(result.ok===true)q={...result.analysis,close:result.valuation.close,valuationSource:result.valuation.source};}else if(result.status===200){q=analyzeDaily(symbol,result.rows,expected);if(q&&result.source==='Alpaca SIP raw daily')q.source=result.source;}}catch(_){}
   const old=records[symbol]?.q;
-  const usable=q&&(!old||q.date>=old.date)?q:null;
-  await store.save(symbol,expected,now,usable,result.status===429?'rate_limited':q?null:'unavailable');
-  if(result.status===429){await store.defer(now+30*60000);break;}
+  // Preserve the last complete historical snapshot when a new attempt returns
+  // only the same old date or an incomplete version of that date.
+  const usable=q&&(!old||q.date>old.date||q.date===old.date&&(old.status!=='ready'||q.status==='ready'))?q:null;
+  const error=result.status===429?'rate_limited':[401,403].includes(result.status)?'source_denied':
+   !q?'unavailable':q.date!==expected?'stale_date':q.status!=='ready'?'history_incomplete':null;
+  await store.save(symbol,expected,now,usable,error);
+  if(result.status===429||[401,403].includes(result.status)){
+   await store.defer(now+retryDelay(result.retryAfter,now,AUTH_BACKOFF));break;
+  }
  }
  return {attempted,status:'collected'};
 }
 function dailyPayload(symbols,records,now){
  const expectedDate=dailyContext(now),bySymbol={};
  for(const symbol of symbols){
-  const q=records[symbol]?.q;
-  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait'};continue;}
+  const record=records[symbol],q=record?.q;
+  const collectionError=record?.expected===expectedDate&&['rate_limited','source_denied','unavailable','stale_date','history_incomplete'].includes(record.error)?record.error:null;
+  if(!q||q.symbol!==symbol||!positive(q.close)||!dailyTradingDate(q.date)||!expectedDate||q.date>expectedDate){bySymbol[symbol]={symbol,status:'unavailable',signal:'wait',collectionError};continue;}
   const status=q.date===expectedDate?q.status:'stale';
-  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
+  bySymbol[symbol]={...q,expectedDate,status,signal:'wait',collectionError,...(status!=='ready'?{ma5:null,ma20:null,low20:null,high20:null,bars:[],trend:null}:{})};
  }
  return {schema:'us-private-daily-v17',expectedDate,bySymbol,cachedOnly:true};
 }
@@ -422,7 +452,7 @@ function cachedPayload(symbols,records,now){
   const received=Date.parse(q?.receivedAt||''),trade=Date.parse(q?.tradeAt||'');
   const usable=q?.symbol===symbol&&positive(q.usd)&&Number.isFinite(received)&&Number.isFinite(trade)&&
    received<=now&&now-received<=7*60000&&trade<=now&&now-trade<=45*60000;
-  bySymbol[symbol]=usable?{...q,attemptAt:r.attemptAt}:{symbol,error:r?.error==='upstream_429'?'upstream_status_429':'invalid_or_outdated_trade'};
+  bySymbol[symbol]=usable?{...q,attemptAt:r.attemptAt}:{symbol,error:r?.error==='upstream_429'?'upstream_status_429':r?.error==='source_denied'?'source_denied':'invalid_or_outdated_trade'};
  }
  // Old browser and sync Worker can read the same envelope without changing account records.
  for(const [id,symbol] of Object.entries(LEGACY))quotes[id]=bySymbol[symbol]||{error:'invalid_or_outdated_trade'};
