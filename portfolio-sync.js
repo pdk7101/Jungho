@@ -403,6 +403,13 @@ function analyticsEstimate(data){
  if(data.windowId!==through.slice(0,10))return null;
  return 'UTC '+data.windowId+' · 읽기 '+data.reads.toLocaleString('ko-KR')+'행 · 쓰기 '+data.writes.toLocaleString('ko-KR')+'행 · 조회 기준 '+through+' · 추정치 (실행 승인 아님)';
 }
+const labels=Object.freeze({CONFIG_OR_WINDOW:'환경설정 또는 조회 기간 확인 필요',API_AUTH:'Analytics API 인증·권한 확인 필요',API_LIMIT:'API 호출 한도 도달',API_HTTP:'Analytics API HTTP 오류',API_JSON:'API 응답 형식 오류',GRAPHQL_ERROR:'GraphQL 조회 오류',ACCOUNT_RESPONSE:'계정 응답 확인 필요',GROUP_RESPONSE:'사용량 그룹 응답 확인 필요',METRIC_RESPONSE:'사용량 수치 확인 필요',NETWORK_OR_RUNTIME:'네트워크 또는 실행 오류',UNCLASSIFIED:'미분류 오류'});
+function diagnosticLabel(status,body){
+ const fallback='사용량 미확인 · 실행 승인 아님';
+ if(status!==503||body?.status!=='UNKNOWN'||body.executionAuthorized!==false||typeof body.reason!=='string'||!Object.hasOwn(labels,body.reason))return fallback;
+ return labels[body.reason]+' · 실행 승인 아님';
+}
+
 function mountAnalyticsCheck(panel){
  if(!analyticsCheckMode())return;
  const button=document.createElement('button'),result=document.createElement('p');
@@ -428,12 +435,14 @@ function mountAnalyticsCheck(panel){
     cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
     signal:AbortSignal.timeout(15000)
    });
-   const estimate=response.ok?analyticsEstimate(await response.json()):null;
+   let body=null;
+   if(response.ok||response.status===503){try{body=await response.json()}catch(_){}}
+   const estimate=response.ok?analyticsEstimate(body):null;
    if(!sameConnection(config)||!analyticsCheckMode()){
     result.textContent='연결 변경 · 결과 폐기';return;
    }
    result.textContent=estimate||(response.status===404?'진단 비활성 또는 미배포 · 조회 불가':
-    response.status===401||response.status===403?'인증 확인 필요 · 조회 불가':'사용량 미확인 · 실행 승인 아님');
+    response.status===401||response.status===403?'인증 확인 필요 · 조회 불가':diagnosticLabel(response.status,body));
   }catch(_){result.textContent='사용량 미확인 · 실행 승인 아님';}
  };
 }
