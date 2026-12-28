@@ -3,26 +3,26 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
 <link rel="manifest" href="manifest-v6.json">
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon-v5.png">
-<link rel="shortcut icon" type="image/png" href="./favicon-v5.png">
-<link rel="apple-touch-icon" sizes="192x192" href="stock-app-icon-v6-192.png">
+<link rel="icon" type="image/svg+xml" href="./ieum-invest-logo.svg">
+<link rel="shortcut icon" href="./ieum-invest-logo.svg">
+<link rel="apple-touch-icon" sizes="192x192" href="./ieum-invest-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
-<title>내 투자 대시보드 · 토스·키움</title>
+<title>IEUM INVEST · 투자 현황</title>
 <style>
 :root{font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif;color-scheme:dark;background:#0e1627;color:#eaf0fb}
 *{box-sizing:border-box}body{margin:0;padding:0}main{max-width:900px;margin:auto;padding:20px 13px 60px}
 h1{font-size:1.55rem;margin:4px 0}h2{font-size:1.05rem;margin:0 0 12px}p{margin:6px 0;line-height:1.5}
 small,.sub{font-size:.81rem;color:#a8b5ce}.pill{border-radius:999px;padding:5px 10px;font-size:.77rem;background:#20304a}
 header,.flex{display:flex;justify-content:space-between;align-items:center;gap:12px}
-header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
+.ieum-brand{display:inline-flex;align-items:center;gap:6px;font-weight:750;letter-spacing:.04em}.ieum-brand .ieum-logo{width:clamp(36px,9vw,52px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;flex:none}header{margin-bottom:16px}button{border:0;border-radius:11px;background:#2563eb;color:white;padding:12px 14px;font-weight:700;font-size:.95rem;cursor:pointer}
 button:disabled{opacity:.5}.outline{background:#273650}.panel,.fund,.detail{background:#19253a;border:1px solid #35435a;border-radius:15px;padding:15px;margin-bottom:12px}
 #updated{font-size:.82rem;color:#b5c3d8;margin-top:5px}#notice{font-size:.82rem;color:#b7c9e0;margin:10px 0 14px}
-.error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#bbc5d6!important}
+.error{color:#fda4af!important}.good{color:#73a9ff!important}.wait{color:#16A34A!important}
 .legend{font-size:.82rem;display:flex;gap:14px;margin-bottom:13px;flex-wrap:wrap}
 .legend b{font-size:1rem}.funds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fund{margin:0;padding:13px;cursor:pointer}
-#signal{flex-shrink:0;white-space:nowrap}.fund.selected{outline:2px solid #709dff}.fund strong{display:block;font-size:1.05rem;margin:6px 0}.title{font-size:.89rem;font-weight:700}
+#signal{flex-shrink:0;white-space:nowrap}#ieum-close-header{max-width:48%;text-align:right;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.fund.selected{outline:2px solid #709dff}.fund strong{display:block;font-size:1.05rem;margin:6px 0}.title{font-size:.89rem;font-weight:700}
 .status{display:inline-flex;align-items:center;font-size:.9rem;font-weight:850;margin-top:7px;padding:4px 12px;border:1px solid currentColor;border-radius:7px;letter-spacing:.04em}.trendline{display:block;margin-top:8px;font-size:.77rem;color:#d6c9a3}.context{font-size:.8rem;color:#a8b5ce;margin:7px 0}.leg20{display:flex;gap:16px;flex-wrap:wrap;font-size:.77rem;color:#c9d3e6;margin:6px 0 9px}.legend-dot{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}.keep{color:#74a9ff}
-.state-stop{color:#ff697b}.state-buy{color:#70a7ff}.state-wait{color:#acb7c9}
+.state-stop{color:#E53935}.state-buy{color:#2563EB}.state-wait{color:#16A34A}
 .detail{margin-top:15px}select,input{width:100%;background:#101b2e;color:#fff;border:1px solid #596a85;border-radius:10px;padding:11px;font-size:1rem;min-width:0}
 label{font-size:.82rem;color:#b9c6db;display:block;margin-bottom:8px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -206,7 +206,7 @@ details[open]>summary{margin-bottom:12px}
 .us-trade-status{display:flex;align-items:center;gap:7px;border:1px solid #53657d;border-radius:8px;padding:7px 9px;font-weight:750;font-size:.85rem;margin:5px 0;width:100%;line-height:1.4}
 .us-trade-status.state-buy,.us-decision-buy{border-color:#437b9f;color:#9fd8ff}
 .us-trade-status.state-stop,.us-decision-stop{border-color:#a15a68;color:#ffaab9}
-.us-trade-status.state-wait,.us-decision-wait{border-color:#67788f;color:#d5deea}
+.us-trade-status.state-wait,.us-decision-wait{border-color:#16A34A;color:#16A34A}
 .us-trade-status.state-sell,.us-decision-sell{border-color:#c29363;color:#ffdcab}
 .us-signal-dot{display:block;width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
 .us-decision-block{background:#142943;border-left:4px solid #6887a5;padding:12px;border-radius:8px;margin:12px 0;font-size:.86rem;line-height:1.65}
@@ -276,8 +276,8 @@ details[open]>summary{margin-bottom:12px}
 #us-panel .us-card-signal-note{flex:1;min-width:130px;color:#e1eaf7;overflow-wrap:anywhere}
 #us-panel .us-card-signal.state-buy{border-color:#477e9c}
 #us-panel .us-card-signal.state-buy .us-card-signal-action{color:#9fd8ff}
-#us-panel .us-card-signal.state-wait{border-color:#5b6c83}
-#us-panel .us-card-signal.state-wait .us-card-signal-action{color:#d5deea}
+#us-panel .us-card-signal.state-wait{border-color:#16A34A}
+#us-panel .us-card-signal.state-wait .us-card-signal-action{color:#16A34A}
 #us-panel .us-card-signal.state-stop{border-color:#a15a68;background:#302739}
 #us-panel .us-card-signal.state-stop .us-card-signal-action{color:#ffaab9}
 #us-panel .us-card-signal.state-sell{border-color:#c29363;background:#302d32}
@@ -474,7 +474,7 @@ main.v17-compact-cards #funds .fund>.v17-fund-price{order:-3;margin:2px 0}
 #us-panel .v17-us-title .us-card-signal-action{margin:0;padding:2px 7px;white-space:nowrap}
 #us-panel .v17-us-title .state-buy{color:#9fd8ff}
 #us-panel .v17-us-title .state-stop{color:#ffaab9}
-#us-panel .v17-us-title .state-wait{color:#d5deea}
+#us-panel .v17-us-title .state-wait{color:#16A34A}
 main.v17-compact-cards #funds .fund>.v17-fund-code,
 main.v17-compact-cards #funds .fund>.v17-duplicate-basis{display:none}
 main.v17-compact-cards #funds .fund-ma20-main{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
@@ -511,9 +511,56 @@ main.v17-compact-cards #funds .v17-fund-heading .v17-fund-price{margin-left:auto
 @media(max-width:420px){#holdings-settings .pos-row,#holdings-settings .us-krw-form-row,#holdings-settings .v17-basis-head{grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,1fr));gap:5px}#holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-size:.74rem}#holdings-settings .pos-row input,#holdings-settings .us-krw-form-row input{font-size:.8rem;padding:8px 4px}}
 #holdings-settings #positionMessage:empty,#holdings-settings #us-holding-message:empty,#holdings-settings #toss-domestic-message:empty,#holdings-settings #toss-other-us-message:empty{display:none}
 #holdings-settings .pos-name,#holdings-settings .us-krw-form-row>strong{font-weight:650;line-height:1.4}
+
+/* 19-5-3-3: fluid viewport layout; preserve existing DOM and card detail controls. */
+main{width:100%;max-width:2100px;padding-inline:clamp(10px,1.5vw,28px);padding-top:clamp(10px,1.5vw,20px)}
+main #funds.funds,
+main #us-panel .us-cards{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+ gap:clamp(8px,1vw,14px);
+ align-items:stretch;
+}
+main #funds>.fund,main #us-panel .us-cards .us-card{min-width:0;max-width:100%}
+main #funds .v17-fund-heading,
+main #us-panel .us-list-top{min-width:0}
+main #funds .v17-fund-heading .v17-fund-price{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+main #us-panel .us-list-price{white-space:normal;overflow-wrap:anywhere}
+@media (max-height:760px){
+ main{padding-top:10px}
+ main>header{margin-bottom:9px}
+ main>.panel{margin-bottom:9px}
+ #account-summary{padding-block:11px}
+ #account-summary .account-dividend{margin-top:8px;padding-top:8px}
+}
+</style>
+<style id="v17-first-screen-density">
+/* 19-5-3-5: first-screen density, without hiding account/status information. */
+main>header{margin-bottom:8px}
+#v17-management-hub{margin-block:0 8px;padding:10px 12px}
+#v17-management-hub h2{margin:0 0 6px}
+#v17-management-hub #dashboard-settings{margin-top:6px;padding:7px 9px}
+#account-summary{padding:10px 12px;margin-bottom:8px}
+#account-summary #account-live-state{margin:3px 0 5px}
+#account-summary #v17-close-readiness{margin:3px 0}
+#account-summary .account-summary-combined{padding:6px 0;margin:4px 0}
+#account-summary .account-summary-table th,#account-summary .account-summary-table td{padding-block:5px}
+#account-summary .account-summary-table .account-source-row td{padding-block:0 5px}
+#account-summary .account-more{margin-top:6px;padding-top:5px}
+#account-summary .account-dividend{display:block;width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;margin-top:6px;padding-top:6px;border-top:1px solid #40526d;border-left:0}
+#account-summary .account-dividend-breakdown{margin-top:3px}
+main>.legend{gap:4px 12px;margin-bottom:6px}
+main>#v17-card-density{min-height:42px;padding:7px 10px;margin-bottom:6px}
+main>#v17-status-fold:not([open]),main>#v17-reference-fold:not([open]){padding:8px 12px;margin-bottom:8px}
+@media(min-width:900px){
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center
+ }
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) h2,
+ #v17-management-hub:has(>.v17-management-note[hidden]):not(:has(>details[open])) #dashboard-settings{margin:0}
+}
 </style><script src="./live-prices.js"></script><script src="./private-krx-client.js"></script>
 </head><body><main>
-<header><div><small>내 투자 · V17</small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="signal">확인 중</span></header>
+<header><div><small class="ieum-brand"><img class="ieum-logo" src="./ieum-invest-logo.svg" alt="" width="52" height="52"> <span>IEUM INVEST</span></small><h1>투자 현황</h1><div class="sub">보유금액 · 최신 조회가격 · 매수·중지·보류</div></div><span class="pill" id="ieum-close-header" aria-live="polite">확정 종가 확인 중</span><span id="signal" hidden>확인 중</span></header>
 <section class="panel account-summary" id="account-summary" aria-labelledby="account-summary-title">
  <div class="account-head"><h2 id="account-summary-title">전체 계좌 현황</h2><button type="button" id="account-summary-recalc" title="자동 조회 외 필요할 때만 사용">↻ 전체 최신정보 조회</button></div>
  <p id="account-live-state" role="status">토스·KRX·미국 시세 자동 확인 중…</p>
@@ -1325,7 +1372,7 @@ function applyVerifiedPrivateHistory(packet){
  var changed=FUNDS.some(function(f){return next[f.id]!==byId[f.id];});
  if(changed){byId=next;loadTime=new Date().toISOString();render();}
  var state=quoteReadiness(new Date());
- if(state.ready>0){el('signal').textContent='최신 종가 '+state.ready+'/6 · '+day(state.expected).slice(5)+(state.ready===6?'':' 일부 확인');el('alert').textContent='서버 저장 공식 일봉과 확정 종가 대조 · '+state.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';}
+ if(state.ready>0){el('signal').textContent='국내 기본 종목 '+state.ready+'/6 · '+day(state.expected).slice(5)+(state.ready===6?'':' 일부 확인');el('alert').textContent='서버 저장 공식 일봉과 확정 종가 대조 · '+state.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';}
  return changed;
 }
 window.ISA_KR_APP={
@@ -1624,13 +1671,13 @@ async function refreshLiveQuotes(){
   var oldestAge=rows.length?Math.max.apply(null,rows.map(function(q){return Math.max(0,Math.floor((Date.now()-new Date(q.tradeAt).getTime())/60000));})):null;
   if(target)target.textContent='조회 '+checked+' · 당일 체결 '+count+'/6 · 직접 '+(count-published)+' / 지연 게시 '+published+
     ' · 마지막 체결 후 최대 '+oldestAge+'분 (종목별 상이) · 5·20일선은 확정 일봉 기준'+(result.partial?' · 일부 미확인':'');
-  if(el('signal'))el('signal').textContent='당일 체결 '+count+'/6';
+  if(el('signal'))el('signal').textContent='국내 기본 체결 '+count+'/6';
   if(el('alert'))el('alert').textContent='검증된 오늘 체결가 '+count+'종목 적용. 게시 보조시세는 지연될 수 있습니다. 미확인 '+(6-count)+
    '종목은 장중 매수 신호 대기. 주식모으기 중지·재개는 증권사에서 별도 실행.';
  }catch(e){
   liveQuotes={};liveSource=null;liveError=String(e.message||e);lastLiveCheckedAt=new Date().toISOString();
   if(target)target.textContent='당일 시세 미확인 · '+liveError.slice(0,160);
-  if(el('signal'))el('signal').textContent='당일 체결 0/6';
+  if(el('signal'))el('signal').textContent='국내 기본 체결 0/6';
   if(el('alert'))el('alert').textContent='오늘 현재가를 검증하지 못했습니다. 오래된 일봉을 오늘 가격이라고 표시하지 않으며, 장중 신규 매수 신호를 대기합니다.';
  }finally{liveBusy=false;render();}
 }
@@ -1669,8 +1716,8 @@ async function refreshOnce(){
   var expected=String(data.latestExpected||'');
   var readiness=quoteReadiness(new Date());
   var missingRequested=privateMode&&readiness.awaiting;
-  el('signal').textContent=readiness.awaiting?'최신 종가 '+readiness.ready+'/6 · '+(readiness.newest?day(readiness.newest).slice(5)+' 참고':'미확인'):
-   (readiness.intraday?'전일 종가 6/6 · 장중 미연결':'최신 종가 6/6 · '+day(readiness.expected).slice(5));
+  el('signal').textContent=readiness.awaiting?'국내 기본 종목 '+readiness.ready+'/6 · '+(readiness.newest?day(readiness.newest).slice(5)+' 참고':'미확인'):
+   (readiness.intraday?'국내 기본 전일 6/6 · 장중 미연결':'국내 기본 종목 6/6 · '+day(readiness.expected).slice(5));
   el('updated').textContent=(privateMode?'개인 조회: ':'게시 자료: ')+fetchedTime+
    ' · 마지막 공식 종가 '+lastDay+
    (missingRequested?' · 필요한 거래일 '+day(readiness.expected)+' · 최신 '+readiness.ready+'/6종목':'');
@@ -1715,7 +1762,7 @@ async function refreshOnce(){
   }
   var auditedState=quoteReadiness(new Date());
   if(verifiedKRHistory?.expectedDate===auditedState.expected&&auditedState.ready>0){
-   el('signal').textContent='최신 종가 '+auditedState.ready+'/6 · '+day(auditedState.expected).slice(5)+(auditedState.ready===6?'':' 일부 확인');
+   el('signal').textContent='국내 기본 종목 '+auditedState.ready+'/6 · '+day(auditedState.expected).slice(5)+(auditedState.ready===6?'':' 일부 확인');
    el('checked').textContent='직접 조회 실패 · 서버 저장 확정 일봉 사용';
    el('alert').textContent='KRX 직접 조회 실패 · 서버 저장 공식 일봉·종가 대조 '+auditedState.ready+'/6종목 · 미확인 종목은 기존 참고 일봉 유지 · 실제 주문 아님';
    return;
@@ -1723,7 +1770,7 @@ async function refreshOnce(){
   var knownDates=FUNDS.map(function(f){return byId[f.id];}).filter(hasBars).map(function(x){return x.date;}).sort();
   var knownDay=knownDates.length?day(knownDates[knownDates.length-1]):null;
   // Distinguish the six-fund direct KRX request from overall account valuation.
-  el('signal').textContent=auditedState.ready===6?'국내 6종목 저장 종가 · '+day(auditedState.expected):auditedState.ready>0?'국내 종가 일부 확인 '+auditedState.ready+'/6':(knownDay?'KRX 직접 조회 실패 · 종가 '+knownDay:'KRX 직접 조회 실패');
+  el('signal').textContent=auditedState.ready===6?'국내 기본 6종목 저장 종가 · '+day(auditedState.expected):auditedState.ready>0?'국내 기본 종가 일부 확인 '+auditedState.ready+'/6':(knownDay?'KRX 직접 조회 실패 · 종가 '+knownDay:'KRX 직접 조회 실패');
   el('checked').textContent='화면 확인 실패: '+new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
   el('alert').textContent='최신 KRX 공식 조회 실패: '+String(err.message||err)+
    (knownDay?' · 보관된 '+knownDay+' 종가는 과거 참고 자료이며 오늘 매수·중지 신호로 사용하지 않습니다.':
@@ -1833,4 +1880,4 @@ if(reload)reload.addEventListener('click',update);
 document.addEventListener('isa-kr-private-data',update);
 update();
 })();
-</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=history-cleanup-20261218"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
+</script><script src="./insights.js" defer></script><script src="./personal-us-live.js" defer></script><script src="./us-dashboard.js?v=20261125-auto3" defer></script><script src="./us-krw.js?v=20261125-auto3" defer></script><script src="./us-signals.js" defer></script><script src="./unattended-orders.js" defer></script><script src="./portfolio-import.js" defer></script><script src="./intraday-signals.js" defer></script><script src="./portfolio-totals.js" defer></script><script src="./personal-toss-client.js" defer></script><script src="./account-summary.js" defer></script><script src="./kr-dividends.js" defer></script><script src="./portfolio-sync.js" defer></script><script type="module" src="./dashboard-v17-extension.mjs"></script><script type="module" src="./dashboard-unified-v17.mjs?v=card-bands-20261227"></script><script type="module" src="./dashboard-auto-v17.mjs"></script></body></html>
