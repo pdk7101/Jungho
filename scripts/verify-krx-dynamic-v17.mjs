@@ -91,7 +91,7 @@ console.log('PASS: dynamic KRX market batching, deduplication, date validation, 
   });
  }finally{console.log=originalLog;}
  assert.deepEqual(diagnosticRequests,[day,'20261126']);
- assert.deepEqual(diagnosticLogs,[['KRX_CANDIDATE_DIAGNOSTIC','KRX-ETF',day,3,2,2,1]]);
+ assert.deepEqual(diagnosticLogs,[['KRX_CANDIDATE_DIAGNOSTIC','KRX-ETF',day,3,2,2,1],['KRX_OHLCV_EXTRACT_DIAG',day,1,1,0]]);
  assert.equal(diagnosticResult.byId['KR:KRX-ETF:0167B0'].date,day);
  assert.equal(diagnosticResult.byId['KR:KRX-ETF:123456'].date,'20261126');
  assert.ok(!JSON.stringify(diagnosticLogs).includes('synthetic-diagnostic-key'));
