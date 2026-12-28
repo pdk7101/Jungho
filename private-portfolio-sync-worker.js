@@ -739,7 +739,10 @@ export default {async scheduled(event,env,ctx){
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
- if(path==='/owner/analytics-diagnostic')return analyticsDiagnostic(request,env);
+ if(path==='/owner/analytics-diagnostic'){
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Accept','Vary':'Origin'}});
+  return analyticsDiagnostic(request,env);
+ }
  if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
   if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
