@@ -135,6 +135,9 @@ const checks={
  $('account').value='toss-us';$('account').dispatchEvent(new Event('change'));
  $('symbol').value='QQQM';$('name').value='Synthetic test';
  $('registration').requestSubmit();
+ if(!$('counts').textContent.includes('15/100'))throw Error('missing initial basis accepted');
+ $('initial-qty').value='1.5';$('initial-avg').value='10000';
+ $('registration').requestSubmit();
  if(!$('counts').textContent.includes('16/100'))throw Error('registration');
  const card=[...document.querySelectorAll('article')].find(x=>x.textContent.includes('QQQM'));
  if(!card)throw Error('new card missing');
