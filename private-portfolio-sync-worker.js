@@ -598,6 +598,15 @@ async function accountAnalytics({accountId,token,now,fetcher=fetch}={}){
 
 async function readAccountUsage(env,now,fetcher=fetch){return accountAnalytics({accountId:env.CF_ANALYTICS_ACCOUNT_ID,token:env.CF_ANALYTICS_TOKEN,now,fetcher});}
 
+async function analyticsDiagnostic(request,env,reader=readAccountUsage){
+ if(env.CF_ANALYTICS_DIAGNOSTIC_ENABLED!=='true')return ownerResponse(404,{error:'path'});
+ if(request.method!=='GET'||new URL(request.url).search)return ownerResponse(405,{error:'read_only'});
+ if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
+ const result=await reader(env,Date.now());
+ if(result.status!=='ANALYTICS_ESTIMATE')return ownerResponse(503,{status:'UNKNOWN',executionAuthorized:false});
+ return ownerResponse(200,{status:result.status,windowId:result.windowId,reads:result.reads,writes:result.writes,queriedThrough:result.queriedThrough,verified:false,executionAuthorized:false});
+}
+
 export default {async scheduled(event,env,ctx){
  if(!env.DB)return;
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime)).map(x=>[x.type,x.value]));
@@ -742,6 +751,7 @@ export default {async scheduled(event,env,ctx){
  }
  if(request.headers.get('Origin')!==ORIGIN)return response(403,{error:'origin'});
  const path=new URL(request.url).pathname;
+ if(path==='/owner/analytics-diagnostic')return analyticsDiagnostic(request,env);
  if(path==='/owner/capabilities'||Object.hasOwn(OWNER_WRITE_PATHS,path)){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
   if(!await authorized(request,env))return ownerResponse(401,{error:'authorization'});
