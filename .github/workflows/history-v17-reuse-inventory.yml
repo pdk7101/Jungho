@@ -1,0 +1,23 @@
+name: V17 cached history reuse inventory
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - research/history-v17-reuse-inventory.mjs
+      - scripts/verify-history-v17-reuse-inventory.mjs
+      - .github/workflows/history-v17-reuse-inventory.yml
+permissions:
+  contents: read
+jobs:
+  offline-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify cached source inventory and missing-session separation
+        run: node scripts/verify-history-v17-reuse-inventory.mjs
