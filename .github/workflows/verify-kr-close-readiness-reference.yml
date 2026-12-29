@@ -1,0 +1,17 @@
+name: Verify KR close readiness reference
+on:
+  push:
+    branches: [ieum-close-readiness-reference-20261229]
+  pull_request:
+    paths:
+      - dashboard-unified-v17.mjs
+      - scripts/verify-kr-close-readiness-reference.mjs
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-kr-close-readiness-reference.mjs
