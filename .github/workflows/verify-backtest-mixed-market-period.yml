@@ -1,0 +1,17 @@
+name: Verify mixed market period
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/backtest-mixed-market-period.mjs'
+      - 'scripts/verify-backtest-mixed-market-period.mjs'
+      - '.github/workflows/verify-backtest-mixed-market-period.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-backtest-mixed-market-period.mjs
