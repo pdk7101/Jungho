@@ -4,6 +4,7 @@
 import {buildMixedMarketPeriod} from './backtest-mixed-market-period.mjs';
 import {reviewProviderRight} from './provider-rights-registry.mjs';
 import {runCycle} from './backtest-cycle.mjs';
+import {attachReviewedOpportunity} from './backtest-opportunity-evidence.mjs';
 import {replay} from './backtest-ledger.mjs';
 import {compareReplays,candidateRatios} from './backtest-compare.mjs';
 const ref=x=>typeof x==='string'&&!!x.trim();
@@ -82,7 +83,9 @@ function paymentEvent({d,events,initialCash}){
   netKRW:Number(amount),entitledQuantity:quantity,grossMinor:Number(gross),withheldMinor:Number(withheld),creditedAt:d.creditedAt};
 }
 export function simulateMixedDistributionPeriod(input={}){
- const built=buildMixedDistributionPeriod(input);
+ const reviewed=buildMixedDistributionPeriod(input);
+ if(reviewed.status!=='DISTRIBUTION_PERIOD_READY')return reviewed;
+ const built=input.opportunityResearch===undefined?reviewed:attachReviewedOpportunity({built:reviewed,universe:input.universe,opportunityResearch:input.opportunityResearch});
  if(built.status!=='DISTRIBUTION_PERIOD_READY')return built;
  if(built.mode==='historical'&&input.historicalReplayApproved!==true)return wait('HISTORICAL_REPLAY_LOCK');
  const scenarios=[],details=[];
@@ -115,5 +118,5 @@ export function simulateMixedDistributionPeriod(input={}){
  }
  const result=compareReplays({initialCash:built.initialCash,scenarios,mode:built.mode,sourceVerified:true});
  if(result.status!=='COMPARISON_READY')return result;
- return {...result,details,cashBasis:true,reinvestmentModel:'existing-budget-only',policyApproved:false,researchOnly:true,executionAuthorized:false,providerCalls:0,orders:[]};
+ return {...result,details,...(built.opportunityResearchOnly?{opportunityResearchOnly:true,opportunityAudit:built.opportunityAudit}:{}),cashBasis:true,reinvestmentModel:'existing-budget-only',policyApproved:false,researchOnly:true,executionAuthorized:false,providerCalls:0,orders:[]};
 }
