@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {historyAttemptBudget as gate} from '../research/history-attempt-budget.mjs';
+const now=Date.parse('2026-12-29T03:00:00Z');
+const policy={verified:true,freeOnly:true,maxAttempts:3,minIntervalMs:60000};
+const ledger={verified:true,windowId:'2026-12-29',attempts:1,observedAt:now,lastAttemptAt:now-60000};
+const run=(l=ledger,p=policy,t=now)=>gate({now:t,policy:p,ledger:l});
+assert.equal(run().allowed,1);
+assert.equal(run().executionAuthorized,false);
+assert.equal(run({...ledger,attempts:3}).reason,'ATTEMPT_LIMIT');
+assert.equal(run({...ledger,lastAttemptAt:now-1}).reason,'COOLDOWN');
+assert.equal(run({...ledger,observedAt:now-300001}).reason,'LEDGER_UNVERIFIED');
+assert.equal(run({...ledger,windowId:'2026-12-28'}).allowed,0);
+assert.equal(run({...ledger,attempts:0,lastAttemptAt:null}).allowed,1);
+assert.equal(run({...ledger,attempts:0}).allowed,0);
+assert.equal(run({...ledger,lastAttemptAt:now+1}).allowed,0);
+assert.equal(run(ledger,{...policy,verified:false}).allowed,0);
+console.log('Attempt advisory checks passed');
