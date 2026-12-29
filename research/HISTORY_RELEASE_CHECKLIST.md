@@ -117,3 +117,6 @@ Owner supplied actual D1 console SELECT result for jungho-portfolio-sync: all th
 
 ## 2026-12-29 KST — journal recovery verification follow-up
 - Prior journal CI 52497668395 confirmed completed/success. New corruption test 1460ef4d and targeted workflow a88dc79d cover malformed JSON, changed result, invalid state and missing result. No existing module modified. New CI status at inspection: [{"id":52497898177,"status":"queued","conclusion":null}]. These fixtures do not establish actual process-kill recovery, complete journal deletion detection or cross-Worker durability. No live provider requests, production changes, paid activation or PDF update.
+
+## Journal corruption CI follow-up
+Run 52497898177 completed/success: four synthetic corruption cases passed. Remaining gap: complete journal deletion or replacement is not detected by the current local journal; actual process-kill recovery and independent durable identity/checkpoint are not verified. Keep research-only lock. No provider calls or production changes.
