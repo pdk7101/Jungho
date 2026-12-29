@@ -1,0 +1,20 @@
+name: Verify FSC reservation sandbox
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-fsc-reservation-sandbox.mjs'
+      - 'scripts/verify-history-fsc-reservation-sandbox.mjs'
+      - '.github/workflows/verify-history-fsc-reservation-sandbox.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-history-fsc-reservation-sandbox.mjs
