@@ -214,3 +214,4 @@ jobs:
       - run: node --check research/history-attempt-reservation.mjs
       - run: node scripts/verify-history-metered-attempt.mjs
       - run: node scripts/verify-history-sandbox-orchestrator.mjs
+      - run: node scripts/verify-backtest-readiness-report.mjs
