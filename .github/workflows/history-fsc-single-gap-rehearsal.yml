@@ -1,0 +1,23 @@
+name: FSC single gap offline integration
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - research/history-fsc-single-gap-rehearsal.mjs
+      - scripts/verify-history-fsc-single-gap-rehearsal.mjs
+      - .github/workflows/history-fsc-single-gap-rehearsal.yml
+permissions:
+  contents: read
+jobs:
+  offline-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify offline single-gap integration locks
+        run: node scripts/verify-history-fsc-single-gap-rehearsal.mjs
