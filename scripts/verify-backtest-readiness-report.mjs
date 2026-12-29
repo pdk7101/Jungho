@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {backtestReadinessReport as run} from '../research/backtest-readiness-report.mjs';
+const date='2026-12-28',decisionAt=date+'T23:00:00Z';
+const u={market:'KR',symbol:'0167B0',decisionSession:date};
+const row={market:u.market,symbol:u.symbol,date,verified:true,mode:'historical',source:'test fixture only',availableAt:date+'T08:00:00Z',closeAt:date+'T06:30:00Z',rawClose:100,adjustedClose:100,adjustmentBasis:'split-only',adjustmentVintageVerified:true,adjustmentAvailableAt:date+'T08:00:00Z'};
+const h={market:u.market,symbol:u.symbol,mode:'historical',calendarVerified:true,sessions:[date],rows:[row]};
+const input={universe:[u],histories:[h],decisionAt,minimumSessions:1};
+assert.equal(run(input).status,'HISTORY_EVIDENCE_READY');
+assert.equal(run(input).executionAuthorized,false);
+assert.equal(run({...input,minimumSessions:252}).ready,0);
+assert.equal(run({...input,histories:[]}).results[0].reason,'MISSING_HISTORY');
+assert.equal(run({...input,histories:[{...h,mode:'synthetic'}]}).results[0].reason,'NOT_HISTORICAL');
+assert.equal(run({...input,histories:[h,h]}).reason,'UNIVERSE_MISMATCH');
+assert.equal(run({...input,decisionAt:date+'T07:00:00Z'}).results[0].reason,'FUTURE_PRICE');
+assert.equal(run({...input,histories:[{...h,rows:[{...row,adjustmentVintageVerified:false}]}]}).results[0].reason,'ADJUSTMENT_VINTAGE');
+assert.equal(run({...input,universe:[u,{market:'US',symbol:'SCHD',decisionSession:date}]}).ready,1);
+console.log('Readiness report fixture checks passed');
