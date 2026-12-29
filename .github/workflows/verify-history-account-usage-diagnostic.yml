@@ -1,0 +1,17 @@
+name: Verify account usage diagnostic
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-account-usage-diagnostic.mjs'
+      - 'scripts/verify-history-account-usage-diagnostic.mjs'
+      - '.github/workflows/verify-history-account-usage-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-history-account-usage-diagnostic.mjs
