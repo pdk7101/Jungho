@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {prepareKRBacktestFrame as prep} from '../research/backtest-kr-evidence-frame.mjs';
+import {fullBacktest} from '../research/backtest-full.mjs';
+// Synthetic fixture only. These are not real trading sessions or prices.
+const dates=Array.from({length:253},(_,i)=>new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10));
+const symbol='000001',provider='fixture';
+const rights=['personal-analysis','storage','derived-data'].map(scope=>({provider,scope,allowed:true,reviewed:true,evidenceRef:'fixture rights',validFrom:'2026-01-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'}));
+const make=(sessions,change=false)=>{
+ const rows=sessions.map((date,i)=>({symbol,trade_date:date.replaceAll('-',''),open:100,high:110,low:90,close:change&&i===0?102:date===dates.at(-1)?105:100,volume:20}));
+ const bytes=new TextEncoder().encode(JSON.stringify(rows)),sha256=createHash('sha256').update(bytes).digest('hex');
+ const adjustments=rows.map((r,i)=>({symbol,trade_date:r.trade_date,rawClose:r.close,adjustedClose:r.close,basis:'split-only',source:'fixture',provider,evidenceRef:'fixture',verified:true,corporateActionsVerified:true,closeAt:sessions[i]+'T06:30:00Z',rawAvailableAt:sessions[i]+'T08:00:00Z',adjustmentVintageVerified:true,adjustmentAvailableAt:sessions[i]+'T08:00:00Z'}));
+ return {bytes,manifest:{reviewed:true,evidenceRef:'fixture',provider,source:'fixture',market:'KR',symbol,sha256,dataMode:'synthetic'},calendar:{verified:true,evidenceRef:'fixture',sessions},listing:{verified:true,evidenceRef:'fixture',symbol,date:dates[0]},adjustments,rights,reviewedAt:new Date('2026-12-29T01:00:00Z'),decisionAt:sessions.at(-1)+'T09:00:00Z'};
+};
+const signalEvidence=make(dates.slice(0,252)),executionEvidence=make(dates.slice(1));
+const decision={verified:true,mode:'synthetic',direction:'BUY',evidenceRef:'fixture signal',id:'test',symbol,date:dates[251],decidedAt:signalEvidence.decisionAt};
+const assumptions={reviewed:true,evidenceRef:'fixture assumptions',noCorporateActionsVerified:true,fillModel:'next-session-close',budget:10500,contribution:10500,feeBps:0};
+const input={signalEvidence,executionEvidence,decision,assumptions,mode:'synthetic'};
+let count=0;
+const deny=(overrides,reason)=>{let r=prep({...input,...overrides});assert.equal(r.status,'WAIT');assert.equal(r.reason,reason);assert.equal(r.executionAuthorized,false);count++};
+deny({decision:{...decision,verified:false}},'DECISION_UNVERIFIED');
+deny({assumptions:{...assumptions,noCorporateActionsVerified:false}},'ASSUMPTIONS_UNVERIFIED');
+deny({executionEvidence:{...executionEvidence,manifest:{...executionEvidence.manifest,sha256:'0'.repeat(64)}}},'HISTORY_UNVERIFIED');
+deny({executionEvidence:{...executionEvidence,manifest:{...executionEvidence.manifest,source:'different'}}},'SOURCE_MISMATCH');
+deny({executionEvidence:make(dates.slice(1),true)},'OVERLAP_MISMATCH');
+deny({decision:{...decision,date:dates[250]}},'SESSION_OR_DECISION');
+deny({mode:'historical',decision:{...decision,mode:'historical'}},'HISTORY_UNVERIFIED');
+const r=prep(input);assert.equal(r.status,'FRAME_REVIEW_READY');assert.equal(r.frame.allocationInput.rows[0].close,100);assert.equal(r.frame.executionInputs[0].execution.rawPrice,105);assert.equal(r.valuation.closeQuotes[0].rawPrice,105);assert.equal(r.executionAuthorized,false);count++;
+const result=fullBacktest({initialCash:0,frames:[r.frame],valuations:[r.valuation],mode:r.mode,sourceVerified:true,conditionsId:'synthetic-only'});
+assert.equal(result.status,'COMPARISON_READY');assert.equal(result.mode,'synthetic');assert.equal(result.results.length,5);assert.ok(result.results.every(x=>x.endingValue===10500));assert.equal(result.policyApproved,false);assert.deepEqual(result.orders,[]);count++;
+console.log(count+' KR evidence-to-backtest checks passed (synthetic fixtures only)');
