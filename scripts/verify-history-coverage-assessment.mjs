@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {assessCoverage as run} from '../research/history-coverage-assessment.mjs';
+const sessions=['2026-12-24','2026-12-28','2026-12-29'];
+const input={sessions,observed:sessions.slice(1),listingDate:sessions[1],listingVerified:true,calendarVerified:true,minimumSessions:3};
+assert.equal(run(input).status,'SHORT_LISTING_HISTORY');
+assert.equal(run(input).exactMissing,0);
+assert.equal(run(input).nominalDeficit,1);
+assert.equal(run({...input,listingVerified:false}).exactMissing,null);
+assert.equal(run({...input,calendarVerified:false}).exactMissing,null);
+assert.equal(run({...input,listingDate:sessions[0]}).exactMissing,1);
+assert.equal(run({...input,listingDate:sessions[0],observed:sessions}).status,'COVERAGE_READY');
+assert.equal(run({...input,listingDate:sessions[0],observed:sessions}).backtestReady,false);
+assert.equal(run({...input,observed:[sessions[0],sessions[1]]}).reason,'OBSERVATION_CONFLICT');
+assert.equal(run({...input,observed:[sessions[1],sessions[1]]}).reason,'INVALID_OBSERVATIONS');
+console.log('Listing-aware coverage checks passed');
