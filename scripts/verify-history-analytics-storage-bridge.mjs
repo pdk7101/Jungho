@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {prepareAnalyticsStorage as prepare} from '../research/history-analytics-storage-bridge.mjs';
+import {historySandboxOrchestrator as run} from '../research/history-sandbox-orchestrator.mjs';
+const now=Date.parse('2026-12-29T01:00:00Z'),windowId='2026-12-29',resetAt=Date.parse('2026-12-30T00:00:00Z');
+const d={limit:1000,used:700,reserved:100,costPerRow:4};
+const quota={verified:true,freeOnly:true,source:'synthetic',accountWide:true,overheadVerified:true,windowId,resetAt,observedAt:now,reads:d,writes:d,workerRequests:d};
+const storage={verified:true,source:'synthetic',observedAt:now,account:d,database:d};
+const token='synthetic-only-not-a-key',accountId='a'.repeat(32);
+let reads=0, time=now;
+const response=(r=700,w=700)=>({ok:true,json:async()=>({data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:r,rowsWritten:w}}]}]}}})});
+const fetcher=async()=>{reads++;return response()};
+const input={requested:20,clock:()=>time,accountId,token,fetcher,analyticsReadApproved:true,quota,storage};
+let count=0;
+async function check(overrides,reason,expectedCalls=0){
+ reads=0;time=now;
+ const r=await prepare({...input,...overrides});
+ assert.equal(r.status,'WAIT');assert.equal(r.reason,reason);assert.equal(r.allowed,0);assert.equal(r.executionAuthorized,false);assert.equal(r.estimate,null);assert.equal(reads,expectedCalls);assert.ok(!JSON.stringify(r).includes(token));count++;
+}
+await check({analyticsReadApproved:false},'DIAGNOSTIC_LOCK');
+await check({fetcher:undefined},'DIAGNOSTIC_LOCK');
+await check({quota:{...quota,verified:false}},'QUOTA_UNVERIFIED');
+await check({quota:{...quota,freeOnly:false}},'QUOTA_UNVERIFIED');
+await check({quota:{...quota,observedAt:now-300001}},'QUOTA_UNVERIFIED');
+await check({storage:{...storage,verified:false}},'STORAGE_UNVERIFIED');
+await check({fetcher:async()=>{reads++;return {ok:false,status:403}}},'API_AUTH',1);
+await check({fetcher:async()=>{reads++;return {ok:false,status:429}}},'API_LIMIT',1);
+await check({fetcher:async()=>{reads++;throw Error(token)}},'NETWORK_OR_RUNTIME',1);
+await check({fetcher:async()=>{reads++;time=resetAt;return response()}},'CLOCK_WINDOW_CHANGED',1);
+await check({fetcher:async()=>{reads++;return response(900,700)}},'ACCOUNT_BUDGET_WAIT',1);
+reads=0;time=now;
+let result=await prepare({...input,fetcher:async()=>{reads++;return response(880,700)}});
+assert.equal(result.status,'ADVISORY_READY');assert.equal(result.allowed,5);assert.equal(result.estimate.verified,false);assert.equal(result.executionAuthorized,false);assert.equal(reads,1);count++;
+// Feed the real bridge result into existing sandbox orchestrator and metered storage (mock DB only).
+const rows=['20261224','20261223'].map(date=>['0167B0',date,100,0,0,1000,'KRX-ETF',new Date(now).toISOString()]);
+const policy={verified:true,freeOnly:true,maxAttempts:3,minIntervalMs:60000,reservationOverhead:{verified:true,reads:2,writes:2,workerRequests:1}};
+const ledger={verified:true,windowId,attempts:0,lastAttemptAt:null,observedAt:now};
+let calls=[];
+const db={prepare(sql){return {bind(){return {async run(){calls.push(sql.includes('UPDATE kr_history_attempt_budget_v17')?'attempt':sql.startsWith('UPDATE')?'reserve':'insert');return {success:true,meta:{changes:1,rows_read:1,rows_written:1}}}}}}}};
+const sandbox={db,clock:()=>time,rows,policy,ledger,quota,storage,estimate:result.estimate,sandboxAuthorized:true};
+const saved=await run(sandbox);assert.equal(saved.status,'STORAGE_READY');assert.deepEqual(calls,['attempt','reserve','insert','insert']);assert.equal(saved.executionAuthorized,false);count++;
+calls=[];const denied=await run({...sandbox,sandboxAuthorized:false});assert.equal(denied.status,'WAIT');assert.equal(calls.length,0);count++;
+console.log(count+' analytics bridge checks passed; mock transport and mock DB only');
