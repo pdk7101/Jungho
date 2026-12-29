@@ -3,6 +3,9 @@ on:
   push:
     branches: [ieum-allocation-design-20261228]
     paths:
+      - 'research/krx-connector-history-gate.mjs'
+      - 'scripts/verify-krx-connector-history-gate.mjs'
+      - 'research/provider-rights-registry.mjs'
       - 'research/allocation.mjs'
       - 'scripts/verify-worker-analytics.mjs'
       - 'research/history-analytics.mjs'
@@ -216,3 +219,4 @@ jobs:
       - run: node scripts/verify-history-sandbox-orchestrator.mjs
       - run: node scripts/verify-backtest-readiness-report.mjs
       - run: node scripts/verify-history-coverage-assessment.mjs
+      - run: node scripts/verify-krx-connector-history-gate.mjs
