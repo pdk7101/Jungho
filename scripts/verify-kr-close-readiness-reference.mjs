@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {closeReadinessSummary as summary} from '../dashboard-unified-v17.mjs';
+const catalog={a:{id:'a',market:'KR',symbol:'329200'},b:{id:'b',market:'KR',symbol:'0167B0'}};
+const model={state:{catalog,holdings:{a:{instrumentId:'a'},b:{instrumentId:'b'},duplicate:{instrumentId:'a'}}}};
+const q=(symbol,date,close=100)=>({symbol,date,close});
+const run=(now,byId,registryConfirmed=true)=>summary({model,registryConfirmed,kr:{byId},now:new Date(now)})[0];
+const prior={a:q('329200','20261228'),b:q('0167B0','20261228')};
+let r=run('2026-12-29T12:00:00+09:00',prior);
+assert.equal(r.count,0);assert.equal(r.total,2);assert.equal(r.priorExpected,'20261228');assert.equal(r.priorCount,2);assert.equal(r.ready,false);
+r=run('2026-12-29T12:00:00+09:00',{...prior,b:q('0167B0','20261224')});assert.equal(r.priorCount,1);
+r=run('2026-12-29T12:00:00+09:00',{a:q('WRONG','20261228'),b:q('0167B0','20261228',0)});assert.equal(r.priorCount,0);
+r=run('2026-12-29T12:00:00+09:00',{a:q('329200','20261229'),b:q('0167B0','20261230')});assert.equal(r.priorCount,0);assert.equal(r.ready,false);
+r=run('2026-12-29T18:00:00+09:00',prior);assert.equal(r.expected,'20261229');assert.equal(r.count,0);assert.equal(r.priorExpected,null);assert.equal(r.ready,false);
+r=run('2026-12-29T18:00:00+09:00',{a:q('329200','20261229'),b:q('0167B0','20261229')});assert.equal(r.count,2);assert.equal(r.ready,true);
+assert.equal(run('2026-12-29T12:00:00+09:00',prior,false),undefined);
+console.log('KR close readiness reference checks passed');
