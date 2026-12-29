@@ -1,0 +1,17 @@
+name: Verify KR evidence backtest frame
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/backtest-kr-evidence-frame.mjs'
+      - 'scripts/verify-backtest-kr-evidence-frame.mjs'
+      - '.github/workflows/verify-backtest-kr-evidence-frame.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-backtest-kr-evidence-frame.mjs
