@@ -207,3 +207,5 @@ jobs:
       - run: node scripts/verify-analytics-diagnostic-response.mjs
 
       - run: node scripts/verify-analytics-diagnostic-label.mjs
+
+      - run: node scripts/verify-history-attempt-budget.mjs
