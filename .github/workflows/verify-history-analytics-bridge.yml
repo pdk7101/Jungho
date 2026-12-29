@@ -1,0 +1,17 @@
+name: Verify analytics storage bridge
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-analytics-storage-bridge.mjs'
+      - 'scripts/verify-history-analytics-storage-bridge.mjs'
+      - '.github/workflows/verify-history-analytics-bridge.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-history-analytics-storage-bridge.mjs
