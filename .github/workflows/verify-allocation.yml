@@ -17,6 +17,8 @@ on:
       - 'scripts/verify-history-storage-guard.mjs'
       - 'research/history-storage-reservation.sql'
       - 'scripts/verify-history-storage-reservation.py'
+      - 'research/history-account-preflight.mjs'
+      - 'scripts/verify-history-account-preflight.mjs'
       - 'research/history-storage-budget.mjs'
       - 'scripts/verify-history-storage-budget.mjs'
       - 'scripts/verify-krx-atomic-sql.py'
@@ -177,6 +179,8 @@ jobs:
       - run: node scripts/verify-krx-supplement-db.mjs
 
       - run: python3 scripts/verify-krx-atomic-sql.py
+
+      - run: node scripts/verify-history-account-preflight.mjs
 
       - run: node scripts/verify-history-storage-budget.mjs
 
