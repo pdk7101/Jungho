@@ -8,7 +8,9 @@ KRX 연결 진단은 2026-11-24에 정상 확인되었습니다(6/6종목, 확�
 
 **중요:** KRX [공식 이용약관](https://openapi.krx.co.kr/contents/OPP/INFO/OPPINFO002.jsp) 제11조는 제공받은 정보를 제3자에게 제공하는 것을 제한합니다. 본인 전용 이용만 하세요. 특히 외부 클라우드 서버를 거치는 방식이 승인된 이용 범위에 해당하는지는 KRX에 확인한 후 사용하세요. 필요한 경우 로컬 전용 실행 방식으로 변경해야 합니다.
 
-## 1. Cloudflare Worker 만들기
+## 1. 기존 Cloudflare Worker 확인 (신규 생성은 연결이 없을 때만)
+
+**IEUM INVEST 기존 운영 사용자:** 평소 쓰던 Worker와 Secret을 그대로 사용하세요. 기존 정상 연결을 삭제하거나 새 Worker를 만드는 절차가 아닙니다. 아래 신규 설치 절차는 아직 개인 Worker가 없는 경우에만 적용합니다.
 
 1. [Cloudflare 대시보드](https://dash.cloudflare.com/)에 로그인합니다.
 2. `Workers & Pages`에서 **Create → Worker**를 선택하고 Hello World 템플릿으로 Worker를 만듭니다. 예: `my-private-krx`.
@@ -45,8 +47,8 @@ $bytes = New-Object byte[] 32
 
 ## 3. 원래 주식 프로그램에서 개인 연결
 
-1. [내 ETF 6종목 프로그램](https://pdk7101.github.io/Jungho/)에 접속해 새로고침합니다.
-2. 상단에 추가된 **내 전용 KRX 공식 종가 연결 (선택)**을 펼칩니다.
+1. [IEUM INVEST 운영 프로그램](https://pdk7101.github.io/Jungho/)에 접속해 새로고침합니다.
+2. **투자기록 관리 → 관리 설정 → 국내 KRX 시세 연결**을 펼칩니다. 이미 연결되어 있으면 기존 연결을 유지하며 상태부터 확인합니다.
 3. Worker HTTPS 기본 주소를 입력합니다. 끝에 `/api/krx-history`는 붙이지 않습니다.
 4. 두 번째 입력칸에는 **KRX_VIEW_TOKEN**을 입력합니다. *KRX_AUTH_KEY를 입력하지 마세요.*
 5. **연결 및 공식 확정 종가 조회**를 누릅니다.
