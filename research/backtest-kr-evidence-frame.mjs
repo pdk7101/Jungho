@@ -6,7 +6,7 @@ const day=r=>r.trade_date.slice(0,4)+'-'+r.trade_date.slice(4,6)+'-'+r.trade_dat
 export function prepareKRBacktestFrame({signalEvidence,executionEvidence,decision,assumptions,mode}={}){
  const wait=reason=>({status:'WAIT',reason,researchOnly:true,backtestReady:false,executionAuthorized:false,orders:[]});
  if(!['synthetic','historical'].includes(mode)||decision?.verified!==true||decision.mode!==mode||
-    decision.direction!=='BUY'||!ref(decision.evidenceRef)||!ref(decision.id))return wait('DECISION_UNVERIFIED');
+    !['BUY','HOLD','STOP'].includes(decision.direction)||!ref(decision.evidenceRef)||!ref(decision.id))return wait('DECISION_UNVERIFIED');
  if(assumptions?.reviewed!==true||!ref(assumptions.evidenceRef)||assumptions.noCorporateActionsVerified!==true||
     assumptions.fillModel!=='next-session-close'||!money(assumptions.budget)||!money(assumptions.contribution)||
     !money(assumptions.feeBps)||assumptions.feeBps>10000)return wait('ASSUMPTIONS_UNVERIFIED');
@@ -32,13 +32,13 @@ export function prepareKRBacktestFrame({signalEvidence,executionEvidence,decisio
   const nextAdj=executionEvidence.adjustments.find(e=>e.trade_date===next.trade_date);
   if(!nextAdj||Date.parse(a.decisionAt)>=Date.parse(nextAdj.closeAt))return wait('SIGNAL_AFTER_FILL');
   const symbol=prior.symbol,compact=prior.trade_date;
-  const signal={id:decision.id,market:'KR',symbol,date:signalDate,direction:'BUY',verified:true,mode};
+  const signal={id:decision.id,market:'KR',symbol,date:signalDate,direction:decision.direction,verified:true,mode};
   const execution={market:'KR',symbol,date,nextSession:date,calendarVerified:true,verified:true,mode,rawPrice:next.close};
   const quote=(r)=>({market:'KR',symbol,date:day(r),expectedDate:day(r),calendarVerified:true,verified:true,rawPrice:r.close});
   const frame={date,events:assumptions.contribution?[{id:'contribution:'+date,date,type:'contribution',amount:assumptions.contribution,verified:true,startOfDayVerified:true}]:[],
    allocationInput:{budget:assumptions.budget,month:date.slice(0,7),revision:1,expectedRevision:1,
-    rows:[{market:'KR',symbol,weightBps:10000,signal:'BUY',eligible:true,confirmed:true,date:compact,expectedDate:compact,close:prior.close,sessions:1}]},
-   executionInputs:[{mode,feeBps:assumptions.feeBps,shareMode:'whole',quantityStep:1,signal,execution}]};
+    rows:[{market:'KR',symbol,weightBps:10000,signal:decision.direction,eligible:true,confirmed:true,date:compact,expectedDate:compact,close:prior.close,sessions:1}]},
+   executionInputs:decision.direction==='BUY'?[{mode,feeBps:assumptions.feeBps,shareMode:'whole',quantityStep:1,signal,execution}]:[]};
   return {status:'FRAME_REVIEW_READY',frame,valuation:{date,verified:true,preFlowQuotes:[quote(prior)],closeQuotes:[quote(next)]},
     mode,fillModel:assumptions.fillModel,researchOnly:true,backtestReady:false,executionAuthorized:false,orders:[]};
  }catch{return wait('INVALID_EVIDENCE');}
