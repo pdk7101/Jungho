@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readAccountUsageDiagnostic as read} from '../research/history-account-usage-diagnostic.mjs';
+const now=Date.parse('2026-12-29T01:00:00Z'),windowId='2026-12-29';
+const env={CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'synthetic-token'};
+const planEvidence={verified:true,freeOnly:true,accountWide:true,windowId,observedAt:now};
+let calls=0,time=now;
+const response=(requests=12)=>({ok:true,json:async()=>({data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:11.1,rowsWritten:2}}],workersInvocationsAdaptive:[{sum:{requests}}]}]}}})});
+const fetcher=async(url,options)=>{calls++;assert.equal(url,'https://api.cloudflare.com/client/v4/graphql');assert.equal(options.redirect,'error');const b=JSON.parse(options.body);assert.match(b.query,/d1AnalyticsAdaptiveGroups/);assert.match(b.query,/workersInvocationsAdaptive/);assert.doesNotMatch(b.query,/scriptName/);return response()};
+const base={env,planEvidence,clock:()=>time,fetcher,ownerReadApproved:true};
+let count=0;
+async function wait(overrides,reason,n=0){calls=0;time=now;const r=await read({...base,...overrides});assert.deepEqual(r,{status:'UNKNOWN',reason,verified:false,executionAuthorized:false});assert.equal(calls,n);assert.ok(!JSON.stringify(r).includes(env.CF_ANALYTICS_TOKEN));count++}
+await wait({ownerReadApproved:false},'READ_LOCK');
+await wait({fetcher:undefined},'READ_LOCK');
+await wait({planEvidence:{...planEvidence,verified:false}},'PLAN_UNVERIFIED');
+await wait({planEvidence:{...planEvidence,freeOnly:false}},'PLAN_UNVERIFIED');
+await wait({planEvidence:{...planEvidence,observedAt:now-300001}},'PLAN_UNVERIFIED');
+await wait({env:{}},'CONFIG_OR_WINDOW');
+await wait({fetcher:async()=>{calls++;return {ok:false,status:403}}},'API_AUTH',1);
+await wait({fetcher:async()=>{calls++;return {ok:false,status:429}}},'API_LIMIT',1);
+await wait({fetcher:async()=>{calls++;throw Error(env.CF_ANALYTICS_TOKEN)}},'NETWORK_OR_RUNTIME',1);
+await wait({fetcher:async()=>{calls++;return response(-1)}},'WORKER_METRIC_UNKNOWN',1);
+await wait({fetcher:async()=>{calls++;time=now+300001;return response()}},'EVIDENCE_EXPIRED',1);
+calls=0;time=now;const ok=await read(base);
+assert.equal(ok.status,'ACCOUNT_ANALYTICS_ESTIMATE');assert.equal(ok.estimate.reads,12);assert.equal(ok.estimate.writes,2);assert.equal(ok.workerRequests,12);assert.equal(ok.estimate.verified,false);assert.equal(ok.verified,false);assert.equal(ok.executionAuthorized,false);assert.equal(calls,1);assert.ok(!JSON.stringify(ok).includes(env.CF_ANALYTICS_TOKEN));count++;
+console.log(count+' combined account diagnostic checks passed (synthetic transport only)');
