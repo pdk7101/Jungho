@@ -1,0 +1,3 @@
+# IEUM INVEST — deployed source inspection, 2026-12-29 KST
+Owner: 박정호; AI assistance: 이음.
+Owner screenshots confirm active version c41fad55 remains at 100% traffic. Version row menu exposes only View logs; selecting it opens version-filtered observability, not source. Last-hour display: 57 success events, zero errors. Do not repeat version-row navigation. Dashboard code editor may expose source but its version identity must be checked before comparison; no editing or deployment authorized. Exact deployed source hash and live authentication remain unverified. No configuration changes, API diagnostic, SQL, or repeated CI.
