@@ -1,0 +1,17 @@
+name: Verify US portfolio period
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/backtest-us-portfolio-period.mjs'
+      - 'scripts/verify-backtest-us-portfolio-period.mjs'
+      - '.github/workflows/verify-backtest-us-portfolio-period.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-backtest-us-portfolio-period.mjs
