@@ -1,0 +1,24 @@
+name: FSC cached gap evidence offline
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - research/fsc-normalize.mjs
+      - research/history-fsc-gap-evidence.mjs
+      - scripts/verify-history-fsc-gap-evidence.mjs
+      - .github/workflows/history-fsc-gap-evidence.yml
+permissions:
+  contents: read
+jobs:
+  offline-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify cached gap evidence and backtest input lock
+        run: node scripts/verify-history-fsc-gap-evidence.mjs
