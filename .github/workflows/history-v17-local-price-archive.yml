@@ -1,0 +1,23 @@
+name: V17 offline local price archive
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - scripts/export-v17-local-price-archive.mjs
+      - scripts/verify-v17-local-price-archive.mjs
+      - .github/workflows/history-v17-local-price-archive.yml
+permissions:
+  contents: read
+jobs:
+  offline-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify private price-only local archive extraction
+        run: node scripts/verify-v17-local-price-archive.mjs
