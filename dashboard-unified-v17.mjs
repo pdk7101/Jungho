@@ -243,7 +243,10 @@ export function closeReadinessSummary({model,registryConfirmed=false,kr,daily,re
   const phase=market==='KR'&&!krCal.confirmed?krCal.reason:market==='US'&&usOpen?'미국 정규장 진행 중':market==='US'&&usSettling?'장 마감 후 30분 검증 대기':null;
   const merged=market==='US'?mergeReferenceDaily(referenceDaily?.expectedDate===expected?referenceDaily:null,daily):null;
   const referenceCount=market==='US'&&expected&&merged?.expectedDate===expected?items.filter(i=>{const q=merged.bySymbol?.[i.symbol];return q?.symbol===i.symbol&&q.currency==='USD'&&positive(q.close)&&q.date===expected;}).length:0;
-  out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase,referenceCount});
+  const prior=market==='KR'&&phase==='장중 또는 확정 종가 대기'?completedKRHistoryPhase(now):null;
+  const priorExpected=prior?.confirmed?prior.expected:null;
+  const priorCount=priorExpected?dates.filter(x=>x===priorExpected).length:0;
+  out.push({market,expected,count,total:items.length,oldest:valid[0]||null,newest:valid.at(-1)||null,phase,ready:!!expected&&count===items.length&&!phase,referenceCount,priorExpected,priorCount});
  }
  return out;
 }
@@ -251,12 +254,13 @@ function paintCloseReadiness(doc,args){
  const host=doc.getElementById('v17-close-readiness');if(!host)return;
  const rows=closeReadinessSummary(args);host.replaceChildren();
  const header=doc.getElementById('ieum-close-header');
- if(header)header.textContent=rows.length?rows.map(r=>(r.market==='KR'?'국내':'미국')+' '+r.count+'/'+r.total+(r.ready?'':r.phase?' 참고':' 미확보')).join(' · '):'확정 종가 확인 중';
+ if(header)header.textContent=rows.length?rows.map(r=>(r.market==='KR'?'국내':'미국')+' '+r.count+'/'+r.total+(r.priorExpected?' · 직전 '+r.priorCount+'/'+r.total+' 참고':r.ready?'':r.phase?' 참고':' 미확보')).join(' · '):'확정 종가 확인 중';
  if(!rows.length){host.textContent='국내·미국 확정 종가 기준일 확인 중';return;}
  const fmt=d=>d?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):'미확인';
  for(const r of rows){
   const p=doc.createElement('p');p.dataset.state=r.ready?'ready':'waiting';
   p.textContent=(r.market==='KR'?'국내':'미국')+' · '+(r.phase?r.phase+' · ':'')+'확정 종가 '+r.count+'/'+r.total+' · 기준 '+fmt(r.expected)+(r.ready?' · 확보 완료':r.phase?' · 직전 자료 참고': ' · 미확보 종목 있음')+(r.oldest&&!r.ready?' · 확보일 '+fmt(r.oldest)+(r.newest!==r.oldest?'~'+fmt(r.newest):''):'');
+  if(r.priorExpected)p.textContent+=' · 직전 완료 거래일 '+fmt(r.priorExpected)+' 종가 '+r.priorCount+'/'+r.total+' (참고)';
   if(r.market==='US'&&r.referenceCount>r.count)p.textContent+=' · 통합 평가용 당일 종가 '+r.referenceCount+'/'+r.total+' (공식 수집 확인과 별도)';
   host.append(p);
  }
