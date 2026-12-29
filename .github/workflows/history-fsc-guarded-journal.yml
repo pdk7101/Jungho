@@ -1,0 +1,23 @@
+name: FSC guarded journal offline recovery
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - research/history-fsc-guarded-journal.mjs
+      - scripts/verify-history-fsc-guarded-journal.mjs
+      - .github/workflows/history-fsc-guarded-journal.yml
+permissions:
+  contents: read
+jobs:
+  offline-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify guarded journal and actual SIGKILL recovery
+        run: node scripts/verify-history-fsc-guarded-journal.mjs
