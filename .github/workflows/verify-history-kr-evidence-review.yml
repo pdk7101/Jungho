@@ -1,0 +1,17 @@
+name: Verify KR history evidence review
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-kr-evidence-review.mjs'
+      - 'scripts/verify-history-kr-evidence-review.mjs'
+      - '.github/workflows/verify-history-kr-evidence-review.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/verify-history-kr-evidence-review.mjs
