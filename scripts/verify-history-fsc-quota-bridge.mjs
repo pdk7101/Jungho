@@ -1,0 +1,45 @@
+// Synthetic inputs only; no actual quota or market data.
+import assert from 'node:assert/strict';
+import {reviewFscQuota as review} from '../research/history-fsc-quota-bridge.mjs';
+const now='2026-12-29T08:00:00.000Z';
+const base={sourceKind:'AUTHENTICATED_PROVIDER_USAGE',independentlyReviewed:true,exactCounter:true,allConsumersIncluded:true,reservationsReviewed:true,provider:'FSC_DATA_GO_KR',bindingName:'DATA_GO_KR_SERVICE_KEY',accountScopeReviewed:true,freeOnly:true,noPaidFallback:true,approvalCurrent:true,resetVerified:true,scope:'OPERATION',operation:'getStockPriceInfo_V3',limit:10000,used:90,reserved:10,costPerRequest:1,observedAt:'2026-12-29T07:59:30.000Z',windowStartAt:'2026-12-29T00:00:00.000Z',resetAt:'2026-12-30T00:00:00.000Z'};
+let count=0;
+function check(label,patch,reason,opts={}){
+ const out=review({kind:'stock',now,evidence:{...base,...patch},...opts});
+ assert.equal(out.reason,reason,label);
+ assert.equal(out.providerCalls,0);assert.equal(out.executionAuthorized,false);assert.equal(out.storageAuthorized,false);assert.equal(out.analysisReady,false);assert.equal(out.reservationRequired,true);
+ assert.equal(out.advisoryRequestCount,out.status==='RESEARCH_PREFLIGHT_READY'?1:0);
+ count++;return out;
+}
+const ready='ATOMIC_RESERVATION_AND_SEPARATE_APPROVAL_REQUIRED';
+assert.equal(check('current exact counter',{},ready).remainingAfterReserve,9900);
+assert.equal(check('no evidence',{},'USAGE_EVIDENCE_UNVERIFIED',{evidence:undefined}).remainingAfterReserve,null);
+check('approval screenshot',{sourceKind:'APPROVAL_SCREENSHOT'},'USAGE_EVIDENCE_UNVERIFIED');
+check('local estimates',{sourceKind:'LOCAL_COUNTER'},'USAGE_EVIDENCE_UNVERIFIED');
+check('unreviewed',{independentlyReviewed:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('rounded',{exactCounter:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('other consumers',{allConsumersIncluded:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('reservation uncertain',{reservationsReviewed:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('foreign binding',{bindingName:'OTHER'},'USAGE_EVIDENCE_UNVERIFIED');
+check('unknown account scope',{accountScopeReviewed:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('paid fallback',{noPaidFallback:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('unconfirmed free',{freeOnly:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('expired approval',{approvalCurrent:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('unknown reset',{resetVerified:false},'USAGE_EVIDENCE_UNVERIFIED');
+check('other operation',{operation:'getETFPriceInfo_V3'},'QUOTA_SCOPE_MISMATCH');
+check('ambiguous shared pool',{scope:'SHARED_ACCOUNT',coveredOperations:['getStockPriceInfo_V3']},'QUOTA_SCOPE_MISMATCH');
+assert.equal(check('shared pool not additive',{scope:'SHARED_ACCOUNT',coveredOperations:['getStockPriceInfo_V3','getETFPriceInfo_V3'],limit:20000},ready).remainingAfterReserve,9900);
+check('ETF exact counter',{operation:'getETFPriceInfo_V3'},ready,{kind:'etf'});
+check('support confirmation',{sourceKind:'PROVIDER_CONFIRMED_USAGE'},ready);
+check('stale',{observedAt:'2026-12-29T07:54:59.000Z'},'QUOTA_WINDOW_UNVERIFIED');
+check('future',{observedAt:'2026-12-29T08:00:01.000Z'},'QUOTA_WINDOW_UNVERIFIED');
+check('reset boundary',{resetAt:now},'QUOTA_WINDOW_UNVERIFIED');
+check('observation before period',{windowStartAt:'2026-12-29T07:59:31.000Z'},'QUOTA_WINDOW_UNVERIFIED');
+check('invalid calendar',{observedAt:'2026-11-31T07:59:30.000Z'},'QUOTA_WINDOW_UNVERIFIED');
+check('used exceeds limit',{used:10001},'COUNTER_INVALID');
+check('unsafe value',{reserved:0.5},'COUNTER_INVALID');
+check('exhausted',{used:9990},'QUOTA_EXHAUSTED');
+check('request cost too high',{limit:100,used:90,reserved:9,costPerRequest:2},'QUOTA_EXHAUSTED');
+assert.equal(check('lower authoritative ceiling',{limit:500},ready).remainingAfterReserve,400);
+check('unknown kind',{},'INVALID_CONTEXT',{kind:'toString'});
+console.log('FSC quota bridge: '+count+' synthetic checks passed; no network');
