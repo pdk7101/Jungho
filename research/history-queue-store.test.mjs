@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openResearchQueue} from './history-queue-store.mjs';
+import {openHistoryRegistryJournal} from './history-registry-journal.mjs';
+const id='KR:KOSPI:000001',a='kiwoom-isa|'+id,b='toss-kr|'+id;
+const h=archived=>({instrumentId:id,archived});
+const reg=holdings=>({schema:'watchlist-v17',catalog:{[id]:{market:'KR',venue:'KOSPI',symbol:'000001'}},holdings});
+const commit=(j,n,holdings)=>j.commit({expectedRevision:n,registry:reg(holdings),reviewed:true,complete:true});
+const req={id:'r1',revision:1,targetIds:[id]};
+function use(fn){const db=new DatabaseSync(':memory:');try{const j=openHistoryRegistryJournal(db,{sandboxAuthorized:true}),q=openResearchQueue(db,{sandboxAuthorized:true});assert.equal(commit(j,0,{[a]:h(false)}).revision,1);fn(q,j,db)}finally{db.close()}}
+test('explicit sandbox',()=>{const db=new DatabaseSync(':memory:');try{assert.throws(()=>openResearchQueue(db))}finally{db.close()}});
+test('enqueue and duplicate id',()=>use(q=>{assert.equal(q.enqueue(req).status,'LOCAL_QUEUED');assert.equal(q.enqueue(req).reason,'DUPLICATE_ID');assert.equal(q.list().length,1)}));
+test('stale revision',()=>use(q=>assert.equal(q.enqueue({...req,revision:2}).status,'WAIT')));
+test('inactive target',()=>use(q=>assert.equal(q.enqueue({...req,targetIds:['unknown']}).reason,'INACTIVE_TARGET')));
+test('duplicate targets',()=>use(q=>assert.equal(q.enqueue({...req,targetIds:[id,id]}).status,'WAIT')));
+test('unchanged revision keeps queue',()=>use(q=>{q.enqueue(req);assert.deepEqual(q.reconcile().decisions,[]);assert.equal(q.list()[0].state,'QUEUED')}));
+test('archive cancels and reactivation does not revive',()=>use((q,j)=>{q.enqueue(req);commit(j,1,{[a]:h(true)});assert.equal(q.reconcile().decisions[0].state,'CANCELLED');commit(j,2,{[a]:h(false)});q.reconcile();assert.equal(q.list()[0].state,'CANCELLED')}));
+test('shared account preserves target for replan',()=>use((q,j)=>{q.enqueue(req);commit(j,1,{[a]:h(true),[b]:h(false)});assert.equal(q.reconcile().decisions[0].state,'REPLAN_REQUIRED')}));
+test('restart retains queue',()=>{const dir=mkdtempSync(join(tmpdir(),'ieum-q-'));let db;try{const file=join(dir,'q.sqlite');db=new DatabaseSync(file);const j=openHistoryRegistryJournal(db,{sandboxAuthorized:true});commit(j,0,{[a]:h(false)});openResearchQueue(db,{sandboxAuthorized:true}).enqueue(req);db.close();db=new DatabaseSync(file);assert.equal(openResearchQueue(db,{sandboxAuthorized:true}).list()[0].state,'QUEUED')}finally{db?.close();rmSync(dir,{recursive:true,force:true})}});
+test('locked outputs',()=>use(q=>{const r=q.enqueue(req);assert.equal(r.dispatchAuthorized,false);assert.equal(r.providerCalls,0);assert.equal(r.deleteStored,false)}));
