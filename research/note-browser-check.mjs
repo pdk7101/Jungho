@@ -25,6 +25,7 @@ const scenario = String.raw`
  try{
  const {openLocalNoteDB}=await import('./note-local-db.mjs');
  const {saveLocalNote,readLocalNote}=await import('./note-local-store.mjs');
+ const {changeLocalLifecycle}=await import('./note-local-lifecycle.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
  document.body.dataset.localStage='open';
  let local=await openLocalNoteDB(localFlags);
@@ -37,6 +38,13 @@ const scenario = String.raw`
  check((await saveLocalNote(local,{...localFlags,note:{...localNote,body:'second'},expectedRevision:1,expectedLifecycleRevision:1})).revision===2,'local edit');
  check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:1,expectedLifecycleRevision:1})).status==='WAIT','local stale');
  check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='second','local stale preserved');
+ const lifecycleArgs={...localFlags,id:localNote.id,expectedNoteRevision:2};
+ check((await changeLocalLifecycle(local,{...lifecycleArgs,action:'trash',expectedRevision:1,at:'2026-12-30T01:00:00.000Z'})).status==='LOCAL_LIFECYCLE_CHANGED','local trash');
+ check((await readLocalNote(local,{...localFlags,id:localNote.id})).status==='WAIT','local trash hidden');
+ check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:2,expectedLifecycleRevision:2})).status==='WAIT','local trash edit blocked');
+ check((await changeLocalLifecycle(local,{...lifecycleArgs,action:'restore',expectedRevision:1,at:'2026-12-30T02:00:00.000Z'})).status==='WAIT','local stale restore');
+ check((await changeLocalLifecycle(local,{...lifecycleArgs,action:'restore',expectedRevision:2,at:'2026-12-30T02:00:00.000Z'})).status==='LOCAL_LIFECYCLE_CHANGED','local restore');
+ check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='second','local restored body');
  local.close();
  document.body.dataset.localStage='done';
  }finally{clearInterval(keepAlive)}
@@ -138,7 +146,7 @@ let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  if(req.url==='/browser-result'&&req.method==='POST'){let body='';req.on('data',b=>{body+=b;if(body.length>4096)req.destroy()});req.on('end',()=>{res.end('ok');browserResult?.(body)});return}
