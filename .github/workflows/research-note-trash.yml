@@ -23,3 +23,9 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           test -n "$CHROME_BIN"
           node research/note-browser-check.mjs
+      - name: Synthetic SQLite Chromium integration
+        timeout-minutes: 2
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          IEUM_SQLITE_BROWSER=1 node research/note-browser-check.mjs
