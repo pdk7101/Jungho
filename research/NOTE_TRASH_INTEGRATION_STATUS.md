@@ -40,3 +40,6 @@ Recovery baseline bd6573c9d25fc3a922afafc451e0ab0a6258e29b. CI 52776590532 and 5
 
 ## 2026-12-31 KST — restore readback and purge marker milestone
 Recovery baseline 6f091a00a78591c066599c2e80ff02d6004baa3e; CI 52777483827 and 52777664956 success, latest 62/62 and four Chromium passes. Empty-target browser restore and active note readback verified; encrypted backup preserves purge marker without deleted body and blocks ID reuse. Actual disk download, timed snapshots, browser trash readback, real auth/persistence and mobile memory remain unverified. Production locked.
+
+## 2026-12-31 KST — timed and trash backup research milestone
+Recovery baseline 5194cae88d3f3b3c2d402b2dc90108df2ab9bfdb; CI 52778058872 and 52778275894 success, 63/63 tests and four Chromium passes. Timed revisions, trash state and active/trash browser readback verified. Research backup unit baseline preserved; real disk download, mobile memory, authenticated persistent storage, cross-device sync and production deployment remain open. Do not repeat successful research tests absent changes.
