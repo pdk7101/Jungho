@@ -234,3 +234,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 local queue store — 2026-12-30 KST
 - Local SQLite queue store 6553c005; ten tests 948d7354; CI ee7b06fddc59306b1f4fd20bbb7a27ac934f62e0, run 52685694588 completed/success (workflow status confirmed, individual logs not inspected). Recovery reference: ee7b06fddc59306b1f4fd20bbb7a27ac934f62e0.
 - Explicit local sandbox, revision-checked enqueue, duplicate request ID rejection, transaction-based reconciliation, cancellation/replan states and restart persistence. No actual dispatch. Per-symbol/session deduplication, bounded capacity, integrity checks, authoritative registry linkage, in-flight reconciliation and quota reservation remain pending. No production changes, market calls or PDF update.
+
+
+### HIST-LIFECYCLE-01 session overlap review — 2026-12-30 KST
+- Offline session overlap detector a4a5d429, 13 tests 21d34a56, CI adb5ccf75441e43d2321ab745285bffaf22eea58. Run 52689539437 completed/success; individual logs not inspected. Recovery reference adb5ccf75441e43d2321ab745285bffaf22eea58.
+- Distinguishes instrument/session overlap, rejects duplicates and malformed weekday dates. Does not establish exchange holiday validity, atomic reservations, quota authority or actual dispatch. No production, provider API or PDF changes.
