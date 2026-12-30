@@ -50,16 +50,17 @@ const transport=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
 }});
 const client=createNoteUIAdapter(transport,{syntheticOnly:true});
 $('trashToggle').addEventListener('click',()=>{trashMode=!trashMode;$('trashToggle').textContent=trashMode?'정상 목록':'휴지통';$('trashToggle').setAttribute('aria-pressed',String(trashMode));resetDraft();detail(null);render()});
+async function retryBusy(request){let r=await request();for(let i=0;r.reason==='BUSY'&&i<5;i++){await new Promise(resolve=>setTimeout(resolve,100));r=await request()}return r}
 async function changeSelected(action){
  const n=selectedRecord;
  if(!n||!!n.deletedAt!==(action==='restore')||trashMode!==(action==='restore'))return;
  if(action==='trash'&&!confirm('이 모의 노트를 휴지통으로 이동할까요?'))return;
- const r=await client.change({id:n.id,action,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,at:new Date().toISOString()});
- if(r.status==='TRASH_TRANSITION_READY'){if(editing?.id===n.id)resetDraft();detail(null);render()}else $('status').textContent='처리 실패 또는 기록 변경';
+ const r=await retryBusy(()=>client.change({id:n.id,action,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,at:new Date().toISOString()}));
+ if(r.status==='TRASH_TRANSITION_READY'){if(editing?.id===n.id)resetDraft();detail(null);render()}else $('status').textContent='처리 실패 또는 기록 변경 ('+(r.reason??r.status)+')';
 }
 $('restore').addEventListener('click',()=>changeSelected('restore'));
-$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()});if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경'});
-$('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await client.targets();if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 모의 기록 '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()});if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
+$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await retryBusy(()=>client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()}));if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경 ('+(r.reason??r.status)+')'});
+$('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await retryBusy(()=>client.targets());if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 모의 기록 '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await retryBusy(()=>client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()}));if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
 function resetDraft(){editing=null;$('draft').reset();updateHint();$('draftStatus').textContent=''}
 $('cancel').addEventListener('click',resetDraft);
 $('edit').addEventListener('click',()=>{const n=selectedRecord;if(!n||n.deletedAt||trashMode)return;editing={id:n.id,revision:n.revision,createdAt:n.createdAt};$('draftTitle').value=n.title;$('draftCategory').value=n.category;updateHint();$('draftInstrument').value=n.instrument;$('draftBody').value=n.body;$('draftTitle').focus()});
