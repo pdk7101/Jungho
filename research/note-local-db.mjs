@@ -1,0 +1,11 @@
+// IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
+export function openLocalNoteDB({indexedDB,syntheticOnly=false,name='ieum-note-research-v1'}={}){
+ if(syntheticOnly!==true||!indexedDB||!/^ieum-note-research-[a-z0-9-]{1,64}$/.test(name))return Promise.reject(Error('RESEARCH_ONLY'));
+ return new Promise((resolve,reject)=>{
+ const request=indexedDB.open(name,1);let settled=false;
+ const fail=()=>{settled=true;reject(Error('LOCAL_DB_OPEN_FAILED'))};
+ request.onupgradeneeded=()=>{const db=request.result;db.createObjectStore('notes',{keyPath:'id'});db.createObjectStore('history',{keyPath:['id','revision']});db.createObjectStore('lifecycle',{keyPath:'id'})};
+ request.onerror=fail;request.onblocked=fail;
+ request.onsuccess=()=>{const db=request.result;if(settled){db.close();return}db.onversionchange=()=>db.close();resolve(db)};
+ });
+}

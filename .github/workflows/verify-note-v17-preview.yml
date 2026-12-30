@@ -1,0 +1,17 @@
+name: V17 investment note preview integration
+on:
+  push:
+    branches: [ieum-note-v17-preview-20261231]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check dashboard-unified-v17.mjs && node --test scripts/verify-note-preview-link.test.mjs
+      - run: node scripts/verify-dashboard-unified-v17.mjs

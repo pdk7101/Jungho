@@ -719,6 +719,12 @@ function mountReceiptEntry(doc,win,group,heading){
  win.addEventListener('isa-us-valuation-refreshed',update);
  const imported=importReceiptSource(win);syncPicker();update();if(imported)$('v17-receipt-result').textContent=imported;
 }
+// Preview-only note entry; no provider calls or production storage.
+export function mountInvestmentNotePreviewLink(doc,win,actions){
+ const origin=win.location?.origin??'';
+ if(!/^https:\/\/(?:[a-z0-9-]+\.)?jungho-v17-preview\.pages\.dev$/.test(origin)||!actions||doc.getElementById('v17-invest-note-link'))return;
+ const link=doc.createElement('a');link.id='v17-invest-note-link';link.className='outline';link.href='./research/note-ui-preview.html?storage=local';link.textContent='투자일지';actions.append(link);
+}
 // Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
 export function mountManagementLayout(doc,win){
  const $=id=>doc.getElementById(id);
@@ -757,6 +763,7 @@ export function mountManagementLayout(doc,win){
   b.addEventListener('click',()=>{if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){settings.open=true;target.open=true;}else{const opening=!target.open;for(const other of [holdings,group])if(other!==target)other.open=false;target.hidden=!opening;target.open=opening;settings.open=false;if(!opening)return;}target.scrollIntoView?.({block:'nearest'});});actions.append(b);
  };
  quick('수량·평단',holdings);quick('분배금 입력',group);
+ mountInvestmentNotePreviewLink(doc,win,actions);
  if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
   if(heading)heading.textContent='관리 설정';
   // Keep native details and their toggle events; only hide closed duplicate headings.
