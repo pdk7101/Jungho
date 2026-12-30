@@ -19,6 +19,18 @@ const scenario = String.raw`
  const categoryFilter=(value)=>{$('category').value=value;$('category').dispatchEvent(new Event('change',{bubbles:true}))};
  let approve=false, confirmations=0;
  window.confirm=()=>{confirmations++;return approve};
+ const {openLocalNoteDB}=await import('./note-local-db.mjs');
+ const {saveLocalNote,readLocalNote}=await import('./note-local-store.mjs');
+ const localFlags={indexedDB,syntheticOnly:true};
+ let local=await openLocalNoteDB(localFlags);
+ const localNote={id:'local-fixture',category:'memo',title:'local',body:'first',createdAt:'2026-12-30T00:00:00.000Z'};
+ check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:0})).status==='LOCAL_NOTE_SAVED','local create');
+ local.close();local=await openLocalNoteDB(localFlags);
+ check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='first','local reopen');
+ check((await saveLocalNote(local,{...localFlags,note:{...localNote,body:'second'},expectedRevision:1,expectedLifecycleRevision:1})).revision===2,'local edit');
+ check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:1,expectedLifecycleRevision:1})).status==='WAIT','local stale');
+ check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='second','local stale preserved');
+ local.close();
  await count(3);
  if(document.documentElement.dataset.syntheticBackup==='enabled'){
  const panel=$('backupPanel');check(!panel.hidden&&!!panel.querySelector('input[type=file]'),'backup panel mounted');
@@ -116,7 +128,7 @@ let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  if(real&&req.url==='/synthetic-restored-note-test'){req.url='/synthetic-note';return void restoreTarget.handle(req,res)}
