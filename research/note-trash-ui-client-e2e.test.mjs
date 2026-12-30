@@ -1,0 +1,30 @@
+// IEUM INVEST — 박정호 / AI assistance 이음. Offline UI request integration.
+import {createTrashUIClient} from './note-trash-ui-client.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openNoteHistory} from './invest-note-history.mjs';
+import {openTrashController} from './note-trash-controller.mjs';
+import {installTrashWriteGuard} from './note-trash-guard.mjs';
+import {dispatchTrashRequest} from './note-trash-request.mjs';
+const flags={sandboxAuthorized:true,syntheticOnly:true};
+test('UI requests traverse real local controller and preserve active records',async()=>{const db=new DatabaseSync(':memory:');try{
+const notes=openNoteHistory(db,flags),c=openTrashController(db,flags);installTrashWriteGuard(db,flags);
+for(const id of ['a','b'])assert.equal(notes.save({id,category:'memo',title:id,body:'synthetic',createdAt:'2026-12-30T00:00:00.000Z'},0).status,'LOCAL_NOTE_SAVED');
+const client=createTrashUIClient({syntheticOnly:true,send:r=>dispatchTrashRequest(c,r,flags)});
+const send=(action,args={})=>client[action](args);
+assert.equal((await send('list')).total,2);
+const move=(id,action,expectedRevision,at)=>send('change',{id,action,expectedRevision,expectedNoteRevision:1,at});
+assert.equal((await move('a','trash',1,'2026-12-30T01:00:00.000Z')).status,'TRASH_TRANSITION_READY');
+assert.equal((await send('detail',{id:'a',revision:1})).status,'WAIT');
+assert.equal((await send('detail',{id:'a',revision:1,trash:true})).status,'NOTE_DETAIL_READY');
+const old=(await send('targets')).targets;
+assert.equal((await move('a','restore',2,'2026-12-30T02:00:00.000Z')).status,'TRASH_TRANSITION_READY');
+assert.equal((await send('empty',{targets:old,confirmed:true,at:'2026-12-30T03:00:00.000Z'})).status,'WAIT');
+assert.equal((await move('a','trash',3,'2026-12-30T04:00:00.000Z')).status,'TRASH_TRANSITION_READY');
+const fresh=(await send('targets')).targets;
+assert.equal((await send('empty',{targets:fresh,confirmed:false,at:'2026-12-30T05:00:00.000Z'})).status,'WAIT');
+assert.equal((await send('empty',{targets:fresh,confirmed:true,at:'2026-12-30T05:00:00.000Z'})).status,'TRASH_EMPTIED');
+assert.equal((await send('list')).total,1);assert.equal((await send('list',{trash:true})).total,0);
+assert.equal((await send('detail',{id:'b',revision:1})).status,'NOTE_DETAIL_READY');
+}finally{db.close()}});
