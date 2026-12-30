@@ -15,6 +15,8 @@ export function restoreNoteBackup(db,{sandboxAuthorized=false,syntheticOnly=fals
  for(const table of ['research_notes','research_note_history','research_timed_note_snapshots']){
  if(db.prepare('SELECT 1 FROM '+table+' LIMIT 1').get())throw Error('DESTINATION_NOT_EMPTY');
  }
+ const legacy=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_note_snapshots'").get();
+ if(legacy&&db.prepare('SELECT 1 FROM research_note_snapshots LIMIT 1').get())throw Error('DESTINATION_NOT_EMPTY');
  const save=db.prepare('INSERT INTO research_notes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload');
  const hist=db.prepare('SELECT payload FROM research_note_history WHERE id=? AND revision=?');
  const snap=db.prepare('INSERT INTO research_timed_note_snapshots VALUES(?,?,?,?,?)');
