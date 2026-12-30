@@ -14,7 +14,7 @@ const scenario = String.raw`
  const wait=async(fn,label)=>{for(let i=0;i<40;i++){if(fn())return;await delay(25)}throw Error(label)};
  const count=n=>wait(()=>$('list').children.length===n,'count '+n);
  const button=title=>[...$('list').children].find(b=>b.textContent.startsWith(title+' ·'));
- const selectNote=async title=>{await wait(()=>button(title),'missing '+title);button(title).click();await wait(()=>$('title').textContent===title,'detail '+title)};
+ const selectNote=async title=>{await wait(()=>button(title),'missing '+title);button(title).click();await wait(()=>$('title').textContent===title&&button(title)?.getAttribute('aria-pressed')==='true','detail '+title)};
  const filter=(value)=>{$('query').value=value;$('query').dispatchEvent(new Event('input',{bubbles:true}))};
  const categoryFilter=(value)=>{$('category').value=value;$('category').dispatchEvent(new Event('change',{bubbles:true}))};
  let approve=false, confirmations=0;
@@ -31,11 +31,11 @@ const scenario = String.raw`
  await wait(()=>$('status').textContent==='0개 노트' && !$('list').children.length,'category BUSY retry');
  categoryFilter('');filter('');await count(3);
  $('draftTitle').value='브라우저 검사';$('draftBody').value='가상 투자 기록';
- $('draft').requestSubmit();await count(4);await selectNote('브라우저 검사');
+ $('draft').requestSubmit();await wait(()=>$('draftStatus').textContent.includes('저장 완료'),'create: '+$('draftStatus').textContent);await count(4);await selectNote('브라우저 검사');
  $('edit').click();$('draftTitle').value='취소할 수정';$('cancel').click();
  check($('draftTitle').value==='','cancel reset');
  $('edit').click();$('draftTitle').value='수정된 검사';$('draft').requestSubmit();
- await selectNote('수정된 검사');check($('meta').textContent.includes('수정 2'),'revision');
+ await wait(()=>$('draftStatus').textContent.includes('저장 완료'),'edit save: '+$('draftStatus').textContent);await selectNote('수정된 검사');check($('meta').textContent.includes('수정 2'),'revision');
  $('remove').click();await count(4);check(confirmations===1,'delete confirmation');
  approve=true;$('remove').click();await count(3);
  $('trashToggle').click();await count(1);await selectNote('수정된 검사');
@@ -53,7 +53,7 @@ const scenario = String.raw`
  filter('');await wait(()=>$('status').textContent==='0개 노트','empty result');
  $('trashToggle').click();await count(1);check(!!button('배당 공부'),'active note survived');
  document.body.dataset.browserCheck='PASS';
-})().catch(e=>{document.body.dataset.browserCheck='FAIL';document.body.dataset.browserError=e.message});
+})().catch(e=>{document.body.dataset.browserCheck='FAIL';document.body.dataset.browserError=e.message+' | draft='+$('draftStatus').textContent+' | list='+$('status').textContent});
 `;
 
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
