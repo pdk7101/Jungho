@@ -9,7 +9,7 @@ export function changeLocalLifecycle(db,{id,action,expectedRevision,expectedNote
  const old=l.result,note=n.result;
  if(!old||!note||note.revision!==expectedNoteRevision||old.revision!==expectedRevision||old.status!==(action==='trash'?'ACTIVE':'TRASHED')||at<=(old.changedAt??note.note.createdAt))throw Error('STALE');
  const state={id,revision:old.revision+1,status:action==='trash'?'TRASHED':'ACTIVE',changedAt:at,deletedAt:action==='trash'?at:null};
- life.put(state);result={status:'LOCAL_LIFECYCLE_CHANGED',...state};
+ life.put(state);result={status:'LOCAL_LIFECYCLE_CHANGED',state};
  }catch{tx.abort()}};
  }catch{resolve(wait())}});
 }
