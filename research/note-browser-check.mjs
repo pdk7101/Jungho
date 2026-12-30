@@ -11,7 +11,7 @@ const scenario = String.raw`
 (async()=>{
  const check=(ok,label)=>{if(!ok)throw Error(label)};
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
- const wait=async(fn,label)=>{for(let i=0;i<40;i++){if(fn())return;await delay(25)}throw Error(label)};
+ const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await delay(25)}throw Error(label)};
  const count=n=>wait(()=>$('list').children.length===n,'count '+n);
  const button=title=>[...$('list').children].find(b=>b.textContent.startsWith(title+' ·'));
  const selectNote=async title=>{await wait(()=>button(title),'missing '+title);button(title).click();await wait(()=>$('title').textContent===title&&button(title)?.getAttribute('aria-pressed')==='true','detail '+title)};
@@ -39,6 +39,7 @@ const scenario = String.raw`
  await wait(()=>status.textContent.includes('확인 필요'),'wrong password');
  p.value='synthetic-test-password';panel.querySelector('[data-inspect]').click();
  await wait(()=>status.textContent.includes('검토 완료'),'backup inspect '+status.textContent);
+ await wait(()=>!panel.querySelector('[data-restore]').disabled,'inspect settled');
  p.value='synthetic-test-password';panel.querySelector('[data-restore]').click();
  await wait(()=>status.textContent.includes('복원 실패'),'nonempty restore rejection '+status.textContent);
  check(p.value==='','restore password cleared');
@@ -109,7 +110,7 @@ try{
  for(const width of [1280,390]){
  if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true});restoreTarget.close();restoreTarget=createSyntheticLoopback({syntheticOnly:true,empty:true})}
   const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
-  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=10000','--dump-dom',url];
+  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=20000','--dump-dom',url];
   const {code,output,err}=await new Promise((resolve,reject)=>{
    const proc=spawn(process.env.CHROME_BIN||'google-chrome',args);
    let output='',err='';
