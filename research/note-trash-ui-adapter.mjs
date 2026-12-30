@@ -17,6 +17,6 @@ export function createNoteUIAdapter(client,{syntheticOnly}={}){
  if(i<0||!Number.isSafeInteger(r.lifecycleRevision)||r.lifecycleRevision<1||!Number.isSafeInteger(r.revision)||r.revision<1)return wait();
  return {...r,note:{...n,category:labels[i],instrument:n.instrumentId??'',revision:r.revision,lifecycleRevision:r.lifecycleRevision,deletedAt:r.deletedAt}};
  },
- change:args=>client.change(args),purge:args=>client.purge(args),targets:()=>client.targets(),empty:args=>client.empty(args)
+ save:args=>client.save(args),change:args=>client.change(args),purge:args=>client.purge(args),targets:()=>client.targets(),empty:args=>client.empty(args)
  });
 }
