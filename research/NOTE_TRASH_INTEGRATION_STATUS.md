@@ -28,3 +28,6 @@ Recovery baseline: d251f4f87a0ef02c79765ed2cd6db5a05fabb9a5. CI 52772836088 logs
 
 ## 2026-12-30 KST — guarded edit milestone
 Recovery baseline 7e0326f2ad2b56749d8c7cfbb21ac5b20c5e896d, CI 52773813117: 56/56 Node tests and four Chromium passes. Common synthetic save boundary requires lifecycle revision for edits; original legacy store remains unchanged and is not a production authorization boundary. No production deployment. Next independent research: bounded list search resource profiling and optimization.
+
+## 2026-12-30 KST — bounded list cache milestone
+Recovery baseline a85f7cb8bd3fe75a42200951f925734da97eac32; CI 52775057102 logs: 57/57 tests and four Chromium passes. Integrated one-page summary cache. Warm repeated query CPU reduction 96.19% (100 notes), 99.60% (1000); changing query/page CPU reduction 8.99% and -1.12%, elapsed time increased 2.43% and 1.06%. Single-run synthetic benchmark, not Cloudflare billing. Retain bounded cache; no expansion without evidence. External connection invalidation and real persistence remain unverified. Production locked, PDF deferred.
