@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openOwnedQueue} from './history-owned-queue.mjs';
+import {openHistoryRegistryJournal} from './history-registry-journal.mjs';
+const id='KR:KOSPI:000001',a='kiwoom-isa|'+id,b='toss-kr|'+id;
+const h=archived=>({instrumentId:id,archived});
+const reg=holdings=>({schema:'watchlist-v17',catalog:{[id]:{market:'KR',venue:'KOSPI',symbol:'000001'}},holdings});
+const commit=(j,n,holdings)=>j.commit({expectedRevision:n,registry:reg(holdings),reviewed:true,complete:true});
+const s={instrumentId:id,date:'2026-12-28'},r={id:'r1',revision:1,sessions:[s]};
+function use(fn){const db=new DatabaseSync(':memory:');try{const j=openHistoryRegistryJournal(db,{sandboxAuthorized:true}),q=openOwnedQueue(db,{sandboxAuthorized:true});assert.equal(commit(j,0,{[a]:h(false)}).revision,1);fn(q,j,db)}finally{db.close()}}
+test('explicit sandbox',()=>use((q,j,db)=>assert.throws(()=>openOwnedQueue(db))));
+test('atomic enqueue',()=>use(q=>{assert.equal(q.enqueue(r).status,'LOCAL_QUEUED');assert.equal(q.count(),1);assert.equal(q.list().length,1)}));
+test('duplicate owner',()=>use(q=>{q.enqueue(r);assert.equal(q.enqueue(r).reason,'DUPLICATE_ID')}));
+test('overlap rejects whole request',()=>use(q=>{q.enqueue(r);assert.equal(q.enqueue({...r,id:'r2',sessions:[s,{...s,date:'2026-12-29'}]}).reason,'SESSION_ALREADY_RESERVED');assert.equal(q.count(),1);assert.equal(q.list().length,1)}));
+test('stale revision',()=>use(q=>assert.equal(q.enqueue({...r,revision:2}).status,'WAIT')));
+test('inactive target',()=>use(q=>assert.equal(q.enqueue({...r,sessions:[{...s,instrumentId:'US:US:TEST'}]}).reason,'INACTIVE_TARGET')));
+test('insert failure rolls back owner and sessions',()=>use((q,j,db)=>{db.exec("CREATE TRIGGER fail_session BEFORE INSERT ON research_owned_sessions WHEN NEW.session_date='2026-12-29' BEGIN SELECT RAISE(ABORT,'test'); END");assert.equal(q.enqueue({...r,sessions:[s,{...s,date:'2026-12-29'}]}).status,'WAIT');assert.equal(q.count(),0);assert.equal(q.list().length,0)}));
+test('archive releases reservation; readd can reserve under new id',()=>use((q,j)=>{q.enqueue(r);commit(j,1,{[a]:h(true)});assert.equal(q.reconcile().decisions[0].state,'CANCELLED');assert.equal(q.count(),0);commit(j,2,{[a]:h(false)});assert.equal(q.enqueue({...r,id:'r2',revision:3}).status,'LOCAL_QUEUED');assert.equal(q.list()[0].state,'CANCELLED')}));
+test('shared account replans',()=>use((q,j)=>{q.enqueue(r);commit(j,1,{[a]:h(true),[b]:h(false)});assert.equal(q.reconcile().decisions[0].state,'REPLAN_REQUIRED');assert.equal(q.count(),0)}));
+test('release failure rolls back state',()=>use((q,j,db)=>{q.enqueue(r);commit(j,1,{[a]:h(true)});db.exec("CREATE TRIGGER fail_release BEFORE DELETE ON research_owned_sessions BEGIN SELECT RAISE(ABORT,'test'); END");assert.equal(q.reconcile().status,'WAIT');assert.equal(q.count(),1);assert.equal(q.list()[0].state,'QUEUED')}));
+test('unchanged revision retains reservations',()=>use(q=>{q.enqueue(r);assert.deepEqual(q.reconcile().decisions,[]);assert.equal(q.count(),1)}));
+test('locked outputs',()=>use(q=>{const x=q.enqueue(r);for(const k of ['dispatchAuthorized','storageAuthorized','deleteStored'])assert.equal(x[k],false);assert.equal(x.providerCalls,0)}));
