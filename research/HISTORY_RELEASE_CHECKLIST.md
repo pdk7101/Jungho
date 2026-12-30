@@ -342,3 +342,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 — note list view (2026-12-30 KST)
 - Checkpoint `aa48ebc5548e13fbbc1e8195e0635a6c061e9c8b`; CI 52747536623 success, 9 configured tests. Synthetic list filtering, pagination, canonical record checks and body omission. UI integration pending.
 - Encrypted file CI 52746339112 cancelled; not a verified checkpoint. No production deployment or PDF update.
+
+### NOTE-01 — encrypted file and note detail checkpoints (2026-12-30 KST)
+- Encrypted file checkpoint `81aae559c3d5d959885e834796350cdc4cdf9b5a`: rerun CI 52746339112 completed/success, 52 configured tests.
+- List/detail checkpoint `d8caa156a538140d06872a81b831c98317ac7f4e`: CI 52748431732 completed/success, 16 configured tests. Individual test logs not inspected.
+- Synthetic encrypted file transport and revision-guarded detail selection verified at workflow level. Actual account authentication, browser/mobile integration, untimed legacy coverage and independent security review pending. No production deployment or PDF update.
