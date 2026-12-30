@@ -1,0 +1,21 @@
+name: Research history queue review
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-queue-review*.mjs'
+      - 'research/history-instrument-lifecycle.mjs'
+      - 'instrument-registry.mjs'
+      - '.github/workflows/research-history-queue-review.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/history-queue-review.test.mjs
