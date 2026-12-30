@@ -37,3 +37,6 @@ Recovery commit 0911d81436e1e07d87b010f908f84a17c8131532, CI 52775945288: 60/60 
 
 ## 2026-12-31 KST — backup panel and cross-connection cache milestone
 Recovery baseline bd6573c9d25fc3a922afafc451e0ab0a6258e29b. CI 52776590532 and 52776782238 successful; latest 61/61 and four Chromium lifecycle passes. Real synthetic loopback panel generates encrypted Blob, verifies filename, rejects wrong password and nonempty restore; download click intercepted, not disk download. Cross-connection committed edit/trash invalidates cached list. Not remote device synchronization or concurrent snapshot guarantee. Remaining: empty-target browser restore, actual download, authenticated persistent architecture and mobile resource limits. Production locked, PDF deferred.
+
+## 2026-12-31 KST — restore readback and purge marker milestone
+Recovery baseline 6f091a00a78591c066599c2e80ff02d6004baa3e; CI 52777483827 and 52777664956 success, latest 62/62 and four Chromium passes. Empty-target browser restore and active note readback verified; encrypted backup preserves purge marker without deleted body and blocks ID reuse. Actual disk download, timed snapshots, browser trash readback, real auth/persistence and mobile memory remain unverified. Production locked.
