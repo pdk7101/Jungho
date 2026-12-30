@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {historyTargets,historyLifecycle} from './history-instrument-lifecycle.mjs';
+const kr='KR:KOSPI:003280',us='US:NASDAQ:TEST';
+const catalog={[kr]:{market:'KR',venue:'KOSPI',symbol:'003280'},[us]:{market:'US',venue:'NASDAQ',symbol:'TEST'}};
+const reg=holdings=>({schema:'watchlist-v17',catalog,holdings});
+const h=(instrumentId,archived=false)=>({instrumentId,archived});
+const a=reg({['a|'+kr]:h(kr)}), b=reg({['a|'+kr]:h(kr),['b|'+kr]:h(kr),['a|'+us]:h(us)}), c=reg({['a|'+kr]:h(kr,true),['b|'+kr]:h(kr)}), empty=reg({});
+test('add US',()=>assert.equal(historyLifecycle(a,b).added[0].id,us));
+test('deduplicate accounts',()=>assert.equal(historyTargets(b).length,2));
+test('partial removal',()=>assert.equal(historyLifecycle(a,c).removed.length,0));
+test('full removal',()=>assert.equal(historyLifecycle(a,empty).removed[0].id,kr));
+test('re-add',()=>assert.equal(historyLifecycle(empty,a).added.length,1));
+test('never delete',()=>assert.equal(historyLifecycle(a,empty).deleteStored,false));
+test('never dispatch',()=>assert.equal(historyLifecycle(a,b).dispatchAuthorized,false));
+test('bad schema',()=>assert.throws(()=>historyTargets({})));
+test('unknown instrument',()=>assert.throws(()=>historyTargets(reg({'a|bad':h('bad')}))));
+test('missing archive flag',()=>assert.throws(()=>historyTargets(reg({['a|'+kr]:{instrumentId:kr}}))));
