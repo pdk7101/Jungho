@@ -4,6 +4,7 @@ on:
     paths:
       - 'research/note-trash*.mjs'
       - 'research/note-ui-preview.html'
+      - 'research/note-browser-check.mjs'
       - '.github/workflows/research-note-trash.yml'
 permissions:
   contents: read
@@ -16,3 +17,9 @@ jobs:
         with:
           node-version: '24'
       - run: node --test research/note-trash.test.mjs research/note-trash-view.test.mjs research/note-trash-store.test.mjs research/note-trash-query.test.mjs research/note-trash-guard.test.mjs research/note-trash-backup-state.test.mjs research/note-trash-backup-envelope.test.mjs research/note-trash-backup-crypto.test.mjs research/note-trash-backup-file.test.mjs research/note-trash-backup-restore.test.mjs research/note-trash-backup-export.test.mjs research/note-trash-backup-e2e.test.mjs research/note-trash-purge.test.mjs research/note-trash-empty.test.mjs research/note-trash-access.test.mjs research/note-trash-controller.test.mjs research/note-trash-request.test.mjs research/note-trash-request-e2e.test.mjs research/note-trash-ui-client.test.mjs research/note-trash-ui-client-e2e.test.mjs research/note-trash-preview.test.mjs
+      - name: Offline Chromium lifecycle smoke test
+        timeout-minutes: 2
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node research/note-browser-check.mjs
