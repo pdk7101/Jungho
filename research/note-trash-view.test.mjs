@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {partitionNoteRecords as partition} from './note-trash-view.mjs';
+const records=[{note:{id:'a'},revision:1},{note:{id:'b'},revision:2}];
+const state={id:'b',revision:1,status:'TRASHED'};
+const run=(states,extra={})=>partition({records,states,syntheticOnly:true,...extra});
+test('legacy active and trash separated',()=>{const r=run([state]);assert.deepEqual(r.active,[records[0]]);assert.deepEqual(r.trash,[records[1]])});
+test('restored record active',()=>assert.equal(run([{...state,status:'ACTIVE'}]).active.length,2));
+test('purged payload fails closed',()=>assert.equal(run([{...state,status:'PURGED'}]).reason,'PURGED_PAYLOAD'));
+test('duplicate state and record rejected',()=>{assert.equal(run([state,state]).reason,'STATE');assert.equal(run([],{records:[records[0],records[0]]}).reason,'RECORD')});
+test('orphan state rejected except purge marker',()=>{assert.equal(run([{...state,id:'c'}]).reason,'ORPHAN_STATE');assert.equal(run([{...state,id:'c',status:'PURGED'}]).status,'TRASH_VIEW_READY')});
+test('synthetic guard',()=>assert.equal(run([],{syntheticOnly:false}).status,'WAIT'));
