@@ -309,3 +309,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 net KRW return — 2026-12-30 KST
 - Module b4b4932e, tests 70b9d4cf, workflow eaeb547e32e4bf6de14e013eb305b2323669efe2; run 52730957234 completed/success, seven configured tests (individual logs not inspected). Recovery reference eaeb547e32e4bf6de14e013eb305b2323669efe2.
 - Synthetic fixed-holding net KRW return using supplied gross amounts, FX, taxes and fees; no tax assessment, no reinvestment. Instrument/date/quantity linkage and authenticated completeness pending. No live calls, production or PDF changes.
+
+
+### NOTE-01 saved snapshot review linkage — 2026-12-30 KST
+- Implementation, 11 tests and targeted workflow: e0078c4afed134ab184f7c34472736812276611e; run 52733628541 completed/success. Local Node 24: 11/11 passed; remote source, tests and workflow matched local content. Recovery reference e0078c4afed134ab184f7c34472736812276611e.
+- Single read-only SQLite join binds the first historical note revision to its saved synthetic snapshot. Explicit same-session local-market timestamp, matching saved close, common adjustment basis, no-split-through-cutoff and reviewed-calendar assertions are required. 30/90/252-session price-only and cumulative paid gross cash returns; missing prices, future horizons and incomplete cash coverage remain distinct. Net KRW remains WAIT pending account/date/quantity/fee/tax/FX linkage. Later revisions remain blocked until revision-specific timestamps exist. No actual records, external market/API or D1 calls, production change or PDF update. No source authentication or production readiness claimed.
