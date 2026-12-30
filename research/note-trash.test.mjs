@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {transitionTrash} from './note-trash.mjs';
+const state={id:'n1',revision:1,status:'ACTIVE',changedAt:'2026-12-30T00:00:00.000Z',deletedAt:null};
+const run=(s,action,extra={})=>transitionTrash({state:s,action,expectedRevision:s.revision,at:'2026-12-30T01:00:00.000Z',syntheticOnly:true,...extra});
+const trashed=run(state,'trash').state;
+const later={at:'2026-12-30T02:00:00.000Z'};
+test('trash preserves identity and increments lifecycle revision',()=>{assert.equal(trashed.status,'TRASHED');assert.equal(trashed.id,state.id);assert.equal(trashed.revision,2);assert.equal(state.status,'ACTIVE')});
+test('restore',()=>assert.equal(run(trashed,'restore',later).state.status,'ACTIVE'));
+test('purge requires confirmation',()=>{assert.equal(run(trashed,'purge',later).status,'WAIT');assert.equal(run(trashed,'purge',{...later,confirmed:true}).state.status,'PURGED')});
+test('active cannot purge',()=>assert.equal(run(state,'purge',{confirmed:true}).status,'WAIT'));
+test('stale revision and timestamp rejected',()=>{assert.equal(run(state,'trash',{expectedRevision:0}).status,'WAIT');assert.equal(run(trashed,'restore').status,'WAIT')});
+test('synthetic authorization required',()=>assert.equal(run(state,'trash',{syntheticOnly:false}).status,'WAIT'));
+test('purged state cannot restore',()=>{const p=run(trashed,'purge',{...later,confirmed:true}).state;assert.equal(run(p,'restore',{at:'2026-12-30T03:00:00.000Z'}).status,'WAIT')});
