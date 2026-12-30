@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
+import {createSyntheticLoopback} from './note-trash-loopback.mjs';
 
 const scenario = String.raw`
 (async()=>{
@@ -56,19 +57,24 @@ const scenario = String.raw`
 `;
 
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
+const real=process.env.IEUM_SQLITE_BROWSER==='1';
+let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
+const page=real?html.replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
- ['/note-ui-preview.html', ['text/html; charset=utf-8',html.replace('</script>',scenario+'\n</script>')]],
+ ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
  ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
+ if(real&&req.url==='/synthetic-note')return void loopback.handle(req,res);
  const item=files.get(req.url);
  if(!item){res.writeHead(404);res.end();return}
- res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'"});res.end(item[1]);
+ res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src "+(real?"'self'":"'none'")+"; img-src 'none'"});res.end(item[1]);
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
 const root=mkdtempSync(join(tmpdir(),'ieum-note-browser-'));
 try{
  for(const width of [1280,390]){
+ if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true})}
   const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
   const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=10000','--dump-dom',url];
   const {code,output,err}=await new Promise((resolve,reject)=>{
@@ -83,4 +89,4 @@ try{
   assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker');
   console.log('Chromium lifecycle PASS, window width '+width);
  }
-}finally{await new Promise(r=>server.close(r));rmSync(root,{recursive:true,force:true})}
+}finally{await new Promise(r=>server.close(r));loopback?.close();rmSync(root,{recursive:true,force:true})}
