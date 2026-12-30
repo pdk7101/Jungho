@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewSessionReservations as review} from './history-session-reservation.mjs';
+const r={instrumentId:'KR:KOSPI:000001',date:'2026-12-28'};
+test('overlap separated',()=>{const x=review([r],[r,{...r,date:'2026-12-29'}]);assert.equal(x.status,'REVIEW_READY');assert.equal(x.overlap.length,1);assert.equal(x.available.length,1)});
+test('different instruments independent',()=>assert.equal(review([r],[{...r,instrumentId:'US:US:TEST'}]).available.length,1));
+test('duplicate existing blocked',()=>assert.equal(review([r,r],[r]).reason,'EXISTING_DUPLICATE'));
+test('duplicate candidate blocked',()=>assert.equal(review([],[r,r]).reason,'CANDIDATE_DUPLICATE'));
+for(const date of ['2026-02-30','2026-12-27','2026-12-26','20261228','invalid'])test('reject '+date,()=>assert.equal(review([],[{...r,date}]).status,'WAIT'));
+test('invalid instrument',()=>assert.equal(review([],[{...r,instrumentId:'KR:US:000001'}]).status,'WAIT'));
+test('empty candidate',()=>assert.equal(review([],[]).status,'WAIT'));
+test('bounded input',()=>assert.equal(review([],Array(25201).fill(r)).status,'WAIT'));
+test('locked outputs',()=>{for(const x of [review([],[r]),review([],[])]){assert.equal(x.dispatchAuthorized,false);assert.equal(x.storageAuthorized,false);assert.equal(x.providerCalls,0)}});
