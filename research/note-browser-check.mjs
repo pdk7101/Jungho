@@ -42,6 +42,12 @@ const scenario = String.raw`
  p.value='synthetic-test-password';panel.querySelector('[data-restore]').click();
  await wait(()=>status.textContent.includes('복원 실패'),'nonempty restore rejection '+status.textContent);
  check(p.value==='','restore password cleared');
+ const target=document.createElement('div');panel.append(target);
+ mountBackupPanel(target,createBackupUIClient({syntheticOnly:true,send:async request=>{const response=await fetch('/synthetic-restore-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});return response.json()}}),{syntheticOnly:true});
+ const targetFile=target.querySelector('[data-file]'),targetPassword=target.querySelector('[data-password]'),targetStatus=target.querySelector('[data-status]');
+ targetFile.files=dt.files;targetPassword.value='synthetic-test-password';target.querySelector('[data-restore]').click();
+ await wait(()=>targetStatus.textContent==='복원 완료','empty target restore '+targetStatus.textContent);
+ check(targetPassword.value==='','empty restore password cleared');target.remove();
  panel.querySelector('details').open=false;approve=false;confirmations=0;
  console.log('Synthetic backup panel flow PASS');
  }
@@ -83,6 +89,7 @@ const scenario = String.raw`
 
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
 const real=process.env.IEUM_SQLITE_BROWSER==='1';
+let restoreTarget=real?createSyntheticLoopback({syntheticOnly:true,empty:true}):null;
 let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
@@ -90,6 +97,7 @@ const files = new Map([
  ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
+ if(real&&req.url==='/synthetic-restore-test'){req.url='/synthetic-backup';return void restoreTarget.handle(req,res)}
  if(real&&['/synthetic-note','/synthetic-backup'].includes(req.url))return void loopback.handle(req,res);
  const item=files.get(req.url);
  if(!item){res.writeHead(404);res.end();return}
@@ -99,7 +107,7 @@ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0
 const root=mkdtempSync(join(tmpdir(),'ieum-note-browser-'));
 try{
  for(const width of [1280,390]){
- if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true})}
+ if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true});restoreTarget.close();restoreTarget=createSyntheticLoopback({syntheticOnly:true,empty:true})}
   const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
   const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=10000','--dump-dom',url];
   const {code,output,err}=await new Promise((resolve,reject)=>{
@@ -114,4 +122,4 @@ try{
   assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker');
   console.log('Chromium lifecycle PASS, window width '+width);
  }
-}finally{await new Promise(r=>server.close(r));loopback?.close();rmSync(root,{recursive:true,force:true})}
+}finally{await new Promise(r=>server.close(r));loopback?.close();restoreTarget?.close();rmSync(root,{recursive:true,force:true})}
