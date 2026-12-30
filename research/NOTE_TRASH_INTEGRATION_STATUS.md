@@ -34,3 +34,6 @@ Recovery baseline a85f7cb8bd3fe75a42200951f925734da97eac32; CI 52775057102 logs:
 
 ## 2026-12-31 KST — encrypted backup UI client milestone
 Recovery commit 0911d81436e1e07d87b010f908f84a17c8131532, CI 52775945288: 60/60 tests, four existing Chromium lifecycle passes. Synthetic SQLite boundary, encrypted File roundtrip, duplicate execution rejection, confirmation and empty-target restore verified. Actual browser file controls, authenticated transport, persistent storage, mobile memory budgets and backup-specific browser tests remain pending. No production deployment.
+
+## 2026-12-31 KST — backup panel and cross-connection cache milestone
+Recovery baseline bd6573c9d25fc3a922afafc451e0ab0a6258e29b. CI 52776590532 and 52776782238 successful; latest 61/61 and four Chromium lifecycle passes. Real synthetic loopback panel generates encrypted Blob, verifies filename, rejects wrong password and nonempty restore; download click intercepted, not disk download. Cross-connection committed edit/trash invalidates cached list. Not remote device synchronization or concurrent snapshot guarantee. Remaining: empty-target browser restore, actual download, authenticated persistent architecture and mobile resource limits. Production locked, PDF deferred.
