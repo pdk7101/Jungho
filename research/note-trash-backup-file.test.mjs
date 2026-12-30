@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync,statSync,symlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {prepareNote} from './invest-note.mjs';
+import {prepareMixedBackup} from './note-backup-mixed.mjs';
+import {prepareTrashEnvelope} from './note-trash-backup-envelope.mjs';
+import {writeEncryptedTrashBackupFile as write,readEncryptedTrashBackupFile as read} from './note-trash-backup-file.mjs';
+const note=prepareNote({id:'a',category:'memo',title:'test',body:'private synthetic text',createdAt:'2026-12-30T00:00:00.000Z'}).note;
+const base=prepareMixedBackup({untimed:[{note,revision:1}],timed:[],syntheticOnly:true});
+const at='2026-12-30T01:00:00.000Z';
+const p=prepareTrashEnvelope({...base,states:[{id:'a',revision:2,status:'TRASHED',changedAt:at,deletedAt:at}],syntheticOnly:true});
+const opts={syntheticOnly:true,localFileAuthorized:true,password:'synthetic-test-password'};
+test('private file roundtrip and no overwrite',()=>{const dir=mkdtempSync(join(tmpdir(),'ieum-trash-'));try{const path=join(dir,'test.ieum-trash.enc');assert.equal(write(path,{...p,...opts}).status,'ENCRYPTED_FILE_WRITTEN');const before=readFileSync(path);assert.ok(!before.toString().includes(note.body));assert.equal(statSync(path).mode&0o777,0o600);assert.equal(write(path,{...p,...opts}).status,'WAIT');assert.deepEqual(readFileSync(path),before);const r=read(path,opts);assert.equal(r.status,'ENCRYPTED_FILE_REVIEW_READY');assert.equal(r.payload,p.payload);assert.equal(r.digest,p.digest);assert.equal(read(path,{...opts,password:'wrong-test-password'}).status,'WAIT');const link=join(dir,'link.ieum-trash.enc');symlinkSync(path,link);assert.equal(read(link,opts).status,'WAIT')}finally{rmSync(dir,{recursive:true,force:true})}});
+test('authorization and extension enforced',()=>{assert.equal(write('test.ieum-mixed.enc',{...p,...opts}).status,'WAIT');assert.equal(read('test.ieum-trash.enc',{...opts,localFileAuthorized:false}).status,'WAIT')});
