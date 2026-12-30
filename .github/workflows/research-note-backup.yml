@@ -16,4 +16,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test research/note-backup-envelope.test.mjs research/note-backup-restore.test.mjs research/note-backup-file.test.mjs research/note-backup-crypto.test.mjs research/note-backup-encrypted-file.test.mjs research/note-backup-untimed.test.mjs research/note-backup-untimed-export.test.mjs research/note-backup-untimed-restore.test.mjs research/note-backup-mixed.test.mjs research/note-backup-mixed-export.test.mjs
+      - run: node --test research/note-backup-envelope.test.mjs research/note-backup-restore.test.mjs research/note-backup-file.test.mjs research/note-backup-crypto.test.mjs research/note-backup-encrypted-file.test.mjs research/note-backup-untimed.test.mjs research/note-backup-untimed-export.test.mjs research/note-backup-untimed-restore.test.mjs research/note-backup-mixed.test.mjs research/note-backup-mixed-export.test.mjs research/note-backup-mixed-restore.test.mjs
