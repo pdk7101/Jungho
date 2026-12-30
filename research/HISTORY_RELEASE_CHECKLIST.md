@@ -229,3 +229,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 queue advisory boundary — 2026-12-30 KST
 - Added history-queue-advisory.mjs (134dacbb), 13 targeted tests (a869d290), and isolated CI (c405fadb). Checks request identity, duplicate decisions and state/action consistency; advisory only, no execution authority. CI run 52682985667 confirmed completed/success; individual job logs not inspected. Recovery reference c405fadbe429e4660d624906c2c85156ecf95062.
 - This boundary does not authenticate review input or establish atomic cancellation. Persisted queue, authoritative registry, quota and dispatch linkage remain pending. No market API, production database, deployment or PDF changes.
+
+
+### HIST-LIFECYCLE-01 local queue store — 2026-12-30 KST
+- Local SQLite queue store 6553c005; ten tests 948d7354; CI ee7b06fddc59306b1f4fd20bbb7a27ac934f62e0, run 52685694588 completed/success (workflow status confirmed, individual logs not inspected). Recovery reference: ee7b06fddc59306b1f4fd20bbb7a27ac934f62e0.
+- Explicit local sandbox, revision-checked enqueue, duplicate request ID rejection, transaction-based reconciliation, cancellation/replan states and restart persistence. No actual dispatch. Per-symbol/session deduplication, bounded capacity, integrity checks, authoritative registry linkage, in-flight reconciliation and quota reservation remain pending. No production changes, market calls or PDF update.
