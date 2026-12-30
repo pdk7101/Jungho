@@ -5,6 +5,7 @@ import {prepareNoteSnapshot} from './invest-note-snapshot.mjs';
 import {reviewNoteReturns} from './invest-note-review.mjs';
 import {reviewCashReturn} from './invest-note-cash-return.mjs';
 import {readTimedNoteRevision} from './timed-note-revision.mjs';
+import {reviewLinkedNet} from './saved-note-net-link.mjs';
 
 const locked={researchOnly:true,providerCalls:0,storageAuthorized:false};
 const wait=reason=>({...locked,status:'WAIT',reason});
@@ -12,7 +13,7 @@ const date=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinit
 const decimal=s=>typeof s==='string'&&/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,12})?$/.test(s);
 const marketDate=(s,currency)=>new Intl.DateTimeFormat('sv-SE',{timeZone:currency==='KRW'?'Asia/Seoul':'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s));
 
-export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,id,revision,timedRevision=false,evidence,calendar,bars,cutoff,cash}={}){
+export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,id,revision,timedRevision=false,evidence,calendar,bars,cutoff,cash,netEvidence}={}){
  if(!(db instanceof DatabaseSync)||db.isTransaction||sandboxAuthorized!==true||syntheticOnly!==true)return wait('SANDBOX');
  if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!Number.isSafeInteger(revision)||revision<1||(timedRevision!==true&&revision!==1))return wait('FIRST_REVISION_ONLY');
  let s;
@@ -54,7 +55,13 @@ export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,
    const target=bars.find(b=>b.date===p.target);
    grossCash=reviewCashReturn({instrumentId,currency,baseline:base,target,distributions:cash.distributions.filter(d=>d.paidDate<=p.target),complete:true,syntheticOnly:true});
   }
-  return {...p,grossCash,netKRW:{status:'WAIT',reason:'ACCOUNT_FLOW_LINK_REQUIRED'}};
+  let netKRW={status:'WAIT',reason:'ACCOUNT_FLOW_LINK_REQUIRED'};
+  if(netEvidence){
+   if(p.status!=='READY')netKRW={status:p.status};
+   else if(grossCash.status!=='CASH_RETURN_READY')netKRW={status:'WAIT',reason:'GROSS_CASH_REQUIRED'};
+   else netKRW=reviewLinkedNet({snapshot:s,revision,baseline:base,target:bars.find(b=>b.date===p.target),distributions:cash.distributions.filter(d=>d.paidDate<=p.target),evidence:netEvidence,basisId:evidence.basisId,cutoff});
+  }
+  return {...p,grossCash,netKRW};
  });
  return {...locked,status:'SAVED_NOTE_REVIEW_READY',id,revision,instrumentId,currency,baselineDate,observedAt:s.recordedAt,quoteAsOf:s.quote.asOf,signal:s.decision.signal,cutoff,results};
 }
