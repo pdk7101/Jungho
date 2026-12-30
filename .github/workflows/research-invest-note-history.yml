@@ -1,0 +1,19 @@
+name: Research note history
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/invest-note*.mjs'
+      - '.github/workflows/research-invest-note-history.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/invest-note.test.mjs research/invest-note-store.test.mjs research/invest-note-history.test.mjs
