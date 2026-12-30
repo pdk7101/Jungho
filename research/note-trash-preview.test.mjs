@@ -11,3 +11,5 @@ test('preview module parses and uses common client for all lifecycle actions',()
  for(const action of ['list','detail','change','purge','targets','empty'])assert.ok(script.includes('client.'+action+'('),action);
  assert.ok(script.includes('version!==renderVersion'));
 });
+
+test('preview retry budget and stale edit guard remain present',()=>{const html=readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');assert.ok(html.includes('retries<5'));assert.ok(html.includes('render(retries+1)'));assert.ok(html.includes('x.revision===editing.revision&&!x.deletedAt'))});
