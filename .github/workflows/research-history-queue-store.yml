@@ -1,0 +1,19 @@
+name: Research queue store
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-queue-store*.mjs'
+      - '.github/workflows/research-history-queue-store.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/history-queue-store.test.mjs
