@@ -100,6 +100,7 @@ function render(){
     }
     const btn=el('button',client?'서버 투자기록 저장':'신규 종목 평가 테스트 저장');btn.type='submit';btn.disabled=!!client&&(!position||!positionReady);form.append(btn);
     if(positionRows[r.id])form.append(el('p','서버 기록 버전 '+positionRows[r.id].revision+' · '+positionRows[r.id].updatedAt,'sub'));
+    else if(client)form.append(el('p',!positionReady?'서버 투자기록 조회 미확인 · 기존 기록 확인 전 합산 보류':'서버 조회 완료 · 이 종목의 저장된 투자기록 없음','wait'));
     if(drafts[r.id])form.append(el('p','미저장 입력이 남아 있습니다. 서버 기록과 비교 후 저장하세요.','wait'));
     const status=el('p','','sub');form.append(status);
     form.addEventListener('submit',async e=>{

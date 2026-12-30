@@ -1,6 +1,13 @@
 // Isolated v17 collector. Not yet wired to live routes or cron.
 // All prices and attempts are private. Existing portfolio keys are untouched.
-export const BATCH=10, INTERVAL=60000, FRESH=5*60000, LEASE=180000;
+export const BATCH=10, INTERVAL=60000, FRESH=5*60000, LEASE=180000, AUTH_BACKOFF=30*60000;
+// Never shorten a provider's explicit Retry-After. Ignore invalid headers.
+function retryDelay(value,now,minimum){
+ if(typeof value!=='string'||!value.trim())return minimum;
+ const v=value.trim();
+ const delay=/^\d+$/.test(v)?Number(v)*1000:Date.parse(v)-now;
+ return Number.isSafeInteger(delay)&&delay>=0&&Number.isSafeInteger(now+delay)?Math.max(minimum,delay):minimum;
+}
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const validSymbol=s=>typeof s==='string'&&/^[A-Z][A-Z0-9.\-]{0,14}$/.test(s);
 export function activeUS(catalog,holdings){
@@ -78,11 +85,15 @@ export async function collectUS({catalog,holdings,store,fetchQuote,now=Date.now(
   const q=result?.status===200?normalize(symbol,result.body,Math.max(now,clock())):null;
   const old=records[symbol]?.quote;
   const newer=q&&(!old||Date.parse(q.tradeAt)>=Date.parse(old.tradeAt))?q:null;
-  await store.save(symbol,now,newer,result?.status===429?'upstream_429':newer?null:'unavailable-or-older');
+  await store.save(symbol,now,newer,result?.status===429?'upstream_429':[401,403].includes(result?.status)?'source_denied':newer?null:'unavailable-or-older');
   if(newer)succeeded++;
   if(result?.status===429){
-   delay=2*INTERVAL;
+   delay=retryDelay(result.retryAfter,Math.max(now,clock()),2*INTERVAL);
    return {status:'provider-rate-limit',attempted,succeeded};
+  }
+  if([401,403].includes(result?.status)){
+   delay=retryDelay(result.retryAfter,Math.max(now,clock()),AUTH_BACKOFF);
+   return {status:'provider-auth-denied',attempted,succeeded};
   }
  }
  return {status:'collected',attempted,succeeded};
@@ -95,7 +106,7 @@ export function finnhubFetcher(key,fetchImpl=fetch){
   try{
    const u='https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(symbol);
    const r=await fetchImpl(u,{headers:{'X-Finnhub-Token':key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});
-   return {status:r.status,body:r.status===200?await r.json():null};
+   return {status:r.status,body:r.status===200?await r.json():null,retryAfter:r.headers?.get('Retry-After')??null};
   }catch(_){return {status:0};}
  };
 }

@@ -232,3 +232,27 @@ console.log('PASS reviewed calendar parity, exact missing-date repair, partial p
  console.log('PASS empty streamed POST accepted, nonempty/invalid body rejected, auth unchanged');
  console.log('PASS date-limited owner-only recovery, full quote/OHLCV gate, conflict preservation and idempotent verification');
  }
+
+ // SQLite-backed storage regression: malformed rows cannot abort a valid batch;
+ // repeated/conflicting upstream data cannot replace previously stored OHLCV.
+ {
+  const {DatabaseSync}=await import('node:sqlite');
+  const standalone=await import('../kr-history-store-v17.mjs');
+  const embedded=new Function(src.replace('export default {','const worker={')+'\nreturn {validateKRBar,storeKRHistory};')();
+  for(const storage of [standalone,embedded]){
+   const db=new DatabaseSync(':memory:');
+   const DB={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}}}},async batch(stmts){db.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.run());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}};
+   const base=row(expected);
+   assert.equal(storage.validateKRBar({...base,date:Number(expected)},expected),null);
+   assert.equal(storage.validateKRBar(base,'20261299'),null);
+   assert.equal(storage.validateKRBar({...base,date:'20261129'},expected),null);
+   assert.equal(storage.validateKRBar({...base,date:'20261203'},expected),null);
+   assert.deepEqual(await storage.storeKRHistory(DB,[{...base,date:Number(expected)},base,base],expected),{accepted:1,conflicts:0,inserted:1,alreadyStored:0});
+   assert.deepEqual(await storage.storeKRHistory(DB,[{...base,close:106}],expected),{accepted:1,conflicts:0,inserted:0,alreadyStored:1});
+   assert.deepEqual(await storage.storeKRHistory(DB,[row(last),{...row(last),close:106}],expected),{accepted:0,conflicts:1,inserted:0,alreadyStored:0});
+   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM kr_daily_history_v17').get().n,1);
+   assert.equal(db.prepare('SELECT close FROM kr_daily_history_v17').get().close,105);
+   db.close();
+  }
+  console.log('PASS KR historical storage: strict dates, malformed-row isolation, duplicate accounting and immutable confirmed OHLCV');
+ }

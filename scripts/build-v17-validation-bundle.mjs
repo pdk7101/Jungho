@@ -6,6 +6,9 @@ import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url);
 const dest=path.resolve('v17-validation-bundle');
 const staticFiles=['ieum-invest-logo.svg','ieum-invest-icon-192.png','ieum-invest-icon-512.png','manifest-v6.json','readonly-preview-v17.html','index.html','live-prices.js','private-krx-client.js','insights.js','personal-us-live.js','us-dashboard.js','us-krw.js','us-signals.js','unattended-orders.js','portfolio-import.js','intraday-signals.js','portfolio-totals.js','personal-toss-client.js','account-summary.js','kr-dividends.js','portfolio-sync.js','dashboard-v17-extension.mjs','dashboard-unified-v17.mjs','kr-decision-v17.mjs','kr-calendar-v17.mjs','kr-unified-close-plan-v17.mjs','kr-history-analysis-v17.mjs','kr-history-store-v17.mjs','kr-cap-engine-v17.mjs','kr-linked-close-plan-v17.mjs','kr-scheduled-close-plan-v17.mjs','kr-close-budget-v17.mjs','kr-close-entry-v17.mjs','kr-pair-engine-v17.mjs','kr-tr-watch-v17.mjs','dashboard-auto-v17.mjs','payout-unified-v17.mjs','registry-preview-v17.html','portfolio-recovery-preview-v17.html','registry-ui-page.mjs','kr-close-file-page-v17.mjs','kr-close-file-preview-v17.mjs','registry-ui-preview.mjs','instrument-registry.mjs','legacy-registry-preview.mjs','registry-cloud-client-v17.mjs','registry-krx-client-v17.mjs','registry-valuation-v17.mjs','registry-position-client-v17.mjs','registry-consolidated-v17.mjs','portfolio-recovery-page-v17.mjs','portfolio-recovery-v17.mjs','scripts/us-close-calendar.mjs','research/dashboard-collection-bridge.mjs','research/collection-alerts.mjs','research/dashboard-alert-view.mjs'];
+// Journal artifacts are published only to the isolated preview; production allowlist is unchanged.
+const previewOnlyFiles=["research/invest-note.mjs","research/note-local-backup-client.mjs","research/note-local-backup-crypto.mjs","research/note-local-backup-restore.mjs","research/note-local-backup-snapshot.mjs","research/note-local-db.mjs","research/note-local-empty.mjs","research/note-local-lifecycle.mjs","research/note-local-list.mjs","research/note-local-purge.mjs","research/note-local-store.mjs","research/note-local-ui-transport.mjs","research/note-trash-backup-file-ui.mjs","research/note-trash-backup-panel.mjs","research/note-trash-backup-state.mjs","research/note-trash-backup-ui-client.mjs","research/note-trash-ui-adapter.mjs","research/note-trash-ui-client.mjs","research/note-ui-preview.html"];
+const previewFiles=[...staticFiles,...previewOnlyFiles];
 const workers=['private-us-scheduled-worker-v17.js','private-krx-etf-worker.js','private-portfolio-sync-worker.js'];
 // Preserve the approved logo and both installed-app fallbacks in the bundle.
 const brandManifest=JSON.parse(await fs.readFile(new URL('manifest-v6.json',root),'utf8'));
@@ -49,12 +52,12 @@ async function write(relative,body){
  const target=path.join(dest,relative);await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,body);
  manifest.push({path:relative,sha256:createHash('sha256').update(body).digest('hex')});
 }
-for(const name of staticFiles){
+for(const name of previewFiles){
  if(name.endsWith('.png')){await write('preview/'+name,await fs.readFile(new URL(name,root)));continue;}
  const body=await fs.readFile(new URL(name,root),'utf8');
  for(const match of body.matchAll(/(?:from\s+['"]|src=["'])(\.[^'"]+)['"]/g)){
   const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1].split('?')[0]));
-  if(!staticFiles.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
+  if(!previewFiles.includes(dependency))throw Error('Missing preview dependency '+name+' -> '+dependency);
  }
  await write('preview/'+name,body);
 }

@@ -67,6 +67,7 @@ const V17_ORIGIN='https://jungho-v17.pdk7101.workers.dev';
 export function sharedRegistryRead(storage,fetchImpl=fetch){
  const read=()=>{
   try{
+   if(syncItem(storage,'isa-portfolio-sync-disconnected-v1')==='1')return null;
    const c=JSON.parse(syncItem(storage,'isa-portfolio-sync-config-v1')||'null'),b=JSON.parse(syncItem(storage,'isa-portfolio-sync-base-v1')||'null');
    if(c?.url!==SYNC_ORIGIN+'/sync'||b?.url!==c.url||!Number.isSafeInteger(b.revision)||b.revision<1||typeof c.token!=='string'||c.token.length<32)return null;
    return c.token;
@@ -78,7 +79,9 @@ export function sharedRegistryRead(storage,fetchImpl=fetch){
   if(!Object.hasOwn(paths,path)||read()!==initial)throw Error('shared_read_disconnected');
   const r=await fetchImpl(SYNC_ORIGIN+paths[path],{method:'GET',headers:{Authorization:'Bearer '+initial,Accept:'application/json'},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!r.ok)throw Error('shared_read_'+r.status);
-  return r.json();
+  const data=await r.json();
+  if(read()!==initial)throw Error('shared_read_disconnected');
+  return data;
  };
 }
 

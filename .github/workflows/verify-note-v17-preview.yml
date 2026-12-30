@@ -15,3 +15,11 @@ jobs:
           node-version: '22'
       - run: node --check dashboard-unified-v17.mjs && node --test scripts/verify-note-preview-link.test.mjs
       - run: node scripts/verify-dashboard-unified-v17.mjs
+      - name: Build complete isolated static assets
+        run: |
+          node scripts/build-v17-validation-bundle.mjs
+          test -s v17-validation-bundle/preview/ieum-invest-logo.svg
+          test -s v17-validation-bundle/preview/dashboard-unified-v17.mjs
+          test -s v17-validation-bundle/preview/research/note-ui-preview.html
+          test -s v17-validation-bundle/preview/research/note-local-ui-transport.mjs
+          test -s v17-validation-bundle/preview/research/note-local-backup-client.mjs

@@ -5,7 +5,7 @@ assert.equal(validateKRBar(row,expected).close,3675);
 for(const patch of [{date:'20261130'},{date:'20261122'},{date:'20261131'},{date:'20260230'},{code:'bad'},{close:0},{high:3600},{low:3800},{volume:null},{volume:-1},{volume:1.5},{open:'3700'}])assert.equal(validateKRBar({...row,...patch},expected),null);
 const calls=[],db={prepare(sql){return {run:async()=>calls.push({sql}),bind(...args){return {sql,args}}}},batch:async statements=>calls.push(...statements)};
 const result=await storeKRHistory(db,[row,row,{...row,code:'0167B0'},{...row,code:'0167B0',close:3680},{...row,date:'20261126'},{...row,volume:-1}],expected);
-assert.deepEqual(result,{accepted:2,conflicts:1});
+assert.deepEqual(result,{accepted:2,conflicts:1,inserted:null,alreadyStored:null});
 assert.equal(calls.length,3);
 assert.ok(calls.every(c=>c.sql.includes('kr_daily_history_v17')));
 assert.ok(calls.slice(1).every(c=>c.sql.includes('DO NOTHING')));
