@@ -7,6 +7,7 @@ import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {createSyntheticLoopback} from './note-trash-loopback.mjs';
 
+let browserResult;
 const scenario = String.raw`
 (async()=>{
  const check=(ok,label)=>{if(!ok)throw Error(label)};
@@ -126,7 +127,8 @@ const scenario = String.raw`
  filter('');await wait(()=>$('status').textContent==='0개 노트','empty result');
  $('trashToggle').click();await count(1);check(!!button('배당 공부'),'active note survived');
  document.body.dataset.browserCheck='PASS';
-})().catch(e=>{document.body.dataset.browserCheck='FAIL';document.body.dataset.browserError=e.message+' | draft='+$('draftStatus').textContent+' | list='+$('status').textContent});
+ await fetch('/browser-result',{method:'POST',body:'PASS'});
+})().catch(e=>{document.body.dataset.browserCheck='FAIL';document.body.dataset.browserError=e.message+' | draft='+$('draftStatus').textContent+' | list='+$('status').textContent;fetch('/browser-result',{method:'POST',body:document.body.dataset.browserError})});
 `;
 
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
@@ -139,12 +141,13 @@ const files = new Map([
  ...['note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
+ if(req.url==='/browser-result'&&req.method==='POST'){let body='';req.on('data',b=>{body+=b;if(body.length>4096)req.destroy()});req.on('end',()=>{res.end('ok');browserResult?.(body)});return}
  if(real&&req.url==='/synthetic-restored-note-test'){req.url='/synthetic-note';return void restoreTarget.handle(req,res)}
  if(real&&req.url==='/synthetic-restore-test'){req.url='/synthetic-backup';return void restoreTarget.handle(req,res)}
  if(real&&['/synthetic-note','/synthetic-backup'].includes(req.url))return void loopback.handle(req,res);
  const item=files.get(req.url);
  if(!item){res.writeHead(404);res.end();return}
- res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src "+(real?"'self'":"'none'")+"; img-src 'none'"});res.end(item[1]);
+ res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src "+"'self'"+"; img-src 'none'"});res.end(item[1]);
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
 const root=mkdtempSync(join(tmpdir(),'ieum-note-browser-'));
@@ -152,17 +155,17 @@ try{
  for(const width of [1280,390]){
  if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true});restoreTarget.close();restoreTarget=createSyntheticLoopback({syntheticOnly:true,empty:true})}
   const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
-  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--timeout=25000','--dump-dom',url];
-  const {code,output,err}=await new Promise((resolve,reject)=>{
+  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900',url];
+  const result=await new Promise((resolve,reject)=>{
    const proc=spawn(process.env.CHROME_BIN||'google-chrome',args);
-   let output='',err='';
+   let output='',err='',done=false;
+   browserResult=body=>{done=true;clearTimeout(timer);proc.kill('SIGTERM');resolve(body)};
    const timer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser timeout'))},35000);
    proc.stdout.on('data',b=>output+=b);proc.stderr.on('data',b=>err+=b);
    proc.once('error',e=>{clearTimeout(timer);reject(e)});
-   proc.once('close',code=>{clearTimeout(timer);resolve({code,output,err})});
+   proc.once('close',code=>{clearTimeout(timer);if(!done)reject(Error('Chrome exited '+code+' '+err.slice(-1000)))});
   });
-  assert.equal(code,0,err.slice(-1000));
-  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker; stderr='+err.slice(-1500)+'; stage='+output.match(/data-local-stage="[^"]*"/)?.[0]);
+  assert.equal(result,'PASS');
   console.log('Chromium lifecycle PASS, window width '+width);
  }
 }finally{await new Promise(r=>server.close(r));loopback?.close();restoreTarget?.close();rmSync(root,{recursive:true,force:true})}
