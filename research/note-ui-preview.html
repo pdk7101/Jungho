@@ -72,5 +72,5 @@ async function render(retries=0){
  for(const n of rows){const b=document.createElement('button');b.className='note';b.type='button';b.textContent=n.title+' · '+n.category;b.setAttribute('aria-pressed',String(n.id===selected));
  b.addEventListener('click',async()=>{const r=await client.detail({id:n.id,revision:n.revision,trash:mode});if(version!==renderVersion||mode!==trashMode)return;if(r.status!=='NOTE_DETAIL_READY'){$('status').textContent='상세 조회 실패';return}detail(r.note);for(const el of $('list').children)el.setAttribute('aria-pressed',String(el===b))});$('list').append(b)}
 }
-$('query').addEventListener('input',render);$('category').addEventListener('change',render);render();
+$('query').addEventListener('input',()=>render());$('category').addEventListener('change',()=>render());render();
 </script></html>
