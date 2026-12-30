@@ -10,7 +10,7 @@ export function createSyntheticLoopback({syntheticOnly}={}){
  for(const [id,category,title,instrumentId] of seed){
  const note={id,category,title,instrumentId,body:'모의 기록',createdAt:'2026-12-30T00:00:00.000Z'};
  if(session.save({note,expectedRevision:0}).status!=='LOCAL_NOTE_SAVED')throw Error('SEED');
- if(id==='demo2'&&session.save({note,expectedRevision:1}).status!=='LOCAL_NOTE_SAVED')throw Error('SEED_REVISION');
+ if(id==='demo2'&&session.save({note,expectedRevision:1,expectedLifecycleRevision:1}).status!=='LOCAL_NOTE_SAVED')throw Error('SEED_REVISION');
  }
  return {close:()=>db.close(),handle:async(req,res)=>{
  const reply=(code,body)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body))};
