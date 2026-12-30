@@ -329,3 +329,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Research checkpoint `cd5a8a693bb6208e2f899f065e56a2e41f3b173b`; push CI 52741250847 completed/success, 27 configured tests (individual logs not inspected).
 - Synthetic timed revisions only: canonical envelope SHA-256, consistent read transaction export, empty initialized sandbox atomic restore, legacy snapshot destination protection. Legacy/untimed source records block export rather than silently omitted. SHA-256 is not authentication or encryption.
 - Pending: full legacy/untimed coverage, private file transport, authenticated user UI and actual-device acceptance. No production merge/deploy, provider calls, paid activation or PDF update. Preserve checkpoint.
+
+### NOTE-01 — local JSON file transport (2026-12-30 KST)
+- Recovery checkpoint `e453e826a6e7eba15b082ed90c1c02b15f80d2e0`; push CI 52742061547 completed/success, 35 configured tests; individual logs not inspected.
+- Synthetic local JSON file transport: exclusive hardlink publication after fsync, bounded reads, digest validation, temporary cleanup best effort, Linux permissions and symlink checks. No actual user data. Plaintext, trusted local directory and hardlink-capable filesystem required; crash durability of directory not established.
+- Pending browser/mobile UI, legacy/untimed coverage, encryption and authenticated storage. No production deployment, provider calls, paid activation or PDF update.
