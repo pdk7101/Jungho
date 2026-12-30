@@ -20,6 +20,10 @@ const scenario = String.raw`
  let approve=false, confirmations=0;
  window.confirm=()=>{confirmations++;return approve};
  await count(3);
+ if(document.documentElement.dataset.syntheticBackup==='enabled'){
+ const panel=$('backupPanel');check(!panel.hidden&&!!panel.querySelector('input[type=file]'),'backup panel mounted');
+ check(!panel.querySelector('details').open,'backup collapsed');
+ }
  check(innerWidth<=1300 && document.documentElement.scrollWidth<=innerWidth+1,'horizontal overflow');
  check($('category').options.length===10,'nine categories');
  // Hold the common client busy for the real DOM event's first request.
@@ -59,13 +63,13 @@ const scenario = String.raw`
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
 const real=process.env.IEUM_SQLITE_BROWSER==='1';
 let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
-const page=real?html.replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
+const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
- if(real&&req.url==='/synthetic-note')return void loopback.handle(req,res);
+ if(real&&['/synthetic-note','/synthetic-backup'].includes(req.url))return void loopback.handle(req,res);
  const item=files.get(req.url);
  if(!item){res.writeHead(404);res.end();return}
  res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src "+(real?"'self'":"'none'")+"; img-src 'none'"});res.end(item[1]);
