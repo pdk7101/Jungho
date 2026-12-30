@@ -29,6 +29,7 @@ const scenario = String.raw`
  const {listLocalNotes}=await import('./note-local-list.mjs');
  const {purgeLocalNote}=await import('./note-local-purge.mjs');
  const {emptyLocalTrash}=await import('./note-local-empty.mjs');
+ const {captureLocalSnapshot}=await import('./note-local-backup-snapshot.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
  document.body.dataset.localStage='open';
  let local=await openLocalNoteDB(localFlags);
@@ -74,6 +75,9 @@ const scenario = String.raw`
  check((await changeLocalLifecycle(local,{...localFlags,id,action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2026-12-30T01:00:00.000Z'})).status==='LOCAL_LIFECYCLE_CHANGED','bulk trash fixture');
  targets.push({id,expectedRevision:2,expectedNoteRevision:1});
  }}
+ const snapshot=await captureLocalSnapshot(local,localFlags);
+ check(snapshot.status==='LOCAL_SNAPSHOT_READY'&&snapshot.payload.notes.length===3&&snapshot.payload.history.length===3&&snapshot.payload.lifecycle.filter(x=>x.status==='TRASHED').length===2&&snapshot.payload.lifecycle.filter(x=>x.status==='PURGED').length===1,'local snapshot mixed lifecycle');
+ check((await captureLocalSnapshot(local,{})).status==='WAIT','local snapshot authorization');
  const bulk={...localFlags,targets,at:'2026-12-30T02:00:00.000Z',confirmed:true};
  check((await emptyLocalTrash(local,{...bulk,confirmed:false})).status==='WAIT','bulk confirmation');
  check((await emptyLocalTrash(local,{...bulk,targets:targets.slice(0,1)})).status==='WAIT','bulk incomplete target rollback');
@@ -83,6 +87,8 @@ const scenario = String.raw`
  check((await emptyLocalTrash(local,bulk)).count===2,'bulk success');
  check((await listLocalNotes(local,{...localFlags,trash:true})).total===0,'bulk empty');
  check((await readLocalNote(local,{...localFlags,id:'bulk-active'})).status==='LOCAL_NOTE_FOUND','bulk active preserved');
+ const finalSnapshot=await captureLocalSnapshot(local,localFlags);
+ check(finalSnapshot.status==='LOCAL_SNAPSHOT_READY'&&finalSnapshot.payload.notes.length===1&&finalSnapshot.payload.history.length===1&&finalSnapshot.payload.lifecycle.filter(x=>x.status==='PURGED').length===3,'local snapshot after purge');
  local.close();
  document.body.dataset.localStage='done';
  }finally{clearInterval(keepAlive)}
@@ -184,7 +190,7 @@ let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  if(req.url==='/browser-result'&&req.method==='POST'){let body='';req.on('data',b=>{body+=b;if(body.length>4096)req.destroy()});req.on('end',()=>{res.end('ok');browserResult?.(body)});return}
