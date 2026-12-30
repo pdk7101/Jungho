@@ -34,3 +34,5 @@ test('export rejects missing current note',()=>use(db=>{restore(db);db.exec('DEL
 test('export refuses legacy snapshots rather than omitting them',()=>use(db=>{db.exec("CREATE TABLE research_note_snapshots(id TEXT); INSERT INTO research_note_snapshots VALUES('fixture')");assert.equal(exportNoteBackup(db,opts).reason,'LEGACY_UNSUPPORTED')}));
 test('export requires sandbox authorization',()=>use(db=>assert.equal(exportNoteBackup(db).reason,'SANDBOX')));
 test('empty store exports empty backup',()=>use(db=>{const b=exportNoteBackup(db,opts);assert.equal(b.status,'BACKUP_READY');assert.equal(b.count,0)}));
+
+test('restore rejects nonempty legacy snapshot table',()=>use(db=>{db.exec("CREATE TABLE research_note_snapshots(id TEXT); INSERT INTO research_note_snapshots VALUES('fixture')");assert.equal(restore(db).reason,'DESTINATION_NOT_EMPTY');assert.deepEqual(counts(db),[0,0,0]);assert.equal(db.prepare('SELECT id FROM research_note_snapshots').get().id,'fixture')}));
