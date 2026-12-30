@@ -31,3 +31,6 @@ Recovery baseline 7e0326f2ad2b56749d8c7cfbb21ac5b20c5e896d, CI 52773813117: 56/5
 
 ## 2026-12-30 KST — bounded list cache milestone
 Recovery baseline a85f7cb8bd3fe75a42200951f925734da97eac32; CI 52775057102 logs: 57/57 tests and four Chromium passes. Integrated one-page summary cache. Warm repeated query CPU reduction 96.19% (100 notes), 99.60% (1000); changing query/page CPU reduction 8.99% and -1.12%, elapsed time increased 2.43% and 1.06%. Single-run synthetic benchmark, not Cloudflare billing. Retain bounded cache; no expansion without evidence. External connection invalidation and real persistence remain unverified. Production locked, PDF deferred.
+
+## 2026-12-31 KST — encrypted backup UI client milestone
+Recovery commit 0911d81436e1e07d87b010f908f84a17c8131532, CI 52775945288: 60/60 tests, four existing Chromium lifecycle passes. Synthetic SQLite boundary, encrypted File roundtrip, duplicate execution rejection, confirmation and empty-target restore verified. Actual browser file controls, authenticated transport, persistent storage, mobile memory budgets and backup-specific browser tests remain pending. No production deployment.
