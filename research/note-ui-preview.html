@@ -70,7 +70,8 @@ let renderVersion=0;
 async function render(retries=0){
  const version=++renderVersion,mode=trashMode;
  $('list').replaceChildren();
- $('editor').hidden=mode;$('emptyTrash').hidden=!mode;$('emptyTrash').disabled=!notes.some(n=>n.deletedAt);
+ $('editor').hidden=mode;$('emptyTrash').hidden=!mode;$('emptyTrash').disabled=true;
+ if(mode){const targets=await client.targets();if(version!==renderVersion)return;if(targets.reason==='BUSY'&&retries<5){setTimeout(()=>{if(version===renderVersion)render(retries+1)},100);return}if(targets.status==='TRASH_TARGETS_READY')$('emptyTrash').disabled=targets.targets.length===0;}
  const result=await client.list({trash:mode,query:$('query').value,category:$('category').value});
  if(version!==renderVersion)return;
  if(result.reason==='BUSY'&&Number.isInteger(retries)&&retries<5){setTimeout(()=>{if(version===renderVersion)render(retries+1)},100);return}
