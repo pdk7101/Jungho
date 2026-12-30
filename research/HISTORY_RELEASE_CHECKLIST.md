@@ -294,3 +294,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 snapshot persistence — 2026-12-30 KST
 - Module 50fbc157, tests dfbeb961, workflow 1dffb6c522e291c58f3036d9e13a1797ec7550e3; run 52726834443 completed/success, 30 configured tests (individual logs not inspected). Recovery reference 1dffb6c522e291c58f3036d9e13a1797ec7550e3.
 - Synthetic local SQLite insert-only snapshot per note revision, exact note match, duplicate rejection and rollback. Separate note and snapshot transactions; revision-specific observation timestamp and authenticated source mapping pending. Provisional 1000 snapshot cap. No live API, production or PDF changes.
+
+
+### NOTE-01 price-only review — 2026-12-30 KST
+- Module 96dba724, tests 869a0ef3, workflow 275ab2ef202a69e999fecf2bc7dd21a5bbfaebf4; run 52727616602 completed/success, seven configured tests (individual logs not inspected). Recovery reference 275ab2ef202a69e999fecf2bc7dd21a5bbfaebf4.
+- Synthetic 30/90/252 session price-only return, exact decimal arithmetic rounded to basis points, missing/pending distinction. Supplied calendar and split-adjusted labels are not independently authenticated; note linkage, total return, FX, fees and actual data pending. No live calls, production or PDF changes.
