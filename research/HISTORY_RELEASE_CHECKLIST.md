@@ -351,3 +351,5 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 — untimed backup checkpoint (2026-12-30 KST)
 - Envelope CI 52749079236 success (60 configured tests); export CI 52750026253 success (66); restore CI 52750654722 success (72), checkpoint `a3cdefdb941fada55f8689fe66baa0013fdf39f4`. Individual logs not inspected.
 - Untimed histories preserve earliest available revision without inventing missing history. Empty sandbox restore only; mixed snapshot records blocked by untimed export. Mixed envelope, encryption integration, actual authorization and UI remain pending. No provider calls, deployment or PDF update.
+
+- Mixed envelope checkpoint `e127e6b755f8f4ad91e464bab5c8b345aaa2acca`: CI 52750990707 completed/success (80 configured tests; individual logs not inspected). Mixed DB export implemented separately; tests pending. Legacy snapshot and mixed revisions of one identity remain unsupported. No production deployment.
