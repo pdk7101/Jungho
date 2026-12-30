@@ -13,3 +13,6 @@ test('duplicate scope rejected',()=>assert.equal(auditActiveHistory(registry,{..
 test('empty market blocked',()=>assert.equal(auditActiveHistory(registry,{market:'US',instruments:[]},blocked).reason,'NO_ACTIVE_TARGETS'));
 test('invalid registry blocked',()=>assert.equal(auditActiveHistory({},ctx,blocked).reason,'REGISTRY_OR_CONTEXT_INVALID'));
 test('blocked output cannot dispatch',()=>{const r=auditActiveHistory(registry,{...ctx,instruments:[]},blocked);assert.equal(r.executionAuthorized,false);assert.equal(r.storageAuthorized,false);assert.equal(r.providerCalls,0);assert.deepEqual(r.tasks,[]);});
+
+test('injected authorization flags are forcibly locked',()=>{const r=auditActiveHistory(registry,ctx,()=>({status:'STUB',researchOnly:false,executionAuthorized:true,storageAuthorized:true,backtestReady:true,analysisReady:true,providerCalls:99,orders:['order']}));assert.equal(r.researchOnly,true);for(const k of ['executionAuthorized','storageAuthorized','backtestReady','analysisReady'])assert.equal(r[k],false);assert.equal(r.providerCalls,0);assert.deepEqual(r.orders,[]);});
+test('invalid audit return is blocked',()=>{for(const v of [null,undefined,[],42]){const r=auditActiveHistory(registry,ctx,()=>v);assert.equal(r.reason,'AUDIT_RESULT_INVALID');assert.equal(r.executionAuthorized,false);}});
