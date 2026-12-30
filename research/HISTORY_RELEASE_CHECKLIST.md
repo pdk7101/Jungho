@@ -279,3 +279,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 draft and local store — 2026-12-30 KST
 - Draft cea3380f, tests c706822d, CI 5a954319 / run 52723104125 success. Local store 06fed202, tests 7927f9b8, combined workflow 7a9e150402d72e7d584b0052f47c564c8959890f / run 52723421506 completed/success, 12 configured tests; individual logs not inspected. Recovery reference 7a9e150402d72e7d584b0052f47c564c8959890f.
 - Seven note categories, private draft metadata, synthetic SQLite save/edit/search, revision conflict and rollback. Provisional 1000-note cap. No actual user authentication, sync, revision history, backup or UI yet. No live API, production or PDF changes.
+
+
+### NOTE-01 revision history — 2026-12-30 KST
+- Module 4689b06d, tests d8e5a6c5, workflow f1913985c6494ef5ec2a8eca99b444b59358eeb7; run 52724912744 completed/success, 17 configured tests (individual logs not inspected). Recovery reference f1913985c6494ef5ec2a8eca99b444b59358eeb7.
+- Local SQLite trigger-based revision history and atomic rollback; migration preserves current revision only, no invented prior history. Provisional 1000-version read cap, retention and initialization hardening pending. No actual user data, live API, production or PDF changes.
