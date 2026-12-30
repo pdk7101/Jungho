@@ -249,3 +249,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 owned queue integration — 2026-12-30 KST
 - Integrated local queue and reservation ownership 085b6078; twelve tests 495c8dd9; CI 8838f5021e1de4032630a6460fa0258bdf5ba7f5, run 52714335601 completed/success (individual logs not inspected). Recovery reference 8838f5021e1de4032630a6460fa0258bdf5ba7f5.
 - Atomic enqueue and release, stale revision rejection, overlapping session rejection, rollback and reactivation tested in research. Separate tables; no legacy migration, verified exchange calendar, in-flight authority, quota linkage or actual dispatch. No market API or production/PDF changes.
+
+
+### HIST-LIFECYCLE-01 queue quota review — 2026-12-30 KST
+- Advisory module 634c01ca, twelve synthetic tests 2c383864, CI 0a2d0d155a3a0358b4f06b3b6de25e3b6dbc9e28; run 52715745365 completed/success (individual logs not inspected). Recovery reference 0a2d0d155a3a0358b4f06b3b6de25e3b6dbc9e28.
+- Reuses FSC preflight, distinguishes operation/shared pool and checks pending estimated costs. Actual provider counter, exact request-cost mapping, disjoint reservation accounting, authoritative queue snapshot and atomic quota reservation remain unverified. No dispatch authority, production or PDF changes.
