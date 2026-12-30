@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareNote} from './invest-note.mjs';
+import {prepareMixedBackup} from './note-backup-mixed.mjs';
+import {prepareTrashEnvelope,reviewTrashEnvelope} from './note-trash-backup-envelope.mjs';
+const note=prepareNote({id:'a',category:'memo',title:'test',body:'synthetic',createdAt:'2026-12-30T00:00:00.000Z'}).note;
+const base=prepareMixedBackup({untimed:[{note,revision:1}],timed:[],syntheticOnly:true});
+const at='2026-12-30T01:00:00.000Z',s={id:'a',revision:2,status:'TRASHED',changedAt:at,deletedAt:at};
+const make=states=>prepareTrashEnvelope({...base,states,syntheticOnly:true});
+test('roundtrip preserves base bytes and trash metadata',()=>{const p=make([s]);assert.equal(p.status,'TRASH_ENVELOPE_READY');const r=reviewTrashEnvelope({...p,syntheticOnly:true});assert.equal(r.status,'TRASH_ENVELOPE_REVIEW_READY');assert.equal(r.base.payload,base.payload);assert.deepEqual(r.states,[s])});
+test('legacy base remains valid with empty metadata',()=>assert.equal(make([]).status,'TRASH_ENVELOPE_READY'));
+test('orphan state rejected',()=>assert.equal(make([{...s,id:'b'}]).reason,'STATE'));
+test('tamper and authorization rejected',()=>{const p=make([s]);assert.equal(reviewTrashEnvelope({...p,payload:p.payload+' ',syntheticOnly:true}).status,'WAIT');assert.equal(reviewTrashEnvelope(p).status,'WAIT')});
