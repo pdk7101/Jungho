@@ -289,3 +289,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 investment snapshot — 2026-12-30 KST
 - Module 78410d3c, tests a7dd741c, workflow d80a5ced6912025a37524b866c6b1a68066ce852; run 52725491121 completed/success, eight configured tests (individual logs not inspected). Recovery reference d80a5ced6912025a37524b866c6b1a68066ce852.
 - Synthetic snapshot preparation only; exact decimal strings, instrument/currency/time checks, final quote and decision quote linkage. No persistence or authenticated source/account mapping yet. No actual data, live API, production or PDF changes.
+
+
+### NOTE-01 snapshot persistence — 2026-12-30 KST
+- Module 50fbc157, tests dfbeb961, workflow 1dffb6c522e291c58f3036d9e13a1797ec7550e3; run 52726834443 completed/success, 30 configured tests (individual logs not inspected). Recovery reference 1dffb6c522e291c58f3036d9e13a1797ec7550e3.
+- Synthetic local SQLite insert-only snapshot per note revision, exact note match, duplicate rejection and rollback. Separate note and snapshot transactions; revision-specific observation timestamp and authenticated source mapping pending. Provisional 1000 snapshot cap. No live API, production or PDF changes.
