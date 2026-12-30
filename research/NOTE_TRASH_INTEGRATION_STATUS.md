@@ -22,3 +22,6 @@
 - 로그: Chromium lifecycle PASS, window width 1280 / Chromium lifecycle PASS, window width 390. 요청 창 크기이며 실기기·실측 뷰포트 인증은 아님.
 - 작성·수정 취소/저장·삭제 확인 취소·휴지통 이동·복원·개별 영구 삭제·검색 필터 무관 전체 삭제·정상 노트 보존·BUSY 검색/분류 재시도·가로 넘침 검사 통과. 확인 응답은 테스트 대역, 데이터는 모의 메모리.
 - 다음 미완료: 미리보기 UI와 SQLite 실제 연결, 실제 환경 CPU/저장량 측정, 타 브라우저/실기기 및 운영 검증. 기존 운영본 변경 없음.
+
+## 2026-12-30 KST — synthetic browser SQLite milestone
+Recovery baseline: d251f4f87a0ef02c79765ed2cd6db5a05fabb9a5. CI 52772836088 logs: 54/54 Node tests, mock and SQLite Chromium lifecycle PASS at requested window widths 1280 and 390 (four passes). Local loopback only, in-memory synthetic database; no actual device viewport or production authentication claim. Resource CI 52772307721: 100 notes 847872 bytes, 1000 notes 8278016 bytes; ten searches 17.901 and 116.544 ms; ten trash transitions plus checks 1.655 and 10.020 ms; allocated page bytes unchanged after trash. These are local sample measurements, not D1 usage. Remaining: atomic lifecycle revision check for edits across trash/restore, real persistence architecture, ownership/auth, backup UI, actual devices, resource limits and production approval. No market provider calls, paid resources, production deployment or PDF refresh.
