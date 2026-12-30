@@ -60,10 +60,12 @@ function detail(n){selected=n?.id??null;$('actions').hidden=!n;$('edit').hidden=
 let renderVersion=0;
 async function render(){
  const version=++renderVersion,mode=trashMode;
+ $('list').replaceChildren();
  $('editor').hidden=mode;$('emptyTrash').hidden=!mode;$('emptyTrash').disabled=!notes.some(n=>n.deletedAt);
  const result=await client.list({trash:mode,query:$('query').value,category:$('category').value});
  if(version!==renderVersion)return;
- if(result.status!=='NOTE_LIST_READY'){ $('status').textContent='조회 실패 또는 처리 중';return }
+ if(result.reason==='BUSY'){setTimeout(()=>{if(version===renderVersion)render()},20);return}
+ if(result.status!=='NOTE_LIST_READY'){detail(null);$('list').replaceChildren();$('status').textContent='조회 실패';return }
  const rows=result.items;
  if(!rows.some(n=>n.id===selected))detail(null);
  $('status').textContent=result.total+'개 노트';$('list').replaceChildren();
