@@ -338,3 +338,7 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 — authenticated backup encryption (2026-12-30 KST)
 - Checkpoint `fd9e3e6b83cdd0e60962dc3da22cdccf5d446bd4`; CI 52743582543 completed/success, 45 configured tests; individual logs not inspected.
 - Synthetic AES-256-GCM, scrypt, random salt/nonce, authenticated decryption and existing digest review. No real passwords or user records. Pending encrypted file transport, browser compatibility, legacy coverage and independent security review. No production deploy, provider calls or PDF update.
+
+### NOTE-01 — note list view (2026-12-30 KST)
+- Checkpoint `aa48ebc5548e13fbbc1e8195e0635a6c061e9c8b`; CI 52747536623 success, 9 configured tests. Synthetic list filtering, pagination, canonical record checks and body omission. UI integration pending.
+- Encrypted file CI 52746339112 cancelled; not a verified checkpoint. No production deployment or PDF update.
