@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'research/invest-note-view*.mjs'
+      - 'research/invest-note-detail*.mjs'
       - 'research/invest-note.mjs'
       - '.github/workflows/research-note-view.yml'
 permissions:
@@ -15,4 +16,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test research/invest-note-view.test.mjs
+      - run: node --test research/invest-note-view.test.mjs research/invest-note-detail.test.mjs
