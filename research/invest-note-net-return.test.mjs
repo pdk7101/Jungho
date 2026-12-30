@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewNetReturn as review} from './invest-note-net-return.mjs';
+const base=()=>({currency:'USD',syntheticOnly:true,complete:true,entry:{gross:'100',fx:'1000',fee:'0'},exit:{gross:'100',fx:'1100',fee:'0',tax:'0'},cash:[]});
+test('FX only gain',()=>assert.equal(review(base()).returnBasisPoints,'1000'));
+test('fees and withholding',()=>{const x=base();x.exit.fee='1';x.cash=[{id:'a',gross:'10',tax:'2',fee:'0',fx:'1000'}];assert.equal(review(x).returnBasisPoints,'1690')});
+test('KRW identity FX',()=>assert.equal(review({...base(),currency:'KRW'}).status,'WAIT'));
+test('unknown tax blocked',()=>{const x=base();delete x.exit.tax;assert.equal(review(x).status,'WAIT')});
+test('duplicate cash blocked',()=>{const x=base();const c={id:'a',gross:'1',tax:'0',fee:'0',fx:'1000'};x.cash=[c,c];assert.equal(review(x).status,'WAIT')});
+test('incomplete blocked',()=>assert.equal(review({...base(),complete:false}).status,'WAIT'));
+test('negative return',()=>{const x=base();x.exit.fx='900';assert.equal(review(x).returnBasisPoints,'-1000')});
