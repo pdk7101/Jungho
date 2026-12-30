@@ -8,7 +8,7 @@ const codes=["principles","instrument","trade","market","study","review","memo",
 const categories=['투자 원칙','산업·종목 분석','매매 일지','시장 분석','투자 공부','투자 복기','자유 메모','배당·현금흐름','투자 심리'];
 let notes=[{id:'demo1',title:'장기투자 원칙',category:categories[0],body:'모의 기록: 정기 적립과 기회 매수를 구분한다.',instrument:'',revision:1},{id:'demo2',title:'ETF 분석 예시',category:categories[1],body:'모의 기록: 종가와 투자 판단의 근거를 기록한다.',instrument:'US:US:DEMO',revision:2},{id:'demo3',title:'배당 공부',category:categories[4],body:'모의 기록: 배당과 분배금의 차이를 공부한다.',instrument:'',revision:1}];
 notes=notes.map(n=>({...n,createdAt:'2026-12-30T00:00:00.000Z'}));
-const $=id=>document.getElementById(id);let selected=null;
+const $=id=>document.getElementById(id);let selected=null,selectedRecord=null;
 for(const c of categories){const o=document.createElement('option');o.value=c;o.textContent=c;$('category').append(o)}
 for(const c of categories){const o=document.createElement('option');o.value=c;o.textContent=c;$('draftCategory').append(o)}
 const hints=['투자 목표와 지킬 원칙은?','산업 전망과 종목의 경쟁력·위험은?','매수·매도·보류의 근거는?','시장 변화와 내 투자에 미치는 영향은?','새로 배운 내용과 활용 방법은?','과거 판단에서 개선할 점은?','자유롭게 기록하세요.','배당·분배금과 재투자 계획은?','감정이 판단에 영향을 주었는가?'];
@@ -44,21 +44,21 @@ const transport=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
 const client=createNoteUIAdapter(transport,{syntheticOnly:true});
 $('trashToggle').addEventListener('click',()=>{trashMode=!trashMode;$('trashToggle').textContent=trashMode?'정상 목록':'휴지통';$('trashToggle').setAttribute('aria-pressed',String(trashMode));resetDraft();detail(null);render()});
 async function changeSelected(action){
- const n=notes.find(x=>x.id===selected);
+ const n=selectedRecord;
  if(!n||!!n.deletedAt!==(action==='restore')||trashMode!==(action==='restore'))return;
  if(action==='trash'&&!confirm('이 모의 노트를 휴지통으로 이동할까요?'))return;
  const r=await client.change({id:n.id,action,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,at:new Date().toISOString()});
  if(r.status==='TRASH_TRANSITION_READY'){if(editing?.id===n.id)resetDraft();detail(null);render()}else $('status').textContent='처리 실패 또는 기록 변경';
 }
 $('restore').addEventListener('click',()=>changeSelected('restore'));
-$('purge').addEventListener('click',async()=>{const n=notes.find(x=>x.id===selected&&x.deletedAt);if(!trashMode||!n||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()});if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경'});
+$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()});if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경'});
 $('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await client.targets();if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 모의 기록 '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()});if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
 function resetDraft(){editing=null;$('draft').reset();updateHint();$('draftStatus').textContent=''}
 $('cancel').addEventListener('click',resetDraft);
 $('edit').addEventListener('click',()=>{const n=notes.find(x=>x.id===selected);if(!n||n.deletedAt||trashMode)return;editing={id:n.id,revision:n.revision};$('draftTitle').value=n.title;$('draftCategory').value=n.category;updateHint();$('draftInstrument').value=n.instrument;$('draftBody').value=n.body;$('draftTitle').focus()});
 $('remove').addEventListener('click',()=>changeSelected('trash'));
 $('draft').addEventListener('submit',e=>{e.preventDefault();if(trashMode){$('draftStatus').textContent='정상 목록에서 작성하세요.';return}const title=$('draftTitle').value.trim(),body=$('draftBody').value,category=$('draftCategory').value;if(!title||!body.trim()||!categories.includes(category)||(!editing&&notes.length>=100)){$('draftStatus').textContent='입력 또는 모의 노트 한도를 확인하세요.';return}const instrument=$('draftInstrument').value;if([categories[1],categories[2]].includes(category)&&!instrument){$('draftStatus').textContent='관련 모의 종목을 선택하세요.';return}const old=editing?notes.find(x=>x.id===editing.id&&x.revision===editing.revision&&!x.deletedAt):null;if(editing&&!old){$('draftStatus').textContent='수정 버전이 변경되었습니다.';return}const v=prepareNote({id:old?.id??'demo'+nextId,category:codes[categories.indexOf(category)],title,body,createdAt:old?.createdAt??new Date().toISOString(),instrumentId:instrument||null});if(v.status!=='NOTE_DRAFT_READY'){$('draftStatus').textContent='입력 검증 실패: '+v.reason;return}if(!old)nextId++;const n={id:v.note.id,title:v.note.title,body:v.note.body,category:categories[codes.indexOf(v.note.category)],instrument:v.note.instrumentId??'',createdAt:v.note.createdAt,revision:old?old.revision+1:1,lifecycleRevision:old?.lifecycleRevision??1};notes=old?notes.map(x=>x.id===old.id?n:x):[n,...notes];$('query').value='';$('category').value='';detail(n);render();resetDraft();$('draftStatus').textContent='모의 노트 저장 완료. 새로고침하면 사라집니다.'});
-function detail(n){selected=n?.id??null;$('actions').hidden=!n;$('edit').hidden=!!n?.deletedAt;$('remove').hidden=!!n?.deletedAt;$('restore').hidden=!n?.deletedAt;$('purge').hidden=!n?.deletedAt;$('title').textContent=n?.title??'노트를 선택하세요';$('meta').textContent=n?[n.category,n.instrument,'수정 '+n.revision].filter(Boolean).join(' · '):'';$('body').textContent=n?.body??''}
+function detail(n){selectedRecord=n?{...n}:null;selected=n?.id??null;$('actions').hidden=!n;$('edit').hidden=!!n?.deletedAt;$('remove').hidden=!!n?.deletedAt;$('restore').hidden=!n?.deletedAt;$('purge').hidden=!n?.deletedAt;$('title').textContent=n?.title??'노트를 선택하세요';$('meta').textContent=n?[n.category,n.instrument,'수정 '+n.revision].filter(Boolean).join(' · '):'';$('body').textContent=n?.body??''}
 let renderVersion=0;
 async function render(retries=0){
  const version=++renderVersion,mode=trashMode;
