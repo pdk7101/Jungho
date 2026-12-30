@@ -274,3 +274,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### Page plan consistency review — 2026-12-30 KST
 - Module 26d97ab2, eight tests 137fd9fd, workflow 8e686ba1e57de6ce7118653f96bb757453bec354; run 52722129795 completed/success (individual logs not inspected). Recovery reference 8e686ba1e57de6ce7118653f96bb757453bec354.
 - Recomputes canonical advisory pages and checks exact date sequence, symbol, bounds and counts. Not an independent calendar or provider tariff verification. Dispatch and storage remain locked. No live calls, production or PDF changes.
+
+
+### NOTE-01 draft and local store — 2026-12-30 KST
+- Draft cea3380f, tests c706822d, CI 5a954319 / run 52723104125 success. Local store 06fed202, tests 7927f9b8, combined workflow 7a9e150402d72e7d584b0052f47c564c8959890f / run 52723421506 completed/success, 12 configured tests; individual logs not inspected. Recovery reference 7a9e150402d72e7d584b0052f47c564c8959890f.
+- Seven note categories, private draft metadata, synthetic SQLite save/edit/search, revision conflict and rollback. Provisional 1000-note cap. No actual user authentication, sync, revision history, backup or UI yet. No live API, production or PDF changes.
