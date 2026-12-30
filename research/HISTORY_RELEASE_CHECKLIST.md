@@ -299,3 +299,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 price-only review — 2026-12-30 KST
 - Module 96dba724, tests 869a0ef3, workflow 275ab2ef202a69e999fecf2bc7dd21a5bbfaebf4; run 52727616602 completed/success, seven configured tests (individual logs not inspected). Recovery reference 275ab2ef202a69e999fecf2bc7dd21a5bbfaebf4.
 - Synthetic 30/90/252 session price-only return, exact decimal arithmetic rounded to basis points, missing/pending distinction. Supplied calendar and split-adjusted labels are not independently authenticated; note linkage, total return, FX, fees and actual data pending. No live calls, production or PDF changes.
+
+
+### NOTE-01 gross cash return — 2026-12-30 KST
+- Module c361a55b, tests 5a047f5c, workflow 864135b696edc2316255e9971d5e3d542536f847; run 52729982358 completed/success, eight configured tests (individual logs not inspected). Recovery reference 864135b696edc2316255e9971d5e3d542536f847.
+- Synthetic gross cash distributions paid during holding interval, no reinvestment, split-adjusted per-share basis, exact decimal arithmetic. Completeness assertion not authenticated; taxes, FX, fees, actual account cash flows and note linkage pending. No live calls, production or PDF changes.
