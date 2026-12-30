@@ -58,7 +58,7 @@ const scenario = String.raw`
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',html.replace('</script>',scenario+'\n</script>')]],
- ...['invest-note.mjs','note-trash-ui-client.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  const item=files.get(req.url);
