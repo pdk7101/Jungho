@@ -13,3 +13,5 @@ test('duplicate rejected',()=>assert.equal(list([record('a'),record('a')]).reaso
 test('invalid revision rejected',()=>assert.equal(list([{...record('a'),revision:0}]).reason,'RECORD'));
 test('noncanonical note rejected',()=>{const a=record('a');a.note.visibility='public';assert.equal(list([a]).reason,'RECORD')});
 test('authorization and invalid filters',()=>{assert.equal(list([],{syntheticOnly:false}).reason,'INPUT');assert.equal(list([],{category:'unknown'}).reason,'INPUT');assert.equal(list([],{page:0}).reason,'INPUT')});
+
+test('new categories filter and label without changing legacy records',()=>{const rows=[record('a','dividend'),record('b','psychology'),record('c','study')];assert.equal(list(rows,{category:'dividend'}).items[0].categoryLabel,'배당·현금흐름');assert.equal(list(rows,{category:'psychology'}).items[0].categoryLabel,'투자 심리');assert.equal(list(rows,{category:'study'}).items[0].categoryLabel,'투자 공부');assert.equal(rows[2].note.category,'study')});
