@@ -1,0 +1,3 @@
+# IEUM INVEST — 박정호 / AI assistance 이음
+
+Verified recovery baseline: cfda61c77520d75396be5eda535b892f0f37a1b1; CI 52780739499 success, 63 Node tests and four Chromium scenarios (1280/390, mock/SQLite loopback). Local IndexedDB create, reopen connection, edit, stale rejection, trash, restore, search and list isolation passed. Synthetic only; not actual browser restart, physical mobile, production auth or sync. Preserve existing SQLite baseline 5194cae88d3f3b3c2d402b2dc90108df2ab9bfdb. No production deployment, API calls or paid resources. Pending local purge, backup and integration.
