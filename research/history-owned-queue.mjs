@@ -2,13 +2,24 @@
 import {DatabaseSync} from 'node:sqlite';
 import {openHistoryRegistryJournal} from './history-registry-journal.mjs';
 import {reviewSessionReservations} from './history-session-reservation.mjs';
-export function openOwnedQueue(db,{sandboxAuthorized=false}={}){
+export function openOwnedQueue(db,{sandboxAuthorized=false,nestedResearchTransaction=false}={}){
  if(!(db instanceof DatabaseSync)||sandboxAuthorized!==true)throw Error('LOCAL_SANDBOX_REQUIRED');
  const journal=openHistoryRegistryJournal(db,{sandboxAuthorized:true});
  db.exec("CREATE TABLE IF NOT EXISTS research_owned_queue (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('QUEUED','CANCELLED','REPLAN_REQUIRED'))) STRICT; CREATE TABLE IF NOT EXISTS research_owned_sessions (instrument_id TEXT NOT NULL, session_date TEXT NOT NULL, owner TEXT NOT NULL REFERENCES research_owned_queue(id), PRIMARY KEY(instrument_id,session_date)) STRICT");
  const locked={dispatchAuthorized:false,providerCalls:0,storageAuthorized:false,deleteStored:false};
  const wait=reason=>({...locked,status:'WAIT',reason});
- function tx(fn){let begun=false;try{db.exec('BEGIN IMMEDIATE');begun=true;const r=fn();db.exec('COMMIT');return r}catch{if(begun)try{db.exec('ROLLBACK')}catch{}return wait('LOCAL_QUEUE_ERROR')}}
+ function tx(fn){
+ const nested=nestedResearchTransaction===true;
+ if(nested&&!db.isTransaction)return wait('OUTER_TRANSACTION_REQUIRED');
+ let begun=false;
+ const rollback=()=>db.exec(nested?'ROLLBACK TO owned_queue_unit; RELEASE owned_queue_unit':'ROLLBACK');
+ try{
+ db.exec(nested?'SAVEPOINT owned_queue_unit':'BEGIN IMMEDIATE');begun=true;
+ const r=fn();
+ if(r.status==='WAIT')rollback();else db.exec(nested?'RELEASE owned_queue_unit':'COMMIT');
+ return r;
+ }catch{if(begun)try{rollback()}catch{}return wait('LOCAL_QUEUE_ERROR')}
+ }
  const active=s=>new Set(Object.values(s.registry.holdings).filter(h=>!h.archived).map(h=>h.instrumentId));
  function enqueue(r){return tx(()=>{
  const current=journal.latest();
