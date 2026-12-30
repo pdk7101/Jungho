@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewCashReturn as review} from './invest-note-cash-return.mjs';
+const instrumentId='KR:KOSPI:000001',currency='KRW';
+const bar=(date,close)=>({instrumentId,currency,date,close,basis:'SPLIT_ADJUSTED',final:true});
+const base=()=>({instrumentId,currency,syntheticOnly:true,complete:true,baseline:bar('2026-01-02','1000'),target:bar('2026-06-30','1100'),distributions:[{id:'d1',instrumentId,currency,basis:'SPLIT_ADJUSTED_PER_SHARE',gross:true,exDate:'2026-03-02',paidDate:'2026-04-01',amount:'50'}]});
+test('price plus cash',()=>{const r=review(base());assert.deepEqual([r.priceBasisPoints,r.cashBasisPoints,r.totalBasisPoints],['1000','500','1500'])});
+test('loss offset',()=>{const x=base();x.target.close='950';assert.equal(review(x).totalBasisPoints,'0')});
+test('incomplete blocked',()=>assert.equal(review({...base(),complete:false}).status,'WAIT'));
+test('duplicate blocked',()=>{const x=base();x.distributions.push(x.distributions[0]);assert.equal(review(x).status,'WAIT')});
+test('future payment blocked',()=>{const x=base();x.distributions[0].paidDate='2026-07-01';assert.equal(review(x).status,'WAIT')});
+test('wrong basis blocked',()=>{const x=base();x.distributions[0].basis='RAW';assert.equal(review(x).status,'WAIT')});
+test('zero cash',()=>assert.equal(review({...base(),distributions:[]}).totalBasisPoints,'1000'));
+test('synthetic strict',()=>assert.equal(review({...base(),syntheticOnly:'true'}).status,'WAIT'));
