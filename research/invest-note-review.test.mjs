@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewNoteReturns as review} from './invest-note-review.mjs';
+const instrumentId='KR:KOSPI:000001';
+const calendar=Array.from({length:400},(_,i)=>new Date(Date.UTC(2025,0,i+1))).filter(d=>![0,6].includes(d.getUTCDay())).map(d=>d.toISOString().slice(0,10));
+const bar=(i,close)=>({instrumentId,date:calendar[i],close,basis:'SPLIT_ADJUSTED',final:true});
+const base=()=>({instrumentId,calendar,baselineDate:calendar[0],cutoff:calendar.at(-1),syntheticOnly:true,bars:[bar(0,'100'),bar(30,'110'),bar(90,'90'),bar(252,'125')]});
+test('exact session horizons and signed returns',()=>assert.deepEqual(review(base()).results.map(r=>r.returnBasisPoints),['1000','-1000','2500']));
+test('missing price not substituted',()=>{const x=base();x.bars.splice(1,1);assert.equal(review(x).results[0].status,'MISSING_PRICE')});
+test('future horizon pending',()=>{const x=base();x.cutoff=calendar[30];x.bars=x.bars.slice(0,2);assert.equal(review(x).results[1].status,'PENDING')});
+test('future bar blocked',()=>{const x=base();x.cutoff=calendar[30];assert.equal(review(x).status,'WAIT')});
+test('mixed price basis blocked',()=>{const x=base();x.bars[1].basis='RAW';assert.equal(review(x).status,'WAIT')});
+test('duplicate blocked',()=>{const x=base();x.bars.push(x.bars[0]);assert.equal(review(x).status,'WAIT')});
+test('synthetic only and price only',()=>{const x=base();assert.equal(review(x).returnType,'PRICE_ONLY');assert.equal(review({...x,syntheticOnly:false}).status,'WAIT')});
