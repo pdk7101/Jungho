@@ -200,3 +200,7 @@ Run 52497898177 completed/success: four synthetic corruption cases passed. Remai
 
 ### Lifecycle local Node regression evidence — 2026-12-30 KST
 Reproduced fetched lifecycle module and committed test source (b3e3b353) in local temporary files; node --test under v22.16.0 passed 10/10, failed 0, skipped 0, duration 226.514073 ms. Local reproduction, not byte-verified checkout or GitHub CI. No market API, D1, deployment or PDF changes. Integration gates remain pending.
+
+
+### Active history scope local regression — 2026-12-30 KST
+Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target functions and seven test cases in a temporary combined Node test file with injected mock audit. Node v22.16.0: 7 passed, 0 failed, 0 skipped, duration 155.17821 ms. This is local mock scope evidence, not byte-verified checkout, real inventory integration or CI. No market API, D1 or production changes. Actual inventory integration, revision and quota gates remain pending.
