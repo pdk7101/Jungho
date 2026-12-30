@@ -31,6 +31,7 @@ const scenario = String.raw`
  const {emptyLocalTrash}=await import('./note-local-empty.mjs');
  const {captureLocalSnapshot}=await import('./note-local-backup-snapshot.mjs');
  const {encryptLocalSnapshot,decryptLocalSnapshot}=await import('./note-local-backup-crypto.mjs');
+ const {reviewLocalSnapshot,restoreLocalEncrypted}=await import('./note-local-backup-restore.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
  document.body.dataset.localStage='open';
  let local=await openLocalNoteDB(localFlags);
@@ -92,6 +93,14 @@ const scenario = String.raw`
  check((await decryptLocalSnapshot({envelope,password})).status==='WAIT','local crypto authorization');
  const again=await encryptLocalSnapshot({payload:snapshot.payload,password,syntheticOnly:true});
  check(again.status==='LOCAL_ENCRYPTED_READY'&&again.envelope.salt!==envelope.salt&&again.envelope.iv!==envelope.iv&&again.envelope.data!==envelope.data,'local fresh randomness');
+ check(reviewLocalSnapshot(snapshot.payload).status==='LOCAL_SNAPSHOT_REVIEWED','local snapshot review');
+ check(reviewLocalSnapshot({...snapshot.payload,history:[]}).status==='WAIT','local missing history rejected');
+ const targetDB=await openLocalNoteDB({...localFlags,name:'ieum-note-research-restore'});
+ check((await restoreLocalEncrypted(targetDB,{envelope,password,syntheticOnly:true,confirmed:false})).status==='WAIT','local restore confirmation');
+ check((await restoreLocalEncrypted(targetDB,{envelope,password,syntheticOnly:true,confirmed:true})).status==='LOCAL_BACKUP_RESTORED','local encrypted restore');
+ check(JSON.stringify((await captureLocalSnapshot(targetDB,localFlags)).payload)===JSON.stringify(snapshot.payload),'local restored exact snapshot');
+ check((await restoreLocalEncrypted(targetDB,{envelope,password,syntheticOnly:true,confirmed:true})).status==='WAIT','local nonempty restore blocked');
+ targetDB.close();
  const bulk={...localFlags,targets,at:'2026-12-30T02:00:00.000Z',confirmed:true};
  check((await emptyLocalTrash(local,{...bulk,confirmed:false})).status==='WAIT','bulk confirmation');
  check((await emptyLocalTrash(local,{...bulk,targets:targets.slice(0,1)})).status==='WAIT','bulk incomplete target rollback');
@@ -204,7 +213,7 @@ let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['note-local-backup-crypto.mjs','note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['note-local-backup-restore.mjs','note-trash-backup-state.mjs','note-local-backup-crypto.mjs','note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  if(req.url==='/browser-result'&&req.method==='POST'){let body='';req.on('data',b=>{body+=b;if(body.length>4096)req.destroy()});req.on('end',()=>{res.end('ok');browserResult?.(body)});return}
