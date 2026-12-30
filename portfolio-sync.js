@@ -384,7 +384,7 @@ function mount(){
   input.onchange=async()=>{const f=input.files?.[0];input.value='';if(!f)return;if(f.size>2000000)return status('복구 파일 크기 확인 필요');try{await importRecoveryFile(JSON.parse(await f.text()),message=>window.confirm(message));}catch(_){status('복구 파일 형식 확인 필요 · 기록 유지');}};
   panel.append(button,input);
  }
- let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||(deviceOrigin()?SYNC_URL:'');if(validConnection(c)){$('portfolio-sync-token').value=c.token;$('portfolio-sync-remember').checked=sessionRaw()===null;status('자동 동기화 연결 확인 중');}
+ let c=read(CONFIG);$('portfolio-sync-url').value=(validConnection(c)?c.url:null)||SYNC_URL;if(validConnection(c)){$('portfolio-sync-token').value=c.token;$('portfolio-sync-remember').checked=sessionRaw()===null;status('자동 동기화 연결 확인 중');}
  $('portfolio-sync-connect').onclick=async()=>{
   if(busy)return status('동기화 진행 중 · 완료 후 연결 변경');
   const url=endpoint($('portfolio-sync-url').value),token=$('portfolio-sync-token').value.trim();
