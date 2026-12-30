@@ -4,6 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {prepareNoteSnapshot} from './invest-note-snapshot.mjs';
 import {reviewNoteReturns} from './invest-note-review.mjs';
 import {reviewCashReturn} from './invest-note-cash-return.mjs';
+import {readTimedNoteRevision} from './timed-note-revision.mjs';
 
 const locked={researchOnly:true,providerCalls:0,storageAuthorized:false};
 const wait=reason=>({...locked,status:'WAIT',reason});
@@ -11,11 +12,15 @@ const date=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinit
 const decimal=s=>typeof s==='string'&&/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,12})?$/.test(s);
 const marketDate=(s,currency)=>new Intl.DateTimeFormat('sv-SE',{timeZone:currency==='KRW'?'Asia/Seoul':'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s));
 
-export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,id,revision,evidence,calendar,bars,cutoff,cash}={}){
+export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,id,revision,timedRevision=false,evidence,calendar,bars,cutoff,cash}={}){
  if(!(db instanceof DatabaseSync)||db.isTransaction||sandboxAuthorized!==true||syntheticOnly!==true)return wait('SANDBOX');
- if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id)||revision!==1)return wait('FIRST_REVISION_ONLY');
+ if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!Number.isSafeInteger(revision)||revision<1||(timedRevision!==true&&revision!==1))return wait('FIRST_REVISION_ONLY');
  let s;
- try{
+ if(timedRevision===true){
+  const timed=readTimedNoteRevision(db,{sandboxAuthorized,syntheticOnly,id,revision});
+  if(timed.status!=='TIMED_REVISION_FOUND')return wait(timed.reason);
+  s=timed.snapshot;
+ }else try{
   // A single read statement binds both immutable historical rows without initializing storage.
   const r=db.prepare('SELECT h.payload AS note,s.payload AS snapshot FROM research_note_history h JOIN research_note_snapshots s ON h.id=s.id AND h.revision=s.revision WHERE h.id=? AND h.revision=?').get(id,revision);
   if(!r)return wait('SNAPSHOT_MISSING');
@@ -51,5 +56,5 @@ export function reviewSavedNote(db,{sandboxAuthorized=false,syntheticOnly=false,
   }
   return {...p,grossCash,netKRW:{status:'WAIT',reason:'ACCOUNT_FLOW_LINK_REQUIRED'}};
  });
- return {...locked,status:'SAVED_NOTE_REVIEW_READY',id,revision,instrumentId,currency,baselineDate,quoteAsOf:s.quote.asOf,signal:s.decision.signal,cutoff,results};
+ return {...locked,status:'SAVED_NOTE_REVIEW_READY',id,revision,instrumentId,currency,baselineDate,observedAt:s.recordedAt,quoteAsOf:s.quote.asOf,signal:s.decision.signal,cutoff,results};
 }
