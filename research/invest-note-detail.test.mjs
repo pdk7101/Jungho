@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareNote} from './invest-note.mjs';
+import {selectNoteDetail} from './invest-note-detail.mjs';
+const note=prepareNote({id:'a',category:'memo',title:'Test',body:'Synthetic body',createdAt:'2026-12-30T00:00:00.000Z'}).note;
+const record={note,revision:2};
+const run=(opts={})=>selectNoteDetail({records:[record],id:'a',revision:2,syntheticOnly:true,...opts});
+test('exact revision returns detail',()=>{const r=run();assert.equal(r.status,'NOTE_DETAIL_READY');assert.deepEqual(r.note,note);assert.equal(r.revision,2);assert.equal(r.storageAuthorized,false)});
+test('stale revision blocked',()=>assert.equal(run({revision:1}).reason,'STALE_REVISION'));
+test('missing note blocked',()=>assert.equal(run({id:'b'}).reason,'MISSING_OR_DUPLICATE'));
+test('duplicate note blocked',()=>assert.equal(run({records:[record,record]}).reason,'MISSING_OR_DUPLICATE'));
+test('noncanonical private record blocked',()=>assert.equal(run({records:[{...record,note:{...note,visibility:'public'}}]}).reason,'RECORD'));
+test('explicit synthetic authorization required',()=>assert.equal(run({syntheticOnly:false}).reason,'INPUT'));
+test('invalid identifiers and revisions blocked',()=>{assert.equal(run({id:'../a'}).reason,'INPUT');assert.equal(run({revision:0}).reason,'INPUT');assert.equal(run({revision:1.5}).reason,'INPUT')});
