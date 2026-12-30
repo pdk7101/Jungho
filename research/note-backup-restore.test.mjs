@@ -25,3 +25,12 @@ test('corrupt backup leaves empty store',()=>use(db=>{assert.equal(restoreNoteBa
 test('authorization required',()=>use(db=>{assert.equal(restoreNoteBackup(db,backup).reason,'SANDBOX');assert.deepEqual(counts(db),[0,0,0])}));
 test('outer transaction untouched',()=>use(db=>{db.exec('BEGIN');assert.equal(restore(db).reason,'SANDBOX');assert.equal(db.isTransaction,true);db.exec('ROLLBACK')}));
 test('uninitialized database rejected',()=>{const db=new DatabaseSync(':memory:');try{assert.equal(restore(db).reason,'RESTORE_BLOCKED');assert.equal(db.isTransaction,false)}finally{db.close()}});
+
+import {exportNoteBackup} from './note-backup-export.mjs';
+test('export round trip exact digest',()=>use(db=>{assert.equal(restore(db).status,'LOCAL_RESTORE_READY');const b=exportNoteBackup(db,opts);assert.equal(b.status,'BACKUP_READY');assert.equal(b.digest,backup.digest);assert.equal(b.payload,backup.payload)}));
+test('export rejects missing timed revision',()=>use(db=>{restore(db);db.exec('DELETE FROM research_timed_note_snapshots WHERE revision=1');assert.equal(exportNoteBackup(db,opts).reason,'COVERAGE')}));
+test('export rejects changed historical payload',()=>use(db=>{restore(db);db.exec("UPDATE research_note_history SET payload='{}' WHERE revision=1");assert.equal(exportNoteBackup(db,opts).reason,'LINKAGE')}));
+test('export rejects missing current note',()=>use(db=>{restore(db);db.exec('DELETE FROM research_notes');assert.equal(exportNoteBackup(db,opts).reason,'CURRENT_MISMATCH')}));
+test('export refuses legacy snapshots rather than omitting them',()=>use(db=>{db.exec("CREATE TABLE research_note_snapshots(id TEXT); INSERT INTO research_note_snapshots VALUES('fixture')");assert.equal(exportNoteBackup(db,opts).reason,'LEGACY_UNSUPPORTED')}));
+test('export requires sandbox authorization',()=>use(db=>assert.equal(exportNoteBackup(db).reason,'SANDBOX')));
+test('empty store exports empty backup',()=>use(db=>{const b=exportNoteBackup(db,opts);assert.equal(b.status,'BACKUP_READY');assert.equal(b.count,0)}));
