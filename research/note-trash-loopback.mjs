@@ -4,13 +4,13 @@ import {openSyntheticNoteSession} from './note-trash-save-boundary.mjs';
 import {dispatchTrashRequest} from './note-trash-request.mjs';
 import {createBackupUIBoundary} from './note-trash-backup-ui-boundary.mjs';
 import {openTimedNoteStore} from './timed-note-revision.mjs';
-export function createSyntheticLoopback({syntheticOnly}={}){
+export function createSyntheticLoopback({syntheticOnly,empty=false}={}){
  if(syntheticOnly!==true)throw Error('SYNTHETIC_REQUIRED');
  const db=new DatabaseSync(':memory:'),flags={syntheticOnly:true,sandboxAuthorized:true};
  openTimedNoteStore(db,flags);
  const session=openSyntheticNoteSession(db,flags),backup=createBackupUIBoundary(db,flags);
  const seed=[['demo1','principles','장기투자 원칙',null],['demo2','instrument','ETF 분석 예시','US:US:DEMO'],['demo3','study','배당 공부',null]];
- for(const [id,category,title,instrumentId] of seed){
+ for(const [id,category,title,instrumentId] of (empty?[]:seed)){
  const note={id,category,title,instrumentId,body:'모의 기록',createdAt:'2026-12-30T00:00:00.000Z'};
  if(session.save({note,expectedRevision:0}).status!=='LOCAL_NOTE_SAVED')throw Error('SEED');
  if(id==='demo2'&&session.save({note,expectedRevision:1,expectedLifecycleRevision:1}).status!=='LOCAL_NOTE_SAVED')throw Error('SEED_REVISION');
