@@ -1,6 +1,14 @@
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
 export function openLocalNoteDB({indexedDB,syntheticOnly=false,name='ieum-note-research-v1'}={}){
  if(syntheticOnly!==true||!indexedDB||!/^ieum-note-research-[a-z0-9-]{1,64}$/.test(name))return Promise.reject(Error('RESEARCH_ONLY'));
+ return openNoteDatabase(indexedDB,name);
+}
+// Separate stable-origin personal database; never migrate synthetic records implicitly.
+export function openPersonalNoteDB({indexedDB,origin,personalOnly=false}={}){
+ if(personalOnly!==true||!indexedDB||origin!=='https://pdk7101.github.io'||globalThis.location?.origin!==origin)return Promise.reject(Error('PERSONAL_ORIGIN_REQUIRED'));
+ return openNoteDatabase(indexedDB,'ieum-invest-personal-note-v1');
+}
+function openNoteDatabase(indexedDB,name){
  return new Promise((resolve,reject)=>{
  const request=indexedDB.open(name,1);let settled=false;
  const fail=()=>{settled=true;reject(Error('LOCAL_DB_OPEN_FAILED'))};
