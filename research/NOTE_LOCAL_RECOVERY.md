@@ -4,3 +4,6 @@ Verified recovery baseline: cfda61c77520d75396be5eda535b892f0f37a1b1; CI 5278073
 
 ## Local deletion baseline
 159a8eb8a441e7d64fdc89a764023f55ed5777dd / CI 52781859340: 63 Node + 4 Chromium passed, individual purge and bulk empty, confirmation, stale target and partial rollback, active record preserved. Logical deletion only. Pending local backup, actual device and production integration.
+
+## Backup research freeze — 2026-12-31 KST
+570a7921964f77439b68563aaff020effb856d47 / CI 52784312169 success. Local encrypted file adapter and exact synthetic restore verified. Freeze optional backup expansion; prioritize V17 UI integration. Production authorization, actual device persistence and cross-device sync remain unverified. No production deployment authorized.
