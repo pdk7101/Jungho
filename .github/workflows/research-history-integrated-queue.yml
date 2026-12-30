@@ -1,0 +1,28 @@
+name: Research integrated history queue
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-integrated-queue*.mjs'
+      - 'research/history-owned-queue*.mjs'
+      - 'research/history-quota-reservation-store*.mjs'
+      - 'research/history-queue-quota-review.mjs'
+      - 'research/history-fsc-quota-bridge.mjs'
+      - 'research/history-quota.mjs'
+      - 'research/history-session-reservation.mjs'
+      - 'research/history-registry-journal.mjs'
+      - 'research/history-queue-review.mjs'
+      - 'instrument-registry.mjs'
+      - '.github/workflows/research-history-integrated-queue.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/history-owned-queue.test.mjs research/history-quota-reservation-store.test.mjs research/history-integrated-queue.test.mjs
