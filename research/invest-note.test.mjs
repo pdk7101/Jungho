@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {prepareNote} from './invest-note.mjs';
 const n={id:'n1',category:'instrument',title:'기록',body:'매수 근거',createdAt:'2026-12-30T09:00:00.000Z',instrumentId:'KR:KOSPI:000001'};
 test('valid private draft',()=>{const r=prepareNote(n);assert.equal(r.status,'NOTE_DRAFT_READY');assert.equal(r.note.visibility,'private');assert.equal(r.note.body,n.body)});
-test('seven categories',()=>{for(const category of ['principles','instrument','trade','market','study','review','memo'])assert.equal(prepareNote({...n,category}).status,'NOTE_DRAFT_READY')});
+test('nine categories',()=>{for(const category of ['principles','instrument','trade','market','study','review','memo','dividend','psychology'])assert.equal(prepareNote({...n,category}).status,'NOTE_DRAFT_READY')});
 test('missing instrument',()=>assert.equal(prepareNote({...n,instrumentId:null}).status,'WAIT'));
 test('invalid date',()=>assert.equal(prepareNote({...n,createdAt:'invalid'}).status,'WAIT'));
 test('empty or excessive text',()=>{for(const body of ['', ' ', 'x'.repeat(20001)])assert.equal(prepareNote({...n,body}).status,'WAIT')});
