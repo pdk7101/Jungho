@@ -4,6 +4,7 @@ on:
     branches: [ieum-allocation-design-20261228]
     paths:
       - 'research/note-backup*.mjs'
+      - 'research/invest-note.mjs'
       - '.github/workflows/research-note-backup.yml'
 permissions:
   contents: read
