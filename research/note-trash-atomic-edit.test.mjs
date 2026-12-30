@@ -15,3 +15,6 @@ test('stale editor cannot overwrite after trash and restore; fresh editor preser
  assert.equal(db.prepare('SELECT count(*) AS n FROM research_note_history').get().n,2);
  assert.equal(edit(3).status,'WAIT');
  }finally{db.close()}});
+
+import {dispatchTrashRequest} from './note-trash-request.mjs';
+test('serialized guarded save rejects stale lifecycle and accepts current revision',()=>{const db=new DatabaseSync(':memory:');try{const flags={sandboxAuthorized:true,syntheticOnly:true},s=openSyntheticNoteSession(db,flags);const note={id:'b',category:'memo',title:'original',body:'synthetic',createdAt:'2026-12-30T00:00:00.000Z'};assert.equal(s.save({note,expectedRevision:0}).status,'LOCAL_NOTE_SAVED');const save=l=>dispatchTrashRequest(s,JSON.parse(JSON.stringify({action:'save',args:{note:{...note,title:'new'},expectedRevision:1,expectedLifecycleRevision:l}})),flags);assert.equal(save(2).status,'WAIT');assert.equal(save(1).revision,2)}finally{db.close()}});
