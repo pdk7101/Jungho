@@ -10,6 +10,7 @@ export function createTrashUIClient({send,syntheticOnly}={}){
  }
  return Object.freeze({
  list:args=>request('list',args),
+ save:args=>request('save',args),
  detail:args=>request('detail',args),
  change:args=>request('change',args),
  purge:args=>args?.confirmed===true?request('purge',args):Promise.resolve(wait('CONFIRMATION')),
