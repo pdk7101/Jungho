@@ -11,6 +11,7 @@ export function auditActiveHistory(registry, context, audit = auditV17Reuse) {
   if(symbols.size!==active.length)return wait('AMBIGUOUS_SYMBOL');
   const supplied=new Set(context.instruments.map(i=>i?.symbol));
   if(supplied.size!==context.instruments.length||supplied.size!==symbols.size||[...symbols].some(s=>!supplied.has(s)))return wait('ACTIVE_SCOPE_MISMATCH');
+  if(typeof audit!=='function')return wait('AUDIT_RESULT_INVALID');
   const result=audit(context);
   if(!result||typeof result!=='object'||Array.isArray(result))return wait('AUDIT_RESULT_INVALID');
   return {...result,researchOnly:true,executionAuthorized:false,storageAuthorized:false,backtestReady:false,analysisReady:false,providerCalls:0,orders:[]};
