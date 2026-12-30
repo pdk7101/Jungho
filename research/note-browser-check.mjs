@@ -19,6 +19,8 @@ const scenario = String.raw`
  const categoryFilter=(value)=>{$('category').value=value;$('category').dispatchEvent(new Event('change',{bubbles:true}))};
  let approve=false, confirmations=0;
  window.confirm=()=>{confirmations++;return approve};
+ const keepAlive=setInterval(()=>{},25);
+ try{
  const {openLocalNoteDB}=await import('./note-local-db.mjs');
  const {saveLocalNote,readLocalNote}=await import('./note-local-store.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
@@ -31,6 +33,7 @@ const scenario = String.raw`
  check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:1,expectedLifecycleRevision:1})).status==='WAIT','local stale');
  check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='second','local stale preserved');
  local.close();
+ }finally{clearInterval(keepAlive)}
  await count(3);
  if(document.documentElement.dataset.syntheticBackup==='enabled'){
  const panel=$('backupPanel');check(!panel.hidden&&!!panel.querySelector('input[type=file]'),'backup panel mounted');
@@ -154,7 +157,7 @@ try{
    proc.once('close',code=>{clearTimeout(timer);resolve({code,output,err})});
   });
   assert.equal(code,0,err.slice(-1000));
-  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker');
+  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker; stderr='+err.slice(-1500)+'; DOM='+output.slice(-500));
   console.log('Chromium lifecycle PASS, window width '+width);
  }
 }finally{await new Promise(r=>server.close(r));loopback?.close();restoreTarget?.close();rmSync(root,{recursive:true,force:true})}
