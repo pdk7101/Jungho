@@ -254,3 +254,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 queue quota review — 2026-12-30 KST
 - Advisory module 634c01ca, twelve synthetic tests 2c383864, CI 0a2d0d155a3a0358b4f06b3b6de25e3b6dbc9e28; run 52715745365 completed/success (individual logs not inspected). Recovery reference 0a2d0d155a3a0358b4f06b3b6de25e3b6dbc9e28.
 - Reuses FSC preflight, distinguishes operation/shared pool and checks pending estimated costs. Actual provider counter, exact request-cost mapping, disjoint reservation accounting, authoritative queue snapshot and atomic quota reservation remain unverified. No dispatch authority, production or PDF changes.
+
+
+### HIST-LIFECYCLE-01 synthetic quota reservation ledger — 2026-12-30 KST
+- Ledger fd5b859b, nine tests 431eca6c, CI cad4d37dd43fa75e12221a0c081e5af8620bf6e7; run 52716277153 completed/success (individual logs not inspected). Recovery reference cad4d37dd43fa75e12221a0c081e5af8620bf6e7.
+- Local synthetic-only transaction ledger; disjoint evidence assertion, duplicate and capacity checks, reset change block, rollback. Actual evidence provenance, concurrent writer test, authoritative queue linkage, release and reset settlement remain pending. No actual API calls, production or PDF changes.
