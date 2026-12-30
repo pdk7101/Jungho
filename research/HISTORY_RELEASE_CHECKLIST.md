@@ -304,3 +304,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 gross cash return — 2026-12-30 KST
 - Module c361a55b, tests 5a047f5c, workflow 864135b696edc2316255e9971d5e3d542536f847; run 52729982358 completed/success, eight configured tests (individual logs not inspected). Recovery reference 864135b696edc2316255e9971d5e3d542536f847.
 - Synthetic gross cash distributions paid during holding interval, no reinvestment, split-adjusted per-share basis, exact decimal arithmetic. Completeness assertion not authenticated; taxes, FX, fees, actual account cash flows and note linkage pending. No live calls, production or PDF changes.
+
+
+### NOTE-01 net KRW return — 2026-12-30 KST
+- Module b4b4932e, tests 70b9d4cf, workflow eaeb547e32e4bf6de14e013eb305b2323669efe2; run 52730957234 completed/success, seven configured tests (individual logs not inspected). Recovery reference eaeb547e32e4bf6de14e013eb305b2323669efe2.
+- Synthetic fixed-holding net KRW return using supplied gross amounts, FX, taxes and fees; no tax assessment, no reinvestment. Instrument/date/quantity linkage and authenticated completeness pending. No live calls, production or PDF changes.
