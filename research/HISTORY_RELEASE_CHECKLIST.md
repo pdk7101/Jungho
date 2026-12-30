@@ -347,3 +347,7 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Encrypted file checkpoint `81aae559c3d5d959885e834796350cdc4cdf9b5a`: rerun CI 52746339112 completed/success, 52 configured tests.
 - List/detail checkpoint `d8caa156a538140d06872a81b831c98317ac7f4e`: CI 52748431732 completed/success, 16 configured tests. Individual test logs not inspected.
 - Synthetic encrypted file transport and revision-guarded detail selection verified at workflow level. Actual account authentication, browser/mobile integration, untimed legacy coverage and independent security review pending. No production deployment or PDF update.
+
+### NOTE-01 — untimed backup checkpoint (2026-12-30 KST)
+- Envelope CI 52749079236 success (60 configured tests); export CI 52750026253 success (66); restore CI 52750654722 success (72), checkpoint `a3cdefdb941fada55f8689fe66baa0013fdf39f4`. Individual logs not inspected.
+- Untimed histories preserve earliest available revision without inventing missing history. Empty sandbox restore only; mixed snapshot records blocked by untimed export. Mixed envelope, encryption integration, actual authorization and UI remain pending. No provider calls, deployment or PDF update.
