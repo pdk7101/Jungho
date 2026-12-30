@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planContiguousPages as plan} from './history-contiguous-page-plan.mjs';
+const sessions=Array.from({length:100},(_,i)=>new Date(Date.UTC(2026,0,i+1))).filter(d=>d.getUTCDay()%6!==0).map(d=>d.toISOString().slice(0,10).replaceAll('-',''));
+const tasks=sessions.map(date=>({market:'KR',symbol:'000001',date}));
+const run=(t=tasks)=>plan({sessions,tasks:t,calendarReviewed:true});
+test('50 row boundary',()=>assert.deepEqual(run().pages.map(p=>p.estimatedRows),[50,sessions.length-50]));
+test('gap separates runs',()=>assert.equal(run([tasks[0],tasks[2]]).estimatedPages,2));
+test('duplicate blocked',()=>assert.equal(run([tasks[0],tasks[0]]).status,'WAIT'));
+test('unknown date blocked',()=>assert.equal(run([{...tasks[0],date:'20260101x'}]).status,'WAIT'));
+test('empty plan',()=>assert.equal(run([]).estimatedPages,0));
+test('unreviewed calendar blocked',()=>assert.equal(plan({sessions,tasks}).status,'WAIT'));
+test('locked',()=>{const r=run();assert.equal(r.providerCalls,0);assert.equal(r.dispatchAuthorized,false);assert.equal(r.providerCostVerified,false)});
