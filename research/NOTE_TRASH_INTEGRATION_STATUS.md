@@ -25,3 +25,6 @@
 
 ## 2026-12-30 KST — synthetic browser SQLite milestone
 Recovery baseline: d251f4f87a0ef02c79765ed2cd6db5a05fabb9a5. CI 52772836088 logs: 54/54 Node tests, mock and SQLite Chromium lifecycle PASS at requested window widths 1280 and 390 (four passes). Local loopback only, in-memory synthetic database; no actual device viewport or production authentication claim. Resource CI 52772307721: 100 notes 847872 bytes, 1000 notes 8278016 bytes; ten searches 17.901 and 116.544 ms; ten trash transitions plus checks 1.655 and 10.020 ms; allocated page bytes unchanged after trash. These are local sample measurements, not D1 usage. Remaining: atomic lifecycle revision check for edits across trash/restore, real persistence architecture, ownership/auth, backup UI, actual devices, resource limits and production approval. No market provider calls, paid resources, production deployment or PDF refresh.
+
+## 2026-12-30 KST — guarded edit milestone
+Recovery baseline 7e0326f2ad2b56749d8c7cfbb21ac5b20c5e896d, CI 52773813117: 56/56 Node tests and four Chromium passes. Common synthetic save boundary requires lifecycle revision for edits; original legacy store remains unchanged and is not a production authorization boundary. No production deployment. Next independent research: bounded list search resource profiling and optimization.
