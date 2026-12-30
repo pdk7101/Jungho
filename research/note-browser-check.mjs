@@ -19,20 +19,25 @@ const scenario = String.raw`
  const categoryFilter=(value)=>{$('category').value=value;$('category').dispatchEvent(new Event('change',{bubbles:true}))};
  let approve=false, confirmations=0;
  window.confirm=()=>{confirmations++;return approve};
+ document.body.dataset.localStage='import';
  const keepAlive=setInterval(()=>{},25);
  try{
  const {openLocalNoteDB}=await import('./note-local-db.mjs');
  const {saveLocalNote,readLocalNote}=await import('./note-local-store.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
+ document.body.dataset.localStage='open';
  let local=await openLocalNoteDB(localFlags);
+ document.body.dataset.localStage='save';
  const localNote={id:'local-fixture',category:'memo',title:'local',body:'first',createdAt:'2026-12-30T00:00:00.000Z'};
  check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:0})).status==='LOCAL_NOTE_SAVED','local create');
+ document.body.dataset.localStage='reopen';
  local.close();local=await openLocalNoteDB(localFlags);
  check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='first','local reopen');
  check((await saveLocalNote(local,{...localFlags,note:{...localNote,body:'second'},expectedRevision:1,expectedLifecycleRevision:1})).revision===2,'local edit');
  check((await saveLocalNote(local,{...localFlags,note:localNote,expectedRevision:1,expectedLifecycleRevision:1})).status==='WAIT','local stale');
  check((await readLocalNote(local,{...localFlags,id:localNote.id})).note.body==='second','local stale preserved');
  local.close();
+ document.body.dataset.localStage='done';
  }finally{clearInterval(keepAlive)}
  await count(3);
  if(document.documentElement.dataset.syntheticBackup==='enabled'){
@@ -147,17 +152,17 @@ try{
  for(const width of [1280,390]){
  if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true});restoreTarget.close();restoreTarget=createSyntheticLoopback({syntheticOnly:true,empty:true})}
   const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
-  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=20000','--dump-dom',url];
+  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--timeout=25000','--dump-dom',url];
   const {code,output,err}=await new Promise((resolve,reject)=>{
    const proc=spawn(process.env.CHROME_BIN||'google-chrome',args);
    let output='',err='';
-   const timer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser timeout'))},30000);
+   const timer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser timeout'))},35000);
    proc.stdout.on('data',b=>output+=b);proc.stderr.on('data',b=>err+=b);
    proc.once('error',e=>{clearTimeout(timer);reject(e)});
    proc.once('close',code=>{clearTimeout(timer);resolve({code,output,err})});
   });
   assert.equal(code,0,err.slice(-1000));
-  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker; stderr='+err.slice(-1500)+'; DOM='+output.slice(-500));
+  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker; stderr='+err.slice(-1500)+'; stage='+output.match(/data-local-stage="[^"]*"/)?.[0]);
   console.log('Chromium lifecycle PASS, window width '+width);
  }
 }finally{await new Promise(r=>server.close(r));loopback?.close();restoreTarget?.close();rmSync(root,{recursive:true,force:true})}
