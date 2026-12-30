@@ -190,3 +190,9 @@ Run 52497898177 completed/success: four synthetic corruption cases passed. Remai
 
 ## 2026-12-30 KST — HIST-LIFECYCLE-01 isolated implementation
 - Commit 10be0ed556c172d86a3a7546543a0d0adaea60dc adds research/history-instrument-lifecycle.mjs. Pure registry snapshot target/diff planner; active holdings deduplicated, archived references ignored, no storage deletion or dispatch authorization. Ten synthetic assertions executed successfully in JS tool before commit: add, dedup, partial removal, full removal, re-add, no delete, no dispatch, bad schema, unknown instrument, missing archive flag. Not persisted test suite or CI evidence. Account/venue allowlist parity, authoritative snapshot completeness/revision, watchlist-only semantics, cache/gap/quota integration and operational cancellation remain pending. No production edits, actual API or D1 calls, PDF changes.
+
+
+## NOTE-01 — IEUM INVEST NOTE (approved 2026-12-30 KST)
+- Independent future unit: investment principles, instrument notes, trade journal, market journal, study notes, review and free memo. User approved proposal; implementation pending.
+- Optional automatic snapshots of existing confirmed close, position, signal and rationale with provenance, date, algorithm version; distinguish user text, actual data and examples. No new quote calls solely for notes. Preserve notes after instrument removal; private owner access, responsive UI, search, backup/restore and export. Review horizons 30/90/252 sessions with price return distinguished from total return, currency and fees. Never rewrite historical judgment with hindsight.
+- Free-only operation, bounded storage, no credentials in notes/export, no production changes until approval. Prioritize existing history lifecycle and core analysis work; master storyboard synchronization pending.
