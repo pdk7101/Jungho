@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openNoteHistory} from './invest-note-history.mjs';
 import {openTimedNoteStore} from './timed-note-revision.mjs';
+import {purgeTrashNote} from './note-trash-purge.mjs';
 import {openTrashStore} from './note-trash-store.mjs';
 import {installTrashWriteGuard} from './note-trash-guard.mjs';
 import {queryTrashNotes} from './note-trash-query.mjs';
@@ -25,3 +26,16 @@ const read=readEncryptedTrashBackupFile(path,opts);assert.equal(read.status,'ENC
 assert.equal(target.change({id:'b',action:'restore',expectedRevision:2,expectedNoteRevision:2,at:'2026-12-30T02:00:00.000Z'}).status,'TRASH_TRANSITION_READY');assert.equal(queryTrashNotes(b,opts).total,2);
 }finally{a.close();b.close();rmSync(dir,{recursive:true,force:true})}});
 function dbCount(db){return db.prepare('SELECT count(*) n FROM research_notes').get().n}
+
+test('purged identity remains blocked after encrypted backup restoration',()=>{const a=new DatabaseSync(':memory:'),b=new DatabaseSync(':memory:');const dir=mkdtempSync(join(tmpdir(),'ieum-purge-backup-'));try{
+ openTimedNoteStore(a,opts);const notes=openNoteHistory(a,opts),trash=openTrashStore(a,opts);installTrashWriteGuard(a,opts);
+ const note={id:'purged',category:'memo',title:'synthetic',body:'removed body',createdAt:'2026-12-30T00:00:00.000Z'};
+ assert.equal(notes.save(note,0).status,'LOCAL_NOTE_SAVED');
+ assert.equal(trash.change({id:note.id,action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2026-12-30T01:00:00.000Z'}).status,'TRASH_TRANSITION_READY');
+ assert.equal(purgeTrashNote(a,{...opts,id:note.id,expectedRevision:2,expectedNoteRevision:1,confirmed:true,at:'2026-12-30T02:00:00.000Z'}).status,'TRASH_PURGED');
+ const p=exportTrashBackup(a,opts);assert.equal(p.status,'TRASH_ENVELOPE_READY');assert.ok(!p.payload.includes(note.body));
+ const path=join(dir,'purged.ieum-trash.enc');assert.equal(writeEncryptedTrashBackupFile(path,{...p,...opts}).status,'ENCRYPTED_FILE_WRITTEN');
+ openTimedNoteStore(b,opts);openTrashStore(b,opts);installTrashWriteGuard(b,opts);
+ const read=readEncryptedTrashBackupFile(path,opts);assert.equal(read.status,'ENCRYPTED_FILE_REVIEW_READY');assert.equal(restoreTrashBackup(b,{...read,...opts}).status,'TRASH_RESTORE_READY');
+ assert.deepEqual(exportTrashBackup(b,opts),p);assert.equal(dbCount(b),0);assert.equal(openNoteHistory(b,opts).save(note,0).status,'WAIT');
+ }finally{a.close();b.close();rmSync(dir,{recursive:true,force:true})}});
