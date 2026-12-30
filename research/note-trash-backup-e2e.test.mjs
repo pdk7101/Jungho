@@ -6,7 +6,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openNoteHistory} from './invest-note-history.mjs';
-import {openTimedNoteStore} from './timed-note-revision.mjs';
+import {openTimedNoteStore,readTimedNoteRevision} from './timed-note-revision.mjs';
 import {purgeTrashNote} from './note-trash-purge.mjs';
 import {openTrashStore} from './note-trash-store.mjs';
 import {installTrashWriteGuard} from './note-trash-guard.mjs';
@@ -38,4 +38,22 @@ test('purged identity remains blocked after encrypted backup restoration',()=>{c
  openTimedNoteStore(b,opts);openTrashStore(b,opts);installTrashWriteGuard(b,opts);
  const read=readEncryptedTrashBackupFile(path,opts);assert.equal(read.status,'ENCRYPTED_FILE_REVIEW_READY');assert.equal(restoreTrashBackup(b,{...read,...opts}).status,'TRASH_RESTORE_READY');
  assert.deepEqual(exportTrashBackup(b,opts),p);assert.equal(dbCount(b),0);assert.equal(openNoteHistory(b,opts).save(note,0).status,'WAIT');
+ }finally{a.close();b.close();rmSync(dir,{recursive:true,force:true})}});
+
+test('encrypted backup restores timed analysis revisions and trash state exactly',()=>{const a=new DatabaseSync(':memory:'),b=new DatabaseSync(':memory:');const dir=mkdtempSync(join(tmpdir(),'ieum-timed-backup-'));try{
+ const store=openTimedNoteStore(a,opts),trash=openTrashStore(a,opts);installTrashWriteGuard(a,opts);
+ const instrumentId='KR:KOSPI:000001',currency='KRW',createdAt='2026-12-28T08:00:00.000Z',common={instrumentId,currency,syntheticOnly:true};
+ for(const [day,signal,close,revision] of [['28','BUY','1000',0],['29','HOLD','1200',1]]){
+ const asOf='2026-12-'+day+'T07:00:00.000Z',observedAt='2026-12-'+day+'T08:00:00.000Z';
+ const input={syntheticOnly:true,observedAt,note:{id:'timed',category:'instrument',title:'synthetic timed',body:'version '+day,createdAt,instrumentId},quote:{...common,asOf,close,final:true},position:{...common,asOf,accountId:'fixture',averagePrice:'900',quantity:'2'},decision:{...common,asOf,signal,reason:'fixture',quoteAsOf:asOf}};
+ assert.equal(store.save(input,revision).status,'TIMED_NOTE_SAVED');
+ }
+ assert.equal(trash.change({id:'timed',action:'trash',expectedRevision:1,expectedNoteRevision:2,at:'2026-12-30T01:00:00.000Z'}).status,'TRASH_TRANSITION_READY');
+ const p=exportTrashBackup(a,opts);assert.equal(p.status,'TRASH_ENVELOPE_READY',p.reason);
+ const path=join(dir,'timed.ieum-trash.enc');assert.equal(writeEncryptedTrashBackupFile(path,{...p,...opts}).status,'ENCRYPTED_FILE_WRITTEN');
+ openTimedNoteStore(b,opts);const target=openTrashStore(b,opts);installTrashWriteGuard(b,opts);
+ const read=readEncryptedTrashBackupFile(path,opts);assert.equal(read.status,'ENCRYPTED_FILE_REVIEW_READY');const restored=restoreTrashBackup(b,{...read,...opts});assert.equal(restored.status,'TRASH_RESTORE_READY',restored.reason);
+ assert.deepEqual(exportTrashBackup(b,opts),p);assert.equal(queryTrashNotes(b,opts).total,0);assert.equal(queryTrashNotes(b,{...opts,trash:true}).total,1);
+ assert.equal(target.change({id:'timed',action:'restore',expectedRevision:2,expectedNoteRevision:2,at:'2026-12-30T02:00:00.000Z'}).status,'TRASH_TRANSITION_READY');
+ for(const revision of [1,2]){const args={...opts,id:'timed',revision};const actual=readTimedNoteRevision(b,args);assert.equal(actual.status,'TIMED_REVISION_FOUND');assert.deepEqual(actual,readTimedNoteRevision(a,args));}
  }finally{a.close();b.close();rmSync(dir,{recursive:true,force:true})}});
