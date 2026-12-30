@@ -355,3 +355,5 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Mixed envelope checkpoint `e127e6b755f8f4ad91e464bab5c8b345aaa2acca`: CI 52750990707 completed/success (80 configured tests; individual logs not inspected). Mixed DB export implemented separately; tests pending. Legacy snapshot and mixed revisions of one identity remain unsupported. No production deployment.
 
 - Mixed DB export checkpoint `b3dedb8a1e1e501b3a58cabcf9b0cb3a77170e56`: CI 52751317109 completed/success (86 configured tests, individual logs not inspected). Atomic mixed restore implemented; tests pending. Empty initialized sandbox only; no merge, real data or deployment.
+
+- Mixed restore checkpoint `caf03c4bd3261be84c9e57dd105a44f6acc276e3`: CI 52751770206 completed/success (92 configured tests; individual logs not inspected). Mixed crypto isolated implementation uses existing AES-256-GCM/scrypt parameters and distinct AAD format; tests pending. No real data, deployment or PDF update.
