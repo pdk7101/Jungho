@@ -25,6 +25,8 @@ const scenario = String.raw`
  check(!panel.querySelector('details').open,'backup collapsed');
  const p=panel.querySelector('[data-password]'),status=panel.querySelector('[data-status]'),file=panel.querySelector('[data-file]');
  panel.querySelector('details').open=true;
+ const trashed=await client.change({id:'demo3',action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2026-12-30T01:00:00.000Z'});
+ check(trashed.status==='TRASH_TRANSITION_READY','backup fixture trash');
  let captured;
  const original=URL.createObjectURL;
  URL.createObjectURL=blob=>{captured=blob;return original.call(URL,blob)};
@@ -52,7 +54,7 @@ const scenario = String.raw`
  const restoredRequest=async(action,args)=>{const response=await fetch('/synthetic-restored-note-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,args})});return response.json()};
  const sourceList=await client.list({trash:false});
  const restoredList=await restoredRequest('list',{trash:false});
- check(restoredList.status==='NOTE_LIST_READY'&&restoredList.total===3,'restored list count');
+ check(restoredList.status==='NOTE_LIST_READY'&&restoredList.total===2,'restored list count');
  for(const item of sourceList.items){
  const restoredItem=restoredList.items.find(x=>x.id===item.id);
  check(restoredItem?.title===item.title&&restoredItem.revision===item.revision,'restored title/revision '+item.id);
@@ -60,6 +62,13 @@ const scenario = String.raw`
  const restoredDetail=await restoredRequest('detail',{id:item.id,revision:item.revision,trash:false});
  check(restoredDetail.status==='NOTE_DETAIL_READY'&&restoredDetail.note.body===sourceDetail.note.body&&restoredDetail.lifecycleRevision===sourceDetail.lifecycleRevision,'restored detail '+item.id);
  }
+ const restoredTrash=await restoredRequest('list',{trash:true});
+ check(restoredTrash.status==='NOTE_LIST_READY'&&restoredTrash.total===1&&restoredTrash.items[0].id==='demo3','restored trash list');
+ const originalTrash=await client.detail({id:'demo3',revision:1,trash:true});
+ const restoredTrashDetail=await restoredRequest('detail',{id:'demo3',revision:1,trash:true});
+ check(restoredTrashDetail.status==='NOTE_DETAIL_READY'&&restoredTrashDetail.deletedAt===originalTrash.deletedAt&&restoredTrashDetail.lifecycleRevision===originalTrash.lifecycleRevision&&restoredTrashDetail.note.body===originalTrash.note.body,'restored trash detail');
+ const reset=await client.change({id:'demo3',action:'restore',expectedRevision:2,expectedNoteRevision:1,at:'2026-12-30T02:00:00.000Z'});
+ check(reset.status==='TRASH_TRANSITION_READY','reset backup fixture');
  target.remove();
  panel.querySelector('details').open=false;approve=false;confirmations=0;
  console.log('Synthetic backup panel flow PASS');
