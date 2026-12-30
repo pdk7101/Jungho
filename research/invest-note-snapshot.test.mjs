@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareNoteSnapshot as prepare} from './invest-note-snapshot.mjs';
+const id='KR:KOSPI:000001',asOf='2026-12-30T07:00:00.000Z';
+const base=()=>({note:{id:'n1',category:'instrument',title:'투자',body:'기록',createdAt:'2026-12-30T09:00:00.000Z',instrumentId:id},quote:{instrumentId:id,asOf,syntheticOnly:true,currency:'KRW',close:'1000',final:true},position:{instrumentId:id,asOf,syntheticOnly:true,currency:'KRW',accountId:'kiwoom-isa',averagePrice:'900',quantity:'2'},decision:{instrumentId:id,asOf,syntheticOnly:true,signal:'BUY',reason:'fixture',quoteAsOf:asOf}});
+const run=f=>{const x=base();f?.(x);return prepare(x)};
+test('snapshot copies exact values',()=>{const r=run();assert.equal(r.status,'NOTE_SNAPSHOT_READY');assert.equal(r.snapshot.position.averagePrice,'900');assert.equal(r.snapshot.quote.close,'1000');assert.equal(r.storageAuthorized,false)});
+test('future data blocked',()=>assert.equal(run(x=>x.quote.asOf='2026-12-31T07:00:00.000Z').status,'WAIT'));
+test('wrong instrument blocked',()=>assert.equal(run(x=>x.position.instrumentId='KR:KOSPI:000002').status,'WAIT'));
+test('wrong currency blocked',()=>assert.equal(run(x=>x.quote.currency='USD').status,'WAIT'));
+test('unfinalized quote blocked',()=>assert.equal(run(x=>x.quote.final=false).status,'WAIT'));
+test('decision quote mismatch blocked',()=>assert.equal(run(x=>x.decision.quoteAsOf='2026-12-29T07:00:00.000Z').status,'WAIT'));
+test('real data not accepted',()=>assert.equal(run(x=>x.position.syntheticOnly=false).status,'WAIT'));
+test('invalid decimal blocked',()=>assert.equal(run(x=>x.position.quantity='NaN').status,'WAIT'));
