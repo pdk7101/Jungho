@@ -13,3 +13,5 @@ test('preview module parses and uses common client for all lifecycle actions',()
 });
 
 test('preview retry budget and stale edit guard remain present',()=>{const html=readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');assert.ok(html.includes('retries<5'));assert.ok(html.includes('render(retries+1)'));assert.ok(html.includes('x.revision===editing.revision&&!x.deletedAt'))});
+
+test('selected lifecycle actions use returned detail rather than backing array',()=>{const html=readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');assert.ok(html.includes('selectedRecord=n?{...n}:null'));assert.ok(!html.includes('notes.find(x=>x.id===selected'));assert.ok(html.includes('!n.deletedAt||!confirm'))});
