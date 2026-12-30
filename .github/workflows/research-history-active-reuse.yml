@@ -1,0 +1,23 @@
+name: Research active history reuse
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/history-active-reuse*.mjs'
+      - 'research/history-instrument-lifecycle*.mjs'
+      - 'research/history-v17-reuse-inventory.mjs'
+      - 'research/history-gap-plan.mjs'
+      - 'kr-history-store-v17.mjs'
+      - '.github/workflows/research-history-active-reuse.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/history-active-reuse.test.mjs research/history-active-reuse.integration.test.mjs research/history-instrument-lifecycle.test.mjs
