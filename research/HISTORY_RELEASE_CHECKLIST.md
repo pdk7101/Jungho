@@ -244,3 +244,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 atomic local session store — 2026-12-30 KST
 - Store df71d031; nine tests ba7d25db; CI 1927c673165378e5e43d932a9ee287a640d76f46, run 52713618774 completed/success (individual logs not inspected). Recovery reference 1927c673165378e5e43d932a9ee287a640d76f46.
 - Composite unique key, BEGIN IMMEDIATE, rollback on insert failure, two-connection lock and restart tests. Local standalone store only; 25200 cap is provisional, not provider quota. Queue ownership, atomic release/replan, authoritative calendar, quota linkage and production dispatch remain pending. No market API or production/PDF changes.
+
+
+### HIST-LIFECYCLE-01 owned queue integration — 2026-12-30 KST
+- Integrated local queue and reservation ownership 085b6078; twelve tests 495c8dd9; CI 8838f5021e1de4032630a6460fa0258bdf5ba7f5, run 52714335601 completed/success (individual logs not inspected). Recovery reference 8838f5021e1de4032630a6460fa0258bdf5ba7f5.
+- Atomic enqueue and release, stale revision rejection, overlapping session rejection, rollback and reactivation tested in research. Separate tables; no legacy migration, verified exchange calendar, in-flight authority, quota linkage or actual dispatch. No market API or production/PDF changes.
