@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openIntegratedHistoryQueue} from './history-integrated-queue.mjs';
+import {openOwnedQueue} from './history-owned-queue.mjs';
+import {openQuotaReservationStore} from './history-quota-reservation-store.mjs';
+import {openHistoryRegistryJournal} from './history-registry-journal.mjs';
+const id='KR:KOSPI:000001', etf='KR:KRX-ETF:000002', a='kiwoom-isa|'+id, b='toss-kr|'+id;
+const h=archived=>({instrumentId:id,archived});
+const reg=holdings=>({schema:'watchlist-v17',catalog:{[id]:{market:'KR',venue:'KOSPI',symbol:'000001'},[etf]:{market:'KR',venue:'KRX-ETF',symbol:'000002'}},holdings:{...holdings,['kiwoom-isa|'+etf]:{instrumentId:etf,archived:false}}});
+const commit=(j,n,holdings)=>j.commit({expectedRevision:n,registry:reg(holdings),reviewed:true,complete:true});
+const now='2026-12-30T08:00:00.000Z';
+const evidence={syntheticOnly:true,localReservationsExcluded:true,sourceKind:'PROVIDER_CONFIRMED_USAGE',independentlyReviewed:true,exactCounter:true,allConsumersIncluded:true,reservationsReviewed:true,provider:'FSC_DATA_GO_KR',bindingName:'DATA_GO_KR_SERVICE_KEY',accountScopeReviewed:true,freeOnly:true,noPaidFallback:true,approvalCurrent:true,resetVerified:true,scope:'OPERATION',operation:'getStockPriceInfo_V3',limit:10000,used:9996,reserved:2,costPerRequest:1,observedAt:now,windowStartAt:'2026-12-30T00:00:00.000Z',resetAt:'2026-12-31T00:00:00.000Z'};
+const s={instrumentId:id,date:'2026-12-28'},r={id:'r1',revision:1,sessions:[s]};
+const opt={sandboxAuthorized:true};
+function setup(db){const j=openHistoryRegistryJournal(db,opt),q=openIntegratedHistoryQueue(db,opt);assert.equal(commit(j,0,{[a]:h(false)}).revision,1);return {j,q}}
+function use(fn){const db=new DatabaseSync(':memory:');try{const {j,q}=setup(db);fn(q,j,db)}finally{db.close()}}
+const enqueue=(q,request=r,e=evidence)=>q.enqueue({request,now,evidence:e});
+const counts=(q,sessions,quotaReservations)=>assert.deepEqual(q.count(),{sessions,quotaReservations});
+test('pairs stock reservation and ignores caller call estimate',()=>use(q=>{const x=enqueue(q,{...r,calls:0});assert.equal(x.status,'LOCAL_PAIRED');assert.equal(x.syntheticCallUnits,1);assert.equal(x.remainingAfterQueue,1);counts(q,1,1)}));
+test('quota refusal rolls back queue and sessions',()=>use(q=>{assert.equal(enqueue(q,r,{...evidence,used:9998}).status,'WAIT');counts(q,0,0);assert.equal(q.list().length,0)}));
+test('quota insert failure rolls back owned rows',()=>use((q,j,db)=>{db.exec("CREATE TRIGGER fail_insert BEFORE INSERT ON research_quota_reservations BEGIN SELECT RAISE(ABORT,'test'); END");assert.equal(enqueue(q).status,'WAIT');counts(q,0,0);assert.equal(q.list().length,0)}));
+test('session insert failure leaves quota empty',()=>use((q,j,db)=>{db.exec("CREATE TRIGGER fail_session BEFORE INSERT ON research_owned_sessions BEGIN SELECT RAISE(ABORT,'test'); END");assert.equal(enqueue(q).status,'WAIT');counts(q,0,0)}));
+test('duplicate and overlap never reserve twice',()=>use(q=>{enqueue(q);assert.equal(enqueue(q).status,'WAIT');assert.equal(enqueue(q,{...r,id:'r2'}).status,'WAIT');counts(q,1,1)}));
+test('archive releases both and re-add reserves under new revision',()=>use((q,j)=>{enqueue(q);commit(j,1,{[a]:h(true)});assert.equal(q.reconcile().decisions[0].state,'CANCELLED');counts(q,0,0);commit(j,2,{[a]:h(false)});assert.equal(enqueue(q,{...r,id:'r2',revision:3}).status,'LOCAL_PAIRED');counts(q,1,1)}));
+test('partial archive causes replan and releases both',()=>use((q,j)=>{enqueue(q);commit(j,1,{[a]:h(true),[b]:h(false)});assert.equal(q.reconcile().decisions[0].state,'REPLAN_REQUIRED');counts(q,0,0)}));
+test('release failure rolls back state, sessions and quota',()=>use((q,j,db)=>{enqueue(q);commit(j,1,{[a]:h(true)});db.exec("CREATE TRIGGER fail_release BEFORE DELETE ON research_quota_reservations BEGIN SELECT RAISE(ABORT,'test'); END");assert.equal(q.reconcile().status,'WAIT');counts(q,1,1);assert.equal(q.list()[0].state,'QUEUED')}));
+test('legacy unpaired rows blocked',()=>use((q,j,db)=>{assert.equal(openOwnedQueue(db,opt).enqueue(r).status,'LOCAL_QUEUED');assert.equal(q.reconcile().reason,'PAIR_RECONCILIATION_REQUIRED');counts(q,1,0)}));
+test('mixed kind and US fail closed',()=>use(q=>{assert.equal(enqueue(q,{...r,sessions:[s,{...s,instrumentId:etf}]}).status,'WAIT');assert.equal(enqueue(q,{...r,sessions:[{...s,instrumentId:'US:US:TEST'}]}).status,'WAIT');counts(q,0,0)}));
+test('shared pool counts both kinds',()=>use(q=>{const e={...evidence,scope:'SHARED_ACCOUNT',coveredOperations:['getStockPriceInfo_V3','getETFPriceInfo_V3']};assert.equal(enqueue(q,r,e).remainingAfterQueue,1);assert.equal(enqueue(q,{...r,id:'r2',sessions:[{...s,instrumentId:etf}]},e).remainingAfterQueue,0);assert.equal(enqueue(q,{...r,id:'r3',sessions:[{...s,date:'2026-12-29'}]},e).status,'WAIT');counts(q,2,2)}));
+test('nested APIs without outer transaction fail closed',()=>use((q,j,db)=>{const o={...opt,nestedResearchTransaction:true};assert.equal(openOwnedQueue(db,o).enqueue(r).reason,'OUTER_TRANSACTION_REQUIRED');assert.equal(openQuotaReservationStore(db,o).reserve({request:{id:'r1',kind:'stock',calls:1,state:'QUEUED'},now,evidence}).reason,'OUTER_TRANSACTION_REQUIRED');counts(q,0,0)}));
+test('explicit synthetic lock and no dispatch',()=>use((q,j,db)=>{assert.throws(()=>openIntegratedHistoryQueue(db));assert.equal(enqueue(q,r,{...evidence,syntheticOnly:false}).status,'WAIT');const x=enqueue(q);for(const k of ['dispatchAuthorized','executionAuthorized','storageAuthorized','deleteStored'])assert.equal(x[k],false);assert.equal(x.providerCalls,0)}));
+test('two connections block concurrent writer and retain persisted pair',()=>{const dir=mkdtempSync(join(tmpdir(),'ieum-pair-'));let d1,d2;try{const file=join(dir,'test.sqlite');d1=new DatabaseSync(file);const {q}=setup(d1);d2=new DatabaseSync(file);const q2=openIntegratedHistoryQueue(d2,opt);d2.exec('PRAGMA busy_timeout=0');d1.exec('BEGIN IMMEDIATE');assert.equal(enqueue(q2).status,'WAIT');d1.exec('ROLLBACK');assert.equal(enqueue(q).status,'LOCAL_PAIRED');counts(q2,1,1);d1.close();d1=null;assert.equal(enqueue(q2,{...r,id:'r2'}).status,'WAIT');counts(q2,1,1)}finally{d2?.close();d1?.close();rmSync(dir,{recursive:true,force:true})}});
