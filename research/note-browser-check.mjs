@@ -23,6 +23,27 @@ const scenario = String.raw`
  if(document.documentElement.dataset.syntheticBackup==='enabled'){
  const panel=$('backupPanel');check(!panel.hidden&&!!panel.querySelector('input[type=file]'),'backup panel mounted');
  check(!panel.querySelector('details').open,'backup collapsed');
+ const p=panel.querySelector('[data-password]'),status=panel.querySelector('[data-status]'),file=panel.querySelector('[data-file]');
+ panel.querySelector('details').open=true;
+ let captured;
+ const original=URL.createObjectURL;
+ URL.createObjectURL=blob=>{captured=blob;return original.call(URL,blob)};
+ const click=HTMLAnchorElement.prototype.click;
+ HTMLAnchorElement.prototype.click=function(){check(this.download.endsWith('.ieum-trash.enc'),'download name')};
+ approve=true;p.value='synthetic-test-password';panel.querySelector('[data-export]').click();
+ await wait(()=>status.textContent.includes('다운로드 요청 완료'),'backup export '+status.textContent);
+ check(p.value===''&&captured instanceof Blob,'password cleared and encrypted blob');
+ URL.createObjectURL=original;HTMLAnchorElement.prototype.click=click;
+ const dt=new DataTransfer();dt.items.add(new File([captured],'test.ieum-trash.enc'));file.files=dt.files;
+ p.value='wrong-test-password';panel.querySelector('[data-inspect]').click();
+ await wait(()=>status.textContent.includes('확인 필요'),'wrong password');
+ p.value='synthetic-test-password';panel.querySelector('[data-inspect]').click();
+ await wait(()=>status.textContent.includes('검토 완료'),'backup inspect '+status.textContent);
+ p.value='synthetic-test-password';panel.querySelector('[data-restore]').click();
+ await wait(()=>status.textContent.includes('복원 실패'),'nonempty restore rejection '+status.textContent);
+ check(p.value==='','restore password cleared');
+ panel.querySelector('details').open=false;approve=false;confirmations=0;
+ console.log('Synthetic backup panel flow PASS');
  }
  check(innerWidth<=1300 && document.documentElement.scrollWidth<=innerWidth+1,'horizontal overflow');
  check($('category').options.length===10,'nine categories');
