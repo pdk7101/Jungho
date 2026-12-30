@@ -1,5 +1,5 @@
 // IEUM INVEST — 박정호 / AI assistance 이음. Offline research.
-const categories=new Set(['principles','instrument','trade','market','study','review','memo']);
+const categories=new Set(['principles','instrument','trade','market','study','review','memo','dividend','psychology']);
 export function prepareNote(input){
  const wait=reason=>({status:'WAIT',reason,storageAuthorized:false,providerCalls:0});
  if(!input||typeof input!=='object'||!categories.has(input.category)||typeof input.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(input.id))return wait('IDENTITY');
