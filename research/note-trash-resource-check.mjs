@@ -3,6 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {performance} from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 import {openSyntheticNoteSession} from './note-trash-save-boundary.mjs';
+import {createNoteListCache} from './note-trash-list-cache.mjs';
 for(const count of [100,1000]){
  const db=new DatabaseSync(':memory:');try{
  const s=openSyntheticNoteSession(db,{sandboxAuthorized:true,syntheticOnly:true});
@@ -13,6 +14,11 @@ for(const count of [100,1000]){
  const qStart=performance.now(),qCpu=process.cpuUsage();
  for(let i=0;i<10;i++)assert.equal(s.list({query:'가상',page:1}).total,count);
  const queryMs=performance.now()-qStart,queryCpu=process.cpuUsage(qCpu);
+ const cache=createNoteListCache(db,{sandboxAuthorized:true,syntheticOnly:true});
+ const opts={query:'가상',page:1};const expected=s.list(opts);assert.deepEqual(cache.list(opts),expected);
+ const measure=fn=>{const cpu=process.cpuUsage(),start=performance.now();for(let i=0;i<100;i++)assert.deepEqual(fn(),expected);const elapsedMs=performance.now()-start,c=process.cpuUsage(cpu);return {elapsedMs,cpuUs:c.user+c.system}};
+ const direct=measure(()=>s.list(opts)),cached=measure(()=>cache.list(opts));
+ console.log(JSON.stringify({benchmark:'warm-list-cache',count,repetitions:100,direct,cached,cpuReductionPct:100*(1-cached.cpuUs/direct.cpuUs),summaryBytes:Buffer.byteLength(JSON.stringify(expected)),providerCalls:0}));
  const trashStart=performance.now();
  for(let i=0;i<10;i++)assert.equal(s.change({id:'sample'+i,action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2026-12-30T01:00:00.000Z'}).status,'TRASH_TRANSITION_READY');
  assert.equal(s.list({trash:true}).total,10);assert.equal(s.list({}).total,count-10);
