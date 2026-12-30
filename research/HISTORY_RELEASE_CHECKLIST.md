@@ -357,3 +357,5 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Mixed DB export checkpoint `b3dedb8a1e1e501b3a58cabcf9b0cb3a77170e56`: CI 52751317109 completed/success (86 configured tests, individual logs not inspected). Atomic mixed restore implemented; tests pending. Empty initialized sandbox only; no merge, real data or deployment.
 
 - Mixed restore checkpoint `caf03c4bd3261be84c9e57dd105a44f6acc276e3`: CI 52751770206 completed/success (92 configured tests; individual logs not inspected). Mixed crypto isolated implementation uses existing AES-256-GCM/scrypt parameters and distinct AAD format; tests pending. No real data, deployment or PDF update.
+
+- Mixed crypto checkpoint `a314b3ea7a85781e4fce40b3ade485613c4584d0`: CI 52752372644 completed/success (104 configured tests, individual logs not inspected). Mixed encrypted file transport implemented with distinct .ieum-mixed.enc extension, no overwrite, bounded read and existing local authorization. Tests pending; trusted Linux directory only, no real data or deployment.
