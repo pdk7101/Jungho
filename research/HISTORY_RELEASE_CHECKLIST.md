@@ -334,3 +334,7 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Recovery checkpoint `e453e826a6e7eba15b082ed90c1c02b15f80d2e0`; push CI 52742061547 completed/success, 35 configured tests; individual logs not inspected.
 - Synthetic local JSON file transport: exclusive hardlink publication after fsync, bounded reads, digest validation, temporary cleanup best effort, Linux permissions and symlink checks. No actual user data. Plaintext, trusted local directory and hardlink-capable filesystem required; crash durability of directory not established.
 - Pending browser/mobile UI, legacy/untimed coverage, encryption and authenticated storage. No production deployment, provider calls, paid activation or PDF update.
+
+### NOTE-01 — authenticated backup encryption (2026-12-30 KST)
+- Checkpoint `fd9e3e6b83cdd0e60962dc3da22cdccf5d446bd4`; CI 52743582543 completed/success, 45 configured tests; individual logs not inspected.
+- Synthetic AES-256-GCM, scrypt, random salt/nonce, authenticated decryption and existing digest review. No real passwords or user records. Pending encrypted file transport, browser compatibility, legacy coverage and independent security review. No production deploy, provider calls or PDF update.
