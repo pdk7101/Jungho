@@ -48,7 +48,19 @@ const scenario = String.raw`
  const targetFile=target.querySelector('[data-file]'),targetPassword=target.querySelector('[data-password]'),targetStatus=target.querySelector('[data-status]');
  targetFile.files=dt.files;targetPassword.value='synthetic-test-password';target.querySelector('[data-restore]').click();
  await wait(()=>targetStatus.textContent==='복원 완료','empty target restore '+targetStatus.textContent);
- check(targetPassword.value==='','empty restore password cleared');target.remove();
+ check(targetPassword.value==='','empty restore password cleared');
+ const restoredRequest=async(action,args)=>{const response=await fetch('/synthetic-restored-note-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,args})});return response.json()};
+ const sourceList=await client.list({trash:false});
+ const restoredList=await restoredRequest('list',{trash:false});
+ check(restoredList.status==='NOTE_LIST_READY'&&restoredList.total===3,'restored list count');
+ for(const item of sourceList.items){
+ const restoredItem=restoredList.items.find(x=>x.id===item.id);
+ check(restoredItem?.title===item.title&&restoredItem.revision===item.revision,'restored title/revision '+item.id);
+ const sourceDetail=await client.detail({id:item.id,revision:item.revision,trash:false});
+ const restoredDetail=await restoredRequest('detail',{id:item.id,revision:item.revision,trash:false});
+ check(restoredDetail.status==='NOTE_DETAIL_READY'&&restoredDetail.note.body===sourceDetail.note.body&&restoredDetail.lifecycleRevision===sourceDetail.lifecycleRevision,'restored detail '+item.id);
+ }
+ target.remove();
  panel.querySelector('details').open=false;approve=false;confirmations=0;
  console.log('Synthetic backup panel flow PASS');
  }
@@ -98,6 +110,7 @@ const files = new Map([
  ...['invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
+ if(real&&req.url==='/synthetic-restored-note-test'){req.url='/synthetic-note';return void restoreTarget.handle(req,res)}
  if(real&&req.url==='/synthetic-restore-test'){req.url='/synthetic-backup';return void restoreTarget.handle(req,res)}
  if(real&&['/synthetic-note','/synthetic-backup'].includes(req.url))return void loopback.handle(req,res);
  const item=files.get(req.url);
