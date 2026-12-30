@@ -1,0 +1,86 @@
+// IEUM INVEST — 박정호 / AI 보조 이음. Offline Chromium smoke test, no npm packages.
+import assert from 'node:assert/strict';
+import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+
+const scenario = String.raw`
+(async()=>{
+ const check=(ok,label)=>{if(!ok)throw Error(label)};
+ const delay=ms=>new Promise(r=>setTimeout(r,ms));
+ const wait=async(fn,label)=>{for(let i=0;i<40;i++){if(fn())return;await delay(25)}throw Error(label)};
+ const count=n=>wait(()=>$('list').children.length===n,'count '+n);
+ const button=title=>[...$('list').children].find(b=>b.textContent.startsWith(title+' ·'));
+ const selectNote=async title=>{await wait(()=>button(title),'missing '+title);button(title).click();await wait(()=>$('title').textContent===title,'detail '+title)};
+ const filter=(value)=>{$('query').value=value;$('query').dispatchEvent(new Event('input',{bubbles:true}))};
+ const categoryFilter=(value)=>{$('category').value=value;$('category').dispatchEvent(new Event('change',{bubbles:true}))};
+ let approve=false, confirmations=0;
+ window.confirm=()=>{confirmations++;return approve};
+ await count(3);
+ check(innerWidth<=1300 && document.documentElement.scrollWidth<=innerWidth+1,'horizontal overflow');
+ check($('category').options.length===10,'nine categories');
+ // Hold the common client busy for the real DOM event's first request.
+ const pending=client.list({trash:false});
+ filter('ETF'); await pending; await count(1);
+ check(!!button('ETF 분석 예시'),'query BUSY retry');
+ const pending2=client.list({trash:false});
+ categoryFilter(categories[4]); await pending2;
+ await wait(()=>$('status').textContent==='0개 노트' && !$('list').children.length,'category BUSY retry');
+ categoryFilter('');filter('');await count(3);
+ $('draftTitle').value='브라우저 검사';$('draftBody').value='가상 투자 기록';
+ $('draft').requestSubmit();await count(4);await selectNote('브라우저 검사');
+ $('edit').click();$('draftTitle').value='취소할 수정';$('cancel').click();
+ check($('draftTitle').value==='','cancel reset');
+ $('edit').click();$('draftTitle').value='수정된 검사';$('draft').requestSubmit();
+ await selectNote('수정된 검사');check($('meta').textContent.includes('수정 2'),'revision');
+ $('remove').click();await count(4);check(confirmations===1,'delete confirmation');
+ approve=true;$('remove').click();await count(3);
+ $('trashToggle').click();await count(1);await selectNote('수정된 검사');
+ check($('editor').hidden && $('edit').hidden && !$('restore').hidden,'trash actions');
+ $('restore').click();await count(0);$('trashToggle').click();await count(4);
+ await selectNote('수정된 검사');check($('meta').textContent.includes('수정 2'),'restored revision');
+ $('remove').click();await count(3);$('trashToggle').click();await count(1);
+ await selectNote('수정된 검사');approve=false;$('purge').click();await count(1);
+ approve=true;$('purge').click();await wait(()=>$('emptyTrash').disabled,'individual purge');
+ $('trashToggle').click();await count(3);
+ for(const title of ['장기투자 원칙','ETF 분석 예시']){await selectNote(title);$('remove').click();await wait(()=>!button(title),'trash '+title)}
+ $('trashToggle').click();await count(2);filter('ETF');await count(1);
+ approve=false;$('emptyTrash').click();await delay(50);check(!!button('ETF 분석 예시'),'bulk cancel');
+ approve=true;$('emptyTrash').click();await wait(()=>$('emptyTrash').disabled,'bulk purge across filter');
+ filter('');await wait(()=>$('status').textContent==='0개 노트','empty result');
+ $('trashToggle').click();await count(1);check(!!button('배당 공부'),'active note survived');
+ document.body.dataset.browserCheck='PASS';
+})().catch(e=>{document.body.dataset.browserCheck='FAIL';document.body.dataset.browserError=e.message});
+`;
+
+const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
+const files = new Map([
+ ['/note-ui-preview.html', ['text/html; charset=utf-8',html.replace('</script>',scenario+'\n</script>')]],
+ ...['invest-note.mjs','note-trash-ui-client.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+]);
+const server=createServer((req,res)=>{
+ const item=files.get(req.url);
+ if(!item){res.writeHead(404);res.end();return}
+ res.writeHead(200,{'Content-Type':item[0],'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'"});res.end(item[1]);
+});
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+const root=mkdtempSync(join(tmpdir(),'ieum-note-browser-'));
+try{
+ for(const width of [1280,390]){
+  const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html';
+  const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900','--virtual-time-budget=10000','--dump-dom',url];
+  const {code,output,err}=await new Promise((resolve,reject)=>{
+   const proc=spawn(process.env.CHROME_BIN||'google-chrome',args);
+   let output='',err='';
+   const timer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser timeout'))},30000);
+   proc.stdout.on('data',b=>output+=b);proc.stderr.on('data',b=>err+=b);
+   proc.once('error',e=>{clearTimeout(timer);reject(e)});
+   proc.once('close',code=>{clearTimeout(timer);resolve({code,output,err})});
+  });
+  assert.equal(code,0,err.slice(-1000));
+  assert.ok(output.includes('data-browser-check="PASS"'),output.match(/data-browser-error="[^"]*"/)?.[0]??'No browser result marker');
+  console.log('Chromium lifecycle PASS, window width '+width);
+ }
+}finally{await new Promise(r=>server.close(r));rmSync(root,{recursive:true,force:true})}
