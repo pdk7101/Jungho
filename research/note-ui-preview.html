@@ -3,6 +3,7 @@
 </style><main><header><h1>IEUM INVEST NOTE</h1><p>연구 미리보기 · 모의 데이터 전용 · 새로고침 시 초기화 · 운영 연결 없음</p></header><div class="filters"><div><label for="query">노트 검색</label><input id="query" maxlength="120" placeholder="제목, 내용, 종목 검색" style="width:100%"></div><div><label for="category">분류</label><select id="category" style="width:100%"><option value="">전체</option></select></div></div><div class="layout"><section><h2>노트 목록</h2><button id="trashToggle" type="button" aria-pressed="false">휴지통</button><button id="emptyTrash" type="button" hidden>휴지통 비우기</button><p id="status" role="status"></p><div id="list"></div></section><section aria-labelledby="detail"><h2 id="detail">노트 상세</h2><h3 id="title">노트를 선택하세요</h3><small id="meta"></small><p id="body"></p><div id="actions" hidden><button id="edit" type="button">수정</button> <button id="remove" type="button">삭제</button> <button id="restore" type="button" hidden>복원</button> <button id="purge" type="button" hidden>영구 삭제</button></div><hr><div id="editor"><h3>모의 노트 작성</h3><form id="draft"><label for="draftTitle">제목</label><input id="draftTitle" required maxlength="120" style="width:100%"><label for="draftCategory">분류</label><select id="draftCategory" required></select><div id="instrumentField" hidden><label for="draftInstrument">관련 종목 (모의)</label><select id="draftInstrument"><option value="">선택 안 함</option><option value="KR:KOSPI:000001">국내 모의 종목</option><option value="US:US:DEMO">미국 모의 ETF</option></select></div><details open><summary>작성 도움말</summary><p id="draftHint"></p></details><label for="draftBody">내용</label><textarea id="draftBody" required maxlength="20000" rows="5" style="width:100%;font:inherit"></textarea><button id="save" type="submit">저장</button> <button id="cancel" type="button">취소</button><p id="draftStatus" role="status"></p></form></div></section></div><footer>박정호 · AI 보조 이음 | 실제 투자 기록 아님</footer></main><script type="module">
 import {prepareNote} from "./invest-note.mjs";
 import {createTrashUIClient} from "./note-trash-ui-client.mjs";
+import {createNoteUIAdapter} from "./note-trash-ui-adapter.mjs";
 const codes=["principles","instrument","trade","market","study","review","memo","dividend","psychology"];
 const categories=['투자 원칙','산업·종목 분석','매매 일지','시장 분석','투자 공부','투자 복기','자유 메모','배당·현금흐름','투자 심리'];
 let notes=[{id:'demo1',title:'장기투자 원칙',category:categories[0],body:'모의 기록: 정기 적립과 기회 매수를 구분한다.',instrument:'',revision:1},{id:'demo2',title:'ETF 분석 예시',category:categories[1],body:'모의 기록: 종가와 투자 판단의 근거를 기록한다.',instrument:'US:US:DEMO',revision:2},{id:'demo3',title:'배당 공부',category:categories[4],body:'모의 기록: 배당과 분배금의 차이를 공부한다.',instrument:'',revision:1}];
@@ -14,15 +15,15 @@ const hints=['투자 목표와 지킬 원칙은?','산업 전망과 종목의 �
 function updateHint(){const i=categories.indexOf($('draftCategory').value);$('draftHint').textContent=hints[i]??'';const visible=[1,2,5,7].includes(i);$('instrumentField').hidden=!visible;$('draftInstrument').required=[1,2].includes(i);if(!visible)$('draftInstrument').value=''}
 $('draftCategory').addEventListener('change',updateHint);updateHint();
 let nextId=4,editing=null,trashMode=false;
-const client=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
+const transport=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
  if(action==='list'){
  const q=(args.query??'').trim().toLowerCase(),c=args.category;
- const rows=notes.filter(n=>!!n.deletedAt===!!args.trash&&(!c||n.category===c)&&[n.title,n.body,n.instrument].some(v=>v.toLowerCase().includes(q)));
- return {status:'NOTE_LIST_READY',items:rows.map(n=>({id:n.id,title:n.title,category:n.category,revision:n.revision})),total:rows.length};
+ const rows=notes.filter(n=>!!n.deletedAt===!!args.trash&&(!c||codes[categories.indexOf(n.category)]===c)&&[n.title,n.body,n.instrument].some(v=>v.toLowerCase().includes(q)));
+ return {status:'NOTE_LIST_READY',items:rows.map(n=>({id:n.id,title:n.title,category:codes[categories.indexOf(n.category)],categoryLabel:n.category,instrumentId:n.instrument||null,revision:n.revision})),total:rows.length};
  }
  if(action==='detail'){
  const n=notes.find(x=>x.id===args.id&&x.revision===args.revision&&!!x.deletedAt===!!args.trash);
- return n?{status:'NOTE_DETAIL_READY',note:{...n}}:{status:'WAIT'};
+ return n?{status:'NOTE_DETAIL_READY',revision:n.revision,lifecycleRevision:n.lifecycleRevision??1,deletedAt:n.deletedAt??null,note:{...n,category:codes[categories.indexOf(n.category)],instrumentId:n.instrument||null}}:{status:'WAIT'};
  }
  if(action==='change'||action==='purge'){
  const n=notes.find(x=>x.id===args.id);
@@ -40,6 +41,7 @@ const client=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
  }
  return {status:'WAIT'};
 }});
+const client=createNoteUIAdapter(transport,{syntheticOnly:true});
 $('trashToggle').addEventListener('click',()=>{trashMode=!trashMode;$('trashToggle').textContent=trashMode?'정상 목록':'휴지통';$('trashToggle').setAttribute('aria-pressed',String(trashMode));resetDraft();detail(null);render()});
 async function changeSelected(action){
  const n=notes.find(x=>x.id===selected);
