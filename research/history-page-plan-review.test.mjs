@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planContiguousPages} from './history-contiguous-page-plan.mjs';
+import {reviewPagePlan} from './history-page-plan-review.mjs';
+const sessions=['20261224','20261228','20261229'];
+const tasks=sessions.map(date=>({market:'KR',symbol:'000001',date}));
+const input={sessions,tasks,calendarReviewed:true};
+const run=change=>{const proposed=planContiguousPages(input);change?.(proposed);return reviewPagePlan({...input,proposed})};
+test('exact coverage',()=>assert.equal(run().status,'PAGE_COVERAGE_REVIEW_READY'));
+test('missing date',()=>assert.equal(run(p=>p.pages[0].dates.pop()).status,'WAIT'));
+test('duplicate date',()=>assert.equal(run(p=>p.pages[0].dates[1]=p.pages[0].dates[0]).status,'WAIT'));
+test('wrong symbol',()=>assert.equal(run(p=>p.pages[0].symbol='000002').status,'WAIT'));
+test('wrong count',()=>assert.equal(run(p=>p.estimatedPages++).status,'WAIT'));
+test('wrong boundary',()=>assert.equal(run(p=>p.pages[0].to='20261228').status,'WAIT'));
+test('no authorization escalation',()=>{const r=run(p=>p.dispatchAuthorized=true);assert.equal(r.dispatchAuthorized,false);assert.equal(r.providerCostVerified,false);assert.equal(r.providerCalls,0)});
+test('unreviewed calendar',()=>assert.equal(reviewPagePlan({...input,calendarReviewed:false,proposed:planContiguousPages(input)}).status,'WAIT'));
