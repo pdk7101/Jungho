@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareNote} from './invest-note.mjs';
+import {prepareUntimedBackup,reviewUntimedBackup} from './note-backup-untimed.mjs';
+const row=(revision=1,id='a',createdAt='2026-12-30T00:00:00.000Z')=>({revision,note:prepareNote({id,category:'memo',title:'일반 노트',body:'모의 기록',createdAt}).note});
+const prep=records=>prepareUntimedBackup({records,syntheticOnly:true});
+test('round trip Korean memo',()=>{const b=prep([row()]);assert.equal(b.status,'UNTIMED_BACKUP_READY');assert.deepEqual(reviewUntimedBackup({...b,syntheticOnly:true}).records,[row()])});
+test('preserve migrated revision without inventing history',()=>{const b=prep([row(4),row(5)]);assert.equal(b.status,'UNTIMED_BACKUP_READY');assert.deepEqual(JSON.parse(b.payload).records.map(r=>r.revision),[4,5])});
+test('canonical ordering',()=>assert.equal(prep([row(2),row(1)]).digest,prep([row(1),row(2)]).digest));
+test('gap and duplicate rejected',()=>{assert.equal(prep([row(1),row(3)]).reason,'HISTORY');assert.equal(prep([row(),row()]).reason,'HISTORY')});
+test('creation date change rejected',()=>assert.equal(prep([row(),row(2,'a','2026-12-29T00:00:00.000Z')]).reason,'HISTORY'));
+test('tampering rejected',()=>{const b=prep([row()]);assert.equal(reviewUntimedBackup({...b,payload:b.payload+' ',syntheticOnly:true}).reason,'INTEGRITY')});
+test('timed fields not silently discarded',()=>assert.equal(prep([{...row(),snapshot:{}}]).reason,'RECORD'));
+test('explicit synthetic scope',()=>assert.equal(prepareUntimedBackup({records:[]}).reason,'INPUT'));
