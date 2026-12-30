@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openHistoryRegistryJournal} from './history-registry-journal.mjs';
+const id='KR:KOSPI:000001',other='US:US:TEST',a='kiwoom-isa|'+id,b='toss-kr|'+id;
+const catalog={[id]:{market:'KR',venue:'KOSPI',symbol:'000001'},[other]:{market:'US',venue:'US',symbol:'TEST'}};
+const holding=(instrumentId,archived=false)=>({instrumentId,archived,qty:'private-value',avgKRW:'private-value'});
+const reg=(holdings={[a]:holding(id)})=>({schema:'watchlist-v17',catalog,holdings});
+const input=(expectedRevision,registry)=>({expectedRevision,registry,reviewed:true,complete:true});
+const req=(revision=1,state='QUEUED')=>[{id:'r1',revision,state,targetIds:[id]}];
+function use(fn){const db=new DatabaseSync(':memory:');try{return fn(openHistoryRegistryJournal(db,{sandboxAuthorized:true}),db)}finally{db.close()}}
+test('requires local explicit sandbox',()=>{assert.throws(()=>openHistoryRegistryJournal({},{sandboxAuthorized:true}));const db=new DatabaseSync(':memory:');try{assert.throws(()=>openHistoryRegistryJournal(db))}finally{db.close()}});
+test('initial complete snapshot only, strips private values',()=>use((j,db)=>{assert.equal(j.commit({...input(0,reg()),complete:false}).status,'WAIT');assert.equal(j.latest(),null);assert.equal(j.commit(input(0,reg())).revision,1);assert.equal(j.latest().registry.holdings[a].qty,undefined);assert.equal(db.prepare('SELECT payload FROM research_history_registry_journal').get().payload.includes('private-value'),false);}));
+test('identical contents/order and quantity change do not advance scope revision',()=>use(j=>{j.commit(input(0,reg()));const r=reg({[a]:{...holding(id),qty:99}});r.catalog=Object.fromEntries(Object.entries(catalog).reverse());assert.equal(j.commit(input(1,r)).status,'UNCHANGED');assert.equal(j.latest().revision,1);}));
+test('stale writer fails compare and swap',()=>use(j=>{j.commit(input(0,reg()));j.commit(input(1,reg({[a]:holding(id),[b]:holding(id)})));assert.equal(j.commit(input(1,reg({[a]:holding(id,true)}))).reason,'REVISION_CONFLICT');assert.equal(j.latest().revision,2);}));
+test('omission cannot pretend to be deletion',()=>use(j=>{j.commit(input(0,reg()));assert.equal(j.commit(input(1,reg({}))).reason,'HOLDING_OMISSION_BLOCKED');assert.equal(j.latest().revision,1);}));
+test('catalog omission blocked even for unused entry',()=>use(j=>{j.commit(input(0,reg()));const r=reg();r.catalog={[id]:catalog[id]};assert.equal(j.commit(input(1,r)).reason,'CATALOG_REMOVAL_BLOCKED');}));
+test('explicit archive and re-add preserve old revisions and invalidate old request',()=>use(j=>{j.commit(input(0,reg()));j.commit(input(1,reg({[a]:holding(id,true)})));assert.equal(j.reviewQueue(1,req()).decisions[0].action,'CANCEL_PROPOSED');j.commit(input(2,reg()));assert.equal(j.reviewQueue(1,req()).decisions[0].action,'REPLAN_REQUIRED');assert.equal(j.read(2).registry.holdings[a].archived,true);assert.equal(j.read(1).registry.holdings[a].archived,false);}));
+test('account removal preserves shared target and replans',()=>use(j=>{j.commit(input(0,reg({[a]:holding(id),[b]:holding(id)})));j.commit(input(1,reg({[a]:holding(id,true),[b]:holding(id)})));assert.equal(j.reviewQueue(1,req()).decisions[0].action,'REPLAN_REQUIRED');}));
+test('already started requests reconcile without retry',()=>use(j=>{j.commit(input(0,reg()));j.commit(input(1,reg({[a]:holding(id,true)})));const r=j.reviewQueue(1,req(1,'IN_FLIGHT'));assert.equal(r.decisions[0].action,'RECONCILE_NO_RETRY');assert.equal(r.retryAuthorized,false);}));
+test('invalid registry and unknown revision blocked',()=>use(j=>{assert.equal(j.commit(input(0,reg({['toss-us|'+id]:holding(id)}))).reason,'INVALID_REGISTRY');assert.equal(j.reviewQueue(1,req()).reason,'REVISION_UNAVAILABLE');}));
+test('journal survives restart and rejects a stale writer on second connection',()=>{const dir=mkdtempSync(join(tmpdir(),'ieum-research-')),file=join(dir,'journal.sqlite');let d1,d2;try{d1=new DatabaseSync(file);let j=openHistoryRegistryJournal(d1,{sandboxAuthorized:true});j.commit(input(0,reg()));d1.close();d1=null;d1=new DatabaseSync(file);d2=new DatabaseSync(file);j=openHistoryRegistryJournal(d1,{sandboxAuthorized:true});const k=openHistoryRegistryJournal(d2,{sandboxAuthorized:true});assert.equal(k.latest().revision,1);assert.equal(j.commit(input(1,reg({[a]:holding(id,true)}))).revision,2);assert.equal(k.commit(input(1,reg())).reason,'REVISION_CONFLICT');assert.equal(k.reviewQueue(1,req()).decisions[0].action,'CANCEL_PROPOSED');}finally{d1?.close();d2?.close();rmSync(dir,{recursive:true,force:true})}});
+test('tampered snapshot digest rejected and cannot advance',()=>use((j,db)=>{j.commit(input(0,reg()));db.exec("UPDATE research_history_registry_journal SET digest='bad' WHERE revision=1");assert.equal(j.reviewQueue(1,req()).status,'WAIT');assert.equal(j.commit(input(1,reg())).reason,'LOCAL_JOURNAL_ERROR');}));
+test('revision cap fails closed with no history pruning',()=>use((j,db)=>{j.commit(input(0,reg()));for(let i=1;i<256;i++)assert.equal(j.commit(input(i,reg({[a]:holding(id,i%2===1)}))).revision,i+1);assert.equal(j.commit(input(256,reg())).reason,'JOURNAL_LIMIT');assert.equal(db.prepare('SELECT count(*) AS n FROM research_history_registry_journal').get().n,256);}));
+test('never authorizes actual provider/storage/dispatch or deletion',()=>use(j=>{const r=j.commit(input(0,reg()));for(const k of ['executionAuthorized','dispatchAuthorized','storageAuthorized','deleteStored'])assert.equal(r[k],false);assert.equal(r.providerCalls,0);}));
