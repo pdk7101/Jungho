@@ -361,3 +361,5 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Mixed crypto checkpoint `a314b3ea7a85781e4fce40b3ade485613c4584d0`: CI 52752372644 completed/success (104 configured tests, individual logs not inspected). Mixed encrypted file transport implemented with distinct .ieum-mixed.enc extension, no overwrite, bounded read and existing local authorization. Tests pending; trusted Linux directory only, no real data or deployment.
 
 - Mixed encrypted file checkpoint `83c8d143de322f56c3e004b4d6ea4d9a92ab1362`: CI 52752817246 success (112 configured tests; individual logs not inspected). Three end-to-end DB/file recovery tests registered; result pending. Synthetic only, no deployment.
+
+- Mixed end-to-end checkpoint `b023b3398726f1ed3ec8a933060a5498768edf05`: CI 52753092519 success (115 configured tests; individual logs not inspected). Source-level security review recorded in NOTE_BACKUP_SECURITY_REVIEW.md; independent audit and production gates remain open. Synthetic-only UI permitted; no production deployment or PDF update.
