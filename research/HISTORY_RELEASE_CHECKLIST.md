@@ -239,3 +239,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### HIST-LIFECYCLE-01 session overlap review — 2026-12-30 KST
 - Offline session overlap detector a4a5d429, 13 tests 21d34a56, CI adb5ccf75441e43d2321ab745285bffaf22eea58. Run 52689539437 completed/success; individual logs not inspected. Recovery reference adb5ccf75441e43d2321ab745285bffaf22eea58.
 - Distinguishes instrument/session overlap, rejects duplicates and malformed weekday dates. Does not establish exchange holiday validity, atomic reservations, quota authority or actual dispatch. No production, provider API or PDF changes.
+
+
+### HIST-LIFECYCLE-01 atomic local session store — 2026-12-30 KST
+- Store df71d031; nine tests ba7d25db; CI 1927c673165378e5e43d932a9ee287a640d76f46, run 52713618774 completed/success (individual logs not inspected). Recovery reference 1927c673165378e5e43d932a9ee287a640d76f46.
+- Composite unique key, BEGIN IMMEDIATE, rollback on insert failure, two-connection lock and restart tests. Local standalone store only; 25200 cap is provisional, not provider quota. Queue ownership, atomic release/replan, authoritative calendar, quota linkage and production dispatch remain pending. No market API or production/PDF changes.
