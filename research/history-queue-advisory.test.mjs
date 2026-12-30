@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {classifyQueueReview as classify} from './history-queue-advisory.mjs';
+const run=(state,action)=>classify({status:'QUEUE_REVIEW_READY',decisions:[{id:'a',action}]},[{id:'a',state}]);
+for(const action of ['CANCEL_PROPOSED','REPLAN_REQUIRED','KEEP_REVIEW_ONLY'])test(action,()=>assert.equal(run('QUEUED',action).status,'ADVISORY_READY'));
+test('in flight reconciles',()=>assert.equal(run('IN_FLIGHT','RECONCILE_NO_RETRY').status,'ADVISORY_READY'));
+test('in flight cannot cancel',()=>assert.equal(run('IN_FLIGHT','CANCEL_PROPOSED').status,'WAIT'));
+test('queued cannot reconcile',()=>assert.equal(run('QUEUED','RECONCILE_NO_RETRY').status,'WAIT'));
+test('unknown state',()=>assert.equal(run('OTHER','KEEP_REVIEW_ONLY').status,'WAIT'));
+test('unknown action',()=>assert.equal(run('QUEUED','DISPATCH').status,'WAIT'));
+test('missing review',()=>assert.equal(classify(null,[]).status,'WAIT'));
+test('wrong identity',()=>assert.equal(classify({status:'QUEUE_REVIEW_READY',decisions:[{id:'b',action:'KEEP_REVIEW_ONLY'}]},[{id:'a',state:'QUEUED'}]).status,'WAIT'));
+test('duplicate requests',()=>assert.equal(classify({status:'QUEUE_REVIEW_READY',decisions:[{},{}]},[{id:'a'},{id:'a'}]).status,'WAIT'));
+test('duplicate decisions',()=>assert.equal(classify({status:'QUEUE_REVIEW_READY',decisions:[{id:'a',action:'KEEP_REVIEW_ONLY'},{id:'a',action:'KEEP_REVIEW_ONLY'}]},[{id:'a',state:'QUEUED'},{id:'b',state:'QUEUED'}]).status,'WAIT'));
+test('locked output',()=>{const r=run('QUEUED','KEEP_REVIEW_ONLY');for(const k of ['dispatchAuthorized','storageAuthorized','retryAuthorized','deleteStored'])assert.equal(r[k],false);assert.equal(r.providerCalls,0)});
