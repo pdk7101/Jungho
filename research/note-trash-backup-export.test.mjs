@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openNoteHistory} from './invest-note-history.mjs';
+import {openTimedNoteStore} from './timed-note-revision.mjs';
+import {openTrashStore} from './note-trash-store.mjs';
+import {exportTrashBackup} from './note-trash-backup-export.mjs';
+import {restoreTrashBackup} from './note-trash-backup-restore.mjs';
+const opts={sandboxAuthorized:true,syntheticOnly:true};
+test('consistent read-only export and exact restore roundtrip',()=>{const a=new DatabaseSync(':memory:'),b=new DatabaseSync(':memory:');try{const notes=openNoteHistory(a,opts);const trash=openTrashStore(a,opts);for(const id of ['a','b'])assert.equal(notes.save({id,category:'memo',title:id,body:'synthetic',createdAt:'2026-12-30T00:00:00.000Z'},0).status,'LOCAL_NOTE_SAVED');assert.equal(trash.change({id:'b',action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2026-12-30T01:00:00.000Z'}).status,'TRASH_TRANSITION_READY');a.exec('PRAGMA query_only=ON');const p=exportTrashBackup(a,opts);assert.equal(p.status,'TRASH_ENVELOPE_READY');openTimedNoteStore(b,opts);openTrashStore(b,opts);assert.equal(restoreTrashBackup(b,{...p,...opts}).status,'TRASH_RESTORE_READY');assert.deepEqual(exportTrashBackup(b,opts),p)}finally{a.close();b.close()}});
+test('orphan lifecycle state blocks export',()=>{const db=new DatabaseSync(':memory:');try{openNoteHistory(db,opts);openTrashStore(db,opts);db.prepare('INSERT INTO research_note_lifecycle VALUES(?,?,?,?,?)').run('missing',2,'TRASHED','2026-12-30T01:00:00.000Z','2026-12-30T01:00:00.000Z');assert.equal(exportTrashBackup(db,opts).status,'WAIT');assert.equal(db.isTransaction,false)}finally{db.close()}});
