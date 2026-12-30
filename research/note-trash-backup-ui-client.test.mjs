@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openSyntheticNoteSession} from './note-trash-save-boundary.mjs';
+import {openTimedNoteStore} from './timed-note-revision.mjs';
+import {createBackupUIBoundary} from './note-trash-backup-ui-boundary.mjs';
+import {createBackupUIClient} from './note-trash-backup-ui-client.mjs';
+test('backup UI client encrypted file roundtrip through real synthetic boundary',async()=>{const a=new DatabaseSync(':memory:'),b=new DatabaseSync(':memory:');try{
+ const flags={sandboxAuthorized:true,syntheticOnly:true},s=openSyntheticNoteSession(a,flags);openTimedNoteStore(b,flags);openSyntheticNoteSession(b,flags);
+ assert.equal(s.save({note:{id:'a',category:'memo',title:'test',body:'private synthetic body',createdAt:'2026-12-30T00:00:00.000Z'},expectedRevision:0}).status,'LOCAL_NOTE_SAVED');
+ const client=db=>{const boundary=createBackupUIBoundary(db,flags);return createBackupUIClient({...flags,send:async({action,args})=>boundary[action](args)})};
+ const x=client(a),y=client(b),password='synthetic-test-password';
+ const pending=x.download({password,confirmed:true});assert.equal((await x.download({password,confirmed:true})).reason,'BUSY');
+ const d=await pending;assert.equal(d.status,'DOWNLOAD_READY');assert.ok(!d.text.includes('private synthetic body'));
+ const file=new File([d.text],d.filename);
+ assert.equal((await y.inspect({file,password})).status,'BACKUP_REVIEW_READY');
+ assert.equal((await y.restore({file,password})).status,'WAIT');
+ assert.equal((await y.restore({file,password,confirmed:true})).status,'TRASH_RESTORE_READY');
+ assert.equal((await y.restore({file,password,confirmed:true})).status,'WAIT');
+ }finally{a.close();b.close()}});
