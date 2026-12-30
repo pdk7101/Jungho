@@ -14,12 +14,13 @@ for(const id of ['a','b'])assert.equal(notes.save({id,category:'memo',title:id,b
 const client=createTrashUIClient({syntheticOnly:true,send:r=>dispatchTrashRequest(c,r,flags)});
 const send=(action,args={})=>client[action](args);
 assert.equal((await send('list')).total,2);
+const active=await send('detail',{id:'a',revision:1});assert.equal(active.lifecycleRevision,1);assert.equal(active.deletedAt,null);
 const move=(id,action,expectedRevision,at)=>send('change',{id,action,expectedRevision,expectedNoteRevision:1,at});
 assert.equal((await move('a','trash',1,'2026-12-30T01:00:00.000Z')).status,'TRASH_TRANSITION_READY');
 assert.equal((await send('detail',{id:'a',revision:1})).status,'WAIT');
-assert.equal((await send('detail',{id:'a',revision:1,trash:true})).status,'NOTE_DETAIL_READY');
+const trashed=await send('detail',{id:'a',revision:1,trash:true});assert.equal(trashed.status,'NOTE_DETAIL_READY');assert.equal(trashed.lifecycleRevision,2);assert.equal(trashed.deletedAt,'2026-12-30T01:00:00.000Z');
 const old=(await send('targets')).targets;
-assert.equal((await move('a','restore',2,'2026-12-30T02:00:00.000Z')).status,'TRASH_TRANSITION_READY');
+assert.equal((await move('a','restore',trashed.lifecycleRevision,'2026-12-30T02:00:00.000Z')).status,'TRASH_TRANSITION_READY');
 assert.equal((await send('empty',{targets:old,confirmed:true,at:'2026-12-30T03:00:00.000Z'})).status,'WAIT');
 assert.equal((await move('a','trash',3,'2026-12-30T04:00:00.000Z')).status,'TRASH_TRANSITION_READY');
 const fresh=(await send('targets')).targets;
