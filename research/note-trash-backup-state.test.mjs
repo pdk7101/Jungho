@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareTrashBackupState as prepare} from './note-trash-backup-state.mjs';
+const at='2026-12-30T01:00:00.000Z',s={id:'b',revision:2,status:'TRASHED',changedAt:at,deletedAt:at};
+const run=(states,noteIds=['a','b'])=>prepare({states,noteIds,syntheticOnly:true});
+test('legacy records need no metadata; trash retained',()=>assert.deepEqual(run([s]).states,[s]));
+test('canonical order and no extra fields',()=>{const a={...s,id:'a',status:'ACTIVE',deletedAt:null};assert.deepEqual(run([{...s,body:'ignored'},a]).states,[a,s])});
+test('orphan and purged payload rejected',()=>{assert.equal(run([s],['a']).reason,'PAYLOAD_LINK');assert.equal(run([{...s,status:'PURGED',deletedAt:null}]).reason,'PAYLOAD_LINK')});
+test('purge marker without payload allowed',()=>assert.equal(run([{...s,status:'PURGED',deletedAt:null}],['a']).status,'TRASH_BACKUP_STATE_READY'));
+test('duplicate and invalid date rejected',()=>{assert.equal(run([s,s]).reason,'STATE');assert.equal(run([{...s,deletedAt:null}]).reason,'DATE');assert.equal(run([],['a','a']).reason,'DUPLICATE_NOTE')});
