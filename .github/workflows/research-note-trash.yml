@@ -2,6 +2,7 @@ name: Research note trash
 on:
   push:
     paths:
+      - 'research/note-local-ui-transport.mjs'
       - 'research/note-trash*.mjs'
       - 'research/note-ui-preview.html'
       - 'research/note-browser-check.mjs'
@@ -29,6 +30,12 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           test -n "$CHROME_BIN"
           IEUM_SQLITE_BROWSER=1 node research/note-browser-check.mjs
+      - name: V17 local preview UI integration
+        timeout-minutes: 2
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          IEUM_LOCAL_BROWSER=1 node research/note-browser-check.mjs
       - name: Synthetic local resource measurement
         if: success() || failure()
         timeout-minutes: 1
