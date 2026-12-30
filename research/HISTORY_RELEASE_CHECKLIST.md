@@ -353,3 +353,5 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 - Untimed histories preserve earliest available revision without inventing missing history. Empty sandbox restore only; mixed snapshot records blocked by untimed export. Mixed envelope, encryption integration, actual authorization and UI remain pending. No provider calls, deployment or PDF update.
 
 - Mixed envelope checkpoint `e127e6b755f8f4ad91e464bab5c8b345aaa2acca`: CI 52750990707 completed/success (80 configured tests; individual logs not inspected). Mixed DB export implemented separately; tests pending. Legacy snapshot and mixed revisions of one identity remain unsupported. No production deployment.
+
+- Mixed DB export checkpoint `b3dedb8a1e1e501b3a58cabcf9b0cb3a77170e56`: CI 52751317109 completed/success (86 configured tests, individual logs not inspected). Atomic mixed restore implemented; tests pending. Empty initialized sandbox only; no merge, real data or deployment.
