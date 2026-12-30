@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareNote} from './invest-note.mjs';
+import {prepareMixedBackup} from './note-backup-mixed.mjs';
+import {prepareTrashEnvelope} from './note-trash-backup-envelope.mjs';
+import {encryptTrashBackup,decryptTrashBackup} from './note-trash-backup-crypto.mjs';
+const note=prepareNote({id:'a',category:'memo',title:'test',body:'synthetic private body',createdAt:'2026-12-30T00:00:00.000Z'}).note;
+const base=prepareMixedBackup({untimed:[{note,revision:1}],timed:[],syntheticOnly:true});
+const at='2026-12-30T01:00:00.000Z';
+const p=prepareTrashEnvelope({...base,states:[{id:'a',revision:2,status:'TRASHED',changedAt:at,deletedAt:at}],syntheticOnly:true});
+const password='synthetic-test-password';
+test('authenticated roundtrip preserves exact payload and hides body',()=>{const e=encryptTrashBackup({...p,password,syntheticOnly:true});assert.equal(e.status,'ENCRYPTED_BACKUP_READY');assert.ok(!JSON.stringify(e.envelope).includes(note.body));const d=decryptTrashBackup({envelope:e.envelope,password,syntheticOnly:true});assert.equal(d.status,'DECRYPTED_BACKUP_READY');assert.equal(d.payload,p.payload);assert.equal(d.digest,p.digest)});
+test('wrong password and tampered tag blocked',()=>{const {envelope}=encryptTrashBackup({...p,password,syntheticOnly:true});assert.equal(decryptTrashBackup({envelope,password:'wrong-test-password',syntheticOnly:true}).status,'WAIT');const tag=(envelope.tag[0]==='0'?'1':'0')+envelope.tag.slice(1);assert.equal(decryptTrashBackup({envelope:{...envelope,tag},password,syntheticOnly:true}).status,'WAIT')});
+test('authorization and distinct format enforced',()=>{assert.equal(encryptTrashBackup({...p,password}).status,'WAIT');const {envelope}=encryptTrashBackup({...p,password,syntheticOnly:true});assert.equal(decryptTrashBackup({envelope:{...envelope,format:'IEUM_MIXED_NOTE_ENCRYPTED_V1'},password,syntheticOnly:true}).status,'WAIT')});
