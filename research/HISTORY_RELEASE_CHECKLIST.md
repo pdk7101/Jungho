@@ -284,3 +284,8 @@ Scope bridge commit 3651390; test commit 3ac0c74. Reproduced scope and target fu
 ### NOTE-01 revision history — 2026-12-30 KST
 - Module 4689b06d, tests d8e5a6c5, workflow f1913985c6494ef5ec2a8eca99b444b59358eeb7; run 52724912744 completed/success, 17 configured tests (individual logs not inspected). Recovery reference f1913985c6494ef5ec2a8eca99b444b59358eeb7.
 - Local SQLite trigger-based revision history and atomic rollback; migration preserves current revision only, no invented prior history. Provisional 1000-version read cap, retention and initialization hardening pending. No actual user data, live API, production or PDF changes.
+
+
+### NOTE-01 investment snapshot — 2026-12-30 KST
+- Module 78410d3c, tests a7dd741c, workflow d80a5ced6912025a37524b866c6b1a68066ce852; run 52725491121 completed/success, eight configured tests (individual logs not inspected). Recovery reference d80a5ced6912025a37524b866c6b1a68066ce852.
+- Synthetic snapshot preparation only; exact decimal strings, instrument/currency/time checks, final quote and decision quote linkage. No persistence or authenticated source/account mapping yet. No actual data, live API, production or PDF changes.
