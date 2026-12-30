@@ -32,6 +32,7 @@ const scenario = String.raw`
  const {captureLocalSnapshot}=await import('./note-local-backup-snapshot.mjs');
  const {encryptLocalSnapshot,decryptLocalSnapshot}=await import('./note-local-backup-crypto.mjs');
  const {reviewLocalSnapshot,restoreLocalEncrypted}=await import('./note-local-backup-restore.mjs');
+ const {createLocalBackupClient}=await import('./note-local-backup-client.mjs');
  const localFlags={indexedDB,syntheticOnly:true};
  document.body.dataset.localStage='open';
  let local=await openLocalNoteDB(localFlags);
@@ -100,6 +101,17 @@ const scenario = String.raw`
  check((await restoreLocalEncrypted(targetDB,{envelope,password,syntheticOnly:true,confirmed:true})).status==='LOCAL_BACKUP_RESTORED','local encrypted restore');
  check(JSON.stringify((await captureLocalSnapshot(targetDB,localFlags)).payload)===JSON.stringify(snapshot.payload),'local restored exact snapshot');
  check((await restoreLocalEncrypted(targetDB,{envelope,password,syntheticOnly:true,confirmed:true})).status==='WAIT','local nonempty restore blocked');
+ const localClient=createLocalBackupClient(local,localFlags);
+ const download=await localClient.download({password,confirmed:true});
+ check(download.status==='DOWNLOAD_READY'&&download.filename.endsWith('.ieum-local.enc'),'local file download');
+ const file=new File([download.text],download.filename,{type:download.mime});
+ const inspection=await localClient.inspect({file,password});
+ check(inspection.status==='BACKUP_REVIEW_READY'&&inspection.count===3,'local file inspection');
+ const fileDB=await openLocalNoteDB({...localFlags,name:'ieum-note-research-file-restore'});
+ const fileClient=createLocalBackupClient(fileDB,localFlags);
+ check((await fileClient.restore({file,password,confirmed:true})).status==='TRASH_RESTORE_READY','local file restore');
+ check(JSON.stringify((await captureLocalSnapshot(fileDB,localFlags)).payload)===JSON.stringify(snapshot.payload),'local file exact restore');
+ fileDB.close();
  targetDB.close();
  const bulk={...localFlags,targets,at:'2026-12-30T02:00:00.000Z',confirmed:true};
  check((await emptyLocalTrash(local,{...bulk,confirmed:false})).status==='WAIT','bulk confirmation');
@@ -213,7 +225,7 @@ let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
  ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',scenario+'\n</script>')]],
- ...['note-local-backup-restore.mjs','note-trash-backup-state.mjs','note-local-backup-crypto.mjs','note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
+ ...['note-local-backup-client.mjs','note-local-backup-restore.mjs','note-trash-backup-state.mjs','note-local-backup-crypto.mjs','note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
  if(req.url==='/browser-result'&&req.method==='POST'){let body='';req.on('data',b=>{body+=b;if(body.length>4096)req.destroy()});req.on('end',()=>{res.end('ok');browserResult?.(body)});return}
