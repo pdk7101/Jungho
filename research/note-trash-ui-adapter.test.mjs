@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openNoteHistory} from './invest-note-history.mjs';
+import {openTrashController} from './note-trash-controller.mjs';
+import {dispatchTrashRequest} from './note-trash-request.mjs';
+import {createTrashUIClient} from './note-trash-ui-client.mjs';
+import {createNoteUIAdapter} from './note-trash-ui-adapter.mjs';
+const flags={sandboxAuthorized:true,syntheticOnly:true};
+test('map Korean UI filters and detail revisions against SQLite',async()=>{const db=new DatabaseSync(':memory:');try{
+ const notes=openNoteHistory(db,flags),controller=openTrashController(db,flags);
+ notes.save({id:'a',category:'memo',title:'가상',body:'test',createdAt:'2026-12-30T00:00:00.000Z'},0);
+ const ui=createNoteUIAdapter(createTrashUIClient({syntheticOnly:true,send:r=>dispatchTrashRequest(controller,r,flags)}),flags);
+ assert.equal((await ui.list({category:'자유 메모'})).items[0].category,'자유 메모');
+ assert.equal((await ui.list({category:'투자 공부'})).total,0);
+ assert.equal((await ui.list({category:'unknown'})).status,'WAIT');
+ const d=(await ui.detail({id:'a',revision:1})).note;
+ assert.equal(d.category,'자유 메모');assert.equal(d.lifecycleRevision,1);assert.equal(d.revision,1);
+ assert.equal((await ui.change({id:d.id,action:'trash',expectedRevision:d.lifecycleRevision,expectedNoteRevision:d.revision,at:'2026-12-30T01:00:00.000Z'})).status,'TRASH_TRANSITION_READY');
+ const t=(await ui.detail({id:'a',revision:1,trash:true})).note;
+ assert.equal(t.lifecycleRevision,2);assert.equal(t.deletedAt,'2026-12-30T01:00:00.000Z');
+}finally{db.close()}});
