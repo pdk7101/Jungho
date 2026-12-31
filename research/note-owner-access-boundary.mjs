@@ -5,6 +5,7 @@ import portfolioWorker from '../private-portfolio-sync-worker.js';
 import {openTimedNoteStore} from './timed-note-revision.mjs';
 import {openSyntheticNoteSession} from './note-trash-save-boundary.mjs';
 import {dispatchTrashRequest} from './note-trash-request.mjs';
+import {openResearchOwnerNoteVault} from './note-owner-encrypted-vault.mjs';
 
 const ORIGIN='https://pdk7101.github.io';
 const PATH='/owner/notes-research';
@@ -40,10 +41,13 @@ async function bodyOf(request){
 }
 // Private research session: no caller-supplied DB, named disk database, owner ID,
 // credentials in body, provider service, or backup endpoints. Separate from demo DB.
-export function createResearchOwnerNoteBoundary({syntheticOnly=false,env={}}={}){
+export function createResearchOwnerNoteBoundary(options={}){
+ return buildBoundary(options);
+}
+function buildBoundary({syntheticOnly=false,env={}}={},durable=null){
  if(syntheticOnly!==true)throw Error('RESEARCH_ONLY');
  let db=null,session=null,closed=false;
- const enabled=()=>!closed&&env.IEUM_NOTE_OWNER_RESEARCH_ENABLED==='true';
+ const enabled=()=>!closed&&env.IEUM_NOTE_OWNER_RESEARCH_ENABLED==='true'&&(!durable||durable.enabled());
  const stable=secret=>enabled()&&liveSecret(env)===secret;
  const getSession=()=>{
   if(!session){
@@ -54,7 +58,7 @@ export function createResearchOwnerNoteBoundary({syntheticOnly=false,env={}}={})
   return session;
  };
  return Object.freeze({
-  close(){closed=true;db?.close();db=null;session=null},
+  close(){closed=true;durable?.close();db?.close();db=null;session=null},
   async handle(request){
    try{
     if(!(request instanceof Request)||request.headers.get('Origin')!==ORIGIN)return blocked(403,false);
@@ -84,8 +88,38 @@ export function createResearchOwnerNoteBoundary({syntheticOnly=false,env={}}={})
     // Check current enable flag/token again after asynchronous body read.
     if(!stable(secret))return blocked(401);
     // This controller is synchronous; no await between final check and storage.
-    return reply(200,dispatchTrashRequest(getSession(),parsed.value,FLAGS),true);
+    const result=durable?durable.dispatch(parsed.value):dispatchTrashRequest(getSession(),parsed.value,FLAGS);
+    return durable&&result?.reason==='VAULT_BLOCKED'?blocked(503):reply(200,result,true);
    }catch{return blocked(503)}
   }
  });
+}
+
+// Explicit trusted server-side entry point. Never select storage/owner/key from a request.
+// Existing memory-only factory stays separate; durable mode cannot fall back to it.
+export function createResearchDurableOwnerNoteBoundary({syntheticOnly=false,sandboxAuthorized=false,env={},db,owner,key,maxBytes}={}){
+ if(syntheticOnly!==true||sandboxAuthorized!==true||!(db instanceof DatabaseSync)||db.isTransaction||!db.location()||
+    typeof owner!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(owner)||!Buffer.isBuffer(key)||key.length!==32||
+    (maxBytes!==undefined&&(!Number.isSafeInteger(maxBytes)||maxBytes<1024||maxBytes>1024*1024)))throw Error('DURABLE_NOTE_CONFIGURATION');
+ const secret=Buffer.from(key);let vault=null,closed=false;
+ // Reject direct credential reuse in common representations, including token rotation.
+ // This is a collision guard, not proof of independent key generation.
+ const keyMatches=value=>typeof value==='string'&&(
+  (value.length===64&&/^[0-9a-f]+$/i.test(value)&&Buffer.from(value,'hex').equals(secret))||
+  [secret.toString('base64'),secret.toString('base64').replace(/=+$/,''),secret.toString('base64url'),secret.toString('base64url')+'=',secret.toString('latin1')].includes(value)||
+  Buffer.from(value,'utf8').equals(secret));
+ const distinct=()=>!keyMatches(owner)&&!['PORTFOLIO_SYNC_TOKEN',...OTHER_TOKENS].some(name=>typeof env[name]==='string'&&(env[name]===owner||keyMatches(env[name])));
+ try{if(!distinct())throw Error('DURABLE_NOTE_CONFIGURATION')}
+ catch{secret.fill(0);throw Error('DURABLE_NOTE_CONFIGURATION')}
+ const storage={
+  enabled:()=>!closed&&env.IEUM_NOTE_OWNER_DURABLE_RESEARCH_ENABLED==='true'&&distinct(),
+  dispatch(request){
+   // Called only after the shared owner gate has checked current authorization.
+   // Opening existing storage is lazy, never provisions a missing row or DB schema.
+   if(!vault)vault=openResearchOwnerNoteVault(db,{...FLAGS,owner,key:secret,initialize:false,maxBytes});
+   return vault.dispatch(request);
+  },
+  close(){closed=true;vault?.close();vault=null;secret.fill(0)}
+ };
+ return buildBoundary({syntheticOnly,env},storage);
 }

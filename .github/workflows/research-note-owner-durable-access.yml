@@ -1,0 +1,22 @@
+name: Research durable owner journal access
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-access-boundary.mjs'
+      - 'research/note-owner-encrypted-vault.mjs'
+      - 'research/note-owner-durable-access.test.mjs'
+      - '.github/workflows/research-note-owner-durable-access.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify authenticated encrypted durable journal integration
+        run: node --test research/note-owner-durable-access.test.mjs
