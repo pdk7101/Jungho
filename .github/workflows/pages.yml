@@ -28,6 +28,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      JOURNAL_STATIC_ONLY: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: investment journal static-only') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,14 +40,19 @@ jobs:
       # Public Pages must not redistribute KRX data.
       # Official credentials are checked separately in a manual diagnostic.
       - name: Keep licensed KRX price data out of public Pages
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: node scripts/update-quotes.js
       - name: Flag unconnected official Korean intraday prices
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: node scripts/update-intraday.js
       - name: Collect official KRX ETF market cap and NAV metrics
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: node scripts/update-metrics.js
       - name: Collect US market completed daily bars and dividend/split events
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: node scripts/update-us.js
       - name: Save official KRX daily history and verified metrics
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: |
           if ! git diff --quiet -- data/metric-history.json data/krx-history.json; then
             git config user.name "github-actions[bot]"
@@ -55,10 +62,12 @@ jobs:
             git push origin HEAD:main || echo "Warning: historic metric snapshot push failed; retry on next run"
           fi
       - name: Install image resize dependency
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/icon-venv"
           "$RUNNER_TEMP/icon-venv/bin/pip" install Pillow
       - name: Prepare static site
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: |
           mkdir -p site
           cp index.html favicon-v5.png manifest-v6.json insights.js live-prices.js private-krx-client.js personal-us-live.js us-dashboard.js us-krw.js us-signals.js unattended-orders.js portfolio-import.js intraday-signals.js portfolio-totals.js personal-toss-client.js account-summary.js kr-dividends.js portfolio-sync.js quotes.json intraday-quotes.json metrics.json us-quotes.json site/
@@ -67,12 +76,14 @@ jobs:
           cp ieum-invest-logo.svg ieum-invest-icon-192.png ieum-invest-icon-512.png site/
           mkdir -p site/research
           cp research/collection-alerts.mjs research/dashboard-alert-view.mjs research/dashboard-collection-bridge.mjs site/research/
+          cp research/invest-note.mjs research/note-local-backup-client.mjs research/note-local-backup-crypto.mjs research/note-local-backup-restore.mjs research/note-local-backup-snapshot.mjs research/note-local-db.mjs research/note-local-empty.mjs research/note-local-lifecycle.mjs research/note-local-list.mjs research/note-local-purge.mjs research/note-local-store.mjs research/note-local-ui-transport.mjs research/note-trash-backup-file-ui.mjs research/note-trash-backup-panel.mjs research/note-trash-backup-state.mjs research/note-trash-backup-ui-client.mjs research/note-trash-ui-adapter.mjs research/note-trash-ui-client.mjs research/note-ui-preview.html site/research/
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
           "$RUNNER_TEMP/icon-venv/bin/python" -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v6-192.png')"
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
+        if: env.JOURNAL_STATIC_ONLY != 'true'
         run: |
           git worktree add --detach "$RUNNER_TEMP/v17-preview" 968f3fbb70fc637d372957bb0a669628aad4fa21 || {
             git fetch origin architecture-v17
@@ -86,6 +97,22 @@ jobs:
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
           cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
           cp site/us-quotes.json site/v17-test/us-quotes.json
+      - name: Prepare journal-only release from latest successful Pages artifact
+        if: env.JOURNAL_STATIC_ONLY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          run_info="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs" -f branch=main -f status=success -f per_page=1 --jq '.workflow_runs[0] | [.id,.run_attempt] | @tsv')"
+          read -r run attempt <<< "$run_info"
+          test -n "$run" && test -n "$attempt"
+          mkdir -p "$RUNNER_TEMP/ieum-prior-pages" site
+          gh run download "$run" -n "github-pages-$run-$attempt" -D "$RUNNER_TEMP/ieum-prior-pages"
+          test -s "$RUNNER_TEMP/ieum-prior-pages/artifact.tar"
+          tar --no-same-owner --no-same-permissions -xf "$RUNNER_TEMP/ieum-prior-pages/artifact.tar" -C site
+          node scripts/prepare-note-static-release.mjs site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

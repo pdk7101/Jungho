@@ -726,6 +726,12 @@ function mountReceiptEntry(doc,win,group,heading){
  const imported=importReceiptSource(win);syncPicker();update();if(imported)$('v17-receipt-result').textContent=imported;
 }
 // Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
+export function mountInvestmentNotePreviewLink(doc,win,actions){
+ const origin=win.location?.origin??'';
+ const personal=origin==='https://pdk7101.github.io'&&/^\/Jungho\/(?:index\.html)?$/.test(win.location?.pathname??'');
+ if((!personal&&!/^https:\/\/(?:[a-z0-9-]+\.)?jungho-v17-preview\.pages\.dev$/.test(origin))||!actions||doc.getElementById('v17-invest-note-link'))return;
+ const link=doc.createElement('a');link.id='v17-invest-note-link';link.className='outline';link.href='./research/note-ui-preview.html?storage='+(personal?'personal':'local');link.textContent='투자일지';actions.append(link);
+}
 export function mountManagementLayout(doc,win){
  const $=id=>doc.getElementById(id);
  const settings=$('dashboard-settings'),account=$('account-summary'),holdings=$('holdings-settings'),kr=$('kr-dividend-panel'),us=$('us-distribution-details');
@@ -763,6 +769,7 @@ export function mountManagementLayout(doc,win){
   b.addEventListener('click',()=>{if(win.location?.origin==='https://jungho-v17-preview.pages.dev'){settings.open=true;target.open=true;}else{const opening=!target.open;for(const other of [holdings,group])if(other!==target)other.open=false;target.hidden=!opening;target.open=opening;settings.open=false;if(!opening)return;}target.scrollIntoView?.({block:'nearest'});});actions.append(b);
  };
  quick('수량·평단',holdings);quick('분배금 입력',group);
+ mountInvestmentNotePreviewLink(doc,win,actions);
  if(win.location?.origin!=='https://jungho-v17-preview.pages.dev'){
   if(heading)heading.textContent='관리 설정';
   // Keep native details and their toggle events; only hide closed duplicate headings.

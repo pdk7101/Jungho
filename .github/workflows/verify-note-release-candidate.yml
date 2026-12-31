@@ -1,0 +1,33 @@
+name: Verify journal-only release candidate
+on:
+  push:
+    branches: [ieum-note-v17-release-20261231]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check dashboard-unified-v17.mjs && node --test scripts/verify-note-preview-link.test.mjs
+      - run: node scripts/verify-dashboard-unified-v17.mjs
+      - name: Verify overlay against last published Pages artifact (no deployment)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: 0c9788cf8d850960a96f4050663cc42f009cc025
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          run_info="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs" -f branch=main -f status=success -f per_page=1 --jq '.workflow_runs[0] | [.id,.run_attempt] | @tsv')"
+          read -r run attempt <<< "$run_info"
+          test -n "$run" && test -n "$attempt"
+          mkdir -p "$RUNNER_TEMP/ieum-prior-pages" site
+          gh run download "$run" -n "github-pages-$run-$attempt" -D "$RUNNER_TEMP/ieum-prior-pages"
+          test -s "$RUNNER_TEMP/ieum-prior-pages/artifact.tar"
+          tar --no-same-owner --no-same-permissions -xf "$RUNNER_TEMP/ieum-prior-pages/artifact.tar" -C site
+          node scripts/prepare-note-static-release.mjs site
