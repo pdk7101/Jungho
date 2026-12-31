@@ -4,3 +4,6 @@ First isolated read facade reuses existing totals, account summary and dividend 
 
 ## Side-effect audit
 Baseline account-summary.js lines 253–309: getDisplayTotals calls referenceDisplay, which can persist a valuation reference through saveReference. Exclude it from the read facade; use getTotals instead. This intentionally returns raw calculated totals, not the display's locked reference value. Existing display path remains unchanged. Transitive dependencies still require audit before wiring. portfolio-totals.js totals and kr-dividends.js accountTotal are calculation entry points, not proof of transitive purity.
+
+## Independent query results
+Reviewed account-summary tossComputed, kiwoomComputed, tossOfficial, usPayout and domestic ledger helpers. Account totals depend on portfolio totals, KR app and broker snapshot; dividend totals depend on US KRW and domestic ledger. Added optional snapshot aggregator preserving each status and original completeness metadata; it is not an atomic market snapshot and may duplicate existing calculation calls. No dashboard wiring until transitive side effects and performance are reviewed. Parameterized domestic account query excluded from aggregation.

@@ -7,8 +7,7 @@ const CONTRACT=Object.freeze({
 });
 export function createReadFacade(host){
  if(!host||typeof host!=='object')throw new TypeError('HOST_REQUIRED');
- return Object.freeze({
-  read(name,...args){
+ const read=(name,...args)=>{
    if(!Object.hasOwn(CONTRACT,name))return {status:'UNSUPPORTED'};
    try{
     const [key,method]=CONTRACT[name],service=host[key];
@@ -16,6 +15,6 @@ export function createReadFacade(host){
     const value=service[method](...args);
     return value===undefined?{status:'UNAVAILABLE'}:{status:'OK',value};
    }catch{return {status:'ERROR'};}
-  }
- });
+  };
+ return Object.freeze({read, snapshot(){return Object.fromEntries(['totals','accounts','dividends'].map(name=>[name,read(name)]));}});
 }

@@ -26,3 +26,8 @@ test('account query never invokes display cache writer',()=>{
  assert.deepEqual(api.read('accounts'),{status:'OK',value:{toss:null,kiwoom:null}});
  assert.equal(writes,0);
 });
+
+test('independent snapshot preserves partial results and never calls parameterized domestic query',()=>{
+ const api=createReadFacade({ISA_PORTFOLIO_TOTALS:{totals(){throw Error('unavailable')}},ISA_ACCOUNT_SUMMARY:{getTotals:()=>null,getDividends:()=>({all:0,complete:false})},ISA_KR_DIVIDENDS:{accountTotal(){throw Error('unexpected')}}});
+ assert.deepEqual(api.snapshot(),{totals:{status:'ERROR'},accounts:{status:'OK',value:null},dividends:{status:'OK',value:{all:0,complete:false}}});
+});
