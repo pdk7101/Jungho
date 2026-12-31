@@ -1,9 +1,10 @@
+import {permitsLocalNoteAccess} from './note-local-db.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
 import {prepareNote} from './invest-note.mjs';
 const wait=reason=>({status:'WAIT',reason});
-export function saveLocalNote(db,{note,expectedRevision,expectedLifecycleRevision,syntheticOnly=false}={}){
+export function saveLocalNote(db,{note,expectedRevision,expectedLifecycleRevision,syntheticOnly=false,personalOnly=false}={}){
  const p=prepareNote(note);
- if(syntheticOnly!==true||p.status!=='NOTE_DRAFT_READY'||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER)return Promise.resolve(wait('INPUT'));
+ if(!permitsLocalNoteAccess(db,{syntheticOnly,personalOnly})||p.status!=='NOTE_DRAFT_READY'||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER)return Promise.resolve(wait('INPUT'));
  return new Promise(resolve=>{
  let tx,result=wait('WRITE_BLOCKED');
  try{
@@ -23,8 +24,8 @@ export function saveLocalNote(db,{note,expectedRevision,expectedLifecycleRevisio
  }catch{if(tx)try{tx.abort()}catch{}resolve(wait('WRITE_BLOCKED'))}
  });
 }
-export function readLocalNote(db,{id,syntheticOnly=false}={}){
- if(syntheticOnly!==true||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id))return Promise.resolve(wait('INPUT'));
+export function readLocalNote(db,{id,syntheticOnly=false,personalOnly=false}={}){
+ if(!permitsLocalNoteAccess(db,{syntheticOnly,personalOnly})||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id))return Promise.resolve(wait('INPUT'));
  return new Promise(resolve=>{try{
  const tx=db.transaction(['notes','lifecycle'],'readonly'),r=tx.objectStore('notes').get(id),l=tx.objectStore('lifecycle').get(id);
  tx.oncomplete=()=>resolve(r.result&&l.result?.status==='ACTIVE'?{status:'LOCAL_NOTE_FOUND',...r.result,lifecycleRevision:l.result.revision}:wait('NOT_FOUND'));

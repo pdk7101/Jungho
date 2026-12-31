@@ -724,8 +724,9 @@ function mountReceiptEntry(doc,win,group,heading){
 // Preview-only note entry; no provider calls or production storage.
 export function mountInvestmentNotePreviewLink(doc,win,actions){
  const origin=win.location?.origin??'';
- if(!/^https:\/\/(?:[a-z0-9-]+\.)?jungho-v17-preview\.pages\.dev$/.test(origin)||!actions||doc.getElementById('v17-invest-note-link'))return;
- const link=doc.createElement('a');link.id='v17-invest-note-link';link.className='outline';link.href='./research/note-ui-preview.html?storage=local';link.textContent='투자일지';actions.append(link);
+ const personal=origin==='https://pdk7101.github.io'&&/^\/Jungho\/(?:index\.html)?$/.test(win.location?.pathname??'');
+ if((!personal&&!/^https:\/\/(?:[a-z0-9-]+\.)?jungho-v17-preview\.pages\.dev$/.test(origin))||!actions||doc.getElementById('v17-invest-note-link'))return;
+ const link=doc.createElement('a');link.id='v17-invest-note-link';link.className='outline';link.href='./research/note-ui-preview.html?storage='+(personal?'personal':'local');link.textContent='투자일지';actions.append(link);
 }
 // Layout only: move existing editor nodes, preserving IDs, listeners and storage paths.
 export function mountManagementLayout(doc,win){

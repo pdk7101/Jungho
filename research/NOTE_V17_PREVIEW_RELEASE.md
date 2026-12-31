@@ -12,3 +12,9 @@
 - Existing portfolio-sync.js blob matches deployed baseline 5d09c46. Device recovery is intentionally restricted to stable origins pdk7101.github.io and jungho-v17-preview.pages.dev; never copy tokens across origins or embed them in source.
 - Current journal entry is preview-host-only and uses storage=local with a synthetic IndexedDB namespace. Production release must explicitly separate real local records from synthetic fixtures, use a stable origin and preserve existing portfolio storage. Do not claim cross-device journal sync.
 - Before deployment: review production asset allowlist, real-record storage boundary and recovery, verify changed integration only, preserve current production recovery commit, then deploy and confirm stable-origin existing portfolio connection. No live market API calls, paid resources or PDF updates before unit completion.
+
+## Personal journal candidate — 2026-12-31 KST
+- Reuse existing CRUD, lifecycle, transport, backup and UI modules with an explicit personal scope and a registered, separate IndexedDB handle. No synthetic records migrate; exact canonical origin and page path are required for personal UI.
+- Personal encrypted backups use a distinct authenticated format and file extension. Restore remains restricted to an empty store, without cross-device background sync or external requests. Existing research format remains unchanged.
+- Browser acceptance uses intercepted requests and synthetic fixtures only. New CI gate checks personal CRUD, reload, trash/restore/purge, encrypted backup and cross-mode rejection; no live portfolio credentials or provider calls. Actual browser verification is pending CI. Production workflow and asset allowlist remain unchanged; no operational deployment.
+- Existing local store and backup size limits are retained. Personal data is local to the user's browser; it is not encrypted at rest in IndexedDB. Exported backups are encrypted. Clear-site-data can delete browser records.

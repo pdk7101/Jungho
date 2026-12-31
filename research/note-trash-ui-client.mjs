@@ -1,6 +1,6 @@
 // IEUM INVEST — 박정호 / AI assistance 이음. Browser-compatible synthetic client; no network.
-export function createTrashUIClient({send,syntheticOnly}={}){
- if(syntheticOnly!==true||typeof send!=='function')throw Error('SYNTHETIC_TRANSPORT_REQUIRED');
+export function createTrashUIClient({send,syntheticOnly=false,personalOnly=false}={}){
+ if(!((syntheticOnly===true&&personalOnly===false)||(personalOnly===true&&syntheticOnly===false))||typeof send!=='function')throw Error('SYNTHETIC_TRANSPORT_REQUIRED');
  let busy=false;
  const wait=reason=>({status:'WAIT',reason});
  async function request(action,args={}){

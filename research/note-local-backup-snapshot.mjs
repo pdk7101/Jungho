@@ -1,8 +1,9 @@
+import {permitsLocalNoteAccess} from './note-local-db.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
 // Internal plaintext snapshot, not a downloadable backup.
-export function captureLocalSnapshot(db,{syntheticOnly=false}={}){
+export function captureLocalSnapshot(db,{syntheticOnly=false,personalOnly=false}={}){
  const wait=reason=>({status:'WAIT',reason});
- if(syntheticOnly!==true)return Promise.resolve(wait('INPUT'));
+ if(!permitsLocalNoteAccess(db,{syntheticOnly,personalOnly}))return Promise.resolve(wait('INPUT'));
  return new Promise(resolve=>{try{
  const tx=db.transaction(['notes','history','lifecycle'],'readonly');
  const notes=tx.objectStore('notes'),history=tx.objectStore('history'),life=tx.objectStore('lifecycle');

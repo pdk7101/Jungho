@@ -7,7 +7,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,3 +23,7 @@ jobs:
           test -s v17-validation-bundle/preview/research/note-ui-preview.html
           test -s v17-validation-bundle/preview/research/note-local-ui-transport.mjs
           test -s v17-validation-bundle/preview/research/note-local-backup-client.mjs
+      - name: Offline personal journal acceptance (existing public CI runner)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ieum-browser" --no-save --ignore-scripts playwright-core@1.51.1
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)" NODE_PATH="$RUNNER_TEMP/ieum-browser/node_modules" node scripts/verify-note-personal-browser.cjs

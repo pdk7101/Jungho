@@ -1,3 +1,4 @@
+import {permitsLocalNoteAccess} from './note-local-db.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic UI integration only.
 import {prepareNote} from './invest-note.mjs';
 import {saveLocalNote} from './note-local-store.mjs';
@@ -6,7 +7,6 @@ import {changeLocalLifecycle} from './note-local-lifecycle.mjs';
 import {purgeLocalNote} from './note-local-purge.mjs';
 import {emptyLocalTrash} from './note-local-empty.mjs';
 const wait=()=>({status:'WAIT',reason:'LOCAL_READ_BLOCKED'});
-const flags={syntheticOnly:true};
 const rev=n=>Number.isSafeInteger(n)&&n>0;
 const idOK=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(id);
 function detail(db,{id,revision,trash=false}){
@@ -31,8 +31,9 @@ function targets(db){
  }catch{tx.abort()}};
  }catch{resolve(wait())}});
 }
-export function createLocalNoteTransport(db,{syntheticOnly=false}={}){
- if(syntheticOnly!==true||!db)throw Error('SYNTHETIC_REQUIRED');
+export function createLocalNoteTransport(db,{syntheticOnly=false,personalOnly=false}={}){
+ const flags={syntheticOnly,personalOnly};
+ if(!permitsLocalNoteAccess(db,flags))throw Error('LOCAL_MODE_REQUIRED');
  return async ({action,args={}}={})=>{
  switch(action){
  case 'list':return listLocalNotes(db,{...args,...flags});

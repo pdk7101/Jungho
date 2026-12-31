@@ -24,19 +24,31 @@ const hints=['투자 목표와 지킬 원칙은?','산업 전망과 종목의 �
 function updateHint(){const i=categories.indexOf($('draftCategory').value);$('draftHint').textContent=hints[i]??'';const visible=[1,2,5,7].includes(i);$('instrumentField').hidden=!visible;$('draftInstrument').required=[1,2].includes(i);if(!visible)$('draftInstrument').value=''}
 $('draftCategory').addEventListener('change',updateHint);updateHint();
 let nextId=4,editing=null,trashMode=false;
-const localMode=new URLSearchParams(location.search).get('storage')==='local';
+const storageMode=new URLSearchParams(location.search).get('storage');
+const personalMode=storageMode==='personal';
+const localMode=personalMode||storageMode==='local';
+const modeFlags={syntheticOnly:!personalMode,personalOnly:personalMode};
+if(personalMode){
+ notes=[];
+ document.title='IEUM INVEST | 투자일지';
+ document.querySelector('header h1').textContent='투자일지';
+ document.querySelector('#editor h3').textContent='투자일지 작성';
+ const field=$('draftInstrument'),input=document.createElement('input');input.id=field.id;input.maxLength=32;input.placeholder='예: KR:KRX-ETF:123456 / US:US:SCHD';input.autocomplete='off';field.replaceWith(input);
+ document.querySelector('label[for=draftInstrument]').textContent='관련 종목 코드'; updateHint();
+}
 let localSend=null,page=1;
 if(localMode){
- document.querySelector('header p').textContent='V17 투자일지 미리보기 · 모의 기록 전용 · 이 브라우저에 저장 · 기기 간 동기화 없음';
- document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 테스트 기록만 입력하세요. 브라우저 데이터 삭제 시 기록이 사라질 수 있습니다.';
+ document.querySelector('header p').textContent=personalMode?'이 브라우저에 저장 · 기기 간 동기화 없음':'V17 투자일지 미리보기 · 모의 기록 전용 · 이 브라우저에 저장 · 기기 간 동기화 없음';
+ document.querySelector('footer').textContent='박정호 · AI 보조 이음 | '+(personalMode?'정기적으로 백업하세요.':'테스트 기록만 입력하세요.')+' 브라우저 데이터 삭제 시 기록이 사라질 수 있습니다.';
  document.querySelector('header').insertAdjacentHTML('beforeend','<p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
  try{
- const {openLocalNoteDB}=await import('./note-local-db.mjs');
+ const {openLocalNoteDB,openPersonalNoteDB}=await import('./note-local-db.mjs');
  const {createLocalNoteTransport}=await import('./note-local-ui-transport.mjs');
- const db=await openLocalNoteDB({indexedDB,syntheticOnly:true,name:'ieum-note-research-v17-preview'});
- localSend=createLocalNoteTransport(db,{syntheticOnly:true});
+ if(personalMode&&(location.origin!=='https://pdk7101.github.io'||location.pathname!=='/Jungho/research/note-ui-preview.html'))throw Error('PERSONAL_ORIGIN_REQUIRED');
+ const db=personalMode?await openPersonalNoteDB({indexedDB,origin:location.origin,personalOnly:true}):await openLocalNoteDB({indexedDB,syntheticOnly:true,name:'ieum-note-research-v17-preview'});
+ localSend=createLocalNoteTransport(db,modeFlags);
  const {createLocalBackupClient}=await import('./note-local-backup-client.mjs');
- const root=$('backupPanel');root.hidden=false;mountBackupPanel(root,createLocalBackupClient(db,{syntheticOnly:true}),{syntheticOnly:true});
+ const root=$('backupPanel');root.hidden=false;mountBackupPanel(root,createLocalBackupClient(db,modeFlags),modeFlags);
  new MutationObserver(()=>{if(root.querySelector('[data-status]')?.textContent==='복원 완료'){page=1;detail(null);render()}}).observe(root,{childList:true,subtree:true,characterData:true});
  }catch{localSend=async()=>({status:'WAIT',reason:'LOCAL_STORAGE_UNAVAILABLE'});$('save').disabled=true; $('draftStatus').textContent='브라우저 저장소를 열 수 없습니다. 기록을 저장하지 않았습니다.';}
 }
@@ -73,25 +85,25 @@ const mockTransport=createTrashUIClient({syntheticOnly:true,send:({action,args})
  }
  return {status:'WAIT'};
 }});
-const transport=localMode?createTrashUIClient({syntheticOnly:true,send:localSend}):mockTransport;
-const client=createNoteUIAdapter(transport,{syntheticOnly:true});
+const transport=localMode?createTrashUIClient({...modeFlags,send:localSend}):mockTransport;
+const client=createNoteUIAdapter(transport,modeFlags);
 $('trashToggle').addEventListener('click',()=>{trashMode=!trashMode;page=1;$('trashToggle').textContent=trashMode?'정상 목록':'휴지통';$('trashToggle').setAttribute('aria-pressed',String(trashMode));resetDraft();detail(null);render()});
 async function retryBusy(request){let r=await request();for(let i=0;r.reason==='BUSY'&&i<5;i++){await new Promise(resolve=>setTimeout(resolve,100));r=await request()}return r}
 async function changeSelected(action){
  const n=selectedRecord;
  if(!n||!!n.deletedAt!==(action==='restore')||trashMode!==(action==='restore'))return;
- if(action==='trash'&&!confirm('이 모의 노트를 휴지통으로 이동할까요?'))return;
+ if(action==='trash'&&!confirm(personalMode?'이 투자일지를 휴지통으로 이동할까요?':'이 모의 노트를 휴지통으로 이동할까요?'))return;
  const r=await retryBusy(()=>client.change({id:n.id,action,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,at:new Date().toISOString()}));
  if(r.status==='TRASH_TRANSITION_READY'){if(editing?.id===n.id)resetDraft();detail(null);render()}else $('status').textContent='처리 실패 또는 기록 변경 ('+(r.reason??r.status)+')';
 }
 $('restore').addEventListener('click',()=>changeSelected('restore'));
-$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await retryBusy(()=>client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()}));if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경 ('+(r.reason??r.status)+')'});
-$('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await retryBusy(()=>client.targets());if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 모의 기록 '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await retryBusy(()=>client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()}));if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
+$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm((personalMode?'투자일지를':'모의 기록을')+' 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await retryBusy(()=>client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()}));if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경 ('+(r.reason??r.status)+')'});
+$('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await retryBusy(()=>client.targets());if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 '+(personalMode?'투자일지':'모의 기록')+' '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await retryBusy(()=>client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()}));if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
 function resetDraft(){editing=null;$('draft').reset();updateHint();$('draftStatus').textContent=''}
 $('cancel').addEventListener('click',resetDraft);
 $('edit').addEventListener('click',()=>{const n=selectedRecord;if(!n||n.deletedAt||trashMode)return;editing={id:n.id,revision:n.revision,lifecycleRevision:n.lifecycleRevision,createdAt:n.createdAt};$('draftTitle').value=n.title;$('draftCategory').value=n.category;updateHint();$('draftInstrument').value=n.instrument;$('draftBody').value=n.body;$('draftTitle').focus()});
 $('remove').addEventListener('click',()=>changeSelected('trash'));
-$('draft').addEventListener('submit',async e=>{e.preventDefault();if(trashMode){$('draftStatus').textContent='정상 목록에서 작성하세요.';return}const title=$('draftTitle').value.trim(),body=$('draftBody').value,category=$('draftCategory').value;if(!title||!body.trim()||!categories.includes(category)){$('draftStatus').textContent='입력 또는 모의 노트 한도를 확인하세요.';return}const instrument=$('draftInstrument').value;if([categories[1],categories[2]].includes(category)&&!instrument){$('draftStatus').textContent='관련 모의 종목을 선택하세요.';return}const old=editing;const v=prepareNote({id:old?.id??(localMode?crypto.randomUUID():'demo'+nextId),category:codes[categories.indexOf(category)],title,body,createdAt:old?.createdAt??new Date().toISOString(),instrumentId:instrument||null});if(v.status!=='NOTE_DRAFT_READY'){$('draftStatus').textContent='입력 검증 실패: '+v.reason;return}let saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});for(let retry=0;saved.reason==='BUSY'&&retry<5;retry++){await new Promise(resolve=>setTimeout(resolve,100));saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});}if(saved.status!=='LOCAL_NOTE_SAVED'){$('draftStatus').textContent='수정 버전이 변경되었거나 저장에 실패했습니다. ('+(saved.reason??saved.status)+')';return}if(!old)nextId++;page=1;const result=await client.detail({id:v.note.id,revision:saved.revision});const n=result.status==='NOTE_DETAIL_READY'?result.note:null;$('query').value='';$('category').value='';detail(n);render();resetDraft();$('draftStatus').textContent=localMode?'모의 노트 저장 완료. 이 브라우저에 저장되었습니다.':'모의 노트 저장 완료. 새로고침하면 사라집니다.'});
+$('draft').addEventListener('submit',async e=>{e.preventDefault();if(trashMode){$('draftStatus').textContent='정상 목록에서 작성하세요.';return}const title=$('draftTitle').value.trim(),body=$('draftBody').value,category=$('draftCategory').value;if(!title||!body.trim()||!categories.includes(category)){$('draftStatus').textContent=personalMode?'제목과 내용을 확인하세요.':'입력 또는 모의 노트 한도를 확인하세요.';return}const instrument=$('draftInstrument').value.trim().toUpperCase();if([categories[1],categories[2]].includes(category)&&!instrument){$('draftStatus').textContent=personalMode?'관련 종목 코드를 입력하세요.':'관련 모의 종목을 선택하세요.';return}const old=editing;const v=prepareNote({id:old?.id??(localMode?crypto.randomUUID():'demo'+nextId),category:codes[categories.indexOf(category)],title,body,createdAt:old?.createdAt??new Date().toISOString(),instrumentId:instrument||null});if(v.status!=='NOTE_DRAFT_READY'){$('draftStatus').textContent='입력 검증 실패: '+v.reason;return}let saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});for(let retry=0;saved.reason==='BUSY'&&retry<5;retry++){await new Promise(resolve=>setTimeout(resolve,100));saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});}if(saved.status!=='LOCAL_NOTE_SAVED'){$('draftStatus').textContent='수정 버전이 변경되었거나 저장에 실패했습니다. ('+(saved.reason??saved.status)+')';return}if(!old)nextId++;page=1;const result=await client.detail({id:v.note.id,revision:saved.revision});const n=result.status==='NOTE_DETAIL_READY'?result.note:null;$('query').value='';$('category').value='';detail(n);render();resetDraft();$('draftStatus').textContent=localMode?(personalMode?'투자일지 저장 완료. 이 브라우저에 저장되었습니다.':'모의 노트 저장 완료. 이 브라우저에 저장되었습니다.'):'모의 노트 저장 완료. 새로고침하면 사라집니다.'});
 function detail(n){selectedRecord=n?{...n}:null;selected=n?.id??null;$('actions').hidden=!n;$('edit').hidden=!!n?.deletedAt;$('remove').hidden=!!n?.deletedAt;$('restore').hidden=!n?.deletedAt;$('purge').hidden=!n?.deletedAt;$('title').textContent=n?.title??'노트를 선택하세요';$('meta').textContent=n?[n.category,n.instrument,'수정 '+n.revision].filter(Boolean).join(' · '):'';$('body').textContent=n?.body??''}
 let renderVersion=0;
 async function render(retries=0){

@@ -3,21 +3,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mountInvestmentNotePreviewLink} from '../dashboard-unified-v17.mjs';
-test('note link is restricted to isolated Cloudflare preview host',()=>{
- for(const [origin,expected] of [
+test('note link selects isolated preview or exact personal route',()=>{
+ for(const [origin,expected,pathname] of [
  ['https://jungho-v17-preview.pages.dev',true],
  ['https://candidate.jungho-v17-preview.pages.dev',true],
- ['https://pdk7101.github.io',false],
+ ['https://pdk7101.github.io',true,'/Jungho/'],
+ ['https://pdk7101.github.io',true,'/Jungho/index.html'],
+ ['https://pdk7101.github.io',false,'/Other/'],
  ['https://jungho-v17-preview.pages.dev.example.org',false],
  ['http://jungho-v17-preview.pages.dev',false],
  ['',false]]){
   const children=[];
   const actions={append:n=>children.push(n)};
   const doc={getElementById:id=>children.find(n=>n.id===id),createElement:tag=>({tag})};
-  mountInvestmentNotePreviewLink(doc,{location:{origin}},actions);
-  mountInvestmentNotePreviewLink(doc,{location:{origin}},actions);
+  mountInvestmentNotePreviewLink(doc,{location:{origin,pathname}},actions);
+  mountInvestmentNotePreviewLink(doc,{location:{origin,pathname}},actions);
   assert.equal(children.length,expected?1:0,origin);
-  if(expected){assert.equal(children[0].textContent,'투자일지');assert.equal(children[0].href,'./research/note-ui-preview.html?storage=local');assert.equal(children[0].tag,'a')}
+  if(expected){assert.equal(children[0].textContent,'투자일지');assert.equal(children[0].href,'./research/note-ui-preview.html?storage='+(origin==='https://pdk7101.github.io'?'personal':'local'));assert.equal(children[0].tag,'a')}
  }
 });
 test('entry is adjacent to payout quick action and all local module assets are present',()=>{

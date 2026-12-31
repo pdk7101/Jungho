@@ -1,3 +1,4 @@
+import {permitsLocalNoteAccess} from './note-local-db.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
 import {prepareNote} from './invest-note.mjs';
 import {prepareTrashBackupState} from './note-trash-backup-state.mjs';
@@ -27,9 +28,9 @@ export function reviewLocalSnapshot(payload){
  return {status:'LOCAL_SNAPSHOT_REVIEWED',count:notes.size};
  }catch{return wait()}
 }
-export async function restoreLocalEncrypted(db,{envelope,password,confirmed=false,syntheticOnly=false}={}){
- if(confirmed!==true||syntheticOnly!==true)return wait();
- const d=await decryptLocalSnapshot({envelope,password,syntheticOnly});
+export async function restoreLocalEncrypted(db,{envelope,password,confirmed=false,syntheticOnly=false,personalOnly=false}={}){
+ if(confirmed!==true||!permitsLocalNoteAccess(db,{syntheticOnly,personalOnly}))return wait();
+ const d=await decryptLocalSnapshot({envelope,password,syntheticOnly,personalOnly});
  if(d.status!=='LOCAL_DECRYPTED_READY'||reviewLocalSnapshot(d.payload).status!=='LOCAL_SNAPSHOT_REVIEWED')return wait();
  return new Promise(resolve=>{try{
  const tx=db.transaction(['notes','history','lifecycle'],'readwrite'),names=['notes','history','lifecycle'],stores=names.map(n=>tx.objectStore(n)),counts=stores.map(s=>s.count());

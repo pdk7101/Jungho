@@ -1,7 +1,8 @@
+import {permitsLocalNoteAccess} from './note-local-db.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic research only.
-export function emptyLocalTrash(db,{targets,at,confirmed=false,syntheticOnly=false}={}){
+export function emptyLocalTrash(db,{targets,at,confirmed=false,syntheticOnly=false,personalOnly=false}={}){
  const wait=()=>({status:'WAIT',reason:'EMPTY_BLOCKED'});
- if(syntheticOnly!==true||confirmed!==true||!Array.isArray(targets)||targets.length<1||targets.length>1000||typeof at!=='string'||!Number.isFinite(Date.parse(at))||new Date(at).toISOString()!==at)return Promise.resolve(wait());
+ if(!permitsLocalNoteAccess(db,{syntheticOnly,personalOnly})||confirmed!==true||!Array.isArray(targets)||targets.length<1||targets.length>1000||typeof at!=='string'||!Number.isFinite(Date.parse(at))||new Date(at).toISOString()!==at)return Promise.resolve(wait());
  const map=new Map();
  for(const t of targets){if(!t||typeof t.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(t.id)||map.has(t.id)||!Number.isSafeInteger(t.expectedRevision)||t.expectedRevision<1||t.expectedRevision>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(t.expectedNoteRevision)||t.expectedNoteRevision<1)return Promise.resolve(wait());map.set(t.id,t)}
  return new Promise(resolve=>{try{
