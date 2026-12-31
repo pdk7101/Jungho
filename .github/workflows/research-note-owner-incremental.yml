@@ -1,0 +1,21 @@
+name: Research incremental encrypted owner journal
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-incremental-vault.mjs'
+      - 'research/note-owner-incremental-vault.test.mjs'
+      - '.github/workflows/research-note-owner-incremental.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify independent encrypted records and measure resource tradeoffs
+        run: node --test research/note-owner-incremental-vault.test.mjs
