@@ -8,7 +8,7 @@ test('late registration, receiver and arguments preserved',()=>{
  assert.deepEqual(api.read('totals',2),{status:'OK',value:6});
 });
 test('failure isolated; credentials and mutations not exposed',()=>{
- const host={ISA_ACCOUNT_SUMMARY:{getDisplayTotals(){throw Error('private')},getDividends(){return 0}},ISA_SYNC_CONNECTION:{getItem(){throw Error('must not call')}}};
+ const host={ISA_ACCOUNT_SUMMARY:{getTotals(){throw Error('private')},getDividends(){return 0}},ISA_SYNC_CONNECTION:{getItem(){throw Error('must not call')}}};
  const api=createReadFacade(host);
  assert.deepEqual(api.read('accounts'),{status:'ERROR'});
  assert.deepEqual(api.read('dividends'),{status:'OK',value:0});
@@ -18,4 +18,11 @@ test('undefined is not zero; null is preserved',()=>{
  const api=createReadFacade({ISA_KR_DIVIDENDS:{accountTotal:()=>undefined},ISA_PORTFOLIO_TOTALS:{totals:()=>null}});
  assert.deepEqual(api.read('domesticDividends'),{status:'UNAVAILABLE'});
  assert.deepEqual(api.read('totals'),{status:'OK',value:null});
+});
+
+test('account query never invokes display cache writer',()=>{
+ let writes=0;
+ const api=createReadFacade({ISA_ACCOUNT_SUMMARY:{getTotals:()=>({toss:null,kiwoom:null}),getDisplayTotals(){writes++;throw Error('write')}}});
+ assert.deepEqual(api.read('accounts'),{status:'OK',value:{toss:null,kiwoom:null}});
+ assert.equal(writes,0);
 });

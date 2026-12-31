@@ -1,3 +1,6 @@
 # V17 modular core — 2026-12-31
 Owner: 박정호. Baseline release candidate f646137; production unchanged.
 First isolated read facade reuses existing totals, account summary and dividend interfaces. No credential accessor, storage migration, network, DOM or refresh calls. Missing methods and exceptions are distinct from zero. Synchronous interfaces only; existing implementations are not rewritten. Synthetic tests cover adapter behavior, not real account correctness. Not wired into dashboard; no production deployment. Journal release remains gated. Further dependency review must verify underlying getters' side effects before integration. No paid resources, market API calls or PDF update.
+
+## Side-effect audit
+Baseline account-summary.js lines 253–309: getDisplayTotals calls referenceDisplay, which can persist a valuation reference through saveReference. Exclude it from the read facade; use getTotals instead. This intentionally returns raw calculated totals, not the display's locked reference value. Existing display path remains unchanged. Transitive dependencies still require audit before wiring. portfolio-totals.js totals and kr-dividends.js accountTotal are calculation entry points, not proof of transitive purity.

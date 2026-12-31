@@ -1,7 +1,7 @@
 // Read-only facade over existing V17 interfaces. No storage, network or DOM access.
 const CONTRACT=Object.freeze({
  totals:['ISA_PORTFOLIO_TOTALS','totals'],
- accounts:['ISA_ACCOUNT_SUMMARY','getDisplayTotals'],
+ accounts:['ISA_ACCOUNT_SUMMARY','getTotals'],
  dividends:['ISA_ACCOUNT_SUMMARY','getDividends'],
  domesticDividends:['ISA_KR_DIVIDENDS','accountTotal']
 });
