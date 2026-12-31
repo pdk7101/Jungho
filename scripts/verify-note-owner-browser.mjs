@@ -90,4 +90,4 @@ try{
   proc.once('close',code=>{clearTimeout(timer);clearTimeout(shutdown);if(result===null)reject(Error('browser exit '+code));else resolve(result)});
  });
  assert.ok(result.startsWith('PASS:'),result);assert.equal(networkCalls,0);console.log(result);console.log('PASS: no live network calls and no credential in request body');
-}finally{globalThis.fetch=realFetch;await new Promise(r=>server.close(r));boundary.close();await rm(profile,{recursive:true,force:true})}
+}finally{globalThis.fetch=realFetch;await new Promise(r=>server.close(r));boundary.close();await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:150})}
