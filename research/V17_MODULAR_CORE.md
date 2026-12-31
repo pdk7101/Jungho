@@ -25,3 +25,6 @@ Packaging CI 52878886263 passed. Added synthetic storage tests against actual pa
 
 ## Packaged module execution gate
 Payout CI 52879025981 passed. Added import test against generated preview files, not source tree, to resolve transitive ES module imports and verify manifest entries. Fetch blocked during import. No DOM mount or browser acceptance implied. Existing browser runner not present at attempted research/note-browser-check.mjs path on this branch; browser gate remains pending.
+
+## Browser smoke gate
+Packaged import CI 52879219031 passed. Added loopback-only Chromium smoke for readonly preview at 1280 and 390 px, blocking external requests and checking logo, module import and page errors. Uses existing GitHub runner, no paid service requested. Not full dashboard or real account acceptance. CI pending.
