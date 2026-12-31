@@ -1,0 +1,2 @@
+# IEUM INVEST — 박정호 / 이음
+Synthetic isolated SQLite staging after ae8db83. Authenticated encrypted heads and directory, transaction rollback, reopened comparison against authenticated source. Ephemeral key and temporary file only. New CI pending. No canonical vault integration, actual identity enforcement, independent rollback witness, timed fixture staging test or publication. Logical encrypted byte cap is not physical DB quota. Preserve prior recovery commits; no existing source changes, paid services, actual market API or PDF update.
