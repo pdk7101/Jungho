@@ -13,3 +13,6 @@ Added opt-in account getter accepting a portfolio reader; existing getTotals ret
 
 ## Legacy integration gate
 VM test loads actual account-summary.js with readonly mount disabled and synthetic cached broker data. Compares legacy and facade results and counts portfolio calls; blocks writes, timers and fetch in fixture. Not a real browser or full transitive dependency test.
+
+## First dashboard connection (research only)
+Removed unused getDividends invocation from receipt update; render uses facade for legacy payout query. Existing confirmedPayouts fallback retained; error becomes unavailable input. Build manifests and browser integration remain pending; do not deploy this branch.

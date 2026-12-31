@@ -1,3 +1,4 @@
+import {createReadFacade} from './research/v17-read-facade.mjs';
 import {dashboardCollectionBridge} from './research/dashboard-collection-bridge.mjs';
 import {paintResearchAlerts} from './research/dashboard-alert-view.mjs';
 import {closeContext,tradingDate} from './scripts/us-close-calendar.mjs';
@@ -673,7 +674,7 @@ function mountReceiptEntry(doc,win,group,heading){
  const syncPicker=()=>{const x=selected();if(x.market==='new')return;const p=x.market==='us'?us:kr;p.value=x.id;p.dispatchEvent(new Event('change'));};
  const money=n=>Number.isFinite(n)?won(n):'미입력';
  function update(){
-  const x=selected(),p=amount(x),totals=win.ISA_ACCOUNT_SUMMARY?.getDividends?.();
+  const x=selected(),p=amount(x);
   const historyHost=$('v17-receipt-history'),receiptRows=receiptHistoryRows(win,x);
   const backupRows=receiptBackupHistory(win,x,receiptRows||[]);
   paintReceiptHistory(doc,historyHost,unifiedReceiptRows(x,receiptRows,backupRows,readReceiptSource(win)),p);
@@ -1224,7 +1225,8 @@ export function mountUnified(doc,win){
   if(previousDetail)replayDetailOpen=previousDetail.open;
   root.replaceChildren();
   const payout=$('v17-unified-payout');
-  const legacyPayout=confirmedPayouts(win.localStorage,win.ISA_ACCOUNT_SUMMARY?.getDividends?.());
+  const payoutRead=createReadFacade(win).read('dividends');
+  const legacyPayout=confirmedPayouts(win.localStorage,payoutRead.status==='OK'?payoutRead.value:undefined);
   const effectiveRecords={...(records||{})};for(const id of model?.added||[])effectiveRecords[id]={...(effectiveRecords[id]||{qty:null,avgKRW:null}),netDistributionsKRW:newReceiptTotal(id)};
   const payment=unifiedPayouts(model,{legacy:legacyPayout,records:effectiveRecords,registryConfirmed,positionConfirmed});
   if(payout){payout.textContent=payment.recorded===null?'기존·신규 배당 자동 대조 대기':(payment.complete?'통합 누적 세후 배당·분배금 ':'중복 제외 기록된 세후 배당·분배금 ')+won(payment.recorded)+(payment.overlap>0?' · 중복 범위 확인 대기 '+won(payment.overlap):'')+(payment.unknown>0?' · 신규 미입력 '+payment.unknown+'건':'')+(payment.complete?'':' · 일부 기록 확인 필요');}
