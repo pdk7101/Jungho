@@ -1,0 +1,2 @@
+# IEUM INVEST — 박정호 / 이음
+Prior atomic stage ff9bf1d CI 52984797312 succeeded. New coverage: typed timed snapshot plus advanced trash revision through encrypted SQLite reopen and logical capacity boundary. No previous suites rerun. CI pending. Existing implementation unchanged. This is synthetic staging, not canonical vault integration or identity enforcement. No actual API, paid services, production deployment or PDF update.
