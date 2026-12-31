@@ -16,3 +16,6 @@ VM test loads actual account-summary.js with readonly mount disabled and synthet
 
 ## First dashboard connection (research only)
 Removed unused getDividends invocation from receipt update; render uses facade for legacy payout query. Existing confirmedPayouts fallback retained; error becomes unavailable input. Build manifests and browser integration remain pending; do not deploy this branch.
+
+## Packaging gate
+Added facade to normal Pages and isolated bundle manifests. Journal-only overlay explicitly refuses modular dashboard because account-summary.js also changed; separate release required. CI builds synthetic preview locally without deploying or calling providers. Existing schedules unchanged.

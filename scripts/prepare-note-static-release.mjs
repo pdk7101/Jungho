@@ -18,6 +18,7 @@ function inventory(dir,root=dir){
  }
  return result;
 }
+assert.ok(!fs.readFileSync('dashboard-unified-v17.mjs','utf8').includes('v17-read-facade.mjs'),'Journal-only overlay cannot publish modular dashboard; separate release required');
 const before=inventory(site),dashboard='dashboard-unified-v17.mjs',index='index.html';
 assert.ok(before.has(index)&&before.has(dashboard)&&before.has('portfolio-sync.js')&&before.has('us-quotes.json'),'Incomplete prior site artifact');
 assert.deepEqual(fs.readFileSync(path.join(site,dashboard)),execFileSync('git',['show',base+':'+dashboard]),'Deployed dashboard differs from approved source base; stop without publishing');

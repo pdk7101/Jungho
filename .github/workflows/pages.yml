@@ -75,7 +75,7 @@ jobs:
           cp kr-decision-v17.mjs kr-calendar-v17.mjs kr-unified-close-plan-v17.mjs kr-history-analysis-v17.mjs kr-history-store-v17.mjs kr-cap-engine-v17.mjs kr-linked-close-plan-v17.mjs kr-scheduled-close-plan-v17.mjs kr-close-budget-v17.mjs kr-close-entry-v17.mjs kr-pair-engine-v17.mjs kr-tr-watch-v17.mjs portfolio-recovery-preview-v17.html portfolio-recovery-page-v17.mjs portfolio-recovery-v17.mjs site/
           cp ieum-invest-logo.svg ieum-invest-icon-192.png ieum-invest-icon-512.png site/
           mkdir -p site/research
-          cp research/collection-alerts.mjs research/dashboard-alert-view.mjs research/dashboard-collection-bridge.mjs site/research/
+          cp research/collection-alerts.mjs research/dashboard-alert-view.mjs research/dashboard-collection-bridge.mjs research/v17-read-facade.mjs site/research/
           cp research/invest-note.mjs research/note-local-backup-client.mjs research/note-local-backup-crypto.mjs research/note-local-backup-restore.mjs research/note-local-backup-snapshot.mjs research/note-local-db.mjs research/note-local-empty.mjs research/note-local-lifecycle.mjs research/note-local-list.mjs research/note-local-purge.mjs research/note-local-store.mjs research/note-local-ui-transport.mjs research/note-trash-backup-file-ui.mjs research/note-trash-backup-panel.mjs research/note-trash-backup-state.mjs research/note-trash-backup-ui-client.mjs research/note-trash-ui-adapter.mjs research/note-trash-ui-client.mjs research/note-ui-preview.html site/research/
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
