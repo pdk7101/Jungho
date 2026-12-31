@@ -1,0 +1,19 @@
+name: Allocation transfer integration
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/allocation*.mjs','research/opportunity.mjs','scripts/verify-allocation-transfer.mjs','.github/workflows/verify-allocation-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-allocation-transfer.mjs
