@@ -219,14 +219,48 @@ const scenario = String.raw`
 `;
 
 const localScenario="\n(async()=>{\n const check=(ok,label)=>{if(!ok)throw Error(label)};\n const delay=ms=>new Promise(r=>setTimeout(r,ms));\n const wait=async(fn,label)=>{for(let i=0;i<150;i++){if(fn())return;await delay(25)}throw Error(label)};\n const count=n=>wait(()=>$('list').children.length===n,'count '+n);\n const button=title=>[...$('list').children].find(b=>b.textContent.startsWith(title+' ·'));\n const select=async title=>{await wait(()=>button(title),'missing '+title);button(title).click();await wait(()=>$('title').textContent===title,'detail '+title)};\n check(!document.querySelector('header p').textContent.includes('초기화'),'local mode label');\n check(document.documentElement.scrollWidth<=innerWidth+1,'horizontal overflow');\n window.confirm=()=>true;\n if(!sessionStorage.getItem('local-reloaded')){\n  await wait(()=>$('status').textContent==='0개 노트','empty local start');\n  $('draftTitle').value='브라우저 로컬 검사';$('draftBody').value='모의 기록 보존';\n  $('draft').requestSubmit();\n  await wait(()=>$('draftStatus').textContent.includes('저장 완료'),'create');\n  await count(1);\n  sessionStorage.setItem('local-reloaded','1');location.reload();return;\n }\n await count(1);await select('브라우저 로컬 검사');\n check($('body').textContent==='모의 기록 보존','reload persistence');\n $('edit').click();$('draftTitle').value='수정된 로컬 검사';$('draft').requestSubmit();\n await wait(()=>$('draftStatus').textContent.includes('저장 완료'),'edit');\n await select('수정된 로컬 검사');check($('meta').textContent.includes('수정 2'),'edit revision');\n $('remove').click();await count(0);$('trashToggle').click();await count(1);await select('수정된 로컬 검사');\n check($('editor').hidden&&$('edit').hidden&&!$('restore').hidden,'trash actions');\n $('restore').click();await count(0);$('trashToggle').click();await count(1);\n await select('수정된 로컬 검사');$('remove').click();await count(0);\n $('trashToggle').click();await count(1);await select('수정된 로컬 검사');\n $('purge').click();await wait(()=>$('status').textContent==='0개 노트','purge');\n $('trashToggle').click();await wait(()=>$('status').textContent==='0개 노트','active empty');\n for(let i=0;i<21;i++){\n  const r=await retryBusy(()=>client.save({note:{id:'page-'+i,category:'memo',title:'페이지 '+i,body:'synthetic',createdAt:new Date(2026,11,29,0,0,i).toISOString()},expectedRevision:0}));\n  check(r.status==='LOCAL_NOTE_SAVED','page fixture '+i+' '+r.reason);\n }\n await render();await count(20);check(!$('pages').hidden&&!$('nextPage').disabled,'pagination visible');\n $('nextPage').click();await count(1);check($('nextPage').disabled,'last page');\n $('prevPage').click();await count(20);\n $('query').value='페이지 20';$('query').dispatchEvent(new Event('input'));await count(1);\n await select('페이지 20');$('remove').click();await count(0);\n $('query').value='';$('query').dispatchEvent(new Event('input'));await count(20);\n $('trashToggle').click();await count(1);$('emptyTrash').click();await wait(()=>$('status').textContent==='0개 노트','empty trash');\n $('trashToggle').click();await count(20);check($('pages').hidden,'active records remain');\n await fetch('/browser-result',{method:'POST',body:'PASS'});\n})().catch(e=>fetch('/browser-result',{method:'POST',body:e.message+' | draft='+$('draftStatus').textContent+' | list='+$('status').textContent}));\n";
+// Independent process restart: the second launch reads only, using the same
+// temporary browser profile and origin. No real notes or market endpoints.
+const restartScenario = String.raw`
+(async()=>{
+ const check=(ok,label)=>{if(!ok)throw Error(label)};
+ const wait=async(fn,label)=>{for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,25))}throw Error(label)};
+ const count=n=>wait(()=>$('status').textContent===n+'개 노트'&&$('list').children.length===n,'count '+n);
+ const select=async title=>{const button=[...$('list').children].find(b=>b.textContent.startsWith(title+' ·'));check(button,'missing '+title);button.click();await wait(()=>$('title').textContent===title,'detail '+title)};
+ const phase=new URLSearchParams(location.search).get('restart');
+ check(phase==='seed'||phase==='verify','invalid phase');
+ if(phase==='seed'){
+  await count(0);
+  for(const [title,body] of [['재시작 정상 기록','synthetic active'],['재시작 휴지통 기록','synthetic trash']]){
+   $('draftTitle').value=title;$('draftBody').value=body;$('draft').requestSubmit();
+   await wait(()=>$('draftStatus').textContent.includes('저장 완료'),'seed save');
+  }
+  await count(2);await select('재시작 휴지통 기록');window.confirm=()=>true;
+  $('remove').click();await count(1);
+  $('trashToggle').click();await count(1);
+  await select('재시작 휴지통 기록');
+  check($('body').textContent==='synthetic trash'&&selectedRecord.lifecycleRevision===2,'seed trash state');
+ }else{
+  await count(1);await select('재시작 정상 기록');
+  check($('body').textContent==='synthetic active'&&selectedRecord.revision===1&&selectedRecord.lifecycleRevision===1,'active after restart');
+  $('trashToggle').click();await count(1);await select('재시작 휴지통 기록');
+  check($('body').textContent==='synthetic trash'&&selectedRecord.revision===1&&selectedRecord.lifecycleRevision===2&&!!selectedRecord.deletedAt,'trash after restart');
+  check($('editor').hidden&&$('edit').hidden&&!$('restore').hidden,'trash actions after restart');
+ }
+ await fetch('/browser-result',{method:'POST',body:'PASS'});
+})().catch(e=>fetch('/browser-result',{method:'POST',body:e.message+' | draft='+$('draftStatus').textContent+' | list='+$('status').textContent}));
+`;
+
 const html = readFileSync(new URL('./note-ui-preview.html',import.meta.url),'utf8');
 const real=process.env.IEUM_SQLITE_BROWSER==='1';
-const localModeTest=process.env.IEUM_LOCAL_BROWSER==='1';
+const restartMode=process.env.IEUM_RESTART_BROWSER==='1';
+const localModeTest=restartMode||process.env.IEUM_LOCAL_BROWSER==='1';
+if(real&&restartMode)throw Error('Restart mode requires local storage');
 let restoreTarget=real?createSyntheticLoopback({syntheticOnly:true,empty:true}):null;
 let loopback=real?createSyntheticLoopback({syntheticOnly:true}):null;
 const page=real?html.replace('<html lang="ko">','<html lang="ko" data-synthetic-backup="enabled">').replace('send:({action,args})=>{','send:async request=>{const response=await fetch("/synthetic-note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});return response.json()},unused:({action,args})=>{'):html;
 const files = new Map([
- ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',(localModeTest?localScenario:scenario)+'\n</script>')]],
+ ['/note-ui-preview.html', ['text/html; charset=utf-8',page.replace('</script>',(restartMode?restartScenario:localModeTest?localScenario:scenario)+'\n</script>')]],
  ...['note-local-ui-transport.mjs','note-local-backup-client.mjs','note-local-backup-restore.mjs','note-trash-backup-state.mjs','note-local-backup-crypto.mjs','note-local-backup-snapshot.mjs','note-local-empty.mjs','note-local-purge.mjs','note-local-list.mjs','note-local-lifecycle.mjs','note-local-db.mjs','note-local-store.mjs','invest-note.mjs','note-trash-ui-client.mjs','note-trash-ui-adapter.mjs','note-trash-backup-panel.mjs','note-trash-backup-ui-client.mjs','note-trash-backup-file-ui.mjs'].map(name=>['/'+name,['text/javascript; charset=utf-8',readFileSync(new URL('./'+name,import.meta.url))]])
 ]);
 const server=createServer((req,res)=>{
@@ -241,20 +275,23 @@ const server=createServer((req,res)=>{
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
 const root=mkdtempSync(join(tmpdir(),'ieum-note-browser-'));
 try{
- for(const width of [1280,390]){
+ for(const width of (restartMode?[1280]:[1280,390])){
+ for(const phase of (restartMode?['seed','verify']:[''])){
  if(real){loopback.close();loopback=createSyntheticLoopback({syntheticOnly:true});restoreTarget.close();restoreTarget=createSyntheticLoopback({syntheticOnly:true,empty:true})}
-  const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html'+(localModeTest?'?storage=local':'');
+  const url='http://127.0.0.1:'+server.address().port+'/note-ui-preview.html'+(localModeTest?'?storage=local':'')+(restartMode?'&restart='+phase:'');
   const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+join(root,'profile-'+width),'--window-size='+width+',900',url];
   const result=await new Promise((resolve,reject)=>{
    const proc=spawn(process.env.CHROME_BIN||'google-chrome',args);
-   let output='',err='',done=false;
-   browserResult=body=>{done=true;clearTimeout(timer);proc.kill('SIGTERM');resolve(body)};
+   let output='',err='',done=false,resultBody,shutdownTimer;
+   browserResult=body=>{if(done)return;done=true;resultBody=body;clearTimeout(timer);proc.kill('SIGTERM');if(restartMode){shutdownTimer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser shutdown timeout'))},10000)}else resolve(body)};
    const timer=setTimeout(()=>{proc.kill('SIGKILL');reject(Error('browser timeout'))},35000);
    proc.stdout.on('data',b=>output+=b);proc.stderr.on('data',b=>err+=b);
    proc.once('error',e=>{clearTimeout(timer);reject(e)});
-   proc.once('close',code=>{clearTimeout(timer);if(!done)reject(Error('Chrome exited '+code+' '+err.slice(-1000)))});
+   proc.once('close',code=>{clearTimeout(timer);clearTimeout(shutdownTimer);if(!done)reject(Error('Chrome exited '+code+' '+err.slice(-1000)));else if(restartMode)resolve(resultBody)});
   });
   assert.equal(result,'PASS');
-  console.log((localModeTest?'Local UI reload and lifecycle PASS':'Chromium lifecycle PASS')+', window width '+width);
+  console.log(restartMode?'Local browser process '+phase+' PASS':(localModeTest?'Local UI reload and lifecycle PASS':'Chromium lifecycle PASS')+', window width '+width);
+ }
  }
 }finally{await new Promise(r=>server.close(r));loopback?.close();restoreTarget?.close();rmSync(root,{recursive:true,force:true})}
+

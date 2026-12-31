@@ -36,6 +36,12 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           test -n "$CHROME_BIN"
           IEUM_LOCAL_BROWSER=1 node research/note-browser-check.mjs
+      - name: Local browser process restart persistence
+        timeout-minutes: 2
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          IEUM_RESTART_BROWSER=1 node research/note-browser-check.mjs
       - name: Synthetic local resource measurement
         if: success() || failure()
         timeout-minutes: 1
