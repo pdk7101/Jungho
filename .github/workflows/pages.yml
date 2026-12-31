@@ -29,7 +29,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      JOURNAL_STATIC_ONLY: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: investment journal static-only') }}
+      JOURNAL_STATIC_ONLY: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: investment journal static-only') }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
