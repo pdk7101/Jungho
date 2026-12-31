@@ -1,0 +1,2 @@
+# Local isolated shell
+Run node scripts/isolated-dev-server.mjs on a clean browser profile. Random loopback port, no production credentials, no provider calls intended. CSP denies fetch and forms; allowlist excludes data files. This is an initial shell, not a full dashboard: dependent modules and synthetic fixtures are not yet supplied. Browser-level network and storage isolation remain unverified. No deployment. Existing source unchanged.
