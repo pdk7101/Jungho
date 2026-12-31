@@ -1,0 +1,32 @@
+// IEUM INVEST — 박정호 / AI 보조 이음. Reuse the existing journal UI without editing it.
+// This is an in-memory candidate served only by the offline acceptance harness.
+export function buildOwnerNotePreview(source){
+ const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('Owner preview anchor mismatch');source=source.replace(a,b)};
+ const cut=(a,b,replacement)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);if(i<0||j<0)throw Error('Owner preview block mismatch');source=source.slice(0,i)+replacement+source.slice(j)};
+ replace('</style>','[hidden]{display:none!important}</style>');
+ replace('<p>연구 미리보기 · 모의 데이터 전용 · 새로고침 시 초기화 · 운영 연결 없음</p>','<p>소유자 인증 연구 미리보기 · 모의 기록 전용 · 운영 연결 없음</p><p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
+ replace('</header><div class="filters">','</header><p id="owner-lock" role="status">개인 일지 인증 확인 중</p><div id="owner-private" hidden inert><div class="filters">');
+ replace('</div></section></div><footer>','</div></section></div></div><footer>');
+ replace('<script type="module">','<script src="../portfolio-sync.js"></script><script type="module">');
+ cut('import {mountBackupPanel}','const codes=', 'import {createResearchOwnerBrowserSession} from "./note-owner-browser-session.mjs";\n');
+ cut('let notes=','const $=','');
+ cut('let nextId=4,editing=null,trashMode=false;','const client=createNoteUIAdapter',`let nextId=4,editing=null,trashMode=false;
+const localMode=true;let page=1;
+const ownerSession=createResearchOwnerBrowserSession({win:window,syntheticOnly:true,fetchImpl:(url,options)=>{
+ if(url!=='https://jungho-portfolio-sync.pdk7101.workers.dev/owner/notes-research')throw Error('SCOPE');
+ // Loopback test relay only; no live Worker call.
+ return fetch('/__owner-request',options);
+},onLock:()=>{
+ renderVersion++;resetDraft();detail(null);$('query').value='';$('category').value='';
+ $('list').replaceChildren();$('status').textContent='';$('owner-private').hidden=true;$('owner-private').inert=true;
+ $('owner-lock').textContent='개인 일지 잠금 · 기존 연결 확인 후 다시 접속하세요.';
+}});
+const transport=createTrashUIClient({syntheticOnly:true,send:ownerSession.send});
+`);
+ replace("if(result.status!=='NOTE_LIST_READY'){detail(null);", "if(!ownerSession.isOpen())return; $('owner-private').hidden=false;$('owner-private').inert=false;$('owner-lock').textContent='소유자 인증 확인 · 연구용 기록';\n if(result.status!=='NOTE_LIST_READY'){detail(null);");
+ replace("localMode?'모의 노트 저장 완료. 이 브라우저에 저장되었습니다.':'모의 노트 저장 완료. 새로고침하면 사라집니다.'","'모의 소유자 일지 저장 완료'");
+ // The gated session cannot be re-opened in the same page; stale UI callbacks
+ // are invalidated by renderVersion and denied responses after lock.
+ replace("});render();\n</script>","});if(ownerSession.start())render();\n</script>");
+ return source;
+}

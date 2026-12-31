@@ -1,0 +1,25 @@
+name: Research note owner browser
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-browser-session.mjs'
+      - 'research/note-owner-preview-build.mjs'
+      - 'scripts/verify-note-owner-browser.mjs'
+      - '.github/workflows/research-note-owner-browser.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify new browser owner access boundary in offline Chromium
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node scripts/verify-note-owner-browser.mjs
