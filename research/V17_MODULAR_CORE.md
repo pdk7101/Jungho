@@ -19,3 +19,6 @@ Removed unused getDividends invocation from receipt update; render uses facade f
 
 ## Packaging gate
 Added facade to normal Pages and isolated bundle manifests. Journal-only overlay explicitly refuses modular dashboard because account-summary.js also changed; separate release required. CI builds synthetic preview locally without deploying or calling providers. Existing schedules unchanged.
+
+## Payout integration gate
+Packaging CI 52878886263 passed. Added synthetic storage tests against actual payout reconciliation and facade: confirmed amounts including zero, failed getter and mismatched sync base. No actual account data or browser mount; production remains locked.
