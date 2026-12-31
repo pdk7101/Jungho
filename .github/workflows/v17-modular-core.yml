@@ -14,3 +14,4 @@ jobs:
           node-version: '22'
       - run: node --test research/v17-read-facade.test.mjs research/v17-account-integration.test.mjs research/v17-payout-integration.test.mjs
       - run: node scripts/build-v17-validation-bundle.mjs
+      - run: node --test research/v17-bundle-import.test.mjs

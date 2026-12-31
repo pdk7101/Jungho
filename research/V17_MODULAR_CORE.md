@@ -22,3 +22,6 @@ Added facade to normal Pages and isolated bundle manifests. Journal-only overlay
 
 ## Payout integration gate
 Packaging CI 52878886263 passed. Added synthetic storage tests against actual payout reconciliation and facade: confirmed amounts including zero, failed getter and mismatched sync base. No actual account data or browser mount; production remains locked.
+
+## Packaged module execution gate
+Payout CI 52879025981 passed. Added import test against generated preview files, not source tree, to resolve transitive ES module imports and verify manifest entries. Fetch blocked during import. No DOM mount or browser acceptance implied. Existing browser runner not present at attempted research/note-browser-check.mjs path on this branch; browser gate remains pending.
