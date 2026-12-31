@@ -1,0 +1,22 @@
+name: Research encrypted legacy backup incremental rehearsal
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - research/note-incremental-legacy-rehearsal.mjs
+      - research/note-incremental-legacy-rehearsal.test.mjs
+      - .github/workflows/research-note-incremental-legacy-rehearsal.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test research/note-incremental-legacy-rehearsal.test.mjs
