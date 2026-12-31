@@ -1,0 +1,21 @@
+name: Research note owner access
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-access-boundary.mjs'
+      - 'research/note-owner-access-boundary.test.mjs'
+      - '.github/workflows/research-note-owner-access.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify isolated owner note access against existing worker
+        run: node --test research/note-owner-access-boundary.test.mjs
