@@ -1,0 +1,22 @@
+name: Research encrypted journal resource budget
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-vault-resources.mjs'
+      - 'research/note-owner-vault-budget.mjs'
+      - 'research/note-owner-vault-resources.test.mjs'
+      - '.github/workflows/research-note-owner-vault-resources.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Measure bounded synthetic resource cost and advisory free quota policy
+        run: node --test research/note-owner-vault-resources.test.mjs
