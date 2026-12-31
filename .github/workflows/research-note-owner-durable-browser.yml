@@ -1,0 +1,24 @@
+name: Research durable owner journal browser
+on:
+  push:
+    branches: [ieum-allocation-design-20261228]
+    paths:
+      - 'research/note-owner-durable-loopback.mjs'
+      - 'scripts/verify-note-owner-durable-browser.mjs'
+      - '.github/workflows/research-note-owner-durable-browser.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify fresh browser and server process recovery
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node scripts/verify-note-owner-durable-browser.mjs
