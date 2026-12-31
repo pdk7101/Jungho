@@ -31,3 +31,11 @@ test('independent snapshot preserves partial results and never calls parameteriz
  const api=createReadFacade({ISA_PORTFOLIO_TOTALS:{totals(){throw Error('unavailable')}},ISA_ACCOUNT_SUMMARY:{getTotals:()=>null,getDividends:()=>({all:0,complete:false})},ISA_KR_DIVIDENDS:{accountTotal(){throw Error('unexpected')}}});
  assert.deepEqual(api.snapshot(),{totals:{status:'ERROR'},accounts:{status:'OK',value:null},dividends:{status:'OK',value:{all:0,complete:false}}});
 });
+
+test('snapshot reuses portfolio result within injected account calculation only',()=>{
+ let calls=0;
+ const api=createReadFacade({ISA_PORTFOLIO_TOTALS:{totals:()=>({n:++calls})},ISA_ACCOUNT_SUMMARY:{getTotalsWithPortfolio(read){return [read().n,read().n]},getDividends:()=>0}});
+ assert.deepEqual(api.snapshot().accounts,{status:'OK',value:[1,1]});
+ assert.deepEqual(api.snapshot().accounts,{status:'OK',value:[2,2]});
+ assert.equal(calls,2);
+});

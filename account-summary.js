@@ -182,8 +182,8 @@ function snapshotToss(){
  options.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
  return options[0];
 }
-function tossComputed(){
- const data=window.ISA_PORTFOLIO_TOTALS?.totals?.();
+function tossComputed(readPortfolio=()=>window.ISA_PORTFOLIO_TOTALS?.totals?.()){
+ const data=readPortfolio();
  if(!data)return null;
  const dates=(data.rows||[]).filter(r=>r.qty>0&&r.priceDate).map(r=>{
   const t=String(r.priceDate);
@@ -219,7 +219,7 @@ function kiwoomComputed(){
   complete:!!p,estimated:true
  };
 }
-function tossOfficial(){
+function tossOfficial(readPortfolio=()=>window.ISA_PORTFOLIO_TOTALS?.totals?.()){
  // Official account snapshots remain accessible separately; shared cost basis drives the dashboard.
  if(window.ISA_PORTFOLIO_TOTALS?.sharedBasis?.())return null;
  const data=window.ISA_TOSS_BROKER?.snapshot?.();
@@ -228,7 +228,7 @@ function tossOfficial(){
  // When the gateway is offline, prefer a complete price-based valuation
  // of the last saved quantities. Preserve the original broker snapshot.
  if(cached){
-  const estimate=window.ISA_PORTFOLIO_TOTALS?.totals?.();
+  const estimate=readPortfolio();
   if(estimate?.completeBasis&&estimate?.completeValue&&
    estimate.rows?.every(r=>r.cachedHolding)&&
    estimate.rows.some(r=>r.priceMode!=='official-broker')){
@@ -251,11 +251,14 @@ function tossOfficial(){
   complete:finite(basis)&&finite(valuation),estimated:true,brokerApi:true,cached};
 }
 function totals(){
+ return totalsWithPortfolio(()=>window.ISA_PORTFOLIO_TOTALS?.totals?.());
+}
+function totalsWithPortfolio(readPortfolio){
  const mode=read(MODE),tossManual=manualTotals('toss'),
   kiwoomManual=manualTotals('kiwoom'),
-  tossAutomatic=tossComputed(),kiwoomAutomatic=kiwoomComputed();
+  tossAutomatic=tossComputed(readPortfolio),kiwoomAutomatic=kiwoomComputed();
  return {
-  toss:tossOfficial()||(mode.toss==='auto'?(tossAutomatic||tossManual||snapshotToss()):
+  toss:tossOfficial(readPortfolio)||(mode.toss==='auto'?(tossAutomatic||tossManual||snapshotToss()):
    (tossManual||(tossAutomatic&&tossAutomatic.invested!==null?tossAutomatic:null)||snapshotToss()||tossAutomatic)),
   kiwoom:mode.kiwoom==='auto'?(kiwoomAutomatic||kiwoomManual):
    (kiwoomManual||kiwoomAutomatic)
@@ -603,6 +606,6 @@ function mount(){
  window.addEventListener('pageshow',render);
  render();
 }
-window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals,setUnifiedReference};
+window.ISA_ACCOUNT_SUMMARY={getTotals:totals,getTotalsWithPortfolio:totalsWithPortfolio,getDisplayTotals:viewTotals,getDividends:dividendTotals,refresh:render,refreshReferenceTotals,setUnifiedReference};
 if(document.documentElement?.dataset?.v17Readonly!=='true')mount();
 })();

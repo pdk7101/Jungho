@@ -7,3 +7,6 @@ Baseline account-summary.js lines 253–309: getDisplayTotals calls referenceDis
 
 ## Independent query results
 Reviewed account-summary tossComputed, kiwoomComputed, tossOfficial, usPayout and domestic ledger helpers. Account totals depend on portfolio totals, KR app and broker snapshot; dividend totals depend on US KRW and domestic ledger. Added optional snapshot aggregator preserving each status and original completeness metadata; it is not an atomic market snapshot and may duplicate existing calculation calls. No dashboard wiring until transitive side effects and performance are reviewed. Parameterized domestic account query excluded from aggregation.
+
+## Scoped calculation reuse
+Added opt-in account getter accepting a portfolio reader; existing getTotals retains prior behavior. Facade snapshot supplies one result per invocation, never a cross-refresh cache. Synthetic adapter test checks reuse and freshness; real legacy integration and transitive side effects still require verification. Research branch only.

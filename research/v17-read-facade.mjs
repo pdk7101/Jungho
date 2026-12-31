@@ -16,5 +16,16 @@ export function createReadFacade(host){
     return value===undefined?{status:'UNAVAILABLE'}:{status:'OK',value};
    }catch{return {status:'ERROR'};}
   };
- return Object.freeze({read, snapshot(){return Object.fromEntries(['totals','accounts','dividends'].map(name=>[name,read(name)]));}});
+ return Object.freeze({read, snapshot(){
+ const totals=read('totals');
+ let accounts;
+ try{
+  const service=host.ISA_ACCOUNT_SUMMARY;
+  if(typeof service?.getTotalsWithPortfolio==='function'){
+   const value=service.getTotalsWithPortfolio(()=>{if(totals.status==='ERROR')throw Error('PORTFOLIO_ERROR');return totals.status==='OK'?totals.value:undefined;});
+   accounts=value===undefined?{status:'UNAVAILABLE'}:{status:'OK',value};
+  }else accounts=read('accounts');
+ }catch{accounts={status:'ERROR'};}
+ return {totals,accounts,dividends:read('dividends')};
+}});
 }
