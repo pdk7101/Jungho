@@ -1,0 +1,21 @@
+// Read-only facade over existing V17 interfaces. No storage, network or DOM access.
+const CONTRACT=Object.freeze({
+ totals:['ISA_PORTFOLIO_TOTALS','totals'],
+ accounts:['ISA_ACCOUNT_SUMMARY','getDisplayTotals'],
+ dividends:['ISA_ACCOUNT_SUMMARY','getDividends'],
+ domesticDividends:['ISA_KR_DIVIDENDS','accountTotal']
+});
+export function createReadFacade(host){
+ if(!host||typeof host!=='object')throw new TypeError('HOST_REQUIRED');
+ return Object.freeze({
+  read(name,...args){
+   if(!Object.hasOwn(CONTRACT,name))return {status:'UNSUPPORTED'};
+   try{
+    const [key,method]=CONTRACT[name],service=host[key];
+    if(typeof service?.[method]!=='function')return {status:'UNAVAILABLE'};
+    const value=service[method](...args);
+    return value===undefined?{status:'UNAVAILABLE'}:{status:'OK',value};
+   }catch{return {status:'ERROR'};}
+  }
+ });
+}

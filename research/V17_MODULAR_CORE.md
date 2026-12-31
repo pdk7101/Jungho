@@ -1,0 +1,3 @@
+# V17 modular core — 2026-12-31
+Owner: 박정호. Baseline release candidate f646137; production unchanged.
+First isolated read facade reuses existing totals, account summary and dividend interfaces. No credential accessor, storage migration, network, DOM or refresh calls. Missing methods and exceptions are distinct from zero. Synchronous interfaces only; existing implementations are not rewritten. Synthetic tests cover adapter behavior, not real account correctness. Not wired into dashboard; no production deployment. Journal release remains gated. Further dependency review must verify underlying getters' side effects before integration. No paid resources, market API calls or PDF update.
