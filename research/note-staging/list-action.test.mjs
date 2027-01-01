@@ -22,7 +22,7 @@ test('normal isolated list reads encrypted fixture without writes',async()=>{
  try{
  for(const s of schema)sql.exec(s);
  let readOnly=false,reads=0;
- const db={prepare(s){return {bind(...args){return {s,args}}}},async batch(stmts){
+ const db={prepare(s){return {bind(...args){return {s,args:args.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)}}}},async batch(stmts){
   if(readOnly){assert.ok(stmts.every(x=>/^SELECT\s/i.test(x.s)));reads+=stmts.length}
   sql.exec('BEGIN');
   try{const result=stmts.map(({s,args})=>{const q=sql.prepare(s);const read=/^SELECT\s/i.test(s);const results=read?q.all(...args):[];const changes=read?0:Number(q.run(...args).changes);return {success:true,results,meta:{rows_read:results.length,rows_written:changes,size_after:0,total_attempts:1,changes}}});sql.exec('COMMIT');return result}catch(e){sql.exec('ROLLBACK');throw e}
