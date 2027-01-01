@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Script} from 'node:vm';
+import {createProductionOwnerBrowserSession} from '../research/note-owner-browser-session.mjs';
+import {buildProductionNotePage} from '../research/note-owner-preview-build.mjs';
+const page=readFileSync(new URL('../research/note-owner.html',import.meta.url),'utf8');
+assert.equal(page,buildProductionNotePage(readFileSync(new URL('../research/note-ui-preview.html',import.meta.url),'utf8')));
+assert(!page.includes('/__owner-request'));assert(!page.includes('US:US:DEMO'));assert(!page.includes('모의'));
+const moduleBody=page.split('<script type="module">')[1].split('</script>')[0];
+// Parse the inline JS without executing browser or network operations.
+new Script(moduleBody.replace(/^import .*;$/gm,''));
+const win=new EventTarget();
+const storage=new Map(),token='fixture-owner-auth-token-'.repeat(2),url='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
+storage.set('isa-portfolio-sync-config-v1',JSON.stringify({url,token}));
+storage.set('isa-portfolio-sync-base-v1',JSON.stringify({url,revision:3}));
+let calls=0,locks=0,mode='normal',researchOnly=false;
+Object.assign(win,{location:{origin:'https://pdk7101.github.io',pathname:'/Jungho/research/note-owner.html'},localStorage:{},ISA_SYNC_CONNECTION:{getItem:(_s,k)=>storage.get(k)},document:Object.assign(new EventTarget(),{visibilityState:'visible'}),setInterval,clearInterval,setTimeout,clearTimeout,fetch:async(target,opts)=>{
+ calls++;assert.equal(target,'https://jungho-portfolio-sync.pdk7101.workers.dev/owner/notes');
+ assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');
+ return Response.json({status:mode==='stopped'?'WAIT':'NOTE_LIST_READY',reason:mode==='stopped'?'FREE_JOURNAL_HOLD':undefined,researchOnly,freeUsage:{level:mode},items:[]});
+}});
+let notices=[];
+let s=createProductionOwnerBrowserSession({win,onLock:()=>locks++,onUsage:v=>notices.push(v)});
+assert(s.start());assert.equal((await s.send({action:'save'})).reason,'OWNER_SESSION_LOCKED');assert.equal(calls,0);
+mode='stopped';assert.equal((await s.send({action:'list'})).reason,'FREE_JOURNAL_HOLD');assert(!s.isOpen());assert.equal(locks,0);
+mode='normal';assert.equal((await s.send({action:'list'})).status,'NOTE_LIST_READY');assert(s.isOpen());assert.deepEqual(notices,['stopped','normal']);
+storage.set('isa-portfolio-sync-disconnected-v1','1');win.dispatchEvent(new Event('storage'));assert(!s.isOpen());assert.equal(locks,1);
+storage.delete('isa-portfolio-sync-disconnected-v1');
+researchOnly=true;s=createProductionOwnerBrowserSession({win});assert(s.start());assert.equal((await s.send({action:'list'})).reason,'OWNER_SESSION_LOCKED');assert(!s.isOpen());
+win.location.pathname='/another/page';assert.throws(()=>createProductionOwnerBrowserSession({win}),/PRODUCTION_ORIGIN_REQUIRED/);
+console.log('Production browser wiring: fixed HTTPS endpoint, reused connection, quota hold, credential lock, production response boundary, generated page PASS (mock fetch)');

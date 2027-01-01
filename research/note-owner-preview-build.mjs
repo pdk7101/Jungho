@@ -37,3 +37,32 @@ const transport=createTrashUIClient({syntheticOnly:true,send:ownerSession.send})
  return source;
 }
 
+
+// Generate a separate owner page; existing research and local backup pages remain untouched.
+export function buildProductionNotePage(source){
+ source=buildOwnerNotePreview(source);
+ const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('Production page anchor mismatch: '+a);source=source.replace(a,b)};
+ replace('IEUM INVEST NOTE 연구 미리보기','IEUM INVEST 투자 일지');
+ replace('소유자 인증 연구 미리보기 · 모의 기록 전용 · 운영 연결 없음','개인 투자 일지 · 암호화 클라우드 저장');
+ replace('박정호 · AI 보조 이음 | 실제 투자 기록 아님','박정호 · AI 보조 이음');
+ replace('<h3>모의 노트 작성</h3>','<h3>투자 일지 작성</h3>');
+ replace('관련 종목 (모의)','관련 종목 코드');
+ replace('<select id="draftInstrument"><option value="">선택 안 함</option><option value="KR:KOSPI:000001">국내 모의 종목</option><option value="US:US:DEMO">미국 모의 ETF</option></select>','<input id="draftInstrument" maxlength="32" placeholder="예: KR:KOSPI:005930 또는 US:US:SCHD" style="width:100%">');
+ replace('import {createResearchOwnerBrowserSession}', 'import {createProductionOwnerBrowserSession}');
+ const begin=source.indexOf('const ownerSession=createResearchOwnerBrowserSession');
+ // The import was replaced only once; now replace construction and loopback relay.
+ if(begin<0)throw Error('Production session anchor');
+ const end=source.indexOf('onUsage:level=>',begin);
+ if(end<0)throw Error('Production usage anchor');
+ source=source.slice(0,begin)+'const ownerSession=createProductionOwnerBrowserSession({win:window,'+source.slice(end);
+ replace('import {createTrashUIClient}', 'import {createProductionNoteUIClient}');
+ replace('createTrashUIClient({syntheticOnly:true,send:ownerSession.send})','createProductionNoteUIClient({send:ownerSession.send})');
+ replace('import {createNoteUIAdapter}', 'import {createProductionNoteUIAdapter}');
+ replace('createNoteUIAdapter(transport,{syntheticOnly:true})','createProductionNoteUIAdapter(transport)');
+ replace('소유자 인증 확인 · 연구용 기록','소유자 인증 확인 · 클라우드 기록');
+ replace('모의 소유자 일지 저장 완료','투자 일지 저장 완료');
+ replace('<p id="owner-lock" role="status">개인 일지 인증 확인 중</p>','<p id="owner-lock" role="status">개인 일지 인증 확인 중</p><p><a href="./note-owner.html">새로고침하여 동기화</a></p>');
+ replace("['save','remove','restore','purge','query']","['save','remove','restore','purge','query','emptyTrash']");
+ replace("for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited;","for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited; if(limited)$('query').value='';");
+ return source.replaceAll('모의 ','');
+}

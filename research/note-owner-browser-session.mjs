@@ -6,6 +6,13 @@ const wait=()=>({status:'WAIT',reason:'OWNER_SESSION_LOCKED'});
 export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetchImpl,onLock=()=>{},onUsage=()=>{}}={}){
  // No production execution, default fetch, or caller-selected destination.
  if(syntheticOnly!==true||!win||!/^http:\/\/127\.0\.0\.1:\d+$/.test(win.location.origin)||typeof fetchImpl!=='function')throw Error('LOOPBACK_RESEARCH_ONLY');
+ return createSession({win,fetchImpl,onLock,onUsage,endpoint:ENDPOINT,production:false});
+}
+export function createProductionOwnerBrowserSession({win,onLock=()=>{},onUsage=()=>{}}={}){
+ if(win?.location?.origin!=='https://pdk7101.github.io'||win.location.pathname!=='/Jungho/research/note-owner.html'||typeof win.fetch!=='function')throw Error('PRODUCTION_ORIGIN_REQUIRED');
+ return createSession({win,fetchImpl:win.fetch.bind(win),onLock,onUsage,endpoint:new URL('/owner/notes',SYNC).href,production:true});
+}
+function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
  let state='initial',initial=null,active=null;
  const read=()=>{
   try{
@@ -39,12 +46,12 @@ export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetch
   const controller=new AbortController();active=controller;
   const timeout=win.setTimeout(()=>controller.abort(),10000);
   try{
-   const r=await fetchImpl(ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+initial,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(request),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+   const r=await fetchImpl(endpoint,{method:'POST',headers:{Authorization:'Bearer '+initial,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(request),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
    if(!check()||state==='locked')return wait();
    if(r.status!==200||r.redirected){lock();return wait()}
    const result=await r.json();
    if(!check()||state==='locked')return wait();
-   if(!result||typeof result.status!=='string'){lock();return wait()}
+   if(!result||typeof result.status!=='string'||production&&result.researchOnly!==false){lock();return wait()}
    if(result.freeUsage&&['normal','warning','readOnly','stopped','unknown'].includes(result.freeUsage.level)){
     onUsage(result.freeUsage.level);
     // A quota hold is not a credential failure. Keep the draft and authenticated session.

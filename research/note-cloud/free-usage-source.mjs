@@ -9,7 +9,16 @@ const validTime=n=>integer(n)&&n<8640000000000000-DAY;
 const utcDay=n=>Math.floor(n/DAY)*DAY;
 const secret=s=>typeof s==='string'&&s.length>=20&&s.length<=4096&&!/\s/.test(s);
 export function createSyntheticFreeUsageSource({accountId,analyticsToken,metadataToken=analyticsToken,freePlanConfirmed=false,syntheticOnly=false,sandboxAuthorized=false,fetchImpl,clock=Date.now}={}){
- if(syntheticOnly!==true||sandboxAuthorized!==true||freePlanConfirmed!==true||typeof fetchImpl!=='function'||typeof clock!=='function'||!(/^[a-f0-9]{32}$/i.test(accountId??''))||!secret(analyticsToken)||!secret(metadataToken))throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
+ if(syntheticOnly!==true||sandboxAuthorized!==true)throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
+ return createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfirmed,fetchImpl,clock});
+}
+// Only fixed Cloudflare API host and server-side secrets, never client-supplied URLs.
+export function createProductionFreeUsageSource(env,{fetchImpl=globalThis.fetch,clock=Date.now}={}){
+ if(env?.IEUM_NOTE_PRODUCTION_ENABLED!=='true'||env.IEUM_NOTE_FREE_PLAN_CONFIRMED!=='true')throw Error('FREE_USAGE_CONFIGURATION');
+ return createUsageSource({accountId:env.CF_ANALYTICS_ACCOUNT_ID,analyticsToken:env.CF_ANALYTICS_TOKEN,metadataToken:env.CF_ANALYTICS_TOKEN,freePlanConfirmed:true,fetchImpl,clock});
+}
+function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfirmed,fetchImpl,clock}){
+ if(freePlanConfirmed!==true||typeof fetchImpl!=='function'||typeof clock!=='function'||!(/^[a-f0-9]{32}$/i.test(accountId??''))||!secret(analyticsToken)||!secret(metadataToken))throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
  let cached=null,pending=null,failedUntil=0,failedDay=-1;
  async function json(url,token,options){
   const r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});

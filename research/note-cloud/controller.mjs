@@ -12,7 +12,15 @@ const size=b=>b.data.length+28;
 const summary=n=>({id:n.id,title:n.title,category:n.category,instrumentId:n.instrumentId,createdAt:n.createdAt});
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function createCloudNoteController({storage,codec,syntheticOnly=false,maxBytes=1048576}={}){
- if(syntheticOnly!==true||!storage||!codec||!ok(maxBytes,1024)||maxBytes>1048576)throw Error('CONTROLLER_CONFIGURATION');
+ if(syntheticOnly!==true)throw Error('CONTROLLER_CONFIGURATION');
+ return createController({storage,codec,maxBytes});
+}
+// Server-side only; the production route authorizes storage before constructing this controller.
+export function createProductionCloudNoteController({storage,codec,maxBytes=1048576}={}){
+ return createController({storage,codec,maxBytes});
+}
+function createController({storage,codec,maxBytes}){
+ if(!storage||!codec||!ok(maxBytes,1024)||maxBytes>1048576)throw Error('CONTROLLER_CONFIGURATION');
  const validLedger=l=>ok(l?.bytes)&&l.bytes<=maxBytes&&ok(l.heads)&&l.heads<=1000&&ok(l.revisions)&&l.revisions<=1000;
  async function ledger(row){
   const l=await codec.open('owner','',row.generation,row);

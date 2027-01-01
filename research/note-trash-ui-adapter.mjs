@@ -2,7 +2,12 @@
 const labels=['투자 원칙','산업·종목 분석','매매 일지','시장 분석','투자 공부','투자 복기','자유 메모','배당·현금흐름','투자 심리'];
 const codes=['principles','instrument','trade','market','study','review','memo','dividend','psychology'];
 export function createNoteUIAdapter(client,{syntheticOnly}={}){
- if(syntheticOnly!==true||!client)throw Error('SYNTHETIC_REQUIRED');
+ if(syntheticOnly!==true)throw Error('SYNTHETIC_REQUIRED');
+ return createAdapter(client);
+}
+export function createProductionNoteUIAdapter(client){return createAdapter(client)}
+function createAdapter(client){
+ if(!client)throw Error('CLIENT_REQUIRED');
  const wait=()=>({status:'WAIT',reason:'UI_MAPPING'});
  return Object.freeze({
  async list({category='',...args}={}){

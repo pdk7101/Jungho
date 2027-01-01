@@ -2,7 +2,12 @@
 const fields=Object.freeze({list:['trash','query','category','page'],detail:['id','revision','trash'],change:['id','action','expectedRevision','expectedNoteRevision','at'],purge:['id','expectedRevision','expectedNoteRevision','at','confirmed'],empty:['targets','at','confirmed'],targets:[],save:['note','expectedRevision','expectedLifecycleRevision']});
 const wait=reason=>({status:'WAIT',reason,providerCalls:0,storageAuthorized:false});
 export function dispatchTrashRequest(controller,request,{syntheticOnly}={}){
- if(syntheticOnly!==true||!request||typeof request!=='object'||Array.isArray(request)||Object.keys(request).some(k=>!['action','args'].includes(k))||!Object.hasOwn(fields,request.action))return wait('REQUEST');
+ if(syntheticOnly!==true)return wait('REQUEST');
+ return dispatch(controller,request);
+}
+export function dispatchProductionNoteRequest(controller,request){return dispatch(controller,request)}
+function dispatch(controller,request){
+ if(!request||typeof request!=='object'||Array.isArray(request)||Object.keys(request).some(k=>!['action','args'].includes(k))||!Object.hasOwn(fields,request.action))return wait('REQUEST');
  const args=request.args??{};
  if(typeof args!=='object'||Array.isArray(args)||Object.keys(args).some(k=>!fields[request.action].includes(k)))return wait('FIELDS');
  if(request.action==='save'&&Object.hasOwn(args,'expectedLifecycleRevision')&&(!Number.isSafeInteger(args.expectedLifecycleRevision)||args.expectedLifecycleRevision<1))return wait('SAVE_INPUT');

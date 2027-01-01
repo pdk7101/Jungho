@@ -2,14 +2,22 @@
 // Integration candidate only. No production storage binding or deployment.
 import {createProductionJournalAuth} from './production-owner-auth.mjs';
 import {createJournalFreeProtection} from './free-protection.mjs';
-import {dispatchTrashRequest} from '../note-trash-request.mjs';
+import {dispatchTrashRequest,dispatchProductionNoteRequest} from '../note-trash-request.mjs';
 const ORIGIN='https://pdk7101.github.io',PATH='/owner/notes',LIMIT=262144;
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
 const reply=(status,body,cors=false)=>new Response(JSON.stringify(body),{status,headers:{...headers,...(cors?{'Access-Control-Allow-Origin':ORIGIN}:{})}});
 export function createProductionRouteCandidate({env,portfolioWorker,readSnapshot,openSyntheticController,clock,syntheticOnly=false}={}){
  if(syntheticOnly!==true||typeof openSyntheticController!=='function')throw Error('CANDIDATE_ONLY');
+ return createRoute({env,portfolioWorker,readSnapshot,openController:openSyntheticController,clock,production:false});
+}
+export function createProductionJournalRoute({env,portfolioWorker,readSnapshot,openController,provision,clock}={}){
+ if(typeof openController!=='function'||typeof provision!=='function')throw Error('PRODUCTION_ROUTE_CONFIGURATION');
+ return createRoute({env,portfolioWorker,readSnapshot,openController,provision,clock,production:true});
+}
+function createRoute({env,portfolioWorker,readSnapshot,openController,provision,clock,production}){
+ const marker={researchOnly:!production,storageAuthorized:false};
  const auth=createProductionJournalAuth({env,portfolioWorker}),protect=createJournalFreeProtection({readSnapshot,clock});
- const wait=(status,reason,cors=true)=>reply(status,{status:'WAIT',reason,researchOnly:true,storageAuthorized:false},cors);
+ const wait=(status,reason,cors=true)=>reply(status,{status:'WAIT',reason,...marker},cors);
  return Object.freeze({async handle(req){
  try{
  const u=new URL(req.url);
@@ -31,11 +39,18 @@ export function createProductionRouteCandidate({env,portfolioWorker,readSnapshot
  if(!stable())return wait(401,'AUTH_CHANGED');
  const usage=await protect(body),freeUsage={level:usage.level,percent:usage.percent,message:usage.message};
  if(!stable())return wait(401,'AUTH_CHANGED');
- if(!usage.allowed)return reply(200,{status:'WAIT',reason:'FREE_JOURNAL_HOLD',freeUsage,researchOnly:true,storageAuthorized:false},true);
- const controller=await openSyntheticController();
+ if(!usage.allowed)return reply(200,{status:'WAIT',reason:'FREE_JOURNAL_HOLD',freeUsage,...marker},true);
+ if(production&&body?.action==='provision'){
+  if(env.IEUM_NOTE_PROVISION_ENABLED!=='true'||Object.keys(body).length!==2||body.args?.confirmed!==true||Object.keys(body.args).length!==1||usage.level==='readOnly')return wait(403,'PROVISION_DISABLED');
+  await provision();
+  return stable()?reply(200,{status:'NOTE_VAULT_PROVISIONED',freeUsage,researchOnly:false,storageAuthorized:true},true):wait(401,'AUTH_CHANGED');
+ }
+ const controller=await openController();
  if(!stable())return wait(401,'AUTH_CHANGED');
- const result=await dispatchTrashRequest(controller,body,{syntheticOnly:true});
- return stable()?reply(200,{...result,freeUsage,researchOnly:true,storageAuthorized:false},true):wait(401,'AUTH_CHANGED');
+ const result=production?await dispatchProductionNoteRequest(controller,body):await dispatchTrashRequest(controller,body,{syntheticOnly:true});
+ // Authorization metadata comes from the server, not the shared calculation helpers.
+ const {researchOnly:ignoredResearch,storageAuthorized:ignoredStorage,providerCalls:ignoredCalls,...payload}=result;
+ return stable()?reply(200,{...(production?payload:result),freeUsage,...marker,storageAuthorized:production&&result.status!=='WAIT'},true):wait(401,'AUTH_CHANGED');
  }catch{return wait(503,'BLOCKED')}
  }});
 }

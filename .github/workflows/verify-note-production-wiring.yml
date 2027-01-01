@@ -1,0 +1,26 @@
+name: Verify production journal wiring
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'ieum-journal-worker.js'
+      - 'research/note-cloud/production-runtime.mjs'
+      - 'research/note-cloud/production-route.mjs'
+      - 'research/note-owner.html'
+      - 'research/note-owner-browser-session.mjs'
+      - 'research/note-owner-preview-build.mjs'
+      - 'scripts/verify-note-production-*.mjs'
+      - '.github/workflows/verify-note-production-wiring.yml'
+permissions:
+  contents: read
+jobs:
+  production-wiring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-note-production-runtime.mjs
+      - run: node scripts/verify-note-production-browser.mjs
