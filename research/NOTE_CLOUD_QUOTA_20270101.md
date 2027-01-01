@@ -36,3 +36,6 @@
 - 신규 단일 Worker 번들 생성기: 검증된 13개 모듈을 의존 순서로 격리 조립, node:util 외부 import 유지(실환경 nodejs_compat 필요), 실행/배포/secret 저장 없음. Dashboard에 한 파일로 적용 가능하도록 준비, 기본 disabled/별도 시험 인증/1회 marker 정책 유지. 로컬 생성 결과 101575 bytes, Node 구문 확인 및 번들 대상 신규 통합 모의 시험 1/1 성공. 실제 Worker runtime/CPU 및 D1 비용 확인 미완료.
 - 플러그인 재연결 후에도 account:read 범위만 부여되는 권한 장애 지속. 사용자가 Dashboard에서 시험 DB를 생성/초기화; Worker는 별도 리소스만 구성하고 실제 활성화·비용 안전조건 확인 후에만 1회 수행. 운영 main/실제 자료/기존 인증키/시세 API/PDF 무변경.
 - CI 53132002647의 STALE_BUNDLE 원인: 로컬 기존 Worker 소스 끝 개행 1개 차이. CRLF/끝 공백 정규화로 결정적 생성 재확인, 변경 대상은 bundle generator 및 생성 파일만. 로컬 --check 및 신규 bundle 통합 시험 1/1 성공. 재검증 전 배포 금지.
+## 실환경 1회 시험 장애 및 사전진단 보완
+- 복구 기준 7448d6b1fe8a7e3a621eb52b47760c4ea6a74302, CI 53132121759 성공. 사용자 Dashboard 시험 Worker와 D1 binding 구성 및 별도 Secrets 등록, 배포 화면 37bd1722. 실제 공개 GET WAIT 확인. 사용자가 1회 POST 실행 시 HTTP 503. 실제 시험 DB 읽기 결과 claimed=0, owners=0, heads=0, revisions=0. 저장 전 차단이며 정확 원인은 기존 응답만으로 확정 불가. 운영 자료 및 기존 키 무변경.
+- 시험 진입점 한정 수정: null 및 빈 POST stream 허용, 본문 유입 거부; 비활성 상태에서 인증된 preflight 요청으로 config/auth/body 확인 (D1 0회, 쓰기 없음), one-shot 실패 phase의 제한된 코드만 반환. 이전 claim/save/read/meter/storage 및 운영 코드 유지. 신규 bundle 통합 시험 1/1 성공 (disabled, empty body, 인증 실패, preflight 0 DB, 본문 거부, 동일 one-shot 규칙). 실제 장애 원인 확정 및 실제 저장·조회 성공 미완료. 사용자 시험 Worker에만 새 번들 적용 필요. 추가 비용 및 운영 배포 금지 유지.
