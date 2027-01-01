@@ -23,7 +23,7 @@ test('lifecycle changes never authorize deletion or resurrection',()=>{
 
 import {planJournalDelta} from './note-sync-plan.mjs';
 test('delta plan selects only changed active copies and never writes',()=>{
- const c=(id,body='base',revision=1)=>({revision,note:{id,category:'memo',title:'Synthetic',body,createdAt:'2027-01-01T00:00:00.000Z'},lifecycle:{id,revision,status:'ACTIVE',changedAt:'2027-01-01T00:00:00.000Z',deletedAt:null}});
+ const c=(id,body='base',revision=1)=>({revision,note:{id,category:'memo',title:'Synthetic',body,createdAt:'2027-01-01T00:00:00.000Z'},lifecycle:{id,revision:1,status:'ACTIVE',changedAt:'2027-01-01T00:00:00.000Z',deletedAt:null}});
  const entries=Array.from({length:100},(_,i)=>{const id='n'+i,b=c(id);return {id,base:b,local:i<2?c(id,'local',2):b,remote:i===2?c(id,'remote',2):b}});
  const p=planJournalDelta({entries,syntheticOnly:true});
  assert.equal(p.status,'DELTA_PLAN_READY');assert.deepEqual(p.upload,['n0','n1']);assert.deepEqual(p.download,['n2']);assert.equal(p.unchanged,97);assert.equal(p.writeAuthorized,false);
