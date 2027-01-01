@@ -58,3 +58,6 @@ Recovery 4d7c4656056a0c8fcfea3d1fb780d61bef22da4d; CI 53155037369, 53155037344, 
 
 ## Synthetic observation floor recovery
 Recovery 68283e740b04eba7c88f3bdecffaec2a61d49d9c; CI 53155323616, 53155323742, 53155323643 successful. Atomic scope watermark rejects older snapshots across reservation instances. No release performed. Equal timestamp does not establish identical snapshot content; provider inclusion, snapshot identity, period and settlement overhead must be resolved before release. Synthetic evidence only, no actual provider authentication or migration. Production locked, PDF deferred.
+
+## Snapshot consistency recovery
+Recovery 686a5d0db072d0024a810e437cc98173a18d2e83; CI 53155556056, 53155556971, 53155556024 successful. Accepted reservation atomically binds normalized quota values to timestamp; conflicting same-time values rejected, equal floor replay preserves identity. Synthetic SQLite only. No provider inclusion evidence, no release, no actual migration. Close snapshot consistency subunit. Do not add further speculative checks without a concrete provider reconciliation contract; retain holds until inclusion can be established. Production locked, PDF deferred.
