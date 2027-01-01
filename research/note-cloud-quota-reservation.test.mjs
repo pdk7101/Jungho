@@ -85,3 +85,15 @@ test('observation watermark blocks older snapshots across reservation instances'
  assert.equal(f.db.prepare('SELECT observed_at FROM ieum_note_quota_watermark').get().observed_at,now+1);
  }finally{f.db.close()}
 });
+
+test('equal timestamp conflicting quota snapshot is rejected even after floor replay',async()=>{
+ const f=fixture();try{
+ assert.equal((await f.store.reserve(f.request)).status,'LOCAL_JOURNAL_QUOTA_RESERVED');
+ const next={...f.request,id:'b',cost:{...f.request.cost,rowsRead:1,rowsWritten:1,storageBytes:0}};
+ const changed={...next,quota:{...next.quota,rowsRead:{...next.quota.rowsRead,limit:11}}};
+ assert.equal((await f.other.reserve(changed)).status,'WAIT');
+ assert.equal((await f.store.recordObservationFloor({observedAt:now,now,syntheticEvidence:true})).status,'LOCAL_OBSERVATION_FLOOR_RECORDED');
+ assert.equal((await f.other.reserve(changed)).status,'WAIT');
+ assert.equal((await f.other.reserve(next)).status,'LOCAL_JOURNAL_QUOTA_RESERVED');
+ }finally{f.db.close()}
+});
