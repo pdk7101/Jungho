@@ -36,3 +36,19 @@ test('delta plan selects only changed active copies and never writes',()=>{
  const q=planJournalDelta({entries:[{...e,local:trash}],syntheticOnly:true});
  assert.equal(q.upload.length,0);assert.equal(q.review.length,1);
 });
+
+import {planJournalSaveRequests} from './note-sync-save-plan.mjs';
+test('save requests use destination revisions, not source revisions',()=>{
+ const c=(body,revision,lifecycleRevision)=>({revision,note:{id:'fixture',category:'memo',title:'Synthetic',body,createdAt:'2027-01-01T00:00:00.000Z'},lifecycle:{id:'fixture',revision:lifecycleRevision,status:'ACTIVE',changedAt:'2027-01-01T00:00:00.000Z',deletedAt:null}});
+ const base=c('base',1,1),local=c('edited',8,2),remote=c('base',3,4);
+ for(const [l,r,d,target] of [[local,remote,'upload',remote],[remote,local,'download',remote]]){
+ const p=planJournalSaveRequests({entries:[{id:'fixture',local:l,remote:r,base}],syntheticOnly:true});
+ assert.equal(p.status,'SAVE_PLAN_READY');assert.equal(p.writeAuthorized,false);assert.equal(p.requests.length,1);
+ assert.equal(p.requests[0].direction,d);assert.equal(p.requests[0].request.action,'save');
+ assert.equal(p.requests[0].request.args.expectedRevision,target.revision);
+ assert.equal(p.requests[0].request.args.expectedLifecycleRevision,target.lifecycle.revision);
+ assert.equal(p.requests[0].request.args.note.body,'edited');
+ }
+ assert.equal(planJournalSaveRequests({entries:[{id:'fixture',local,remote:c('other',4,1),base}],syntheticOnly:true}).requests.length,0);
+ assert.equal(planJournalSaveRequests({entries:[]}).status,'WAIT');
+});
