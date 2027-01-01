@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {inspectUSHistoryFile as inspect} from '../research/backtest-us-local-inventory.mjs';
+const run=rows=>{const bytes=new TextEncoder().encode(JSON.stringify(rows));return inspect({bytes,sha256:createHash('sha256').update(bytes).digest('hex'),source:'synthetic'});};
+const row={symbol:'DEMO',date:'2026-12-30',rawClose:20};
+const result=run([row,{...row,date:'2026-12-29',fx:1300,adjustedClose:19}]);
+assert.equal(result.inventoryStatus,'RAW_INVENTORY_READY');
+assert.equal(result.inventory[0].fxMissing,1);
+assert.equal(result.inventory[0].adjustedCloseMissing,1);
+assert.equal(result.inventory[0].nominalDeficit,250);
+assert.equal(result.backtestReady,false);
+assert.equal(run([row,row]).reason,'DUPLICATE');
+assert.equal(run([{...row,date:'2026-02-30'}]).reason,'ROW');
+console.log('PASS US local inventory');
