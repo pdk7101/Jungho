@@ -1,4 +1,5 @@
 // IEUM INVEST — 박정호 / AI 보조 이음. Synthetic planning only.
+import {prepareNote} from './invest-note.mjs';
 import {compareJournalCopies,compareJournalLifecycle} from './note-sync-conflict.mjs';
 export function planJournalDelta({entries,syntheticOnly=false}={}){
  const wait=()=>({status:'WAIT',researchOnly:true,writeAuthorized:false,upload:[],download:[],review:[],unchanged:0});
@@ -9,6 +10,11 @@ export function planJournalDelta({entries,syntheticOnly=false}={}){
   seen.add(e.id);
   const copies=[e.local,e.remote,e.base];
   if(copies.some(c=>c!==null&&(!c||c.note?.id!==e.id||c.lifecycle?.id!==e.id||!Number.isSafeInteger(c.lifecycle.revision)||c.lifecycle.revision<1)))return wait();
+  if(e.base===null&&((e.local===null)!==(e.remote===null))){
+   const source=e.local??e.remote;
+   const fresh=source.revision===1&&source.lifecycle.revision===1&&source.lifecycle.status==='ACTIVE'&&source.lifecycle.deletedAt===null&&source.lifecycle.changedAt===source.note.createdAt&&prepareNote(source.note).status==='NOTE_DRAFT_READY';
+   out.review.push({id:e.id,reason:fresh?'REVIEW_NEW_RECORD':'REVIEW_MISSING_COPY'});continue;
+  }
   const life=compareJournalLifecycle({local:e.local?.lifecycle,remote:e.remote?.lifecycle,base:e.base?.lifecycle,syntheticOnly:true});
   if(life.decision!=='COMPARE_CONTENT'||copies.some(c=>c?.lifecycle.status!=='ACTIVE')){
    out.review.push({id:e.id,reason:life.decision==='COMPARE_CONTENT'?'REVIEW_NON_ACTIVE':life.decision});continue;
