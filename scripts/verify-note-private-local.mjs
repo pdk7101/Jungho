@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const root=new URL('../',import.meta.url);
-const files=new Set(['research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
+const files=new Set(['research/note-ui-preview.html','research/note-trash-ui-client.mjs','research/note-trash-ui-adapter.mjs','research/note-trash-backup-panel.mjs','research/note-trash-backup-ui-client.mjs','research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
 const fixture=String.raw`
 import {openEncryptedJournal,restoreEncryptedJournal} from '/research/note-private-local/vault.mjs';
 import {decryptLocalSnapshot,encryptLocalSnapshot} from '/research/note-local-backup-crypto.mjs';
@@ -28,7 +28,22 @@ async function inspect(){
  return rows;
 }
 (async()=>{
- if(phase==='write'){
+ if(phase==='ui'){
+ const frame=document.createElement('iframe');frame.style.width='390px';frame.style.height='844px';document.body.append(frame);
+ frame.src='/research/note-ui-preview.html?storage=encrypted';
+ const wait=async(fn,label)=>{for(let i=0;i<300;i++){try{if(fn())return}catch{}await new Promise(r=>setTimeout(r,40))}throw Error(label)};
+ const $=id=>frame.contentDocument.getElementById(id);
+ await wait(()=>$('vaultPassword'),'vault-ui');
+ check(frame.contentDocument.querySelector('.layout').hidden,'ui-locked');
+ $('vaultPassword').value=password;$('vaultForm').requestSubmit();
+ await wait(()=>$('status').textContent==='0개 노트','ui-unlock');
+ $('draftTitle').value='UI synthetic';$('draftBody').value='UI encrypted content';$('draft').requestSubmit();
+ await wait(()=>$('list').textContent.includes('UI synthetic'),'ui-save');
+ check(frame.contentDocument.documentElement.scrollWidth<=frame.contentWindow.innerWidth+2,'ui-mobile-width');
+ frame.style.width='1100px';
+ await wait(()=>frame.contentWindow.innerWidth===1100,'ui-desktop-width');
+ check(frame.contentDocument.documentElement.scrollWidth<=1102,'ui-desktop-overflow');
+ }else if(phase==='write'){
   await bad(()=>openEncryptedJournal(args),'unlock-must-not-create');
   await bad(()=>openEncryptedJournal({...args,create:true}),'explicit-create');
   const a=await openEncryptedJournal({...args,create:true,confirmEmpty:true});
@@ -85,14 +100,14 @@ const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/report'&&req.method==='POST'){let s='';for await(const c of req)s+=c;res.end('ok');report?.(s);return}
  if(url.pathname==='/fixture.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'}).end(fixture);return}
- if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'"}).end('<script type="module" src="/fixture.mjs"></script>');return}
+ if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; style-src 'unsafe-inline'; base-uri 'none'"}).end('<script type="module" src="/fixture.mjs"></script>');return}
  const name=url.pathname.slice(1);if(!files.has(name)){res.writeHead(404).end();return}
- res.writeHead(200,{'Content-Type':'text/javascript'}).end(await readFile(new URL(name,root)));
+ res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript'}).end(await readFile(new URL(name,root)));
  }catch{res.writeHead(500).end()}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 try{
- for(const phase of ['write','reopen']){
+ for(const phase of ['write','reopen','ui']){
  const child=spawn(process.env.CHROME_BIN||'chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+path.join(dir,'profile'),'http://127.0.0.1:'+server.address().port+'/?phase='+phase],{stdio:'ignore'});
  const closed=new Promise(r=>child.once('close',r));let timer;
  try{const result=await new Promise((resolve,reject)=>{report=resolve;timer=setTimeout(()=>reject(Error('timeout:'+phase)),30000);child.once('error',reject);child.once('close',()=>reject(Error('browser-closed')))});assert.equal(result,'PASS');console.log('PASS: '+phase)}
