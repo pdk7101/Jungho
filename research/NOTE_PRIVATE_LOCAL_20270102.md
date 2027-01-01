@@ -52,3 +52,6 @@ Store 02dfc6a, browser tests d2de79d, recovery c4f52a32febeb39c816f0d13beaf27504
 
 ## Explicit new record request recovery
 Planner 4764854, tests 144d315, recovery 6799ae7c410dd00bc21bb619f7ee255477877afd. CI 53162469614 and analytics 53162469561 passed. Explicit matching confirmation yields synthetic create-only request expectedRevision 0. No actual destination write, trusted confirmation UI or transport authorization. Destination controller integration remains pending.
+
+## Confirmed new record controller integration recovery
+Recovery 6fa5bb0f841c71c531354dee1069b983c62f9385. CI 53162644575, 53162644622, 53162644593, 53162644701 all passed. Synthetic direct controller invocation verifies create-only request, independent controller readback, duplicate/trash/purge rejection, ciphertext and generation stability. No actual network transport or production authorization. Shared authoritative vault should be evaluated before adding further replication features; quota inclusion blocker remains unresolved.
