@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './provision-action.mjs';
+import router from './action-router.mjs';
 const url='https://stage.invalid/ieum-note-stage/provision';
 import {DatabaseSync} from 'node:sqlite';
 import {schema} from '../note-cloud/d1-storage.mjs';
@@ -32,5 +33,18 @@ test('isolated provisioning writes only separate synthetic vault and rejects rep
  const count=()=>sql.prepare('SELECT count(*) AS n FROM ieum_note_sync_revision').get().n;
  const before=count();
  assert.equal((await worker.fetch(request(),env)).status,503);assert.equal(count(),before);
+ const original=JSON.stringify(sql.prepare('SELECT * FROM ieum_note_sync_owner').all());
+ const optimized={IEUM_STAGE_DB:db,IEUM_STAGE_KEY:key,IEUM_STAGE_TOKEN:token,IEUM_STAGE_ENABLED:'false',IEUM_STAGE_ACTIONS_ENABLED:'false',IEUM_STAGE_SHARED_FIXTURE_ENABLED:'true',IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED:'true'};
+ for(const e of [{...optimized,IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED:'false'},{...optimized,IEUM_STAGE_ACTIONS_ENABLED:'true'},{...optimized,IEUM_STAGE_SAVE_ENABLED:'true'},{...optimized,IEUM_STAGE_WRITE_DB:other}]){
+  assert.equal((await router.fetch(request(),e)).status,503);
+ }
+ assert.equal((await router.fetch(new Request(url,{method:'POST',headers:{Authorization:'Bearer wrong'}}),optimized)).status,401);
+ assert.equal((await router.fetch(new Request(url.replace('provision','list'),{method:'POST',headers}),optimized)).status,503);
+ assert.equal(JSON.stringify(sql.prepare('SELECT * FROM ieum_note_sync_owner').all()),original);
+ assert.equal((await router.fetch(request(),optimized)).status,200);
+ assert.equal((await router.fetch(request(),optimized)).status,503);
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM ieum_note_sync_owner').get().n,2);
+ assert.equal(JSON.stringify(sql.prepare("SELECT * FROM ieum_note_sync_owner WHERE owner='ieum-stage-write-fixture'").all()),original);
+ assert.equal(count(),before);
  }finally{sql.close()}
 });
