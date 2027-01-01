@@ -13,9 +13,13 @@ export function createProductionJournalRuntime({env,portfolioWorker,fetchImpl=gl
  let source=null;
  // Usage is checked only after auth; no provider or DB work on disabled configuration.
  async function readSnapshot(){
-  if(!ready())return null;
-  source??=createProductionFreeUsageSource(env,{fetchImpl,clock});
-  return source.readSnapshot();
+  if(!ready()){console.warn('IEUM_NOTE_USAGE:CONFIGURATION');return null}
+  try{
+   source??=createProductionFreeUsageSource(env,{fetchImpl,clock});
+   const snapshot=await source.readSnapshot();
+   if(!snapshot)console.warn('IEUM_NOTE_USAGE:'+(source.getFailureCode()??'UNKNOWN'));
+   return snapshot;
+  }catch{console.warn('IEUM_NOTE_USAGE:SOURCE_CONFIGURATION');return null}
  }
  async function withKey(operation){
   if(!ready())throw Error('CONFIGURATION');
