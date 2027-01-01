@@ -4,6 +4,7 @@ on:
     branches: [ieum-dev-from-production-20270101]
     paths:
       - 'research/note-sync-conflict*.mjs'
+      - 'research/note-sync-plan.mjs'
       - 'research/invest-note.mjs'
       - '.github/workflows/note-sync-conflict.yml'
 permissions:
