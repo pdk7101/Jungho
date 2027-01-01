@@ -64,5 +64,6 @@ export function buildProductionNotePage(source){
  replace('<p id="owner-lock" role="status">개인 일지 인증 확인 중</p>','<p id="owner-lock" role="status">개인 일지 인증 확인 중</p><p><a href="./note-owner.html">새로고침하여 동기화</a></p>');
  replace("['save','remove','restore','purge','query']","['save','remove','restore','purge','query','emptyTrash']");
  replace("for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited;","for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited; if(limited)$('query').value='';");
+ replace("if(ownerSession.start())render();","if(new URLSearchParams(location.search).get('setup')==='1'){\n const button=document.createElement('button');button.type='button';button.textContent='최초 암호화 저장소 생성';\n $('owner-lock').textContent='최초 설정 전용 · 기존 연결 인증 사용';\n $('owner-lock').after(button);\n button.addEventListener('click',async()=>{\n  if(!confirm('개인 투자 일지 저장소를 최초 한 번 생성할까요?'))return;\n  button.disabled=true;\n  const result=await ownerSession.provisionOnce();\n  $('owner-lock').textContent=result.status==='NOTE_VAULT_PROVISIONED'&&result.storageAuthorized===true?'저장소 생성 완료 · 초기화 권한을 잠근 후 일반 화면으로 접속하세요.':'초기화 미확인 · 재실행하지 말고 서버 상태를 확인하세요.';\n });\n}else if(ownerSession.start())render();");
  return source.replaceAll('모의 ','').trimEnd()+'\n';
 }
