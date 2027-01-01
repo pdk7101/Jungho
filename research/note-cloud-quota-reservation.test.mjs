@@ -56,3 +56,19 @@ test('confirmed Free plan ceilings are upper bounds, not evidence of available q
   assert.equal(r.executionAuthorized,false);
  }finally{f.db.close()}
 });
+
+test('settlement retains budget, accounts for overruns and rejects replay',async()=>{
+ const f=fixture();try{
+ const actual={syntheticEvidence:true,rowsRead:2,rowsWritten:6,workerRequests:1,storageBytes:0};
+ assert.equal((await f.store.settle({id:'missing',actual})).status,'WAIT');
+ assert.equal((await f.store.reserve(f.request)).status,'LOCAL_JOURNAL_QUOTA_RESERVED');
+ assert.equal((await f.store.settle({id:'a',actual:{...actual,syntheticEvidence:false}})).status,'WAIT');
+ const results=await Promise.all([f.store.settle({id:'a',actual}),f.other.settle({id:'a',actual})]);
+ assert.equal(results.filter(r=>r.status==='LOCAL_JOURNAL_QUOTA_SETTLED_HELD').length,1);
+ assert.ok(results.every(r=>!r.executionAuthorized&&!r.storageAuthorized));
+ const row=f.db.prepare('SELECT * FROM ieum_note_quota_reservations WHERE id=?').get('a');
+ assert.equal(row.rows_read,5);assert.equal(row.rows_written,6);assert.equal(row.storage_bytes,1);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM ieum_note_quota_settlements').get().n,1);
+ assert.equal((await f.store.reserve({...f.request,id:'b'})).status,'WAIT');
+ }finally{f.db.close()}
+});
