@@ -1,0 +1,20 @@
+name: Verify isolated usage diagnostic
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - research/note-staging/usage-diagnostic.mjs
+      - scripts/verify-note-usage-diagnostic.mjs
+      - .github/workflows/verify-note-usage-diagnostic.yml
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-note-usage-diagnostic.mjs
