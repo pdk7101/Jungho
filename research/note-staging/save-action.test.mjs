@@ -22,7 +22,7 @@ test('isolated save writes only separate synthetic vault and rejects replay',asy
  await provisionSyntheticCloudVault({...opts,confirmEmpty:true});
  const headers={Authorization:'Bearer '+token};
  const other={prepare(){throw Error('existing fixture touched')},batch(){throw Error('existing fixture touched')}};
- const env={IEUM_STAGE_DB:other,IEUM_STAGE_WRITE_DB:db,IEUM_STAGE_KEY:key,IEUM_STAGE_TOKEN:token,IEUM_STAGE_ENABLED:'false',IEUM_STAGE_SAVE_ENABLED:'true'};
+ const env={IEUM_STAGE_DB:other,IEUM_STAGE_WRITE_DB:db,IEUM_STAGE_KEY:key,IEUM_STAGE_TOKEN:token,IEUM_STAGE_ENABLED:'false',IEUM_STAGE_SAVE_ENABLED:'true',IEUM_STAGE_SAVE_SAMPLE:'1'};
  const request=()=>new Request(url,{method:'POST',headers});
  for(const e of [{...env,IEUM_STAGE_SAVE_ENABLED:'false'},{...env,IEUM_STAGE_WRITE_DB:other},{...env,IEUM_STAGE_ENABLED:'true'}]){
  assert.equal((await worker.fetch(request(),e)).status,503);
@@ -32,5 +32,9 @@ test('isolated save writes only separate synthetic vault and rejects replay',asy
  const count=()=>sql.prepare('SELECT count(*) AS n FROM ieum_note_sync_revision').get().n;
  assert.equal(count(),1);
  assert.equal((await worker.fetch(request(),env)).status,503);assert.equal(count(),1);
+ for(const sample of ['2','3']){const e={...env,IEUM_STAGE_SAVE_SAMPLE:sample};const res=await worker.fetch(request(),e);assert.equal(res.status,200);assert.equal((await res.json()).sample,sample);assert.equal((await worker.fetch(request(),e)).status,503);}
+ assert.equal(count(),3);
+ for(const sample of [undefined,'0','4','arbitrary'])assert.equal((await worker.fetch(request(),{...env,IEUM_STAGE_SAVE_SAMPLE:sample})).status,503);
+ assert.equal(count(),3);
  }finally{sql.close()}
 });
