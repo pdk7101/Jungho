@@ -22,3 +22,6 @@ Empty-vault UI restoration CI 53158710449 passed at 51a592a. V17 encrypted entry
 
 ## Cross-device integration boundary
 Reuse existing note-owner-browser-session.mjs and cloud controller; current browser session is explicitly loopback-only with injected fetch and fixed research endpoint. Do not point it at production or silently upload local encrypted rows. Local password vault and server owner vault have different keys and revision domains. Keep local candidate independent; cloud mode requires authorized owner session, provider quota inclusion contract (see NOTE_CLOUD_QUOTA_20270101.md), and explicit import/conflict policy before real records. No automatic fallback from cloud to local writes. Existing successful UI recovery remains unchanged.
+
+## Three-way conflict comparison recovery
+Synthetic classifier ff5b2c5, tests df73395, CI recovery 4ed91c4bfb3b16ffc445667ea9d2ed3f2b29b145. CI 53159580238 and analytics 53159579997 passed. Comparison only; missing copies and missing bases require review, deletion is blocked, no write authority. No production deployment or live synchronization. Next integration must preserve complete note fields and lifecycle semantics; no automatic deletion or implicit migration.
