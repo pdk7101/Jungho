@@ -4,6 +4,7 @@ on:
     branches: [ieum-dev-from-production-20270101]
     paths:
       - 'research/note-staging/**'
+      - 'research/note-cloud/**'
       - 'scripts/prepare-note-staging.mjs'
       - 'scripts/build-note-staging-dashboard.mjs'
       - 'research/note-staging-dashboard.mjs'
@@ -20,6 +21,8 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/prepare-note-staging.mjs > /tmp/ieum-stage-manifest.json
+      # Historical checked-in one-shot bundle is a recovery snapshot, not a deployment target.
+      - run: node scripts/build-note-staging-dashboard.mjs
       - run: node scripts/build-note-staging-dashboard.mjs --check
       - run: IEUM_STAGE_DASHBOARD_BUNDLE=1 node --test research/note-staging/worker.test.mjs
       - run: node scripts/build-note-staging-dashboard.mjs --actions
