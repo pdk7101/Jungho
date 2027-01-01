@@ -1,0 +1,13 @@
+# IEUM INVEST — Shared vault release boundary
+Owner: 박정호 / AI assistance: 이음
+## Selected architecture
+Use one authoritative encrypted cloud vault for online PC and smartphone sessions. Preserve local encrypted vault as independent backup/offline research; no automatic fallback writes or silent migration. Existing replication modules remain recoverable but are not required for online shared-vault release.
+## Existing source inspection
+- note-owner-browser-session.mjs: loopback-only, injected fetch, existing connection token, first list handshake, locks on token change/visibility/pagehide. Cannot be enabled on production origin as-is.
+- note-cloud/owner-boundary.mjs: synthetic-only, exact Pages origin, fixed path, owner capability authentication, bounded JSON, existing dispatch. No production route authorization.
+## Release gates
+1. Isolated browser-to-boundary transport contract with two sessions and same synthetic vault; reuse existing tests if already covered.
+2. Production quota admission must fail closed. Existing reservation reconciliation lacks provider inclusion evidence; do not release reservations speculatively or bypass limits.
+3. Explicit production authorization, separate vault key, migration/backup policy, production route and origin review.
+4. Real PC and smartphone acceptance, including lock and reconnect. No actual user data until authorized.
+No deployment, live API calls, paid resources, or additional replication modules authorized by this document.
