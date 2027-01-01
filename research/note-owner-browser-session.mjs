@@ -3,7 +3,7 @@ const SYNC='https://jungho-portfolio-sync.pdk7101.workers.dev/sync';
 const ENDPOINT=new URL('/owner/notes-research',SYNC).href;
 const KEYS={config:'isa-portfolio-sync-config-v1',base:'isa-portfolio-sync-base-v1',stop:'isa-portfolio-sync-disconnected-v1'};
 const wait=()=>({status:'WAIT',reason:'OWNER_SESSION_LOCKED'});
-export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetchImpl,onLock=()=>{}}={}){
+export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetchImpl,onLock=()=>{},onUsage=()=>{}}={}){
  // No production execution, default fetch, or caller-selected destination.
  if(syntheticOnly!==true||!win||!/^http:\/\/127\.0\.0\.1:\d+$/.test(win.location.origin)||typeof fetchImpl!=='function')throw Error('LOOPBACK_RESEARCH_ONLY');
  let state='initial',initial=null,active=null;
@@ -44,7 +44,13 @@ export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetch
    if(r.status!==200||r.redirected){lock();return wait()}
    const result=await r.json();
    if(!check()||state==='locked')return wait();
-   if(!result||typeof result.status!=='string'||state==='checking'&&result.status!=='NOTE_LIST_READY'){lock();return wait()}
+   if(!result||typeof result.status!=='string'){lock();return wait()}
+   if(result.freeUsage&&['normal','warning','readOnly','stopped','unknown'].includes(result.freeUsage.level)){
+    onUsage(result.freeUsage.level);
+    // A quota hold is not a credential failure. Keep the draft and authenticated session.
+    if(result.status==='WAIT'&&result.reason==='FREE_JOURNAL_HOLD')return result;
+   }
+   if(state==='checking'&&result.status!=='NOTE_LIST_READY'){lock();return wait()}
    if(state==='checking')state='open';
    return result;
   }catch{lock();return wait()}
@@ -52,3 +58,4 @@ export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetch
  }
  return Object.freeze({start,send,lock,isOpen:()=>check()&&state==='open'});
 }
+

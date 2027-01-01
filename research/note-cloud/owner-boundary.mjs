@@ -1,5 +1,6 @@
 // IEUM INVEST — 박정호 / AI assistance 이음. Synthetic-only cloud request boundary.
 // Reuses the actual portfolio worker owner-capabilities authentication in-process.
+import {createJournalFreeProtection} from './free-protection.mjs';
 import {dispatchTrashRequest} from '../note-trash-request.mjs';
 const ORIGIN='https://pdk7101.github.io',PATH='/owner/notes-research',LIMIT=262144;
 const OTHER=['V17_PREVIEW_READ_TOKEN','KRX_QUOTE_TOKEN','US_QUOTE_TOKEN','V17_POSITION_READ_TOKEN','V17_POSITION_WRITE_TOKEN','V17_REGISTRY_WRITE_TOKEN','CF_ANALYTICS_TOKEN'];
@@ -12,7 +13,7 @@ async function parse(request){
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>LIMIT)throw Error('LIMIT');text+=decoder.decode(value,{stream:true});}return JSON.parse(text+decoder.decode());}
  catch(e){try{await reader.cancel()}catch{}throw e}finally{reader.releaseLock()}
 }
-export function createCloudOwnerBoundary({syntheticOnly=false,env,portfolioWorker,controller}={}){
+export function createCloudOwnerBoundary({syntheticOnly=false,env,portfolioWorker,controller,freeProtection}={}){
  if(syntheticOnly!==true||!env||typeof portfolioWorker?.fetch!=='function'||!controller)throw Error('RESEARCH_ONLY');
  const enabled=()=>env.IEUM_NOTE_OWNER_RESEARCH_ENABLED==='true'&&env.IEUM_NOTE_CLOUD_RESEARCH_ENABLED==='true';
  return Object.freeze({async handle(req){try{
@@ -35,8 +36,18 @@ export function createCloudOwnerBoundary({syntheticOnly=false,env,portfolioWorke
   if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers.get('Content-Type')||''))return blocked(415);
   let body;try{body=await parse(req)}catch(e){return blocked(e.message==='LIMIT'?413:400)}
   if(!stable())return blocked(401);
+  const usage=freeProtection?await freeProtection(body):null;
+  if(!stable())return blocked(401);
+  const freeUsage=usage?{level:usage.level,percent:usage.percent,message:usage.message}:undefined;
+  if(usage&&!usage.allowed)return reply(200,{status:'WAIT',reason:'FREE_JOURNAL_HOLD',freeUsage,researchOnly:true,storageAuthorized:false});
   const output=await dispatchTrashRequest(controller,body,{syntheticOnly:true});
   if(!stable())return blocked(401);
-  return reply(200,output);
+  return reply(200,usage?{...output,freeUsage}:output);
  }catch{return blocked(503)}}});
+}
+
+
+// Explicit protected candidate; does not enable a production route or change legacy research callers.
+export function createProtectedCloudOwnerBoundary({readSnapshot,clock,...options}={}){
+ return createCloudOwnerBoundary({...options,freeProtection:createJournalFreeProtection({readSnapshot,clock})});
 }

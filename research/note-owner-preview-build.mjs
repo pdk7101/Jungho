@@ -5,7 +5,7 @@ export function buildOwnerNotePreview(source){
  const cut=(a,b,replacement)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);if(i<0||j<0)throw Error('Owner preview block mismatch');source=source.slice(0,i)+replacement+source.slice(j)};
  replace('</style>','[hidden]{display:none!important}</style>');
  replace('<p>연구 미리보기 · 모의 데이터 전용 · 새로고침 시 초기화 · 운영 연결 없음</p>','<p>소유자 인증 연구 미리보기 · 모의 기록 전용 · 운영 연결 없음</p><p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
- replace('</header><div class="filters">','</header><p id="owner-lock" role="status">개인 일지 인증 확인 중</p><div id="owner-private" hidden inert><div class="filters">');
+ replace('</header><div class="filters">','</header><p id="owner-lock" role="status">개인 일지 인증 확인 중</p><p id="owner-usage" role="status" hidden></p><div id="owner-private" hidden inert><div class="filters">');
  replace('</div></section></div><footer>','</div></section></div></div><footer>');
  replace('<script type="module">','<script src="../portfolio-sync.js"></script><script type="module">');
  cut('import {mountBackupPanel}','const codes=', 'import {createResearchOwnerBrowserSession} from "./note-owner-browser-session.mjs";\n');
@@ -16,8 +16,14 @@ const ownerSession=createResearchOwnerBrowserSession({win:window,syntheticOnly:t
  if(url!=='https://jungho-portfolio-sync.pdk7101.workers.dev/owner/notes-research')throw Error('SCOPE');
  // Loopback test relay only; no live Worker call.
  return fetch('/__owner-request',options);
+},onUsage:level=>{
+ const messages={normal:'',warning:'무료 사용량 70% 이상 · 불필요한 일지 사용을 줄여 주세요.',readOnly:'무료 사용량 85% 이상 · 일지 목록 및 상세 조회만 가능합니다.',stopped:'무료 사용량 95% 이상 · 클라우드 일지 사용을 일시 중지합니다.',unknown:'무료 사용량 확인 불가 · 클라우드 일지 사용을 일시 중지합니다.'};
+ const el=$('owner-usage');el.textContent=messages[level];el.hidden=level==='normal';
+ const limited=['readOnly','stopped','unknown'].includes(level);
+ for(const id of ['save','remove','restore','purge','query'])$(id).disabled=limited;
+ // Keep text already typed; the server independently enforces every action.
 },onLock:()=>{
- renderVersion++;resetDraft();detail(null);$('query').value='';$('category').value='';
+ $('owner-usage').hidden=true;renderVersion++;resetDraft();detail(null);$('query').value='';$('category').value='';
  $('list').replaceChildren();$('status').textContent='';$('owner-private').hidden=true;$('owner-private').inert=true;
  $('owner-lock').textContent='개인 일지 잠금 · 기존 연결 확인 후 다시 접속하세요.';
 }});
@@ -30,3 +36,4 @@ const transport=createTrashUIClient({syntheticOnly:true,send:ownerSession.send})
  replace("});render();\n</script>","});if(ownerSession.start())render();\n</script>");
  return source;
 }
+
