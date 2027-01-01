@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import worker from '../private-portfolio-sync-worker.js';
+import {createIntegratedJournalCandidate} from '../research/note-cloud/production-integration-candidate.mjs';
+globalThis.fetch=()=>{throw Error('NETWORK_FORBIDDEN')};
+const now=Date.UTC(2027,0,2,1),token='a'.repeat(64);
+let calls=0,dbCalls=0;
+const fixtureDB={prepare(){dbCalls++;throw Error('FIXTURE_SENTINEL')},batch(){throw Error('FIXTURE_SENTINEL')}};
+const env={DB:{},PORTFOLIO_SYNC_TOKEN:token,IEUM_NOTE_PRODUCTION_ENABLED:'true',IEUM_NOTE_STORAGE_ENABLED:'true',IEUM_NOTE_FREE_PLAN_CONFIRMED:'true',IEUM_NOTE_VAULT_OWNER:'fixture',IEUM_NOTE_VAULT_KEY_HEX:'bc'.repeat(32),CF_ANALYTICS_ACCOUNT_ID:'d'.repeat(32),CF_ANALYTICS_TOKEN:'e'.repeat(40)};
+const options={env,fixtureDB,portfolioWorker:worker,clock:()=>now,syntheticOnly:true,sandboxAuthorized:true,fetchImpl:async url=>{calls++;return Response.json(url.endsWith('/graphql')?{data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:0,rowsWritten:0}}],workersInvocationsAdaptive:[{sum:{requests:0}}]}]}}}:{success:true,result:[],result_info:{page:1,count:0,total_count:0}})}};
+assert.throws(()=>createIntegratedJournalCandidate({...options,fixtureDB:env.DB}));
+const route=createIntegratedJournalCandidate(options);
+const req=(key=token)=>new Request('https://example.invalid/owner/notes',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+key,'Content-Type':'application/json'},body:'{"action":"list"}'});
+assert.equal((await route.handle(req('wrong'))).status,401);assert.equal(calls,0);assert.equal(dbCalls,0);
+const result=await (await route.handle(req())).json();assert.equal(result.reason,'STALE_OR_BLOCKED');assert.equal(calls,2);assert.equal(dbCalls,1);
+env.IEUM_NOTE_STORAGE_ENABLED='false';assert.equal((await (await route.handle(req())).json()).reason,'FREE_JOURNAL_HOLD');assert.equal(dbCalls,1);assert.equal(calls,2);
+console.log('PASS new assembly reaches isolated storage only after auth and usage');
