@@ -41,7 +41,7 @@ test('isolated save writes only separate synthetic vault and rejects replay',asy
 
 import provisionWorker from './provision-action.mjs';
 import listWorker from './list-action.mjs';
-import router from './action-router.mjs';
+const router=(await import(process.env.IEUM_STAGE_ACTIONS_BUNDLE==='1'?'../note-staging-actions-dashboard.mjs':'./action-router.mjs')).default;
 test('shared staging binding preserves original list owner and rejects mixed bindings',async()=>{
  const sql=new DatabaseSync(':memory:');
  try{
