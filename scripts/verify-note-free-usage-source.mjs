@@ -17,6 +17,7 @@ const fetchImpl=async(url,options)=>{
  }
  assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+accountId+'/d1/database?page=1&per_page=10&fields=uuid,file_size');
  assert.equal(options.method,'GET');assert.equal(options.headers.Authorization,'Bearer '+metadataToken);
+ if(mode==='metadataAuth')return new Response('{}',{status:403});
  return Response.json({success:true,errors:[],result:[{uuid:'db1',file_size:100},{uuid:'db2',...(mode==='size'?{}:{file_size:200})}],result_info:{page:1,count:2,total_count:mode==='pagination'?3:2}});
 };
 const options={accountId,analyticsToken,metadataToken,freePlanConfirmed:true,syntheticOnly:true,sandboxAuthorized:true,fetchImpl,clock:()=>now};
@@ -30,7 +31,8 @@ now+=1;mode='pagination';assert.equal(await source.readSnapshot(),null);assert.e
 assert.equal(await source.readSnapshot(),null);assert.equal(calls,4);
 now+=60000;mode='ok';assert.ok(await source.readSnapshot());assert.equal(calls,6);
 now=Date.UTC(2027,0,3,0,0,1);assert.ok(await source.readSnapshot());assert.equal(calls,8);
-for(const invalid of ['size','missing','auth']){mode=invalid;const s=createSyntheticFreeUsageSource(options);assert.equal(await s.readSnapshot(),null)}
+for(const [invalid,code] of [['size','INCOMPLETE_STORAGE_INVENTORY'],['missing','METRIC'],['auth','ANALYTICS_REQUEST_FAILED'],['metadataAuth','D1_METADATA_REQUEST_FAILED']]){mode=invalid;const s=createSyntheticFreeUsageSource(options);assert.equal(await s.readSnapshot(),null);assert.equal(s.getFailureCode(),code);assert.equal(await s.readSnapshot(),null);assert.equal(s.getFailureCode(),code)}
+assert.equal(source.getFailureCode(),null);
 // Directly connect the read-only source to actual owner authentication and protected runtime.
 mode='high';const liveShape=createSyntheticFreeUsageSource(options),ownerToken='synthetic-portfolio-owner-token-123456789';let dbCalls=0;
 const runtime=await openProtectedSyntheticCloudRuntime({env:{PORTFOLIO_SYNC_TOKEN:ownerToken,IEUM_NOTE_OWNER_RESEARCH_ENABLED:'true',IEUM_NOTE_CLOUD_RESEARCH_ENABLED:'true',IEUM_NOTE_VAULT_OWNER:'synthetic_owner',IEUM_NOTE_VAULT_KEY_HEX:'21'.repeat(32),IEUM_NOTE_DB:{prepare(){dbCalls++;throw Error('DB_FORBIDDEN')},batch(){dbCalls++;throw Error('DB_FORBIDDEN')}}},portfolioWorker,syntheticOnly:true,sandboxAuthorized:true,clock:()=>now,readSnapshot:liveShape.readSnapshot});
