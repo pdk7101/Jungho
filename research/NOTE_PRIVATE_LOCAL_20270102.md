@@ -28,3 +28,6 @@ Synthetic classifier ff5b2c5, tests df73395, CI recovery 4ed91c4bfb3b16ffc445667
 
 ## Lifecycle comparison recovery
 74866bf implementation, 930b8ad4ecea49ba54f5a6740ee6027229edf036 recovery; CI 53159886646, analytics 53159886569, historical 53159886576 passed. Advisory comparison only; trash/restore divergence requires review and purge is blocked. No automatic transitions, transport or production authorization. Preserve verified scope without repeat testing absent changes.
+
+## Delta selection recovery
+6d62766 planner, 98a1aa8 tests, f9faf5ce01b3afc9558a5be787e27430cc00791f recovery. CI 53160394823 and analytics 53160394768 passed. Synthetic 100-record test: 97 unchanged, 2 upload candidates, 1 download candidate; 97% reduction in selected record count only, not measured provider usage. Missing copies, lifecycle divergence and conflicts require review. Limit 1000 entries is provisional. No transport, write authority or production deployment.
