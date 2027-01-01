@@ -1,0 +1,16 @@
+name: Local history input boundary
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-local-input.mjs','research/backtest-readiness-report.mjs','scripts/verify-backtest-local-input.mjs','.github/workflows/verify-backtest-local-input.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-backtest-local-input.mjs
