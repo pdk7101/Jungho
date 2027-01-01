@@ -9,3 +9,14 @@ test('three-way comparison never authorizes writes',()=>{
  }
  assert.equal(compare({local:l,remote:r,base:b}).decision,'WAIT');
 });
+
+import {compareJournalLifecycle as lifecycle} from './note-sync-conflict.mjs';
+test('lifecycle changes never authorize deletion or resurrection',()=>{
+ const a={id:'fixture',revision:1,status:'ACTIVE',changedAt:'2027-01-01T00:00:00.000Z',deletedAt:null};
+ const t={...a,revision:2,status:'TRASHED',changedAt:'2027-01-02T00:00:00.000Z',deletedAt:'2027-01-02T00:00:00.000Z'};
+ const p={...t,revision:3,status:'PURGED',deletedAt:null};
+ const restored={...a,revision:3,changedAt:'2027-01-03T00:00:00.000Z'};
+ for(const [local,remote,base,decision] of [[a,a,a,'COMPARE_CONTENT'],[t,a,a,'REVIEW_LIFECYCLE'],[restored,t,t,'REVIEW_LIFECYCLE'],[p,a,t,'REVIEW_PURGED'],[t,t,t,'COMPARE_CONTENT'],[a,a,p,'REVIEW_PURGED'],[{...t,deletedAt:null},a,a,'WAIT']]){
+ assert.deepEqual(lifecycle({local,remote,base,syntheticOnly:true}),{decision,researchOnly:true,writeAuthorized:false});
+ }
+});
