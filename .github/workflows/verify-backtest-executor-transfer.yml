@@ -1,0 +1,16 @@
+name: Backtest executor integration
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-full.mjs','research/backtest-period.mjs','research/backtest-cycle.mjs','research/backtest-allocation-plans.mjs','research/backtest-fill.mjs','research/backtest-spending.mjs','research/backtest-order-simulation.mjs','scripts/verify-backtest-executor-transfer.mjs','.github/workflows/verify-backtest-executor-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-backtest-executor-transfer.mjs
