@@ -20,3 +20,8 @@
 - 복구 기준 43977f99517b471c7661505375beca8cb85f505f. 사용자 Cloudflare 대시보드 로그인 화면과 별개로 작업 브라우저는 로그인 전 상태. 기존 연결 권한 부족 유지. 실제 시험/배포 없음.
 - 신규 독립 meter: 기존 D1 binding prepare/batch 전달, 반환 D1Result.meta.rows_read, rows_written, size_after, total_attempts 집계. 추가 DB 요청 없이 측정. 누락/재시도/실패는 불완전 표시, 성공한 저장을 측정 오류로 재시도시키지 않음. SQL/인자/결과 내용 미노출. 계정 저장 총량, CPU, 미래 요청 비용, 잔여 사용량, 실행 승인으로 해석 금지. 공식 계약: https://developers.cloudflare.com/d1/worker-api/return-object/ ; https://developers.cloudflare.com/d1/observability/metrics-analytics/ .
 - 신규 로컬 fixture 2/2 통과, 실제 D1 실측 아님. 기존 D1 core/tests 미변경, 별도 신규 CI. 승인된 독립 시험 binding에 연결하고 provider 결과 확인 및 CPU 측정은 미완료. 운영 main/실데이터/키/시세 API/PDF 무변경.
+
+## 기존 투자일지 런타임과 D1 측정기 연결
+- 복구 기준 445f09f678cac8beb3cc1915135cbbee641882c7, CI 53129248541 성공. 신규 독립 metered runtime factory는 기존 storage/controller/owner auth/runtime 및 D1 meter를 변경 없이 조립. raw DB alias 및 교체 차단, 신뢰된 환경의 키/플래그 변경은 기존 런타임 검사를 통과해야 함. 측정값은 HTTP 응답에 노출하지 않음.
+- 신규 통합 모의 시험 1/1 로컬 성공: 초기 개방 읽기 집계, 잘못된 인증은 추가 DB 호출 없이 거부, 목록 및 저장 반환 유지, 실제 호출 수와 집계 일치, DB alias 전환은 추가 호출 없이 차단. SQLite 및 합성 D1 meta fixture이며 실제 provider 비용 또는 기기 검증이 아님. 기존 테스트는 별도 재실행하지 않음.
+- 실제 D1 binding/Workers 권한 확인 및 시험 리소스 생성, 계정 잔여량·CPU·요청별 비용 실측, 운영 배포 미완료. 기존 DB/인증키/실제 데이터/main/시세 API/PDF 무변경. 기존 권한 장애 미해결; 신규 무료 계정 확인 반복 없음.
