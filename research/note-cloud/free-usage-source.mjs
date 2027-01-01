@@ -1,0 +1,50 @@
+// IEUM INVEST — 박정호 / AI 보조 이음.
+// Read-only provider adapter candidate; explicitly injected mock transport, no live deployment.
+// Existing account analytics shape + Workers requests + D1 metadata inventory. Estimation, not billing guarantee.
+const API='https://api.cloudflare.com/client/v4',DAY=86400000,TTL=120000,FAIL_HOLD=60000;
+const QUERY='query JournalUsage($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { d1AnalyticsAdaptiveGroups(limit: 1, filter: {datetime_geq: $start, datetime_lt: $end}) { sum { rowsRead rowsWritten } } workersInvocationsAdaptive(limit: 1, filter: {datetime_geq: $start, datetime_lt: $end}) { sum { requests } } } } }';
+const integer=n=>Number.isSafeInteger(n)&&n>=0;
+const count=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER?Math.ceil(n):null;
+const validTime=n=>integer(n)&&n<8640000000000000-DAY;
+const utcDay=n=>Math.floor(n/DAY)*DAY;
+const secret=s=>typeof s==='string'&&s.length>=20&&s.length<=4096&&!/\s/.test(s);
+export function createSyntheticFreeUsageSource({accountId,analyticsToken,metadataToken=analyticsToken,freePlanConfirmed=false,syntheticOnly=false,sandboxAuthorized=false,fetchImpl,clock=Date.now}={}){
+ if(syntheticOnly!==true||sandboxAuthorized!==true||freePlanConfirmed!==true||typeof fetchImpl!=='function'||typeof clock!=='function'||!(/^[a-f0-9]{32}$/i.test(accountId??''))||!secret(analyticsToken)||!secret(metadataToken))throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
+ let cached=null,pending=null,failedUntil=0,failedDay=-1;
+ async function json(url,token,options){
+  const r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!r.ok||r.redirected)throw Error('USAGE_HTTP');
+  return r.json();
+ }
+ async function refresh(start){
+  const day=utcDay(start);
+  try{
+   if(start===day)throw Error('EMPTY_WINDOW');
+   const [g,d]=await Promise.all([
+    json(API+'/graphql',analyticsToken,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:QUERY,variables:{account:accountId,start:new Date(day).toISOString(),end:new Date(start).toISOString()}})}),
+    json(API+'/accounts/'+accountId+'/d1/database?page=1&per_page=10&fields=uuid,file_size',metadataToken,{method:'GET'})
+   ]);
+   const accounts=g?.data?.viewer?.accounts;
+   if(g?.errors?.length||!Array.isArray(accounts)||accounts.length!==1)throw Error('ACCOUNT');
+   const a=accounts[0],one=(groups,key)=>Array.isArray(groups)&&groups.length===1?count(groups[0]?.sum?.[key]):null;
+   const reads=one(a.d1AnalyticsAdaptiveGroups,'rowsRead'),writes=one(a.d1AnalyticsAdaptiveGroups,'rowsWritten'),requests=one(a.workersInvocationsAdaptive,'requests');
+   if([reads,writes,requests].some(v=>v===null))throw Error('METRIC');
+   const rows=d?.result,info=d?.result_info;
+   if(d?.success!==true||d?.errors?.length||!Array.isArray(rows)||rows.length>10||info?.page!==1||info.count!==rows.length||info.total_count!==rows.length||new Set(rows.map(r=>r?.uuid)).size!==rows.length||rows.some(r=>typeof r?.uuid!=='string'||!r.uuid||!integer(r.file_size)))throw Error('INCOMPLETE_STORAGE_INVENTORY');
+   const storage=rows.reduce((n,r)=>n+r.file_size,0),end=clock();
+   if(!integer(storage)||!validTime(end)||end<start||end-start>10000||utcDay(end)!==day)throw Error('STALE_COLLECTION');
+   const daily=(used,limit)=>Object.freeze({used,limit,observedAt:start,windowStart:day,windowEnd:day+DAY});
+   const snapshot=Object.freeze({scope:'account',freeOnly:true,observedAt:start,estimate:true,workerRequests:daily(requests,100000),rowsRead:daily(reads,5000000),rowsWritten:daily(writes,100000),storageBytes:Object.freeze({used:storage,limit:5000000000,observedAt:start})});
+   cached=snapshot;failedUntil=0;return snapshot;
+  }catch{cached=null;failedDay=day;failedUntil=start+FAIL_HOLD;return null}
+ }
+ return Object.freeze({async readSnapshot(){
+  const now=clock();if(!validTime(now))return null;
+  const day=utcDay(now);
+  if(cached&&utcDay(cached.observedAt)===day&&now>=cached.observedAt&&now-cached.observedAt<TTL)return cached;
+  if(failedDay===day&&now<failedUntil)return null;
+  if(pending){const s=await pending;const current=clock();return s&&validTime(current)&&utcDay(current)===utcDay(s.observedAt)&&current>=s.observedAt&&current-s.observedAt<TTL?s:null}
+  pending=refresh(now);
+  try{return await pending}finally{pending=null}
+ }});
+}

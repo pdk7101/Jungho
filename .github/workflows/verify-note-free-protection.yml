@@ -4,11 +4,13 @@ on:
     branches: [ieum-dev-from-production-20270101]
     paths:
       - 'research/note-cloud/free-protection.mjs'
+      - 'research/note-cloud/free-usage-source.mjs'
       - 'research/note-cloud/owner-boundary.mjs'
       - 'research/note-cloud/runtime.mjs'
       - 'research/note-owner-browser-session.mjs'
       - 'research/note-owner-preview-build.mjs'
       - 'scripts/verify-note-free-protection.mjs'
+      - 'scripts/verify-note-free-usage-source.mjs'
       - '.github/workflows/verify-note-free-protection.yml'
 permissions:
   contents: read
@@ -22,3 +24,4 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/verify-note-free-protection.mjs
+      - run: node scripts/verify-note-free-usage-source.mjs
