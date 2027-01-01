@@ -70,3 +70,16 @@ test('new records are review candidates only, never automatic resurrection',()=>
  const p=planJournalDelta({entries:[{id,local:fresh,remote:null,base:fresh}],syntheticOnly:true});
  assert.notEqual(p.review[0].reason,'REVIEW_NEW_RECORD');assert.equal(p.upload.length,0);
 });
+
+import {confirmJournalCommonBase} from './note-sync-base.mjs';
+test('common base requires matching active readbacks with independent revisions',()=>{
+ const note={id:'base-fixture',category:'memo',title:'Synthetic',body:'same',createdAt:'2027-01-01T00:00:00.000Z'};
+ const local={status:'NOTE_DETAIL_READY',note,revision:5,lifecycleRevision:2,deletedAt:null};
+ const remote={...local,revision:3,lifecycleRevision:1};
+ const check=(l,r)=>confirmJournalCommonBase({local:l,remote:r,syntheticOnly:true});
+ const p=check(local,remote);
+ assert.equal(p.status,'COMMON_BASE_CANDIDATE');assert.equal(p.writeAuthorized,false);
+ assert.deepEqual([p.base.localRevision,p.base.remoteRevision,p.base.localLifecycleRevision,p.base.remoteLifecycleRevision],[5,3,2,1]);
+ for(const bad of [null,{...remote,status:'WAIT'},{...remote,deletedAt:note.createdAt},{...remote,revision:0},{...remote,lifecycleRevision:0},{...remote,note:{...note,body:'different'}},{...remote,note:{...note,id:'other'}}])assert.equal(check(local,bad).status,'WAIT');
+ assert.equal(confirmJournalCommonBase({local,remote}).status,'WAIT');
+});
