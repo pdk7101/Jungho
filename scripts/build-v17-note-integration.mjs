@@ -15,6 +15,12 @@ const dest=path.resolve('v17-validation-bundle'),preview=path.join(dest,'preview
 const manifestPath=path.join(dest,'manifest.json');
 const manifest=JSON.parse(await fs.readFile(manifestPath,'utf8'));
 const allowlist=[
+ "research/note-private-local/vault.mjs",
+ "research/note-cloud/crypto.mjs",
+ "research/note-cloud/controller.mjs",
+ "research/note-cloud/d1-storage.mjs",
+ "research/invest-note-view.mjs",
+ "research/note-trash.mjs",
  "research/note-ui-preview.html",
  "research/note-local-ui-transport.mjs",
  "research/note-local-backup-client.mjs",
