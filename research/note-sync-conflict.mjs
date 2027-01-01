@@ -21,3 +21,15 @@ export function compareJournalCopies({local,remote,base,syntheticOnly=false}={})
  if(eq(r,b))return result('LOCAL_CHANGED');
  return result('REVIEW_CONFLICT');
 }
+
+ // Lifecycle comparison is advisory; no transition or write is performed.
+export function compareJournalLifecycle({local,remote,base,syntheticOnly=false}={}){
+ const result=decision=>Object.freeze({decision,researchOnly:true,writeAuthorized:false});
+ const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
+ const valid=x=>x&&/^[A-Za-z0-9_-]{1,80}$/.test(x.id)&&typeof x.id==='string'&&Number.isSafeInteger(x.revision)&&x.revision>=1&&iso(x.changedAt)&&['ACTIVE','TRASHED','PURGED'].includes(x.status)&&(x.status==='TRASHED'?x.deletedAt===x.changedAt:x.deletedAt===null);
+ if(syntheticOnly!==true||![local,remote,base].every(valid)||local.id!==remote.id||local.id!==base.id)return result('WAIT');
+ if([local,remote,base].some(x=>x.status==='PURGED'))return result('REVIEW_PURGED');
+ if(local.status==='ACTIVE'&&remote.status==='ACTIVE'&&base.status==='ACTIVE')return result('COMPARE_CONTENT');
+ if(local.status===remote.status&&local.status===base.status&&local.changedAt===remote.changedAt&&local.changedAt===base.changedAt)return result('COMPARE_CONTENT');
+ return result('REVIEW_LIFECYCLE');
+}
