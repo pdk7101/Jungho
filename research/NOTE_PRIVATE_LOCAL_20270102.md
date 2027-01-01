@@ -46,3 +46,6 @@ Module ab246ac, tests 76dc775, recovery 902ba628cc38dc0f7d7abe6a321093383b544c7e
 
 ## Common base encryption recovery
 Module 0275afd, tests 7c03bf6, recovery 83790aa737dc7a652d11e19b4e3cbae4ca334245. CI 53161832236 and analytics 53161832218 passed. Existing AES-GCM codec reused with isolated scope, locator and generation binding; wrong key/scope/id/generation and tampered ciphertext rejected. Synthetic envelope only; no durable persistence, trusted generation watermark or rollback prevention. No production authorization.
+
+## Common base browser persistence recovery
+Store 02dfc6a, browser tests d2de79d, recovery c4f52a32febeb39c816f0d13beaf275048ba007c. CI 53162178580 and analytics 53162178475 passed. Synthetic IndexedDB concurrent compare-and-save, stale rejection, generation increment and browser process restart verified. No full database rollback protection, trusted external generation, production key integration or actual device transport. Do not claim production readiness.
