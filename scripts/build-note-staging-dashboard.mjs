@@ -1,7 +1,8 @@
 // Offline deterministic dashboard bundle for the isolated trial, not a deploy command.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
-const root=resolve(import.meta.dirname,'..'),entry='research/note-staging/worker.mjs';
+const actions=process.argv.includes('--actions');
+const root=resolve(import.meta.dirname,'..'),entry=actions?'research/note-staging/action-router.mjs':'research/note-staging/worker.mjs';
 const modules=new Map(),visiting=new Set(),parts=[];
 const external=new Set();
 const id=path=> '__ieum_module_'+modules.get(path);
@@ -27,7 +28,7 @@ function build(path){
 }
 build(entry);
 const output='// GENERATED from checked-in IEUM INVEST staging sources. Do not edit.\n'+[...external].join('\n')+'\n'+parts.join('\n\n')+'\nexport default '+id(entry)+'.default;\n';
-const target=resolve(root,'research/note-staging-dashboard.mjs');
+const target=resolve(root,actions?'research/note-staging-actions-dashboard.mjs':'research/note-staging-dashboard.mjs');
 if(process.argv.includes('--check')){if(readFileSync(target,'utf8')!==output)throw Error('STALE_BUNDLE');}
 else writeFileSync(target,output);
 console.log('staging dashboard bundle: '+modules.size+' modules, '+Buffer.byteLength(output)+' bytes; not deployed');
