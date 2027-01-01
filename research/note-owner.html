@@ -65,5 +65,15 @@ async function render(retries=0){
  for(const n of rows){const b=document.createElement('button');b.className='note';b.type='button';b.textContent=n.title+' · '+n.category;b.setAttribute('aria-pressed',String(n.id===selected));
  b.addEventListener('click',async()=>{const r=await client.detail({id:n.id,revision:n.revision,trash:mode});if(version!==renderVersion||mode!==trashMode)return;if(r.status!=='NOTE_DETAIL_READY'){$('status').textContent='상세 조회 실패';return}detail(r.note);for(const el of $('list').children)el.setAttribute('aria-pressed',String(el===b))});$('list').append(b)}
 }
-$('query').addEventListener('input',()=>{page=1;render()});$('category').addEventListener('change',()=>{page=1;render()});$('prevPage').addEventListener('click',()=>{if(page>1){page--;detail(null);render()}});$('nextPage').addEventListener('click',()=>{if(!$('nextPage').disabled){page++;detail(null);render()}});if(ownerSession.start())render();
+$('query').addEventListener('input',()=>{page=1;render()});$('category').addEventListener('change',()=>{page=1;render()});$('prevPage').addEventListener('click',()=>{if(page>1){page--;detail(null);render()}});$('nextPage').addEventListener('click',()=>{if(!$('nextPage').disabled){page++;detail(null);render()}});if(new URLSearchParams(location.search).get('setup')==='1'){
+ const button=document.createElement('button');button.type='button';button.textContent='최초 암호화 저장소 생성';
+ $('owner-lock').textContent='최초 설정 전용 · 기존 연결 인증 사용';
+ $('owner-lock').after(button);
+ button.addEventListener('click',async()=>{
+  if(!confirm('개인 투자 일지 저장소를 최초 한 번 생성할까요?'))return;
+  button.disabled=true;
+  const result=await ownerSession.provisionOnce();
+  $('owner-lock').textContent=result.status==='NOTE_VAULT_PROVISIONED'&&result.storageAuthorized===true?'저장소 생성 완료 · 초기화 권한을 잠근 후 일반 화면으로 접속하세요.':'초기화 미확인 · 재실행하지 말고 서버 상태를 확인하세요.';
+ });
+}else if(ownerSession.start())render();
 </script></html>
