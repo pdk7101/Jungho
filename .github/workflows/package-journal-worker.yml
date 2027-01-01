@@ -1,0 +1,35 @@
+name: Package journal Worker
+on:
+  push:
+    paths:
+      - '.github/workflows/package-journal-worker.yml'
+      - 'ieum-journal-worker.js'
+      - 'private-portfolio-sync-worker.js'
+      - 'research/note-cloud/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle without deployment
+        run: |
+          mkdir -p dist
+          npx --yes esbuild@0.25.12 ieum-journal-worker.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/ieum-journal-worker.mjs
+          node --check dist/ieum-journal-worker.mjs
+          node --input-type=module -e "const m=await import('./dist/ieum-journal-worker.mjs'); if(typeof m.default.fetch!=='function'||typeof m.default.scheduled!=='function') throw Error('Missing legacy entrypoints')"
+          git rev-parse HEAD > dist/source-commit.txt
+          cd dist
+          sha256sum ieum-journal-worker.mjs > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ieum-journal-worker
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
