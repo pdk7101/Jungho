@@ -11,3 +11,7 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 - 일반 action은 실제 요청 경계에서 인증, open, action, 응답 비용 모두 포함. 인증/원장 검증/암호화/격리 생략 금지. 측정값 누락은 WAIT. 클라이언트 wall time 또는 performance.now를 provider CPU로 대체 금지.
 - 기존 확인 Free 10ms 기준을 보수적 승인 경계로 사용. 단일 성공 또는 평균만으로 상한을 보장하지 않는다. 초과/미확인 action은 운영 활성화 금지. 청구 및 계정 잔여량 별도 확인.
 - 독립 모듈 우선, 기존 crypto/storage/controller/meter 재사용. 운영 main/실데이터/키/시세 API/PDF 무변경. 실제 검증 전 추가 비용 발생 가능 작업 금지.
+
+## 신규 판정 모듈 구현 및 CI 완료
+- note-cpu-action-evidence.mjs b481eae, 전용 테스트 9158391, CI 구성 및 복구 기준 5185724de9aa09c6eadb3d81e3ee151d5d6803e1. CI 53141408995 completed/success 확인. 기존 자동 Analytics CI 53141408866 success, 별도 재실행 없음.
+- 작업별 최소 3개 표본은 잠정 연구 기준. provider 출처 표시는 입력 계약이며 실제 출처 인증이 아님. 10ms 초과/불완전 자료 차단, 통과도 운영 승인 아님. 실제 action별 요청 측정 및 CPU 절감 미검증. 기존 시험 재실행, marker 초기화, 운영 배포 금지 유지. PDF 보류.
