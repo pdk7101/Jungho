@@ -25,3 +25,6 @@ Reuse existing note-owner-browser-session.mjs and cloud controller; current brow
 
 ## Three-way conflict comparison recovery
 Synthetic classifier ff5b2c5, tests df73395, CI recovery 4ed91c4bfb3b16ffc445667ea9d2ed3f2b29b145. CI 53159580238 and analytics 53159579997 passed. Comparison only; missing copies and missing bases require review, deletion is blocked, no write authority. No production deployment or live synchronization. Next integration must preserve complete note fields and lifecycle semantics; no automatic deletion or implicit migration.
+
+## Lifecycle comparison recovery
+74866bf implementation, 930b8ad4ecea49ba54f5a6740ee6027229edf036 recovery; CI 53159886646, analytics 53159886569, historical 53159886576 passed. Advisory comparison only; trash/restore divergence requires review and purge is blocked. No automatic transitions, transport or production authorization. Preserve verified scope without repeat testing absent changes.
