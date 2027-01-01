@@ -15,3 +15,8 @@
 - 직전 복구 기준 e7b823ca5fcf9f3522c2f8abd2e8364cb48563a5; CI 53127743206 성공. 사용자가 제공한 Cloudflare 계정 화면의 일일 수치: Workers 1,371/100,000 요청(1.371%), Observability 1,400/200,000 이벤트(0.70%), 월간 빌드 0/3,000분. 월간 CPU 합계 약 9.05k ms로 요청별 최대 CPU 근거는 아님.
 - D1 계정: 3/10 DB, 약 16.98k/5M 읽기 행(약 0.3396%), 27/100k 쓰기 행(0.027%), 270.34kB/5GB 저장(십진 단위 약 0.0054%). 기존 DB 세 개 유지, 실제 자료 조회·변경 없음. 계정 화면상 여유 확인; 수치는 표시 당시의 스냅샷이며 관측 시각 초 단위·미반영 사용량·동시 실행량·개별 요청 비용은 입증하지 않음. 런타임 verified 증거로 주입 금지.
 - 무료 플랜 및 화면상 사용량 확인 단계를 종료. 기존 연구 모듈과 독립 Chromium 검증 재사용. 실제 D1 격리 시험을 위해 기존 세 DB에 쓰지 않는 별도 시험 binding, 안전한 별도 시험 키, 접근 권한과 실제 비용 측정 경계 필요. 현 연결의 D1/Workers 메타데이터 읽기 권한 오류가 해결되기 전 리소스 변경·배포 금지. 운영 main, 실제 데이터/키, 시세 API, PDF 무변경. 기존 진단 연구의 Analytics 결과 또한 추정치이며 실행 승인이 아님. 추가 요금제 확인이나 기존 검증 재실행을 요청하지 않음.
+
+## D1 실제 시험용 결과 메타데이터 수집 경계
+- 복구 기준 43977f99517b471c7661505375beca8cb85f505f. 사용자 Cloudflare 대시보드 로그인 화면과 별개로 작업 브라우저는 로그인 전 상태. 기존 연결 권한 부족 유지. 실제 시험/배포 없음.
+- 신규 독립 meter: 기존 D1 binding prepare/batch 전달, 반환 D1Result.meta.rows_read, rows_written, size_after, total_attempts 집계. 추가 DB 요청 없이 측정. 누락/재시도/실패는 불완전 표시, 성공한 저장을 측정 오류로 재시도시키지 않음. SQL/인자/결과 내용 미노출. 계정 저장 총량, CPU, 미래 요청 비용, 잔여 사용량, 실행 승인으로 해석 금지. 공식 계약: https://developers.cloudflare.com/d1/worker-api/return-object/ ; https://developers.cloudflare.com/d1/observability/metrics-analytics/ .
+- 신규 로컬 fixture 2/2 통과, 실제 D1 실측 아님. 기존 D1 core/tests 미변경, 별도 신규 CI. 승인된 독립 시험 binding에 연결하고 provider 결과 확인 및 CPU 측정은 미완료. 운영 main/실데이터/키/시세 API/PDF 무변경.
