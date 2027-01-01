@@ -27,5 +27,18 @@ mode='normal';assert.equal((await s.send({action:'list'})).status,'NOTE_LIST_REA
 storage.set('isa-portfolio-sync-disconnected-v1','1');win.dispatchEvent(new Event('storage'));assert(!s.isOpen());assert.equal(locks,1);
 storage.delete('isa-portfolio-sync-disconnected-v1');
 researchOnly=true;s=createProductionOwnerBrowserSession({win});assert(s.start());assert.equal((await s.send({action:'list'})).reason,'OWNER_SESSION_LOCKED');assert(!s.isOpen());
+researchOnly=false;
+let provisionCalls=0;
+win.fetch=async(target,opts)=>{
+ assert.equal(target,'https://jungho-portfolio-sync.pdk7101.workers.dev/owner/notes');
+ assert.equal(opts.headers.Authorization,'Bearer '+token);
+ assert.deepEqual(JSON.parse(opts.body),{action:'provision',args:{confirmed:true}});
+ provisionCalls++;
+ return Response.json({status:'NOTE_VAULT_PROVISIONED',researchOnly:false,storageAuthorized:true});
+};
+s=createProductionOwnerBrowserSession({win});
+assert.equal((await s.provisionOnce()).status,'NOTE_VAULT_PROVISIONED');
+assert.equal((await s.provisionOnce()).reason,'OWNER_SESSION_LOCKED');
+assert.equal(provisionCalls,1);assert(!s.isOpen());
 win.location.pathname='/another/page';assert.throws(()=>createProductionOwnerBrowserSession({win}),/PRODUCTION_ORIGIN_REQUIRED/);
 console.log('Production browser wiring: fixed HTTPS endpoint, reused connection, quota hold, credential lock, production response boundary, generated page PASS (mock fetch)');
