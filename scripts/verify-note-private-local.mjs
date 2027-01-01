@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const root=new URL('../',import.meta.url);
-const files=new Set(['research/note-ui-preview.html','research/note-trash-ui-client.mjs','research/note-trash-ui-adapter.mjs','research/note-trash-backup-panel.mjs','research/note-trash-backup-ui-client.mjs','research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
+const files=new Set(['research/note-trash-backup-file-ui.mjs','research/note-ui-preview.html','research/note-trash-ui-client.mjs','research/note-trash-ui-adapter.mjs','research/note-trash-backup-panel.mjs','research/note-trash-backup-ui-client.mjs','research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
 const fixture=String.raw`
 import {openEncryptedJournal,restoreEncryptedJournal} from '/research/note-private-local/vault.mjs';
 import {decryptLocalSnapshot,encryptLocalSnapshot} from '/research/note-local-backup-crypto.mjs';
