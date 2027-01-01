@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import worker from '../research/note-staging/usage-diagnostic.mjs';
+const token='a'.repeat(64),env={IEUM_STAGE_TOKEN:token,CF_ANALYTICS_TOKEN:'synthetic-analytics-token-123456',CF_ANALYTICS_ACCOUNT_ID:'b'.repeat(32),IEUM_STAGE_USAGE_ENABLED:'true',IEUM_STAGE_ENABLED:'false',IEUM_STAGE_ACTIONS_ENABLED:'false',IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED:'false',get IEUM_STAGE_DB(){throw Error('DB forbidden')}};
+let calls=0,invalid=false;
+globalThis.fetch=async(url,opts)=>{calls++;assert.equal(opts.headers.Authorization,'Bearer '+env.CF_ANALYTICS_TOKEN);assert.equal(opts.redirect,'error');if(url.endsWith('/graphql'))return Response.json({data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:123,rowsWritten:45}}],workersInvocationsAdaptive:[{sum:{requests:67}}]}]}}});assert.match(url,/\/d1\/database\?/);return Response.json({success:true,result:[{uuid:'fixture',file_size:4096}],result_info:{page:1,count:1,total_count:invalid?2:1}})};
+const req=(auth=token,method='POST',body)=>new Request('https://stage.invalid/ieum-note-stage/usage',{method,headers:{Authorization:'Bearer '+auth},...(body?{body}:{})});
+assert.equal((await worker.fetch(req(),{...Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(env)).filter(([k])=>k!=='IEUM_STAGE_DB').map(([k,v])=>[k,v.value])),IEUM_STAGE_USAGE_ENABLED:'false'})).status,503);
+assert.equal((await worker.fetch(req('wrong'),env)).status,401);
+assert.equal((await worker.fetch(req(token,'GET'),env)).status,503);
+assert.equal((await worker.fetch(req(token,'POST','x'),env)).status,400);
+assert.equal(calls,0);
+const r=await worker.fetch(req(),env);assert.equal(r.status,200);const b=await r.json();assert.equal(b.workerRequests,67);assert.equal(b.rowsRead,123);assert.equal(b.rowsWritten,45);assert.equal(b.storageBytes,4096);assert.equal(b.storageAuthorized,false);assert.equal(calls,2);assert.ok(!JSON.stringify(b).includes(env.CF_ANALYTICS_TOKEN));
+invalid=true;assert.equal((await worker.fetch(req(),env)).status,502);assert.equal(calls,4);
+console.log('PASS isolated read-only usage diagnostic');
