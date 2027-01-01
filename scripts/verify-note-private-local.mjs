@@ -8,8 +8,8 @@ import path from 'node:path';
 const root=new URL('../',import.meta.url);
 const files=new Set(['research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
 const fixture=String.raw`
-import {openEncryptedJournal} from '/research/note-private-local/vault.mjs';
-import {decryptLocalSnapshot} from '/research/note-local-backup-crypto.mjs';
+import {openEncryptedJournal,restoreEncryptedJournal} from '/research/note-private-local/vault.mjs';
+import {decryptLocalSnapshot,encryptLocalSnapshot} from '/research/note-local-backup-crypto.mjs';
 const check=(b,label)=>{if(!b)throw Error(label)};
 const bad=async(f,label)=>{let rejected=false;try{await f()}catch{rejected=true}check(rejected,label)};
 const password='test-only-passphrase-2027',args={password,syntheticOnly:true};
@@ -43,6 +43,21 @@ async function inspect(){
   check(decoded.status==='LOCAL_DECRYPTED_READY'&&decoded.payload.format==='IEUM_ENCRYPTED_VAULT_ROWS_V1'&&decoded.payload.ledger.generation===2&&decoded.payload.revisions.length===2,'backup-content');
   check(!JSON.stringify(backup).includes(fixture.body),'backup-private');
   a.lock();check((await a.backup({password})).status==='WAIT','backup-locked');b.lock();check((await send(a,'list',{})).status==='WAIT','locked');
+  const restore={...args,backupPassword:password,envelope:backup.envelope,confirmEmpty:true};
+  check((await restoreEncryptedJournal(restore)).status==='WAIT','restore-no-overwrite');
+  check(JSON.stringify(rows)===JSON.stringify(await inspect()),'restore-original-unchanged');
+  const isolated={open:(name,version)=>indexedDB.open(name+'-restore-test',version)};
+  const target={...restore,indexedDB:isolated};
+  check((await restoreEncryptedJournal({...target,confirmEmpty:false})).status==='WAIT','restore-confirm');
+  check((await restoreEncryptedJournal({...target,password:'wrong-fixture-password'})).status==='WAIT','restore-vault-password');
+  check((await restoreEncryptedJournal({...target,backupPassword:'wrong-fixture-password'})).status==='WAIT','restore-backup-password');
+  const corrupt=await encryptLocalSnapshot({payload:{...decoded.payload,revisions:decoded.payload.revisions.slice(1)},password,syntheticOnly:true});
+  check((await restoreEncryptedJournal({...target,envelope:corrupt.envelope})).status==='WAIT','restore-missing-history');
+  check((await restoreEncryptedJournal(target)).status==='LOCAL_VAULT_RESTORED','restore-success');
+  const restored=await openEncryptedJournal({...args,indexedDB:isolated});
+  check((await send(restored,'detail',{id:fixture.id,revision:2})).note.body==='EDITED PRIVATE BODY','restore-detail');
+  restored.lock();
+  check((await restoreEncryptedJournal(target)).status==='WAIT','restore-replay');
  }else{
   const before=await inspect();
   await bad(()=>openEncryptedJournal({...args,password:'wrong-fixture-password'}),'wrong-password');
