@@ -1,7 +1,8 @@
 // IEUM INVEST — 박정호 / AI 보조 이음.
 // Isolated synthetic encrypted browser storage candidate. Not wired to production.
 // Existing incremental codec/controller are reused; no D1 or network calls.
-import {encryptLocalSnapshot} from '../note-local-backup-crypto.mjs';
+import {prepareNote} from '../invest-note.mjs';
+import {encryptLocalSnapshot,decryptLocalSnapshot} from '../note-local-backup-crypto.mjs';
 import {createNoteCrypto} from '../note-cloud/crypto.mjs';
 import {createCloudNoteController} from '../note-cloud/controller.mjs';
 import {MAX_EMPTY_TARGETS} from '../note-cloud/d1-storage.mjs';
@@ -110,3 +111,45 @@ export async function openEncryptedJournal({indexedDB=frozenFactory(),password,c
  }catch(e){db.close();throw Error('VAULT_BLOCKED')}
 }
 function frozenFactory(){return globalThis.indexedDB}
+
+export async function restoreEncryptedJournal({indexedDB=frozenFactory(),envelope,backupPassword,password,confirmEmpty=false,syntheticOnly=false}={}){
+ let db;
+ try{
+ guard(syntheticOnly===true&&confirmEmpty===true);
+ const decoded=await decryptLocalSnapshot({envelope,password:backupPassword,syntheticOnly:true});
+ const p=decoded.payload;
+ guard(decoded.status==='LOCAL_DECRYPTED_READY'&&p?.format==='IEUM_ENCRYPTED_VAULT_ROWS_V1'&&Array.isArray(p.heads)&&Array.isArray(p.revisions)&&p.heads.length<=1000&&p.revisions.length<=1000);
+ const bytes=(v,max)=>{guard(Array.isArray(v)&&v.length<=max&&v.every(x=>integer(x)&&x<=255));return Uint8Array.from(v)};
+ const unpack=(v,max)=>box({iv:bytes(v.iv,12),tag:bytes(v.tag,16),data:bytes(v.data,max)},max);
+ const l={generation:p.ledger.generation,salt:bytes(p.ledger.salt,16),...unpack(p.ledger,1048576)};
+ guard(integer(l.generation));
+ const codec=await derive(password,l.salt);
+ const heads=p.heads.map(v=>{guard(locOK(v.locator)&&integer(v.generation,1));return {locator:v.locator,generation:v.generation,...unpack(v,4096)}});
+ const revisions=p.revisions.map(v=>{guard(locOK(v.locator)&&integer(v.revision,1));return {locator:v.locator,revision:v.revision,...unpack(v,1048576)}});
+ guard(new Set(heads.map(h=>h.locator)).size===heads.length&&new Set(revisions.map(r=>r.locator+':'+r.revision)).size===revisions.length);
+ const ledger=await codec.open('owner','',l.generation,l);
+ guard(ledger.heads===heads.length&&ledger.revisions===revisions.length&&ledger.bytes=== [...heads,...revisions].reduce((n,r)=>n+r.data.length+28,0)&&ledger.bytes<=1048576);
+ const memory={readHeads:async()=>({ledger:l,heads}),read:async({locator,revision})=>({ledger:l,head:heads.find(h=>h.locator===locator),revision:revisions.find(r=>r.locator===locator&&r.revision===revision)})};
+ const controller=createCloudNoteController({storage:memory,codec,syntheticOnly:true});
+ guard((await controller.list({})).status==='NOTE_LIST_READY');
+ let count=0;
+ for(const row of heads){
+ const h=await codec.open('head',row.locator,row.generation,row);
+ const rs=revisions.filter(r=>r.locator===row.locator).sort((a,b)=>a.revision-b.revision);
+ guard(rs.length===h.historyCount&&rs.reduce((n,r)=>n+r.data.length+28,0)===h.historyBytes);
+ count+=rs.length;
+ for(let i=0;i<rs.length;i++){
+ const r=rs[i],n=await codec.open('revision',row.locator,r.revision,r),v=prepareNote(n);
+ guard(r.revision===i+1&&v.status==='NOTE_DRAFT_READY'&&JSON.stringify(v.note)===JSON.stringify(n)&&n.id===h.id&&n.createdAt===h.summary?.createdAt);
+ }
+ if(h.state.status!=='PURGED')guard((await controller.detail({id:h.id,revision:h.revision,trash:h.state.status==='TRASHED'})).status==='NOTE_DETAIL_READY');
+ }
+ guard(count===revisions.length);
+ db=await openDB(indexedDB,true);
+ await transaction(db,'readwrite',async(ls,hs,rs)=>{
+ guard(await req(ls.count())===0&&await req(hs.count())===0&&await req(rs.count())===0);
+ await req(ls.add(l,'owner'));for(const h of heads)await req(hs.add(h));for(const r of revisions)await req(rs.add(r));
+ });
+ return {status:'LOCAL_VAULT_RESTORED',researchOnly:true,storageAuthorized:false};
+ }catch{return {status:'WAIT',reason:'RESTORE_BLOCKED'}}finally{db?.close()}
+}
