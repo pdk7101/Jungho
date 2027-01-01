@@ -26,14 +26,14 @@ export function createProductionJournalRuntime({env,portfolioWorker,fetchImpl=gl
   openController:()=>withKey(async raw=>{
    const codec=await createNoteCrypto(owner,raw);
    if(!ready())throw Error('CONFIGURATION_CHANGED');
-   return createProductionCloudNoteController({codec,storage:createProductionD1NoteStorage(env)});
+   return createProductionCloudNoteController({codec,storage:createProductionD1NoteStorage(db,{owner})});
   }),
   provision:()=>withKey(async raw=>{
    const codec=await createNoteProvisionCrypto(owner,raw);
    const box=await codec.sealOwner({bytes:0,heads:0,revisions:0});
    if(!ready()||env.IEUM_NOTE_PROVISION_ENABLED!=='true')throw Error('PROVISION_DISABLED');
    // INSERT only: an existing owner cannot be overwritten. No schema or other table changes.
-   await createProductionD1NoteStorage(env).provision(box);
+   await createProductionD1NoteStorage(db,{owner}).provision(box);
   })
  });
  return Object.freeze({handle:request=>route.handle(request)});

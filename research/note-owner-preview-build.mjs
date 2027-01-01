@@ -64,5 +64,5 @@ export function buildProductionNotePage(source){
  replace('<p id="owner-lock" role="status">개인 일지 인증 확인 중</p>','<p id="owner-lock" role="status">개인 일지 인증 확인 중</p><p><a href="./note-owner.html">새로고침하여 동기화</a></p>');
  replace("['save','remove','restore','purge','query']","['save','remove','restore','purge','query','emptyTrash']");
  replace("for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited;","for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited; if(limited)$('query').value='';");
- return source.replaceAll('모의 ','');
+ return source.replaceAll('모의 ','').trimEnd()+'\n';
 }

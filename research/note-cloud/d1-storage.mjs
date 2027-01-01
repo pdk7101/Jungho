@@ -1,4 +1,3 @@
-import {reviewProductionVaultConfiguration} from './production-storage-config.mjs';
 // IEUM INVEST — 박정호 / AI assistance 이음.
 // Isolated D1 binding candidate. Trusted server callers only; never expose raw methods to clients.
 // Reuses incremental vault's owner/head/revision layout. No live provisioning or fallback.
@@ -22,10 +21,8 @@ export function createD1NoteStorage(db,{owner,syntheticOnly=false}={}){
  if(syntheticOnly!==true)throw Error('STORAGE_CONFIGURATION');
  return createStorage(db,owner);
 }
-export function createProductionD1NoteStorage(env){
- if(!reviewProductionVaultConfiguration(env).ready)throw Error('STORAGE_CONFIGURATION');
- return createStorage(env.DB,env.IEUM_NOTE_VAULT_OWNER);
-}
+// Trusted server-side runtime performs the production configuration and quota checks.
+export function createProductionD1NoteStorage(db,{owner}={}){return createStorage(db,owner)}
 function createStorage(db,owner){
  if(!validOwner(owner)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('STORAGE_CONFIGURATION');
  const q=(s,...p)=>db.prepare(s).bind(...p);
