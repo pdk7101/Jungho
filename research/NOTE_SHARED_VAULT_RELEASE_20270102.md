@@ -26,3 +26,6 @@ User screenshots show portfolio Worker DB binding to jungho-portfolio-sync, KRX_
 
 ## Installation candidate verified
 SQL e31f471, focused test 49fd934, recovery 2f93cb69513f64c8edc6fabda075e4e258fcb1ad. CI 53165687080 and analytics 53165686983 succeeded. SQLite fixture confirms schema equality, nine synthetic existing tables and rows preserved, four new tables and duplicate installation rejection. No live D1 DDL, no production authorization. Installation preparation closed; do not repeat. Actual authentication, quota enforcement and device acceptance remain release gates.
+
+## Production authentication adapter — 2027-01-02
+New isolated adapter 9ac539b4aca39dcb8e5fa42d63ee0723ff7a3185, focused test fe5dff6a9b133967397dc66b43eed68d8a09f415, recovery 4e3f74170afd2cb94c38cb06114719b275e16c17. CI 53173896143 and automatic analytics CI 53173896044 succeeded. Reuses existing portfolio authentication with stripped environment; existing owner-write setting untouched. Disabled by default, exact production origin and POST /owner/notes, no DB/provider access. Synthetic test only, no actual production route installed. Do not repeat historical browser/storage/usage diagnostic tests. Remaining integration: protected runtime and browser route wiring, explicit production release approval, actual device acceptance.
