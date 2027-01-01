@@ -1,0 +1,16 @@
+name: Local inventory CLI
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['scripts/local-history-report.mjs','scripts/verify-local-history-report-cli.mjs','.github/workflows/verify-local-history-report-cli.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-local-history-report-cli.mjs
