@@ -41,6 +41,7 @@ test('isolated save writes only separate synthetic vault and rejects replay',asy
 
 import provisionWorker from './provision-action.mjs';
 import listWorker from './list-action.mjs';
+import router from './action-router.mjs';
 test('shared staging binding preserves original list owner and rejects mixed bindings',async()=>{
  const sql=new DatabaseSync(':memory:');
  try{
@@ -64,17 +65,20 @@ test('shared staging binding preserves original list owner and rejects mixed bin
  const snapshot=()=>JSON.stringify(['owner','head','revision'].map(t=>sql.prepare('SELECT * FROM ieum_note_sync_'+t+' WHERE owner=?').all('ieum-stage-fixture')));
  const before=snapshot();const env={IEUM_STAGE_DB:db,IEUM_STAGE_SHARED_FIXTURE_ENABLED:'true',IEUM_STAGE_KEY:key,IEUM_STAGE_TOKEN:token,IEUM_STAGE_ENABLED:'false'};
  const req=action=>new Request('https://stage.invalid/ieum-note-stage/'+action,{method:'POST',headers});
- const p={...env,IEUM_STAGE_PROVISION_ENABLED:'true'};assert.equal((await provisionWorker.fetch(req('provision'),{...p,IEUM_STAGE_WRITE_DB:db})).status,503);assert.equal((await provisionWorker.fetch(req('provision'),p)).status,200);
+ const p={...env,IEUM_STAGE_PROVISION_ENABLED:'true'};assert.equal((await provisionWorker.fetch(req('provision'),{...p,IEUM_STAGE_WRITE_DB:db})).status,503);const unified={...env,IEUM_STAGE_ACTIONS_ENABLED:'true'};
+ for(const e of [{...unified,IEUM_STAGE_LIST_ENABLED:'true'},{...unified,IEUM_STAGE_SHARED_FIXTURE_ENABLED:'false'},{...unified,IEUM_STAGE_WRITE_DB:db},{...unified,IEUM_STAGE_SAVE_SAMPLE:'1'}])assert.equal((await router.fetch(req('provision'),e)).status,503);
+ assert.equal((await router.fetch(req('provision'),unified)).status,200);
  const first={...env,IEUM_STAGE_SAVE_ENABLED:'true',IEUM_STAGE_SAVE_SAMPLE:'1'};
- const parallel=await Promise.all([worker.fetch(req('save'),first),worker.fetch(req('save'),first),listWorker.fetch(req('list'),{...env,IEUM_STAGE_LIST_ENABLED:'true'})]);
+ const firstReq=()=>new Request(url,{method:'POST',headers:{...headers,'X-IEUM-Stage-Sample':'1'}});
+ const parallel=await Promise.all([router.fetch(firstReq(),unified),router.fetch(firstReq(),unified),router.fetch(req('list'),unified)]);
  assert.deepEqual(parallel.slice(0,2).map(r=>r.status).sort(),[200,503]);assert.equal(parallel[2].status,200);assert.equal(snapshot(),before);
  const saveEnv={...env,IEUM_STAGE_SAVE_ENABLED:'true'};
  const sampleReq=(sample,auth=token)=>new Request('https://stage.invalid/ieum-note-stage/save',{method:'POST',headers:{Authorization:'Bearer '+auth,'X-IEUM-Stage-Sample':sample}});
  assert.equal((await worker.fetch(sampleReq('2','c'.repeat(64)),saveEnv)).status,401);
  assert.equal((await worker.fetch(sampleReq('2'),{...saveEnv,IEUM_STAGE_SAVE_SAMPLE:'3'})).status,503);
  for(const sample of ['0','4','2,3','arbitrary'])assert.equal((await worker.fetch(sampleReq(sample),saveEnv)).status,503);
- for(const sample of ['2','3']){const res=await worker.fetch(sampleReq(sample),saveEnv);assert.equal(res.status,200);assert.equal((await res.json()).sample,sample);assert.equal((await worker.fetch(sampleReq(sample),saveEnv)).status,503);}
- assert.equal(snapshot(),before);assert.equal((await listWorker.fetch(req('list'),{...env,IEUM_STAGE_LIST_ENABLED:'true'})).status,200);
+ for(const sample of ['2','3']){const res=await router.fetch(sampleReq(sample),unified);assert.equal(res.status,200);assert.equal((await res.json()).sample,sample);assert.equal((await router.fetch(sampleReq(sample),unified)).status,503);}
+ assert.equal(snapshot(),before);for(let i=0;i<2;i++)assert.equal((await router.fetch(req('list'),unified)).status,200);
  assert.equal(sql.prepare('SELECT count(*) AS n FROM ieum_note_sync_revision WHERE owner=?').get('ieum-stage-write-fixture').n,3);
  }finally{sql.close()}
 });
