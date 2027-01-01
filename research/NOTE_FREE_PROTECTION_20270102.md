@@ -14,3 +14,6 @@
 - 기존 GraphQL D1 추정치 형식을 재사용하고 동일 요청으로 Worker 요청 합계를 조회. D1 목록 읽기 전용 API의 전체 목록·크기 합계를 추가. 공식 자료: https://developers.cloudflare.com/d1/observability/metrics-analytics/ , https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/observability/ , https://developers.cloudflare.com/api/d1/methods/list/ .
 - 성공 시 2분간 동일 인스턴스 캐시, 동시 요청 공유, 실패 시 1분간 보류, 날짜 전환 시 새 관측. 계정 단위 전체 목록 불완전·크기 누락·권한 없음·일일 창 전환 시 허용하지 않음. 인증 실패 시 사용량 요청도 하지 않음. 한 번 갱신에 최대 두 개 읽기 요청, 새로운 D1 쿼리/저장 없음. 여러 Worker 인스턴스 간 조회 공유 보장되지 않음.
 - 제공처 통계는 추정치이며 실제 응답/권한/계정 플랜을 아직 검증하지 않았음. 테스트 전용 주입 전송만 이용. 기존 Analytics 읽기 권한에 D1 메타데이터 조회가 포함되는지 별도 확인 필요. 비밀값 출력 또는 변경 금지. 운영 경로 연결 및 실기기 확인 미완료.
+
+## 계정 사용량 연결 후보 복구 기준
+- 8463beedf3692227070a603af19519906fd52262, 신규 CI 53167072652 성공. 자동 관련 CI 53167072583, 53167072574, 53167072498, 53167072618 성공. 실제 API 호출·운영 배포 없음. 계정 토큰 읽기 권한 확인 요청, 토큰 값 공유 금지. 운영 인증 및 실제 기기 동기화 미완료.
