@@ -45,3 +45,7 @@
 - 사용자 PowerShell 인증 POST preflight 성공: STAGING_PREFLIGHT_READY, enabled=false, providerCalls=0, researchOnly=true, executionAuthorized=false. Dashboard HTTP 401의 정확한 원인은 미확정.
 - 사용자 1회 합성 fixture 시험 응답 STAGING_FIXTURE_OBSERVED / D1_METADATA_OBSERVED: batches=8, statements=17, rowsRead=9, rowsWritten=12, maxObservedDatabaseBytes=49152, pending=0, retried=false, additionalProviderCalls=0. verified=false, executionAuthorized=false, storageAuthorized=false 유지. 전체 DB 크기이며 일지 단건 크기 아님. 실제 사용자 화면 증거 기반, 독립 API 재검증 아님.
 - 사용자 Dashboard 설정 화면에서 IEUM_STAGE_ENABLED=false 복원 확인. 실제 재잠금 HTTP 검증은 미실행. 시험 재실행/marker 초기화 금지. 운영 배포 및 실제 데이터 변경 없음. 소스 복구 기준 8b771d332cb0a98b69bcd7937e8f67826d9d0465 (CI 53135334231). CPU/청구 및 실제 기기간 사용자 UI 검증 미완료. PDF 보류 유지.
+
+## 실제 Worker CPU 관측 (2027-01-01 KST)
+- 사용자 Observability 상세 화면 21:42:08.296: POST /ieum-note-stage/once, HTTP 200, outcome ok, cpuTimeMs=30, wallTimeMs=1076. 기존 확인 Free CPU 기준 10ms 대비 3배. 통합 초기 provision/open/save/independent open/list/meter 시험이며 일반 일지 단건 비용으로 환산 금지. HTTP 성공은 청구 없음 또는 무료 운영 적합성의 증거 아님.
+- CPU 관측 단계 종료. 무료 운영 승인 보류. 기존 성공 시험 재실행 금지, marker 초기화 금지, disabled 유지. 초기화와 일반 action별 CPU 비용 분리 및 무료 경계 검토 필요. 실제 청구 미확인. 운영 main/실데이터/키/시세 API/PDF 무변경.
