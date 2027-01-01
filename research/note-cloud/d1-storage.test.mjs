@@ -1,0 +1,83 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {randomBytes,createCipheriv,hkdfSync,createHmac} from 'node:crypto';
+import {schema,createD1NoteStorage} from './d1-storage.mjs';
+import {createNoteCrypto} from './crypto.mjs';
+// Local SQLite transaction emulator of D1 binding contract, not a deployed D1 runtime.
+function binding(db){
+ return {prepare(sql){return {bind(...args){return {sql,args:args.map(a=>a instanceof ArrayBuffer?new Uint8Array(a):a)}}}},async batch(stmts){
+  db.exec('BEGIN IMMEDIATE');try{
+   const out=stmts.map(({sql,args})=>{const p=db.prepare(sql);return {success:true,results:/^SELECT/.test(sql)?p.all(...args):(p.run(...args),[])}});
+   db.exec('COMMIT');return out;
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }};
+}
+async function fixture(){
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');schema.forEach(s=>db.exec(s));
+ const owner='fixture-owner',key=randomBytes(32),c=await createNoteCrypto(owner,key),a=createD1NoteStorage(binding(db),{owner,syntheticOnly:true}),b=createD1NoteStorage(binding(db),{owner,syntheticOnly:true}),loc=await c.locator('fixture-note');
+ await a.provision(await c.seal('owner','',0,{heads:0,revisions:0,bytes:0}));
+ async function edit(store,expectedGeneration,expectedHeadGeneration,rev,body){
+  return store.commit({expectedGeneration,expectedHeadGeneration,locator:loc,ledger:await c.seal('owner','',expectedGeneration+1,{heads:1,revisions:rev,bytes:body.length}),head:await c.seal('head',loc,expectedHeadGeneration+1,{revision:rev}),appendRevision:{revision:rev,...await c.seal('revision',loc,rev,{body})}});
+ }
+ return {db,owner,key,c,a,b,loc,edit};
+}
+test('WebCrypto reads verified Node vault format and matching locator',async()=>{
+ const owner='fixture-owner',key=randomBytes(32),c=await createNoteCrypto(owner,key),derive=label=>hkdfSync('sha256',key,Buffer.from(owner),Buffer.from('IEUM_NOTE_INC_V1:'+label),32);
+ const loc=createHmac('sha256',derive('locator')).update('fixture-note').digest('hex');
+ assert.equal(await c.locator('fixture-note'),loc);
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',derive('encryption'),iv);cipher.setAAD(Buffer.from(JSON.stringify(['IEUM_NOTE_INC_V1','revision',owner,loc,1])));
+ const data=Buffer.concat([cipher.update(JSON.stringify({body:'fixture'})),cipher.final()]);
+ const box={iv,data,tag:cipher.getAuthTag()};
+ assert.deepEqual(await c.open('revision',loc,1,box),{body:'fixture'});
+ await assert.rejects(c.open('revision',loc,2,box));
+ await assert.rejects((await createNoteCrypto('other-owner',key)).open('revision',loc,1,box));
+ await assert.rejects((await createNoteCrypto(owner,randomBytes(32))).open('revision',loc,1,box));
+});
+test('two independent sessions see same committed record and reject stale writes',async()=>{
+ const f=await fixture();try{
+  assert.equal((await f.a.read()).ledger.generation,0);
+  await f.edit(f.a,0,0,1,'fixture-first');
+  const fromB=await f.b.read({locator:f.loc,revision:1});
+  assert.equal(fromB.ledger.generation,1);
+  assert.deepEqual(await f.c.open('revision',f.loc,1,fromB.revision),{body:'fixture-first'});
+  const outcomes=await Promise.allSettled([f.edit(f.a,1,1,2,'fixture-a'),f.edit(f.b,1,1,2,'fixture-b')]);
+  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
+  const latest=await f.b.read({locator:f.loc,revision:2});
+  assert.equal(latest.ledger.generation,2);
+  assert.match((await f.c.open('revision',f.loc,2,latest.revision)).body,/^fixture-[ab]$/);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM ieum_note_sync_revision').get().n,2);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM ieum_note_sync_guard').get().n,0);
+  assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM ieum_note_sync_revision').all()).includes('fixture-first'),false);
+ }finally{f.db.close()}
+});
+test('failed revision insert rolls back head and ledger',async()=>{
+ const f=await fixture();try{
+  await f.edit(f.a,0,0,1,'initial');
+  await assert.rejects(f.edit(f.b,1,1,1,'duplicate'));
+  const read=await f.a.read({locator:f.loc,revision:1});
+  assert.equal(read.ledger.generation,1);assert.equal(read.head.generation,1);
+  assert.deepEqual(await f.c.open('revision',f.loc,1,read.revision),{body:'initial'});
+  assert.equal(f.db.prepare('SELECT count(*) n FROM ieum_note_sync_guard').get().n,0);
+ }finally{f.db.close()}
+});
+test('owner isolation and explicit provisioning, no automatic fallback',async()=>{
+ const f=await fixture();try{
+  const x=createD1NoteStorage(binding(f.db),{owner:'second',syntheticOnly:true});
+  await assert.rejects(x.read());await f.edit(f.a,0,0,1,'private');
+  await assert.rejects(x.read({locator:f.loc,revision:1}));
+  assert.throws(()=>createD1NoteStorage(binding(f.db),{owner:'second'}));
+  await assert.rejects(f.a.provision(await f.c.seal('owner','',0,{})));
+ }finally{f.db.close()}
+});
+test('purge is atomic, requires expected count and preserves encrypted head',async()=>{
+ const f=await fixture();try{
+  await f.edit(f.a,0,0,1,'initial');
+  const args={expectedGeneration:1,expectedHeadGeneration:1,locator:f.loc,ledger:await f.c.seal('owner','',2,{heads:1,revisions:0,bytes:0}),head:await f.c.seal('head',f.loc,2,{state:'PURGED'})};
+  await assert.rejects(f.b.commit({...args,purgeCount:2}));
+  assert.ok((await f.a.read({locator:f.loc,revision:1})).revision);
+  await f.b.commit({...args,purgeCount:1});
+  const r=await f.a.read({locator:f.loc,revision:1});assert.equal(r.ledger.generation,2);assert.equal(r.revision,undefined);
+  assert.deepEqual(await f.c.open('head',f.loc,2,r.head),{state:'PURGED'});
+ }finally{f.db.close()}
+});
