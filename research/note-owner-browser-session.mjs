@@ -53,7 +53,15 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
   try{
    const r=await fetchImpl(endpoint,{method:'POST',headers:{Authorization:'Bearer '+initial,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(request),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
    if(!check()||state==='locked')return wait();
-   if(r.status!==200||r.redirected){lock();return wait()}
+   if(r.redirected){lock();return wait()}
+   if(r.status!==200){
+    if(production&&state==='provisioning'){
+     const error=await r.json().catch(()=>null);
+     const allowed=['ORIGIN','PATH','DISABLED','AUTH','CONTENT_TYPE','BODY','LIMIT','AUTH_CHANGED','PROVISION_DISABLED','BLOCKED'];
+     if(check()&&state==='provisioning'&&error?.status==='WAIT'&&error.researchOnly===false&&error.storageAuthorized===false&&allowed.includes(error.reason))return {status:'WAIT',reason:error.reason};
+    }
+    lock();return wait();
+   }
    const result=await r.json();
    if(!check()||state==='locked')return wait();
    if(!result||typeof result.status!=='string'||production&&result.researchOnly!==false){lock();return wait()}
