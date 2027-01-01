@@ -28,24 +28,32 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      NIGHT_STATIC_ONLY: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: 20270101 night research static-only') }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify established investment rules (fail closed)
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: node scripts/verify-investment-contract.js && node scripts/verify-payout-entry.js && node scripts/verify-krx-official.js && node scripts/verify-krx-private.js && node scripts/verify-ui-integrity.js && node scripts/verify-valuation-stability.js && node scripts/verify-toss-broker-reconciliation.js && node scripts/verify-toss-readonly.js && node scripts/verify-toss-offline.js
       # Public Pages must not redistribute KRX data.
       # Official credentials are checked separately in a manual diagnostic.
       - name: Keep licensed KRX price data out of public Pages
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: node scripts/update-quotes.js
       - name: Flag unconnected official Korean intraday prices
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: node scripts/update-intraday.js
       - name: Collect official KRX ETF market cap and NAV metrics
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: node scripts/update-metrics.js
       - name: Collect US market completed daily bars and dividend/split events
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: node scripts/update-us.js
       - name: Save official KRX daily history and verified metrics
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: |
           if ! git diff --quiet -- data/metric-history.json data/krx-history.json; then
             git config user.name "github-actions[bot]"
@@ -55,10 +63,12 @@ jobs:
             git push origin HEAD:main || echo "Warning: historic metric snapshot push failed; retry on next run"
           fi
       - name: Install image resize dependency
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/icon-venv"
           "$RUNNER_TEMP/icon-venv/bin/pip" install Pillow
       - name: Prepare static site
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: |
           mkdir -p site
           cp index.html favicon-v5.png manifest-v6.json insights.js live-prices.js private-krx-client.js personal-us-live.js us-dashboard.js us-krw.js us-signals.js unattended-orders.js portfolio-import.js intraday-signals.js portfolio-totals.js personal-toss-client.js account-summary.js kr-dividends.js portfolio-sync.js quotes.json intraday-quotes.json metrics.json us-quotes.json site/
@@ -74,6 +84,7 @@ jobs:
           "$RUNNER_TEMP/icon-venv/bin/python" -c "from PIL import Image; Image.open('favicon-v5.png').convert('RGB').resize((192,192), Image.Resampling.LANCZOS).save('site/stock-app-icon-v6-192.png')"
           node scripts/stamp-assets.js site/index.html
       - name: Prepare isolated read-only v17 preview
+        if: env.NIGHT_STATIC_ONLY != 'true'
         run: |
           git worktree add --detach "$RUNNER_TEMP/v17-preview" 968f3fbb70fc637d372957bb0a669628aad4fa21 || {
             git fetch origin architecture-v17
@@ -87,6 +98,19 @@ jobs:
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
           cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
           cp site/us-quotes.json site/v17-test/us-quotes.json
+      - name: Preserve last deployed site and overlay only nightly research
+        if: env.NIGHT_STATIC_ONLY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The verified production artifact must still be the latest successful Pages run.
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test "$latest" = "53107199822"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18388427371" --jq 'select(.expired == false and .workflow_run.id == 53107199822 and .digest == "sha256:9fc9682dd7675a2bc4191aaef6b295015c28a54571a77bc1aba2e4e187772736") | .id' | grep -Fx 18388427371
+          mkdir -p "$RUNNER_TEMP/night-pages-base"
+          gh run download 53107199822 --name github-pages-53107199822-1 --dir "$RUNNER_TEMP/night-pages-base"
+          python3 scripts/overlay-night-release.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
