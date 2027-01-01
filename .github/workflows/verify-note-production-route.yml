@@ -1,0 +1,20 @@
+name: Verify production journal route candidate
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - research/note-cloud/production-route.mjs
+      - scripts/verify-note-production-route.mjs
+      - .github/workflows/verify-note-production-route.yml
+permissions:
+  contents: read
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-note-production-route.mjs
