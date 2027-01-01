@@ -1,5 +1,5 @@
 // IEUM INVEST — 박정호 / AI assistance 이음.
-// Undeployed research candidate. Separate synthetic write fixture only; never bind the existing list fixture DB.
+// Undeployed research candidate. Fixed synthetic write owner; shared staging DB requires explicit opt-in.
 import portfolioWorker from '../../private-portfolio-sync-worker.js';
 import {provisionSyntheticCloudVault} from '../note-cloud/runtime.mjs';
 import {createIsolatedD1Meter} from '../note-cloud-provider-meter.mjs';
@@ -9,8 +9,10 @@ export default {async fetch(req,env){
  try{
   const url=new URL(req.url);
   if(req.method!=='POST'||url.pathname!=='/ieum-note-stage/provision'||url.search||env.IEUM_STAGE_PROVISION_ENABLED!=='true'||env.IEUM_STAGE_ENABLED!=='false'||env.DB||env.IEUM_NOTE_DB||env.PORTFOLIO_SYNC_TOKEN)return reply(503,{status:'WAIT'});
-  const db=env.IEUM_STAGE_WRITE_DB,key=env.IEUM_STAGE_KEY,token=env.IEUM_STAGE_TOKEN,authorization=req.headers.get('Authorization');
-  if(!db||!env.IEUM_STAGE_DB||db===env.IEUM_STAGE_DB||typeof key!=='string'||typeof token!=='string'||!(/^[a-f0-9]{64}$/).test(key)||!(/^[a-f0-9]{64}$/).test(token)||key===token||!authorization||req.body!==null)return reply(503,{status:'WAIT'});
+  const shared=env.IEUM_STAGE_SHARED_FIXTURE_ENABLED==='true';
+  if(shared&&env.IEUM_STAGE_WRITE_DB)return reply(503,{status:'WAIT'});
+  const db=shared?env.IEUM_STAGE_DB:env.IEUM_STAGE_WRITE_DB,key=env.IEUM_STAGE_KEY,token=env.IEUM_STAGE_TOKEN,authorization=req.headers.get('Authorization');
+  if(!db||!env.IEUM_STAGE_DB||(!shared&&db===env.IEUM_STAGE_DB)||typeof key!=='string'||typeof token!=='string'||!(/^[a-f0-9]{64}$/).test(key)||!(/^[a-f0-9]{64}$/).test(token)||key===token||!authorization||req.body!==null)return reply(503,{status:'WAIT'});
   const auth=await portfolioWorker.fetch(new Request('https://note-auth.invalid/owner/capabilities',{headers:{Origin:origin,Authorization:authorization}}),{PORTFOLIO_SYNC_TOKEN:token});
   if(auth.status!==200)return reply(401,{status:'WAIT'});
   const cap=await auth.json();
