@@ -1,0 +1,19 @@
+name: Note stage action router
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/note-staging/action-router*.mjs'
+      - '.github/workflows/note-stage-action-router.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test research/note-staging/action-router.test.mjs
