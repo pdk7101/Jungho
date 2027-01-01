@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import portfolioWorker from '../private-portfolio-sync-worker.js';
+import {createProductionJournalAuth} from '../research/note-cloud/production-owner-auth.mjs';
+const token='a'.repeat(64),env={PORTFOLIO_SYNC_TOKEN:token,IEUM_NOTE_PRODUCTION_ENABLED:'true',V17_OWNER_WRITE_ENABLED:'true',get DB(){throw Error('DB forbidden')}};
+const req=(key=token,path='/owner/notes',origin='https://pdk7101.github.io',method='POST')=>new Request('https://example.invalid'+path,{method,headers:{Origin:origin,Authorization:'Bearer '+key}});
+let calls=0;
+const adapter=createProductionJournalAuth({env,portfolioWorker:{fetch(r,e){calls++;assert.deepEqual(Object.keys(e),['PORTFOLIO_SYNC_TOKEN']);return portfolioWorker.fetch(r,e)}}});
+assert.equal(await adapter.authorize(req()),true);
+assert.equal(await adapter.authorize(req('wrong')),false);
+assert.equal(await adapter.authorize(req(token,'/sync')),false);
+assert.equal(await adapter.authorize(req(token,'/owner/notes?x=1')),false);
+assert.equal(await adapter.authorize(req(token,'/owner/notes','https://wrong.invalid')),false);
+assert.equal(await adapter.authorize(req(token,'/owner/notes',undefined,'GET')),false);
+env.IEUM_NOTE_PRODUCTION_ENABLED='false';assert.equal(await adapter.authorize(req()),false);
+env.IEUM_NOTE_PRODUCTION_ENABLED='true';env.CF_ANALYTICS_TOKEN=token;assert.equal(await adapter.authorize(req()),false);
+assert.equal(calls,2);assert.equal(env.V17_OWNER_WRITE_ENABLED,'true');
+console.log('PASS new production journal auth adapter');
