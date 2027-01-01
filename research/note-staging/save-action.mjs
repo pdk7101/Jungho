@@ -8,7 +8,9 @@ export default {async fetch(req,env){
  try{
   const url=new URL(req.url);
   if(req.method!=='POST'||url.pathname!=='/ieum-note-stage/save'||url.search||env.IEUM_STAGE_SAVE_ENABLED!=='true'||env.IEUM_STAGE_ENABLED!=='false'||env.DB||env.IEUM_NOTE_DB||env.PORTFOLIO_SYNC_TOKEN)return reply(503,{status:'WAIT'});
-  const sample=env.IEUM_STAGE_SAVE_SAMPLE;
+  const requested=req.headers.get('X-IEUM-Stage-Sample');
+  if(requested!==null&&env.IEUM_STAGE_SAVE_SAMPLE!==undefined&&requested!==env.IEUM_STAGE_SAVE_SAMPLE)return reply(503,{status:'WAIT'});
+  const sample=requested??env.IEUM_STAGE_SAVE_SAMPLE;
   if(!['1','2','3'].includes(sample))return reply(503,{status:'WAIT'});
   const shared=env.IEUM_STAGE_SHARED_FIXTURE_ENABLED==='true';
   if(shared&&env.IEUM_STAGE_WRITE_DB)return reply(503,{status:'WAIT'});
