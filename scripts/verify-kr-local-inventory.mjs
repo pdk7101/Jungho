@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {inspectKRHistoryFile as inspect} from '../research/backtest-kr-local-inventory.mjs';
+const rows=[{symbol:'000001',trade_date:'20261230',open:100,high:110,low:90,close:105,volume:20},{symbol:'000001',trade_date:'20261229',open:100,high:110,low:90,close:100,volume:10}];
+const bytes=new TextEncoder().encode(JSON.stringify(rows));
+const sha256=createHash('sha256').update(bytes).digest('hex');
+const result=inspect({bytes,sha256,source:'synthetic test'});
+assert.equal(result.inventoryStatus,'RAW_INVENTORY_READY');
+assert.equal(result.inventory[0].first,'20261229');
+assert.equal(result.inventory[0].nominalDeficit,250);
+assert.equal(result.inventory[0].exactMissing,null);
+assert.equal(result.sourceAuthenticated,false);
+assert.equal(result.backtestReady,false);
+assert.equal(inspect({bytes,sha256:'0'.repeat(64),source:'synthetic test'}).reason,'HASH_MISMATCH');
+console.log('PASS KR local raw inventory');

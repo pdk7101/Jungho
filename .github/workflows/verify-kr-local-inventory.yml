@@ -1,0 +1,16 @@
+name: KR local raw inventory
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-kr-local-inventory.mjs','scripts/verify-kr-local-inventory.mjs','.github/workflows/verify-kr-local-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-kr-local-inventory.mjs
