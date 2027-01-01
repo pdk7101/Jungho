@@ -40,5 +40,13 @@ s=createProductionOwnerBrowserSession({win});
 assert.equal((await s.provisionOnce()).status,'NOTE_VAULT_PROVISIONED');
 assert.equal((await s.provisionOnce()).reason,'OWNER_SESSION_LOCKED');
 assert.equal(provisionCalls,1);assert(!s.isOpen());
+for(const [reason,expected] of [['AUTH','AUTH'],['BLOCKED','BLOCKED'],['secret-untrusted','OWNER_SESSION_LOCKED']]){
+ let attempts=0;
+ win.fetch=async()=>{attempts++;return Response.json({status:'WAIT',reason,researchOnly:false,storageAuthorized:false},{status:503})};
+ s=createProductionOwnerBrowserSession({win});
+ assert.equal((await s.provisionOnce()).reason,expected);
+ assert.equal((await s.provisionOnce()).reason,'OWNER_SESSION_LOCKED');
+ assert.equal(attempts,1);
+}
 win.location.pathname='/another/page';assert.throws(()=>createProductionOwnerBrowserSession({win}),/PRODUCTION_ORIGIN_REQUIRED/);
 console.log('Production browser wiring: fixed HTTPS endpoint, reused connection, quota hold, credential lock, production response boundary, generated page PASS (mock fetch)');
