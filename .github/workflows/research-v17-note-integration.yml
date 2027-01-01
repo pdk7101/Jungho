@@ -1,0 +1,27 @@
+name: Research V17 note navigation
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/v17-note-entry.mjs'
+      - 'scripts/build-v17-note-integration.mjs'
+      - 'scripts/verify-v17-note-integration.mjs'
+      - '.github/workflows/research-v17-note-integration.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build isolated V17 candidate
+        run: node scripts/build-v17-note-integration.mjs
+      - name: Verify V17 note roundtrip in offline Chromium
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node scripts/verify-v17-note-integration.mjs
