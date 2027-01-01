@@ -9,7 +9,7 @@ function build(path){
  if(modules.has(path))return;
  if(visiting.has(path)||!(/^(research\/[^\s]+\.mjs|private-portfolio-sync-worker\.js)$/).test(path)||path.includes('..')||path.endsWith('.test.mjs'))throw Error('UNEXPECTED_MODULE: '+path);
  visiting.add(path);
- let source=readFileSync(resolve(root,path),'utf8');
+ let source=readFileSync(resolve(root,path),'utf8').replace(/\r\n/g,'\n').trimEnd()+'\n';
  source=source.replace(/^import\s+(.+?)\s+from\s+['"]([^'"]+)['"];\s*$/gm,(_,binding,name)=>{
   if(name==='node:util'&&binding==='{isDeepStrictEqual}'){external.add("import {isDeepStrictEqual as __ieumDeepEqual} from 'node:util';");return 'const isDeepStrictEqual=__ieumDeepEqual;'}
   if(!name.startsWith('.'))throw Error('UNEXPECTED_IMPORT: '+name);
