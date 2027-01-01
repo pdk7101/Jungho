@@ -5,6 +5,7 @@ on:
     paths:
       - 'research/note-sync-conflict*.mjs'
       - 'research/note-sync-plan.mjs'
+      - 'research/note-sync-save-plan.mjs'
       - 'research/invest-note.mjs'
       - '.github/workflows/note-sync-conflict.yml'
 permissions:
