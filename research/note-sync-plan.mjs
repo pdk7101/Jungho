@@ -8,7 +8,7 @@ export function planJournalDelta({entries,syntheticOnly=false}={}){
   if(!e||typeof e.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(e.id)||seen.has(e.id))return wait();
   seen.add(e.id);
   const copies=[e.local,e.remote,e.base];
-  if(copies.some(c=>c!==null&&(!c||c.note?.id!==e.id||c.lifecycle?.id!==e.id||c.lifecycle.revision!==c.revision)))return wait();
+  if(copies.some(c=>c!==null&&(!c||c.note?.id!==e.id||c.lifecycle?.id!==e.id||!Number.isSafeInteger(c.lifecycle.revision)||c.lifecycle.revision<1)))return wait();
   const life=compareJournalLifecycle({local:e.local?.lifecycle,remote:e.remote?.lifecycle,base:e.base?.lifecycle,syntheticOnly:true});
   if(life.decision!=='COMPARE_CONTENT'||copies.some(c=>c?.lifecycle.status!=='ACTIVE')){
    out.review.push({id:e.id,reason:life.decision==='COMPARE_CONTENT'?'REVIEW_NON_ACTIVE':life.decision});continue;
