@@ -1,0 +1,21 @@
+name: Verify encrypted sync base browser storage
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/note-sync-base*.mjs'
+      - 'research/note-cloud/crypto.mjs'
+      - 'scripts/verify-note-sync-base-browser.mjs'
+      - '.github/workflows/note-sync-base-browser.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CHROME_BIN=google-chrome node scripts/verify-note-sync-base-browser.mjs
