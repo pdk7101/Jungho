@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import worker from '../private-portfolio-sync-worker.js';
+import {createProductionRouteCandidate} from '../research/note-cloud/production-route.mjs';
+const token='a'.repeat(64),now=Date.UTC(2027,0,2,1),day=Date.UTC(2027,0,2);
+const env={PORTFOLIO_SYNC_TOKEN:token,IEUM_NOTE_PRODUCTION_ENABLED:'true',V17_OWNER_WRITE_ENABLED:'true'};
+let reads=0,opens=0,dispatches=0,used=0;
+const snapshot=()=>({scope:'account',freeOnly:true,observedAt:now,...Object.fromEntries(Object.entries({workerRequests:100000,rowsRead:5000000,rowsWritten:100000,storageBytes:5000000000}).map(([k,limit])=>[k,{used:Math.floor(limit*used),limit,observedAt:now,windowStart:day,windowEnd:day+86400000}]))});
+const route=createProductionRouteCandidate({env,portfolioWorker:worker,syntheticOnly:true,clock:()=>now,readSnapshot:async()=>{reads++;return snapshot()},openSyntheticController:async()=>{opens++;return {list:async()=>{dispatches++;return {status:'NOTE_LIST_READY'}},save:async()=>{dispatches++;return {status:'LOCAL_NOTE_SAVED'}}}}});
+const req=(key=token,body={action:'list'})=>new Request('https://example.invalid/owner/notes',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+assert.equal((await route.handle(req('wrong'))).status,401);assert.equal(reads,0);assert.equal(opens,0);
+env.IEUM_NOTE_PRODUCTION_ENABLED='false';assert.equal((await route.handle(req())).status,403);assert.equal(reads,0);
+env.IEUM_NOTE_PRODUCTION_ENABLED='true';used=.96;assert.equal((await (await route.handle(req())).json()).reason,'FREE_JOURNAL_HOLD');assert.equal(opens,0);
+used=.86;assert.equal((await (await route.handle(req(token,{action:'save',args:{note:{},expectedRevision:0}}))).json()).reason,'FREE_JOURNAL_HOLD');assert.equal(opens,0);
+used=0;const result=await (await route.handle(req())).json();assert.equal(result.status,'NOTE_LIST_READY');assert.equal(result.storageAuthorized,false);assert.equal(opens,1);assert.equal(dispatches,1);assert.equal(env.V17_OWNER_WRITE_ENABLED,'true');
+console.log('PASS new route ordering');
