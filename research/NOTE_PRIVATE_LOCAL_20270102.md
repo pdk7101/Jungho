@@ -16,3 +16,6 @@ Recovery 5775e0a8abe708deae7ea259982ef6ad1561cee6; browser CI 53157863959 and an
 
 ## Encrypted journal UI recovery
 Recovery dbef45938e4b3b04f8892bfc18e496c022f72ef1; browser CI 53158501914 and analytics CI 53158501917 successful. Existing preview reused in storage=encrypted mode. Unlock/save, 390/1100 widths, generated download blob, password clearing, relock and overwrite rejection verified. Actual filesystem download and successful empty-vault restore through UI remain unverified; underlying restore tested separately. No production or cross-device sync authorization. Preserve recovery and proceed to targeted UI acceptance and integration packaging.
+
+## V17 integration recovery
+Empty-vault UI restoration CI 53158710449 passed at 51a592a. V17 encrypted entry and return navigation integrated in isolated candidate; recovery 919e7201f58b52b1303846cd400ce051c8d6290d, navigation CI 53159057747 and analytics CI 53159057827 passed. Synthetic browser acceptance only. Production main and deployment remain locked. Actual device download, real-data authorization, legacy record migration policy and automatic cross-device synchronization remain open. Local-only candidate must not be represented as completed cloud sync. No repeated acceptance absent relevant changes.
