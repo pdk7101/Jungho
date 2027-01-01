@@ -24,3 +24,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 독립 목록 정상 조회 통합 검증 완료
 - 088ee45 SQLite 합성 암호화 fixture 통합 테스트, CI 53142125030 실패: SQLite ArrayBuffer bind 불가. 테스트 어댑터만 Uint8Array 변환 수정 9d9632dca41a1c16773b13dc3c71c889383f4b31. CI 53142210928 success, 자동 연계 53142210872/53142210965/53142210985 모두 success. 정상 조회 및 SELECT-only/rowsWritten=0 로컬 검증 완료. 복구 기준 9d9632d. 실제 Cloudflare D1 무쓰기/CPU 및 배포 미검증. 기존 fixture/marker/운영본 보존.
+
+## 독립 저장 로컬 검증 완료
+- 구현 704cdf3, 시험 b40daf0, 복구 기준 c425e8a1a96186d4ff31e1e1697d1c22777b8599. CI 53142422347 success, Analytics 53142421705 success. 별도 합성 SQLite vault 저장, 잠금, 기존 조회 DB alias 차단, 재요청 시 revision 1 유지, rowsWritten>0 검증. 실제 D1 신규 생성/배포/CPU 측정 없음. 별도 DB 바인딩은 후보 설계이며 실제 자원 생성 승인 아님. 기존 marker 및 운영본 보존.
