@@ -1,6 +1,7 @@
 // IEUM INVEST — 박정호 / AI 보조 이음.
 // Isolated synthetic encrypted browser storage candidate. Not wired to production.
 // Existing incremental codec/controller are reused; no D1 or network calls.
+import {encryptLocalSnapshot} from '../note-local-backup-crypto.mjs';
 import {createNoteCrypto} from '../note-cloud/crypto.mjs';
 import {createCloudNoteController} from '../note-cloud/controller.mjs';
 import {MAX_EMPTY_TARGETS} from '../note-cloud/d1-storage.mjs';
@@ -95,7 +96,17 @@ export async function openEncryptedJournal({indexedDB=frozenFactory(),password,c
  const controller=createCloudNoteController({storage:storage(db),codec,syntheticOnly:true});
  const first=await controller.list({});guard(first.status==='NOTE_LIST_READY');
  let active=controller;
- return Object.freeze({async send({action,args={}}={}){const c=active;if(!c||!['list','detail','save','change','purge','targets','empty'].includes(action))return {status:'WAIT',reason:'LOCKED'};const result=await c[action](args);return active===c?result:{status:'WAIT',reason:'LOCKED'}},lock(){active=null;db.close()}});
+ return Object.freeze({async backup({password}={}){
+ if(!active)return {status:'WAIT',reason:'LOCKED'};
+ const session=active;
+ try{
+ const snapshot=await transaction(db,'readonly',async(l,h,r)=>({ledger:await getLedger(l),heads:await req(h.getAll(undefined,1001)),revisions:await req(r.getAll(undefined,1001))}));
+ const encode=row=>({...row,...Object.fromEntries(Object.entries(row).filter(([,v])=>v instanceof Uint8Array).map(([k,v])=>[k,Array.from(v)]))});
+ const payload={format:'IEUM_ENCRYPTED_VAULT_ROWS_V1',ledger:encode(snapshot.ledger),heads:snapshot.heads.map(encode),revisions:snapshot.revisions.map(encode)};
+ const result=await encryptLocalSnapshot({payload,password,syntheticOnly:true});
+ return active===session?result:{status:'WAIT',reason:'LOCKED'};
+ }catch{return {status:'WAIT',reason:'BACKUP_BLOCKED'}}
+ },async send({action,args={}}={}){const c=active;if(!c||!['list','detail','save','change','purge','targets','empty'].includes(action))return {status:'WAIT',reason:'LOCKED'};const result=await c[action](args);return active===c?result:{status:'WAIT',reason:'LOCKED'}},lock(){active=null;db.close()}});
  }catch(e){db.close();throw Error('VAULT_BLOCKED')}
 }
 function frozenFactory(){return globalThis.indexedDB}
