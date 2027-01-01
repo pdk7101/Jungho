@@ -4,6 +4,10 @@ on:
     branches: [ieum-dev-from-production-20270101]
     paths:
       - 'research/v17-note-entry.mjs'
+      - 'research/note-ui-preview.html'
+      - 'research/note-private-local/**'
+      - 'research/note-cloud/crypto.mjs'
+      - 'research/note-cloud/controller.mjs'
       - 'scripts/build-v17-note-integration.mjs'
       - 'scripts/verify-v17-note-integration.mjs'
       - '.github/workflows/research-v17-note-integration.yml'
