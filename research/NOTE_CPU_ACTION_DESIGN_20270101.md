@@ -48,3 +48,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 공유 DB 순차 격리 검증 완료
 - 구현 c47d144/378e151, 복구 21164a57ac4c7433c8063e08e6905e4f4cfb1ebf. CI 53144292188 success, 연계 53144292169/53144292248/53144292224 success. 단일 SQLite 합성 DB 내 기존 owner 암호화 행 전후 동일, 독립 owner 초기화 및 3개 저장, 기존 목록 조회, 혼용 거부 확인. 실제 D1 동시성/DB identity/CPU 미검증. 추가 DB 0은 설계 목표이며 실제 배포 없음.
+
+## 공유 DB 로컬 동시 요청 검증 완료
+- 복구 74387238126d5295276c5c0be455f35fb986b325, CI 53144450461 success, 연계 53144450451/53144450472/53144450460 success. Promise.all 동일 ID 저장 2건 중 1건 성공/1건 거부, 독립 owner 조회 성공, 기존 암호화 행 동일, 최종 3 revision. SQLite 동기 transaction adapter 기반이며 실제 D1 분산 동시성 증명 아님. 기존 DB 추가 생성 없는 로컬 구조 검증 종료. 표본별 설정 변경 최소화 및 실제 bundle/provider 측정 미완료.
