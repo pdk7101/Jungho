@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {localInventoryReport} from '../research/backtest-local-inventory-report.mjs';
+const file=rows=>{const bytes=new TextEncoder().encode(JSON.stringify(rows));return {bytes,sha256:createHash('sha256').update(bytes).digest('hex'),source:'synthetic'};};
+const universe=[{market:'KR',symbol:'000001'},{market:'US',symbol:'DEMO'},{market:'US',symbol:'MISS'}];
+const r=localInventoryReport({universe,kr:file([{symbol:'000001',trade_date:'20261230',open:100,high:110,low:90,close:105,volume:20}]),us:file([{symbol:'DEMO',date:'2026-12-30',rawClose:20}])});
+assert.deepEqual(r.rows.map(x=>x.count),[1,1,0]);
+assert.equal(r.nominalDeficit,754);assert.equal(r.rows[1].fxMissing,1);assert.equal(r.backtestReady,false);
+assert.equal(localInventoryReport({universe:[universe[0],universe[0]]}).reason,'DUPLICATE_UNIVERSE');
+console.log('PASS combined offline inventory');

@@ -1,0 +1,16 @@
+name: Combined local inventory
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-local-inventory-report.mjs','scripts/verify-local-inventory-report.mjs','.github/workflows/verify-local-inventory-report.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-local-inventory-report.mjs
