@@ -3,6 +3,7 @@
 import {prepareNote} from '../invest-note.mjs';
 import {transitionTrash} from '../note-trash.mjs';
 import {buildNoteList} from '../invest-note-view.mjs';
+import {MAX_EMPTY_TARGETS} from './d1-storage.mjs';
 const locked={storageAuthorized:false,researchOnly:true,providerCalls:0};
 const wait=reason=>({...locked,status:'WAIT',reason});
 const ok=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
@@ -48,7 +49,15 @@ export function createCloudNoteController({storage,codec,syntheticOnly=false,max
   const i=await storage.readHeads(),l=await ledger(i.ledger);
   const heads=await Promise.all(i.heads.map(async row=>({row,h:await head(row,row.locator)})));
   if(heads.length!==l.heads||heads.reduce((total,x)=>total+size(x.row)+x.h.historyBytes,0)!==l.bytes||heads.reduce((total,x)=>total+x.h.historyCount,0)!==l.revisions)throw Error('INDEX_LEDGER');
-  return {i,heads};
+  return {i,heads,l};
+ }
+ async function verifyHistory(x){
+   const history=await storage.readHistory(x.loc);
+   if(history.ledger.generation!==x.r.ledger.generation||history.head?.generation!==x.r.head.generation||history.revisions.length!==x.h.historyCount||history.revisions.reduce((total,v)=>total+size(v),0)!==x.h.historyBytes)throw Error('HISTORY_LINK');
+   for(let i=0;i<history.revisions.length;i++){
+    const row=history.revisions[i],n=await codec.open('revision',x.loc,row.revision,row),v=prepareNote(n);
+    if(row.revision!==i+1||v.status!=='NOTE_DRAFT_READY'||!equal(v.note,n)||n.id!==x.h.id||n.createdAt!==x.h.summary.createdAt||row.revision===x.h.revision&&!equal(summary(n),x.h.summary))throw Error('HISTORY_LINK');
+   }
  }
  const safe=fn=>async args=>{try{return await fn(args??{})}catch{return wait('STALE_OR_BLOCKED')}};
  return Object.freeze({
@@ -74,17 +83,34 @@ export function createCloudNoteController({storage,codec,syntheticOnly=false,max
    const targets=heads.filter(x=>x.h.state.status==='TRASHED').map(({h})=>({id:h.id,expectedRevision:h.state.revision,expectedNoteRevision:h.revision})).sort((a,b)=>a.id.localeCompare(b.id));
    return {...locked,status:'TRASH_TARGETS_READY',targets,count:targets.length};
   }),
+  empty:safe(async({targets,at,confirmed})=>{
+   if(confirmed!==true||!Array.isArray(targets)||!targets.length||new Set(targets.map(t=>t?.id)).size!==targets.length)return wait('STALE_TARGETS');
+   if(targets.length>MAX_EMPTY_TARGETS)return wait('BULK_LIMIT');
+   const {i,heads,l}=await index(),all=heads.filter(x=>x.h.state.status==='TRASHED');
+   if(all.length!==targets.length)return wait('STALE_TARGETS');
+   const requested=new Map(targets.map(t=>[t.id,t])),changes=[];
+   let next={...l};
+   for(const {row,h} of all){
+    const t=requested.get(h.id);
+    if(!t||t.expectedRevision!==h.state.revision||t.expectedNoteRevision!==h.revision)return wait('STALE_TARGETS');
+    const transition=transitionTrash({state:h.state,action:'purge',expectedRevision:t.expectedRevision,at,confirmed,syntheticOnly:true});
+    if(transition.status!=='TRASH_TRANSITION_READY')return transition;
+    await verifyHistory({loc:row.locator,h,r:{ledger:i.ledger,head:row}});
+    const box=await codec.seal('head',row.locator,row.generation+1,{...h,summary:null,state:transition.state,historyCount:0,historyBytes:0});
+    next.bytes+=size(box)-size(row)-h.historyBytes;
+    next.revisions-=h.historyCount;
+    changes.push({locator:row.locator,expectedHeadGeneration:row.generation,head:box,purgeCount:h.historyCount});
+   }
+   if(!validLedger(next))return wait('CAPACITY');
+   await storage.purgeMany({expectedGeneration:i.ledger.generation,ledger:await codec.seal('owner','',i.ledger.generation+1,next),targets:changes});
+   return {...locked,status:'TRASH_EMPTIED',count:changes.length};
+  }),
   purge:safe(async({id,expectedRevision,expectedNoteRevision,at,confirmed} )=>{
    const x=await current(id);
    if(!x.n||x.h.revision!==expectedNoteRevision||confirmed!==true)return wait('STALE_NOTE');
    const t=transitionTrash({state:x.h.state,action:'purge',expectedRevision,at,confirmed,syntheticOnly:true});
    if(t.status!=='TRASH_TRANSITION_READY')return t;
-   const history=await storage.readHistory(x.loc);
-   if(history.ledger.generation!==x.r.ledger.generation||history.head?.generation!==x.r.head.generation||history.revisions.length!==x.h.historyCount||history.revisions.reduce((total,v)=>total+size(v),0)!==x.h.historyBytes)return wait('HISTORY_LINK');
-   for(let i=0;i<history.revisions.length;i++){
-    const row=history.revisions[i],n=await codec.open('revision',x.loc,row.revision,row),v=prepareNote(n);
-    if(row.revision!==i+1||v.status!=='NOTE_DRAFT_READY'||!equal(v.note,n)||n.id!==id||n.createdAt!==x.h.summary.createdAt||row.revision===x.h.revision&&!equal(summary(n),x.h.summary))return wait('HISTORY_LINK');
-   }
+   await verifyHistory(x);
    const fail=await commit(x,{...x.h,summary:null,state:t.state,historyCount:0,historyBytes:0},undefined,x.h.historyCount);
    return fail??{...locked,status:'TRASH_PURGED',state:t.state};
   }),

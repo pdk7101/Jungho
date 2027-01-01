@@ -28,3 +28,10 @@
 - 신규 인증+저장 모의 통합 1/1 성공 및 변경 경로 전체 로컬 8/8 성공. 실제 기기, D1 런타임, 실제 인증/키, 데이터 및 운영 배포 증거 아님.
 - Cloudflare 계정 구독 읽기 API가 권한 부족/재인증 요구. 재연결 요청 표시함. 실제 요금/여유 한도 미확인 상태에서 실제 DB·Worker 변경 금지 유지.
 - 남은 범위: 다건 비우기 atomic 구현/제한, browser UI 연결 및 검증, 실제 계정 무료 한도/권한, key lifecycle/recovery, 실제 D1 isolated acceptance, 기존 운영 호환성 및 실기기 검증. 연구 boundary는 synthetic-only; 운영 activation 불가. 인증 변경 후 in-flight 쓰기 처리 정책과 D1 provider failure semantics 추가 확인 필요.
+
+## 다건 휴지통 비우기 및 독립 브라우저 프로필 연결
+- 복구/인계 기준 e6bc56c50694492c39060de940f222a609b6897e, CI 53124825137 성공. 기존 소유자 인증·UI 변환기와 browser session 재사용, 운영원본 파일 변경 없음.
+- 신규 다건 휴지통 비우기: 대상/세대/전체 기록 무결성 검사 후 단일 D1 batch에서 삭제와 tombstone/ledger 갱신. 중간 삭제 실패 시 전체 rollback. 모의 후보 최대 5건/33 SQL statements, 초과 시 전체 대기; 실제 무료 한도 실측값 아님. 실제 사용자 설정으로 확정한 제한 아님.
+- 신규 로컬 모의 시험 1/1 통과(누락·중복·stale 대상, 미확인, 상한, 중간 SQL 장애 rollback, 성공 및 tombstone). 변경 경로 전체 로컬 테스트 9/9. 이전 연구 자체를 반복 검증하지 않음.
+- 기존 화면과 인증 session을 새 클라우드 controller에 연결하는 독립 Chromium 하네스 추가. A 프로필 작성 -> B 독립 프로필 조회 -> 잘못된 키인 C 프로필 잠금; 실제 기기 대신 서로 독립적인 모의 브라우저 프로필과 SQLite D1 binding 모의. 로컬 Chromium 실행 파일(/usr/lib/chromium/chromium) 누락으로 실행 실패; 소스 문법 및 화면 변환 확인. 공개 저장소 표준 GitHub Actions에서 브라우저 실행하도록 신규 job 추가. CI 통과 전 UI 검증 완료로 표시하지 않음.
+- 2027-01-01 Cloudflare 플러그인 연결 화면과 별개로 account subscriptions GET 권한 부족이 다시 확인됨. 재인증 요청 표시. 실제 무료 플랜/잔여 한도, 운영 DB 및 key 복구, 실제 D1 acceptance, 실제 기기/운영 배포 미완료. 운영 main, 비밀키, 실제 자료 및 시세 API 변경/호출 없음.

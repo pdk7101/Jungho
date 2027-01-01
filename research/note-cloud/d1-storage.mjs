@@ -7,6 +7,7 @@ export const schema = [
  'CREATE TABLE ieum_note_sync_revision (owner TEXT NOT NULL,locator TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0),iv BLOB NOT NULL CHECK(length(iv)=12),tag BLOB NOT NULL CHECK(length(tag)=16),data BLOB NOT NULL CHECK(length(data) BETWEEN 1 AND 1048576),PRIMARY KEY(owner,locator,revision),FOREIGN KEY(owner,locator) REFERENCES ieum_note_sync_head(owner,locator)) STRICT',
  'CREATE TABLE ieum_note_sync_guard (ok INTEGER NOT NULL CHECK(ok=1)) STRICT'
 ];
+export const MAX_EMPTY_TARGETS=5; // Conservative isolated candidate limit; not a verified provider quota.
 const validOwner=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
 const validLoc=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
@@ -49,6 +50,21 @@ export function createD1NoteStorage(db,{owner,syntheticOnly=false}={}){
    const r=await batch([ownerQuery(),q('SELECT generation,iv,tag,data FROM ieum_note_sync_head WHERE owner=? AND locator=?',owner,locator),q('SELECT revision,iv,tag,data FROM ieum_note_sync_revision WHERE owner=? AND locator=? ORDER BY revision LIMIT 1001',owner,locator)]);
    const ledger=decode(r[0].results[0]);if(!ledger)throw Error('OWNER_MISSING');
    return {ledger,head:decode(r[1].results[0]),revisions:r[2].results.map(decode)};
+  },
+  async purgeMany({expectedGeneration,ledger,targets}={}){
+   if(!integer(expectedGeneration)||!integer(expectedGeneration+1)||!Array.isArray(targets)||targets.length<1||targets.length>MAX_EMPTY_TARGETS||new Set(targets.map(t=>t?.locator)).size!==targets.length)throw Error('BULK_INPUT');
+   const next=sealed(ledger),s=[guard('EXISTS(SELECT 1 FROM ieum_note_sync_owner WHERE owner=? AND generation=?)',owner,expectedGeneration),clear()];
+   for(const t of targets){
+    if(!validLoc(t.locator)||!integer(t.expectedHeadGeneration,1)||!integer(t.expectedHeadGeneration+1)||!integer(t.purgeCount,1)||t.purgeCount>1000)throw Error('BULK_INPUT');
+    const h=sealed(t.head,4096);
+    s.push(guard('EXISTS(SELECT 1 FROM ieum_note_sync_head WHERE owner=? AND locator=? AND generation=?)',owner,t.locator,t.expectedHeadGeneration),clear(),
+     guard('(SELECT count(*) FROM ieum_note_sync_revision WHERE owner=? AND locator=?)=?',owner,t.locator,t.purgeCount),clear(),
+     q('UPDATE ieum_note_sync_head SET generation=?,iv=?,tag=?,data=? WHERE owner=? AND locator=?',t.expectedHeadGeneration+1,...h,owner,t.locator),
+     q('DELETE FROM ieum_note_sync_revision WHERE owner=? AND locator=?',owner,t.locator));
+   }
+   s.push(q('UPDATE ieum_note_sync_owner SET generation=?,iv=?,tag=?,data=? WHERE owner=?',expectedGeneration+1,...next,owner));
+   await batch(s);
+   return {generation:expectedGeneration+1};
   },
   async commit({expectedGeneration,ledger,locator,expectedHeadGeneration,head,appendRevision,purgeCount}={}){
    if(!integer(expectedGeneration)||!integer(expectedGeneration+1)||!validLoc(locator)||!integer(expectedHeadGeneration)||!integer(expectedHeadGeneration+1)||appendRevision&&purgeCount!==undefined||!appendRevision&&expectedHeadGeneration===0||purgeCount!==undefined&&!integer(purgeCount,1)||purgeCount>1000)throw Error('WRITE_INPUT');

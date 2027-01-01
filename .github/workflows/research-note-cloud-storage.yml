@@ -4,6 +4,9 @@ on:
     branches: [ieum-dev-from-production-20270101]
     paths:
       - 'research/note-cloud/**'
+      - 'research/note-owner-browser-session.mjs'
+      - 'research/note-owner-preview-build.mjs'
+      - 'scripts/verify-note-cloud-browser.mjs'
       - '.github/workflows/research-note-cloud-storage.yml'
 permissions:
   contents: read
@@ -17,3 +20,16 @@ jobs:
         with:
           node-version: '24'
       - run: node --test research/note-cloud/d1-storage.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify independent offline browser profiles
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_BIN"
+          node scripts/verify-note-cloud-browser.mjs
