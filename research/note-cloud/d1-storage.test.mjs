@@ -169,3 +169,33 @@ test('bulk empty is all-or-nothing, rejects stale selection and retains tombston
   assert.equal((await B.empty({targets,at,confirmed:true})).status,'WAIT');
  }finally{f.db.close()}
 });
+import {openSyntheticCloudRuntime,provisionSyntheticCloudVault} from './runtime.mjs';
+test('trusted key provisioning is explicit, independent and read-only when reopening',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+  db.exec('PRAGMA foreign_keys=ON');schema.forEach(sql=>db.exec(sql));
+  const env={IEUM_NOTE_DB:binding(db),IEUM_NOTE_VAULT_OWNER:'runtime-fixture',IEUM_NOTE_VAULT_KEY_HEX:randomBytes(32).toString('hex'),PORTFOLIO_SYNC_TOKEN:randomBytes(32).toString('hex'),IEUM_NOTE_OWNER_RESEARCH_ENABLED:'true',IEUM_NOTE_CLOUD_RESEARCH_ENABLED:'true'};
+  const args={env,portfolioWorker,syntheticOnly:true,sandboxAuthorized:true};
+  await assert.rejects(openSyntheticCloudRuntime(args));
+  assert.equal(db.prepare('SELECT count(*) n FROM ieum_note_sync_owner').get().n,0);
+  await assert.rejects(provisionSyntheticCloudVault(args));
+  await assert.rejects(provisionSyntheticCloudVault({...args,confirmEmpty:true,env:{...env,DB:env.IEUM_NOTE_DB}}));
+  await assert.rejects(provisionSyntheticCloudVault({...args,confirmEmpty:true,env:{...env,PORTFOLIO_SYNC_TOKEN:env.IEUM_NOTE_VAULT_KEY_HEX}}));
+  await assert.rejects(provisionSyntheticCloudVault({...args,confirmEmpty:true,env:{...env,V17_PREVIEW_READ_TOKEN:Buffer.from(env.IEUM_NOTE_VAULT_KEY_HEX,'hex').toString('base64url')}}));
+  assert.equal(db.prepare('SELECT count(*) n FROM ieum_note_sync_owner').get().n,0);
+  await provisionSyntheticCloudVault({...args,confirmEmpty:true});
+  await assert.rejects(provisionSyntheticCloudVault({...args,confirmEmpty:true}));
+  const original=db.prepare('SELECT * FROM ieum_note_sync_owner').get();
+  const runtime=await openSyntheticCloudRuntime(args);
+  const request=token=>new Request('https://note-auth.invalid/owner/notes-research',{method:'POST',headers:{Origin:'https://pdk7101.github.io',Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});
+  assert.equal((await (await runtime.handle(request(env.PORTFOLIO_SYNC_TOKEN))).json()).status,'NOTE_LIST_READY');
+  const oldToken=env.PORTFOLIO_SYNC_TOKEN;env.PORTFOLIO_SYNC_TOKEN=randomBytes(32).toString('hex');
+  const recovered=await openSyntheticCloudRuntime(args);
+  assert.equal((await recovered.handle(request(oldToken))).status,401);
+  assert.equal((await (await recovered.handle(request(env.PORTFOLIO_SYNC_TOKEN))).json()).status,'NOTE_LIST_READY');
+  await assert.rejects(openSyntheticCloudRuntime({...args,env:{...env,IEUM_NOTE_VAULT_KEY_HEX:randomBytes(32).toString('hex')}}));
+  const priorKey=env.IEUM_NOTE_VAULT_KEY_HEX;env.IEUM_NOTE_VAULT_KEY_HEX=randomBytes(32).toString('hex');
+  assert.equal((await recovered.handle(request(env.PORTFOLIO_SYNC_TOKEN))).status,503);env.IEUM_NOTE_VAULT_KEY_HEX=priorKey;
+  env.PORTFOLIO_SYNC_TOKEN=priorKey;assert.equal((await recovered.handle(request(env.PORTFOLIO_SYNC_TOKEN))).status,503);
+  assert.deepEqual(db.prepare('SELECT * FROM ieum_note_sync_owner').get(),original);
+ }finally{db.close()}
+});

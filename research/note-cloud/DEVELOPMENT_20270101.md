@@ -35,3 +35,9 @@
 - 신규 로컬 모의 시험 1/1 통과(누락·중복·stale 대상, 미확인, 상한, 중간 SQL 장애 rollback, 성공 및 tombstone). 변경 경로 전체 로컬 테스트 9/9. 이전 연구 자체를 반복 검증하지 않음.
 - 기존 화면과 인증 session을 새 클라우드 controller에 연결하는 독립 Chromium 하네스 추가. A 프로필 작성 -> B 독립 프로필 조회 -> 잘못된 키인 C 프로필 잠금; 실제 기기 대신 서로 독립적인 모의 브라우저 프로필과 SQLite D1 binding 모의. 로컬 Chromium 실행 파일(/usr/lib/chromium/chromium) 누락으로 실행 실패; 소스 문법 및 화면 변환 확인. 공개 저장소 표준 GitHub Actions에서 브라우저 실행하도록 신규 job 추가. CI 통과 전 UI 검증 완료로 표시하지 않음.
 - 2027-01-01 Cloudflare 플러그인 연결 화면과 별개로 account subscriptions GET 권한 부족이 다시 확인됨. 재인증 요청 표시. 실제 무료 플랜/잔여 한도, 운영 DB 및 key 복구, 실제 D1 acceptance, 실제 기기/운영 배포 미완료. 운영 main, 비밀키, 실제 자료 및 시세 API 변경/호출 없음.
+
+## 독립 암호화 키 설정·복구 경계
+- 직전 ed4a61cabaadfba50b41d1151f3168160bb8e098, CI 53125573826 두 job 성공. job 164510338416 로그: browser saved encrypted durable note, independent Chrome profiles recovered list/detail, wrong-key locked with no fallback, zero live fetch calls. 실제 기기나 실D1 검증은 아님.
+- 신규 runtime factory: 신뢰된 별도 D1 binding, owner 및 독립 32-byte vault key 설정만 허용. 기존 token과 hex/base64 등 표현이 겹치면 차단. 명시적 synthetic 초기화와 일반 읽기/요청 분리; 일반 열기로 DB/owner 자동 생성 안 함. 로그인 토큰 변경과 암호화 키를 분리하며, 잘못된 키나 실행 중 binding/key 교체 차단. 기존 crypto 및 controller/owner gate 재사용.
+- 신규 시험 1/1 로컬 성공. 초기화 확인 없으면 차단, 기존 DB alias·인증키 재사용 차단, 중복 초기화 차단, 토큰 변경 후 동일 암호화 ledger 읽기, 잘못된 키/실행 환경 변경 차단 및 원본 불변. 키는 합성 fixture이며 실제 키 생성/보관/변경 없음.
+- 실제 무료 계정 확인 후 별도 권한 및 안전한 키 보관/백업 지점 마련 필요. 독립 rollback anchor, 키 회전/migration/복구 절차 실환경 검증, quota reservation, 실제 D1과 운영 기기 검증 미완료. 운영 main·Worker·데이터·인증 변경 없음.
