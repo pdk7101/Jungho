@@ -30,3 +30,8 @@
 - 복구 기준 dfc36011e585aade5930b16773946e24e3c0daa5, CI 53130198062 성공. 기존 Worker/런타임/미터/schema 재사용. 별도 후보 ieum-note-stage-20270101: 13개 모듈 경로, 기존 schema + 시험 marker, API multipart metadata, nodejs_compat, D1 database_id 자리표시자, 기본 비활성화. 공식 API schema로 deprecated id 대신 database_id 확인. 문서 https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/ .
 - 별도 시험 키 및 인증만 허용, 운영 binding/PORTFOLIO_SYNC_TOKEN 있으면 차단. 기존 owner auth 재사용, DB 호출 전 인증, 시험 marker 원자적 1회 claim, 고정 합성 일지 저장/별도 런타임 목록 확인 및 누적 D1 meta. 임의 본문/실데이터 없음. 결과 불완전/부분 수행 시 자동 재실행 없음. 실제 DB id와 별도 키/토큰은 제공되지 않았으며 배포 자동화 없음. 신규 로컬 모의 통합 1/1 성공, 패키지 생성 및 문법 확인. 실제 Cloudflare CPU 10ms 및 D1 메타·런타임 동작은 미검증.
 - 작업 브라우저 로그인 오류 지속, 기존 Cloudflare 권한 제한 유지. 새 시험 DB/Worker 생성, 비밀값 설정, 활성화/1회 실측은 권한 및 비용 안전조건 확인 필요. 기존 운영 main/실자료/인증키/시장 API/PDF 무변경.
+
+## 실제 시험 DB 생성 증거 및 Dashboard용 단일 Worker 파일
+- 복구 기준 fece8405c8a2ae23d53a0ff501d6adc63a4fff14, CI 53130752237 성공. 사용자가 Cloudflare 화면에서 ieum-note-stage-20270101 생성(0 tables/12.29kB), 기존 schema+marker SQL 실행 성공 화면 제공. 테이블 5개 및 claimed=0 실제 조회 결과는 별도 확인 필요. 기존 DB 세 개 변경 없음.
+- 신규 단일 Worker 번들 생성기: 검증된 13개 모듈을 의존 순서로 격리 조립, node:util 외부 import 유지(실환경 nodejs_compat 필요), 실행/배포/secret 저장 없음. Dashboard에 한 파일로 적용 가능하도록 준비, 기본 disabled/별도 시험 인증/1회 marker 정책 유지. 로컬 생성 결과 101575 bytes, Node 구문 확인 및 번들 대상 신규 통합 모의 시험 1/1 성공. 실제 Worker runtime/CPU 및 D1 비용 확인 미완료.
+- 플러그인 재연결 후에도 account:read 범위만 부여되는 권한 장애 지속. 사용자가 Dashboard에서 시험 DB를 생성/초기화; Worker는 별도 리소스만 구성하고 실제 활성화·비용 안전조건 확인 후에만 1회 수행. 운영 main/실제 자료/기존 인증키/시세 API/PDF 무변경.

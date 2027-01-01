@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {execFileSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import worker from './worker.mjs';
+const {default:worker}=await import(process.env.IEUM_STAGE_DASHBOARD_BUNDLE==='1'?'../note-staging-dashboard.mjs':'./worker.mjs');
 test('isolated package is disabled, authorized synthetic acceptance claims only once and rejects production binding',async()=>{
  const manifest=JSON.parse(execFileSync(process.execPath,['scripts/prepare-note-staging.mjs'],{encoding:'utf8'}));
  assert.equal(manifest.metadata.bindings[0].database_id,'REPLACE_WITH_VERIFIED_NEW_STAGING_DB_ID');assert.equal(manifest.metadata.bindings[1].text,'false');assert.equal(manifest.deploymentAuthorized,false);assert.equal(manifest.modules.includes('research/note-staging/worker.test.mjs'),false);

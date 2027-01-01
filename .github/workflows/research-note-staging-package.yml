@@ -5,6 +5,8 @@ on:
     paths:
       - 'research/note-staging/**'
       - 'scripts/prepare-note-staging.mjs'
+      - 'scripts/build-note-staging-dashboard.mjs'
+      - 'research/note-staging-dashboard.mjs'
       - '.github/workflows/research-note-staging-package.yml'
 permissions:
   contents: read
@@ -18,4 +20,5 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/prepare-note-staging.mjs > /tmp/ieum-stage-manifest.json
-      - run: node --test research/note-staging/worker.test.mjs
+      - run: node scripts/build-note-staging-dashboard.mjs --check
+      - run: IEUM_STAGE_DASHBOARD_BUNDLE=1 node --test research/note-staging/worker.test.mjs
