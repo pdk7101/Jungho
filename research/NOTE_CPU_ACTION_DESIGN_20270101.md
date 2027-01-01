@@ -54,3 +54,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 요청별 표본 선택 검증 완료
 - 구현 a160a7d, 복구 efa49cd20c57b661944788c0e729b8ae4fe316c5. CI 53144671314 success, 연계 53144671285/53144671295/53144671348 success. X-IEUM-Stage-Sample 1~3, 기존 환경 설정 호환, 충돌/인증 실패/범위 외/중복 차단, 동일 환경에서 2/3 표본 저장 확인. 표본 간 환경 변경 2→0 설계상 개선. 실제 배포 및 CPU 측정 없음. 통합 패키지 신규 entrypoint 필요.
+
+## 통합 측정 패키지 생성 검증
+- 생성기 9986f5c, 복구 41f42317f463803af326cb34792216d245b4ee24. CI 53144851043 success, 연계 53144850961 success. 기존 bundle check, 신규 --actions 생성 및 재현성 check, bundle import/once 503/executionAuthorized false, artifact upload 1일 보관 성공. 정상 action route 통합 및 동일 scriptVersion 측정 설정 미완료. 실제 배포 없음.
