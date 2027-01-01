@@ -18,3 +18,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 오프라인 로그 변환 연계 검증
 - 신규 adapter 07b78e8, 테스트 9667edb, 복구 기준 0a1ee2077b4f9dd13286185453dfd79a6478381c. CI 53141626430 completed/success, 자동 Analytics 53141626334 success. 합성 로그 검증이며 실제 Cloudflare schema/export 및 출처 인증 미확인. 기존 once 통합 관측을 개별 action으로 전용하지 않음. 실제 action route 미배포, CPU 절감 미검증. 기존 fixture 재실행 및 운영 변경 금지.
+
+## 독립 목록 조회 경로 안전성
+- 구현 317ae8b, 테스트 6a89996, 복구 기준 1ce82b33f283fddeef698b3458d1aa7fc759e19c. CI 53141869352 completed/success, 자동 Analytics 53141869267 success. 비정상 요청 차단 및 D1 호출 0회 검증. 정상 조회 성공, 실제 D1 무쓰기 및 provider CPU 실측은 미검증. 기존 fixture 및 marker 보존, 배포 잠금 유지.
