@@ -21,3 +21,10 @@
 - 기존 buildNoteList, transitionTrash 및 증분 vault의 head/ledger 검증을 재사용. 목록, 본문 검색, 휴지통 대상 목록, 명시적 단건 삭제를 연결; 삭제 전 기록 전체 인증·세대 확인, 원자적 삭제와 tombstone 보존.
 - 신규 통합 로컬 시험 1/1 성공 (목록/본문 검색/휴지통/미확인 차단/확인 삭제/동일 ID 재사용 차단). Node SQLite 모의 D1, 실제 배포 아님. 기존 buildNoteList는 node:util 사용으로 실제 Worker compatibility/bundling 검증 필요.
 - 다건 휴지통 비우기는 미완료. 계정 무료 한도·실환경 비용 근거 없이 다건 대량 요청이나 자동 반복 조회 실행 금지. HTTP 인증, UI, 실기기 검증 전 운영 변경 없음.
+
+## 소유자 인증 경계 연결 및 실제 무료 운영 선결 조건
+- 세 번째 커밋 33385db00df28f8ac1285741edefc8d9ac6d6cd0, CI 53124614251 성공. 기존 자동 실행 53124614327 / 53124614264 성공.
+- 기존 note-trash-request 필드 검사 및 실제 portfolio Worker의 owner/capabilities 인증 경로 재사용. 별도 research boundary: 정확한 origin/POST/활성 플래그/소유자 토큰/본문 제한 검사, 잘못된 origin·preview 토큰·요청 owner 지정 거부. Worker 인증 호출은 in-process stripped env로 기존 DB나 upstream 서비스 미연결. 실제 운영 Worker 파일은 수정하지 않음.
+- 신규 인증+저장 모의 통합 1/1 성공 및 변경 경로 전체 로컬 8/8 성공. 실제 기기, D1 런타임, 실제 인증/키, 데이터 및 운영 배포 증거 아님.
+- Cloudflare 계정 구독 읽기 API가 권한 부족/재인증 요구. 재연결 요청 표시함. 실제 요금/여유 한도 미확인 상태에서 실제 DB·Worker 변경 금지 유지.
+- 남은 범위: 다건 비우기 atomic 구현/제한, browser UI 연결 및 검증, 실제 계정 무료 한도/권한, key lifecycle/recovery, 실제 D1 isolated acceptance, 기존 운영 호환성 및 실기기 검증. 연구 boundary는 synthetic-only; 운영 activation 불가. 인증 변경 후 in-flight 쓰기 처리 정책과 D1 provider failure semantics 추가 확인 필요.

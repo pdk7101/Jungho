@@ -117,3 +117,23 @@ test('controller list, body search, targets, confirmed purge and tombstone',asyn
   assert.equal((await A.save({note,expectedRevision:0})).status,'WAIT');
  }finally{f.db.close()}
 });
+import {createCloudOwnerBoundary} from './owner-boundary.mjs';
+import portfolioWorker from '../../private-portfolio-sync-worker.js';
+test('actual owner authentication gates synthetic cloud controller requests',async()=>{
+ const f=await fixture();try{
+  const controller=createCloudNoteController({storage:f.a,codec:f.c,syntheticOnly:true});
+  const env={PORTFOLIO_SYNC_TOKEN:randomBytes(32).toString('hex'),V17_PREVIEW_READ_TOKEN:randomBytes(32).toString('hex'),IEUM_NOTE_OWNER_RESEARCH_ENABLED:'true',IEUM_NOTE_CLOUD_RESEARCH_ENABLED:'true'};
+  const boundary=createCloudOwnerBoundary({syntheticOnly:true,env,portfolioWorker,controller});
+  const send=(action,args={},token=env.PORTFOLIO_SYNC_TOKEN,origin='https://pdk7101.github.io')=>boundary.handle(new Request('https://note-auth.invalid/owner/notes-research',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,args})}));
+  const note={id:'fixture-note',title:'fixture',body:'authenticated',createdAt:'2027-01-01T00:00:00.000Z',category:'memo'};
+  assert.equal((await send('save',{note,expectedRevision:0},env.V17_PREVIEW_READ_TOKEN)).status,401);
+  assert.equal((await send('save',{note,expectedRevision:0},env.PORTFOLIO_SYNC_TOKEN,'https://invalid.example')).status,403);
+  assert.equal((await f.a.read()).ledger.generation,0);
+  assert.equal((await (await send('save',{note,expectedRevision:0,owner:'attacker'})).json()).status,'WAIT');
+  assert.equal((await (await send('save',{note,expectedRevision:0})).json()).status,'LOCAL_NOTE_SAVED');
+  assert.equal((await (await send('list')).json()).total,1);
+  env.IEUM_NOTE_CLOUD_RESEARCH_ENABLED='false';
+  assert.equal((await send('list')).status,403);
+  assert.equal((await f.a.read()).ledger.generation,1);
+ }finally{f.db.close()}
+});
