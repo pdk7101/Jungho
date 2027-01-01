@@ -45,3 +45,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 추가 DB 없는 격리 설계 결정
 - runtime.mjs 및 d1-storage.mjs 실제 소스 확인: owner PK, head/revision 복합 PK, owner 조건 조회/갱신, 초기화 INSERT UNIQUE 및 원자 batch. 기존 격리 DB 안에서 고정 write owner를 분리하는 방식 채택 후보. 기존 list owner 및 once marker 변경 금지. 단순 binding 객체 동일성은 실제 DB identity 증명이 아니므로 배포 시 기존 격리 DB ID 확인 필수. 공통 stage binding만 허용하고 production alias 및 기존 별도 write binding 혼용 거부, 명시적 shared fixture mode 기본 잠금. guard 테이블은 공용이므로 동시 요청/원자 batch 검증 필요. 기존 암호화 및 storage 모듈 변경 금지. 구현/검증/실측 미완료.
+
+## 공유 DB 순차 격리 검증 완료
+- 구현 c47d144/378e151, 복구 21164a57ac4c7433c8063e08e6905e4f4cfb1ebf. CI 53144292188 success, 연계 53144292169/53144292248/53144292224 success. 단일 SQLite 합성 DB 내 기존 owner 암호화 행 전후 동일, 독립 owner 초기화 및 3개 저장, 기존 목록 조회, 혼용 거부 확인. 실제 D1 동시성/DB identity/CPU 미검증. 추가 DB 0은 설계 목표이며 실제 배포 없음.
