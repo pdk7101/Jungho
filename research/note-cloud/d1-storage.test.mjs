@@ -210,3 +210,23 @@ test('provision-only codec preserves ledger format and exposes no locator or gen
  await assert.rejects((await createNoteCrypto('other-owner',key)).open('owner','',0,box));
  await assert.rejects((await createNoteCrypto(owner,randomBytes(32))).open('owner','',0,box));
 });
+
+import {planJournalSaveRequests} from '../note-sync-save-plan.mjs';
+test('delta request integrates with encrypted controller and rejects replay',async()=>{
+ const f=await fixture();try{
+ const A=createCloudNoteController({storage:f.a,codec:f.c,syntheticOnly:true});
+ const note={id:'fixture-note',title:'fixture',body:'base',category:'memo',createdAt:'2027-01-01T00:00:00.000Z'};
+ assert.equal((await A.save({note,expectedRevision:0})).status,'LOCAL_NOTE_SAVED');
+ const lifecycle={id:note.id,revision:1,status:'ACTIVE',changedAt:note.createdAt,deletedAt:null};
+ const base={note,revision:1,lifecycle};
+ const local={note:{...note,body:'synthetic changed'},revision:2,lifecycle};
+ const p=planJournalSaveRequests({entries:[{id:note.id,base,local,remote:base}],syntheticOnly:true});
+ assert.equal(p.requests.length,1);assert.equal(p.writeAuthorized,false);
+ const args=p.requests[0].request.args;
+ assert.equal((await A.save(args)).status,'LOCAL_NOTE_SAVED');
+ assert.equal((await A.detail({id:note.id,revision:2})).note.body,'synthetic changed');
+ assert.equal((await A.save(args)).status,'WAIT');
+ assert.equal((await f.a.read()).ledger.generation,2);
+ assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM ieum_note_sync_revision').all()).includes('synthetic changed'),false);
+ }finally{f.db.close()}
+});
