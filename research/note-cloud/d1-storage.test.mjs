@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,createCipheriv,hkdfSync,createHmac} from 'node:crypto';
 import {schema,createD1NoteStorage} from './d1-storage.mjs';
-import {createNoteCrypto} from './crypto.mjs';
+import {createNoteCrypto,createNoteProvisionCrypto} from './crypto.mjs';
 // Local SQLite transaction emulator of D1 binding contract, not a deployed D1 runtime.
 function binding(db){
  return {prepare(sql){return {bind(...args){return {sql,args:args.map(a=>a instanceof ArrayBuffer?new Uint8Array(a):a)}}}},async batch(stmts){
@@ -198,4 +198,15 @@ test('trusted key provisioning is explicit, independent and read-only when reope
   env.PORTFOLIO_SYNC_TOKEN=priorKey;assert.equal((await recovered.handle(request(env.PORTFOLIO_SYNC_TOKEN))).status,503);
   assert.deepEqual(db.prepare('SELECT * FROM ieum_note_sync_owner').get(),original);
  }finally{db.close()}
+});
+
+test('provision-only codec preserves ledger format and exposes no locator or generic seal',async()=>{
+ const owner='fixture-provision',key=randomBytes(32),value={heads:0,revisions:0,bytes:0};
+ const provision=await createNoteProvisionCrypto(owner,key);
+ assert.deepEqual(Object.keys(provision),['sealOwner']);
+ const box=await provision.sealOwner(value),normal=await createNoteCrypto(owner,key);
+ assert.deepEqual(await normal.open('owner','',0,box),value);
+ await assert.rejects(normal.open('owner','',1,box));
+ await assert.rejects((await createNoteCrypto('other-owner',key)).open('owner','',0,box));
+ await assert.rejects((await createNoteCrypto(owner,randomBytes(32))).open('owner','',0,box));
 });
