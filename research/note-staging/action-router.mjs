@@ -5,6 +5,19 @@ import list from './list-action.mjs';
 import save from './save-action.mjs';
 import provision from './provision-action.mjs';
 const wait=()=>new Response(JSON.stringify({status:'WAIT',researchOnly:true,executionAuthorized:false,storageAuthorized:false}),{status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+// Same bounded empty-stream check as the verified legacy worker.
+async function normalizeEmptyPost(req){
+ if(req.body===null)return req;
+ const reader=req.body.getReader();
+ try{
+  for(let i=0;i<2;i++){
+   const {done,value}=await reader.read();
+   if(done)return new Request(req.url,{method:'POST',headers:req.headers});
+   if(value?.byteLength)return null;
+  }
+  return null;
+ }finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+}
 export default {async fetch(req,env){
  try{
   const url=new URL(req.url);
@@ -16,7 +29,9 @@ export default {async fetch(req,env){
    const routes={'/ieum-note-stage/provision':[provision,'IEUM_STAGE_PROVISION_ENABLED'],'/ieum-note-stage/save':[save,'IEUM_STAGE_SAVE_ENABLED'],'/ieum-note-stage/list':[list,'IEUM_STAGE_LIST_ENABLED']};
    const route=Object.hasOwn(routes,url.pathname)?routes[url.pathname]:null;
    if(!route)return wait();
-   return route[0].fetch(req,{...env,[route[1]]:'true'});
+   const normalized=await normalizeEmptyPost(req);
+   if(!normalized)return wait();
+   return route[0].fetch(normalized,{...env,[route[1]]:'true'});
   }
   if(active.length!==1)return wait();
   if(url.pathname==='/ieum-note-stage/provision'&&active[0]==='IEUM_STAGE_PROVISION_ENABLED')return provision.fetch(req,env);
