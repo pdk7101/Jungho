@@ -104,3 +104,22 @@ test('common base encryption isolates scope, identity and generation',async()=>{
  await assert.rejects(wrong.open({id:note.id,generation:1,row}));
  await assert.rejects(createCommonBaseCodec({key,scope:'fixture'}));
 });
+
+import {planConfirmedNewJournal} from './note-sync-new-plan.mjs';
+import {prepareNote} from './invest-note.mjs';
+test('new creation requires exact explicit confirmation and destination revision zero',()=>{
+ const note=prepareNote(copy().note).note,id=note.id;
+ const fresh={note,revision:1,lifecycle:{id,revision:1,status:'ACTIVE',changedAt:note.createdAt,deletedAt:null}};
+ for(const direction of ['upload','download']){
+ const entry={id,local:direction==='upload'?fresh:null,remote:direction==='download'?fresh:null,base:null};
+ const confirmation={confirmed:true,id,direction,sourceRevision:1,note};
+ const run=(e,c)=>planConfirmedNewJournal({entry:e,confirmation:c,syntheticOnly:true});
+ const p=run(entry,confirmation);
+ assert.equal(p.status,'NEW_SAVE_PLAN_READY');assert.equal(p.writeAuthorized,false);
+ assert.deepEqual(p.request,{action:'save',args:{note,expectedRevision:0}});
+ for(const c of [null,{...confirmation,confirmed:false},{...confirmation,id:'other'},{...confirmation,direction:'other'},{...confirmation,sourceRevision:2},{...confirmation,note:{...note,body:'changed'}}])assert.equal(run(entry,c).status,'WAIT');
+ assert.equal(run({...entry,base:fresh},confirmation).status,'WAIT');
+ assert.equal(run({...entry,local:fresh,remote:fresh},confirmation).status,'WAIT');
+ assert.equal(planConfirmedNewJournal({entry,confirmation}).status,'WAIT');
+ }
+});
