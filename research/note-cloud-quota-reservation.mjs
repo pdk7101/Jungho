@@ -3,6 +3,9 @@
 // A dedicated synthetic D1 binding is required; no automatic settlement, reset or provider calls.
 import {reviewOwnerVaultBudget} from './note-owner-vault-budget.mjs';
 const dims=['rowsRead','rowsWritten','workerRequests','storageBytes'];
+// User-supplied Workers Free plan screenshots, 2027-01-01 KST. Upper bounds only; never usage evidence.
+const freeCaps={rowsRead:5000000,rowsWritten:100000,workerRequests:100000,storageBytes:5000000000};
+const validCap=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 const actions={list:'read',detail:'read',targets:'read',save:'manual-write',change:'manual-write',purge:'manual-write',empty:'manual-write'};
 const locked={researchOnly:true,executionAuthorized:false,storageAuthorized:false,providerCalls:0};
 const wait=reason=>({...locked,status:'WAIT',reason});
@@ -18,6 +21,8 @@ export function createSyntheticJournalQuotaReservation(db,{syntheticOnly=false,s
  return Object.freeze({async reserve({id,action,now,snapshotBytes,projectedBytes,quota,cost}={}){
   try{
    if(!idOk(id)||!Object.hasOwn(actions,action)||quota?.reservationScope!==scope||quota.localReservationsExcluded!==true||cost?.includesReservationOverhead!==true||cost.action!==action)return wait('EVIDENCE_SCOPE');
+   if(dims.some(k=>!validCap(quota[k]?.limit,freeCaps[k]))||!validCap(quota.cpuLimitMicros,10000))return wait('FREE_PLAN_CEILING');
+   if(!validCap(cost.subrequests,50))return wait('FREE_PLAN_SUBREQUESTS');
    const review=reviewOwnerVaultBudget({syntheticOnly:true,intent:actions[action],now,snapshotBytes,projectedBytes,quota,cost});
    if(!review.allowed)return wait(review.reason);
    // Existing reservations must match all verified dimension windows; new windows require explicit reconciliation.
