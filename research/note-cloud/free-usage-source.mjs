@@ -19,19 +19,21 @@ export function createProductionFreeUsageSource(env,{fetchImpl=globalThis.fetch,
 }
 function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfirmed,fetchImpl,clock}){
  if(freePlanConfirmed!==true||typeof fetchImpl!=='function'||typeof clock!=='function'||!(/^[a-f0-9]{32}$/i.test(accountId??''))||!secret(analyticsToken)||!secret(metadataToken))throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
- let cached=null,pending=null,failedUntil=0,failedDay=-1;
- async function json(url,token,options){
+ let cached=null,pending=null,failedUntil=0,failedDay=-1,lastFailure=null;
+ async function json(url,token,options,kind){
+  try{
   const r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});
   if(!r.ok||r.redirected)throw Error('USAGE_HTTP');
-  return r.json();
+  return await r.json();
+  }catch{throw Error(kind+'_REQUEST_FAILED')}
  }
  async function refresh(start){
   const day=utcDay(start);
   try{
    if(start===day)throw Error('EMPTY_WINDOW');
    const [g,d]=await Promise.all([
-    json(API+'/graphql',analyticsToken,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:QUERY,variables:{account:accountId,start:new Date(day).toISOString(),end:new Date(start).toISOString()}})}),
-    json(API+'/accounts/'+accountId+'/d1/database?page=1&per_page=10&fields=uuid,file_size',metadataToken,{method:'GET'})
+    json(API+'/graphql',analyticsToken,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:QUERY,variables:{account:accountId,start:new Date(day).toISOString(),end:new Date(start).toISOString()}})},'ANALYTICS'),
+    json(API+'/accounts/'+accountId+'/d1/database?page=1&per_page=10&fields=uuid,file_size',metadataToken,{method:'GET'},'D1_METADATA')
    ]);
    const accounts=g?.data?.viewer?.accounts;
    if(g?.errors?.length||!Array.isArray(accounts)||accounts.length!==1)throw Error('ACCOUNT');
@@ -44,10 +46,10 @@ function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfi
    if(!integer(storage)||!validTime(end)||end<start||end-start>10000||utcDay(end)!==day)throw Error('STALE_COLLECTION');
    const daily=(used,limit)=>Object.freeze({used,limit,observedAt:start,windowStart:day,windowEnd:day+DAY});
    const snapshot=Object.freeze({scope:'account',freeOnly:true,observedAt:start,estimate:true,workerRequests:daily(requests,100000),rowsRead:daily(reads,5000000),rowsWritten:daily(writes,100000),storageBytes:Object.freeze({used:storage,limit:5000000000,observedAt:start})});
-   cached=snapshot;failedUntil=0;return snapshot;
-  }catch{cached=null;failedDay=day;failedUntil=start+FAIL_HOLD;return null}
+   cached=snapshot;failedUntil=0;lastFailure=null;return snapshot;
+  }catch(error){const allowed=['EMPTY_WINDOW','ANALYTICS_REQUEST_FAILED','D1_METADATA_REQUEST_FAILED','ACCOUNT','METRIC','INCOMPLETE_STORAGE_INVENTORY','STALE_COLLECTION'];lastFailure=allowed.includes(error?.message)?error.message:'UNKNOWN';cached=null;failedDay=day;failedUntil=start+FAIL_HOLD;return null}
  }
- return Object.freeze({async readSnapshot(){
+ return Object.freeze({getFailureCode:()=>lastFailure,async readSnapshot(){
   const now=clock();if(!validTime(now))return null;
   const day=utcDay(now);
   if(cached&&utcDay(cached.observedAt)===day&&now>=cached.observedAt&&now-cached.observedAt<TTL)return cached;
