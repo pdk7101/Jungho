@@ -35,3 +35,6 @@ Route 4006a3d46d9f88b28590fe5c712ef58f49d83682, focused test 67634c534e01a223ed9
 
 ## Production storage configuration gate
 Implementation 39c728d2967efa9c681fb1c4349b0fb3fca897c1, test 0abc1ea05c8a89ae8f9003ae7ab96cfdf67cba76, recovery 81776ee24e845c973a4e16193f8f4ffe471030f2. CI 53175096069 and automatic analytics 53175095975 succeeded. Configuration review only; ready does not grant storage authorization. No live D1 access or deployment. Do not repeat; remaining actual runtime integration and browser wiring.
+
+## Integrated isolated journal assembly
+Assembly a767ea95c5ff7db2a0b9737a895ac51ae791d6a8, test 5743ebe807d36be83abd8168bbd9667e0ad6be9e, recovery 33bc94c2e4a3e289ffcab84d9d4baf2e34b07390. CI 53175459218 and 53175459120 succeeded. Sentinel fixture verifies access ordering, not successful storage or live deployment. Existing independent storage and browser verification retained. No further speculative isolated wrappers; actual production authorization and browser integration remain.
