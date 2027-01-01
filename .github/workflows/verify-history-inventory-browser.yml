@@ -1,0 +1,16 @@
+name: History inventory browser
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/history-inventory-screen/**','scripts/history-inventory-screen-server.mjs','scripts/verify-history-inventory-browser.mjs','.github/workflows/verify-history-inventory-browser.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-history-inventory-browser.mjs
