@@ -60,3 +60,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 동일 환경 통합 실행 검증 완료
 - router 1b69918, 복구 5ab28e257d0dca7f1fbef02d971f0975a48d3026. CI 53145031120 success, 연계 53145031088/53145031095/53145031101 success. 동일 env에서 provision 1/save 3/list 3 성공, 중복 저장 및 혼용 설정 거부, 기존 owner snapshot 동일. SQLite source router 검증이며 생성 bundle은 기본 잠금 검증만 완료. 실제 provider CPU, D1 identity, 배포 승인 미완료. 통합 모드의 실제 시험은 별도 승인 전 금지.
+
+## 최종 생성 패키지 통합 검증 완료
+- 복구 783940a0b72f41fcfc4e1c46275a07af2bc3fce4, CI 53145251564 success, 연계 53145251533 success. 생성 bundle에서 동일 env 1 provision/3 save/3 list, 중복 거부 및 기존 owner 보존 검증. artifact 1일 보관. 로컬 개발 종료. 실제 시험 Worker 배포 및 D1 물리 ID 확인, provider CPU 측정은 별도 승인 필요. 운영 배포 금지, 기존 once 잠금 유지. 30ms 복합 측정은 개별 CPU 증거 아님.
