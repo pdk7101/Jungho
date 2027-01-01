@@ -32,3 +32,6 @@ New isolated adapter 9ac539b4aca39dcb8e5fa42d63ee0723ff7a3185, focused test fe5d
 
 ## Protected route integration candidate
 Route 4006a3d46d9f88b28590fe5c712ef58f49d83682, focused test 67634c534e01a223ed998b3f5881a3b20105d96c, recovery 86643134d752256fa6a150ddbd516f406e7bf5c4. CI 53174341191 and automatic analytics 53174341147 succeeded. Auth before quota, quota before synthetic controller opening, disabled by default. Mock controller only; no production storage, live usage source or browser route installed. Do not repeat this focused test without relevant changes. Remaining production storage authorization, usage source wiring, browser transport and release approval.
+
+## Production storage configuration gate
+Implementation 39c728d2967efa9c681fb1c4349b0fb3fca897c1, test 0abc1ea05c8a89ae8f9003ae7ab96cfdf67cba76, recovery 81776ee24e845c973a4e16193f8f4ffe471030f2. CI 53175096069 and automatic analytics 53175095975 succeeded. Configuration review only; ready does not grant storage authorization. No live D1 access or deployment. Do not repeat; remaining actual runtime integration and browser wiring.
