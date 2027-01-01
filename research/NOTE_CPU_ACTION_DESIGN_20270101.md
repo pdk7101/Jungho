@@ -30,3 +30,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 실측 실행 전 자원 및 표본 정책 보류
 기존 assessor는 provision/save/list 각각 동일 scriptVersion 3개 이상을 요구한다. 현재 provision은 일회성이고 save는 동일 ID expectedRevision=0이므로 재실행은 정상 표본이 아니다. 기존 fixture/marker 재설정 또는 새 D1 반복 생성으로 표본을 채우지 않는다. 먼저 기존 격리 DB의 별도 합성 owner 활용 가능성과 독립 route bundle을 검토한다. 초기화는 별도 단발 관측으로 표시하고 일상 작업 표본과 혼합하지 않는 정책 변경이 필요하다. 현재 30ms 통합 관측은 개별 작업 증거로 재사용 금지. 실제 실행/배포 승인 없음.
+
+## CPU 표본 정책 구현 및 검증 완료
+- d9ad1fb 정책 구현, 4b111247004ecd90a1df14870508890cd5e1ba40 테스트/복구 기준. CI 53142773220 success, 연계 53142773280/53142773241 success. 초기화 1회, 저장/조회 각 3회 최소 표본, 10ms 초과 차단 및 권한 비활성 검증. 9→7은 요구 표본 수 감소이며 실제 CPU 절감 아님. 초기화 단발 관측은 반복 안정성 보장 아님. 실제 provider 측정/배포 미완료.
