@@ -31,3 +31,6 @@ Synthetic classifier ff5b2c5, tests df73395, CI recovery 4ed91c4bfb3b16ffc445667
 
 ## Delta selection recovery
 6d62766 planner, 98a1aa8 tests, f9faf5ce01b3afc9558a5be787e27430cc00791f recovery. CI 53160394823 and analytics 53160394768 passed. Synthetic 100-record test: 97 unchanged, 2 upload candidates, 1 download candidate; 97% reduction in selected record count only, not measured provider usage. Missing copies, lifecycle divergence and conflicts require review. Limit 1000 entries is provisional. No transport, write authority or production deployment.
+
+## Save request planning recovery
+Independent note/lifecycle revision correction 5bfb298, test ba852ab, CI 53160738285 passed. Save planner 549eda3, tests 9477fed, recovery 003814c619e83424d29e8b0749168a926e15588d; CI 53160925703 and analytics 53160925700 passed. Destination revisions used for optimistic save requests. Synthetic planning only, no transport or write authority. Actual controller integration, new-record policy, durable common base and quota reconciliation remain open.
