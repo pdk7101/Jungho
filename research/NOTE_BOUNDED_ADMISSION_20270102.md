@@ -5,3 +5,6 @@ Keep core quote collection and investment decisions first. Consider a dedicated 
 
 ## Arithmetic implementation recovery
 Module 4d8afe0, tests 2c0391c, recovery 46c13fa5f9b270c4eb1b96d59f2d56385f2c5d11. CI 53163729332 and analytics 53163729274 succeeded. Arithmetic only: no enforcement, provider evidence or execution authorization. Do not extend speculative quota modules. Cloud release remains blocked; local encrypted candidate is a separate possible release path requiring explicit scope decision and acceptance.
+
+## User-supplied dashboard observations (2027-01-02 conversation)
+Workers dashboard Today: 3322/100000 requests, 2968/200000 observability events. D1 dashboard explicitly January 1–January 1: 4/10 databases, approximately 35520/5000000 reads, 138/100000 writes, 319.49 kB/5 GB storage. Stage 56 reads/59 writes; v17 approximately 16790 reads/0 writes; portfolio sync approximately 18680 reads/79 writes. Screenshots are historical observations, not synchronized authoritative admission evidence. No new database or paid plan justified by these observations. No production authorization or reservation release.
