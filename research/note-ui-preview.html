@@ -27,7 +27,7 @@ let localSend=null,page=1;
 if(privateMode){
  document.querySelector('header p').textContent='암호화 투자 일지 시험 · 모의 기록 전용 · 이 기기만 저장';
  document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 실제 기록 입력 금지 · 기기 간 동기화 없음';
- const {openEncryptedJournal}=await import('./note-private-local/vault.mjs');
+ const {openEncryptedJournal,restoreEncryptedJournal}=await import('./note-private-local/vault.mjs');
  let vault=null;
  localSend=async request=>vault?await vault.send(request):{status:'WAIT',reason:'LOCKED'};
  const panel=document.createElement('section');
@@ -51,6 +51,28 @@ if(privateMode){
  $('vaultCreate').addEventListener('click',()=>unlock(true));
  const lock=document.createElement('button');lock.textContent='잠금';lock.type='button';panel.append(lock);
  lock.addEventListener('click',()=>{vault?.lock();vault=null;location.reload()});
+ const backupBox=document.createElement('div');
+ backupBox.innerHTML='<details><summary>암호화 백업 및 복원</summary><label for="backupPassword">백업 비밀번호 (12자 이상)</label><input id="backupPassword" type="password" autocomplete="off" maxlength="256"><button id="downloadVault" type="button">백업 파일 저장</button><label for="restoreFile">복원 파일</label><input id="restoreFile" type="file" accept=".json,application/json"><button id="restoreVault" type="button">빈 저장소에 복원</button><p>복원 시 위 저장소 비밀번호와 백업 비밀번호가 모두 필요합니다.</p></details>';
+ panel.append(backupBox);
+ $('downloadVault').addEventListener('click',async()=>{
+ if(busy||!vault){$('vaultStatus').textContent='먼저 잠금 해제하세요.';return}
+ busy=true;const password=$('backupPassword').value;$('backupPassword').value='';
+ try{const result=await vault.backup({password});if(result.status!=='LOCAL_ENCRYPTED_READY')throw Error('BACKUP');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(result.envelope)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='IEUM-NOTE-encrypted-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('vaultStatus').textContent='암호화 백업 파일 생성 완료';
+ }catch{$('vaultStatus').textContent='백업 실패'}finally{busy=false}
+ });
+ $('restoreVault').addEventListener('click',async()=>{
+ if(busy||vault){$('vaultStatus').textContent='잠금 상태의 빈 저장소에서만 복원할 수 있습니다.';return}
+ const file=$('restoreFile').files[0];
+ if(!file||file.size>70*1024*1024||!confirm('빈 시험 저장소에 백업을 복원할까요? 기존 기록은 덮어쓰지 않습니다.'))return;
+ busy=true;const password=$('vaultPassword').value,backupPassword=$('backupPassword').value;
+ $('vaultPassword').value='';$('backupPassword').value='';$('restoreFile').value='';
+ try{const result=await restoreEncryptedJournal({envelope:JSON.parse(await file.text()),password,backupPassword,confirmEmpty:true,syntheticOnly:true});
+ $('vaultStatus').textContent=result.status==='LOCAL_VAULT_RESTORED'?'복원 완료. 비밀번호를 입력해 잠금 해제하세요.':'복원 실패. 비밀번호, 파일 또는 기존 저장소를 확인하세요.';
+ }catch{$('vaultStatus').textContent='복원 실패'}finally{busy=false}
+ });
 }else if(localMode){
  document.querySelector('header p').textContent='V17 투자일지 미리보기 · 모의 기록 전용 · 이 브라우저에 저장 · 기기 간 동기화 없음';
  document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 테스트 기록만 입력하세요. 브라우저 데이터 삭제 시 기록이 사라질 수 있습니다.';
