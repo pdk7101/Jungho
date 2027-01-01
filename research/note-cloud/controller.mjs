@@ -2,6 +2,7 @@
 // Reuses verified draft validation and lifecycle rules, incremental ledger and encrypted row format.
 import {prepareNote} from '../invest-note.mjs';
 import {transitionTrash} from '../note-trash.mjs';
+import {buildNoteList} from '../invest-note-view.mjs';
 const locked={storageAuthorized:false,researchOnly:true,providerCalls:0};
 const wait=reason=>({...locked,status:'WAIT',reason});
 const ok=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
@@ -36,15 +37,57 @@ export function createCloudNoteController({storage,codec,syntheticOnly=false,max
   if(v.status!=='NOTE_DRAFT_READY'||!equal(v.note,n)||!equal(summary(n),h.summary))throw Error('REVISION');
   return {loc,r,l,h,n};
  }
- async function commit(x,h,appendRevision){
+ async function commit(x,h,appendRevision,purgeCount){
   const g=x.r.head?.generation??0,box=await codec.seal('head',x.loc,g+1,h);
-  const l={...x.l,bytes:x.l.bytes+size(box)-(x.r.head?size(x.r.head):0)+(appendRevision?size(appendRevision):0),heads:x.l.heads+(x.h?0:1),revisions:x.l.revisions+(appendRevision?1:0)};
+  const l={...x.l,bytes:x.l.bytes+size(box)-(x.r.head?size(x.r.head):0)+(appendRevision?size(appendRevision):0)-(purgeCount?x.h.historyBytes:0),heads:x.l.heads+(x.h?0:1),revisions:x.l.revisions+(appendRevision?1:0)-(purgeCount??0)};
   if(!validLedger(l))return wait('CAPACITY');
-  await storage.commit({expectedGeneration:x.r.ledger.generation,ledger:await codec.seal('owner','',x.r.ledger.generation+1,l),locator:x.loc,expectedHeadGeneration:g,head:box,appendRevision});
+  await storage.commit({expectedGeneration:x.r.ledger.generation,ledger:await codec.seal('owner','',x.r.ledger.generation+1,l),locator:x.loc,expectedHeadGeneration:g,head:box,appendRevision,purgeCount});
   return null;
+ }
+ async function index(){
+  const i=await storage.readHeads(),l=await ledger(i.ledger);
+  const heads=await Promise.all(i.heads.map(async row=>({row,h:await head(row,row.locator)})));
+  if(heads.length!==l.heads||heads.reduce((total,x)=>total+size(x.row)+x.h.historyBytes,0)!==l.bytes||heads.reduce((total,x)=>total+x.h.historyCount,0)!==l.revisions)throw Error('INDEX_LEDGER');
+  return {i,heads};
  }
  const safe=fn=>async args=>{try{return await fn(args??{})}catch{return wait('STALE_OR_BLOCKED')}};
  return Object.freeze({
+  list:safe(async({trash=false,query='',category=null,page=1})=>{
+   const args={query,category,page,syntheticOnly:true};
+   if(typeof trash!=='boolean'||buildNoteList({records:[],...args}).status!=='NOTE_LIST_READY')return wait('INPUT');
+   const {i,heads}=await index(),records=[];
+   for(const {h,row} of heads){
+    if(h.state.status!==(trash?'TRASHED':'ACTIVE')||category!==null&&h.summary.category!==category)continue;
+    let note;
+    if(query.trim()){
+     const r=await storage.read({locator:row.locator,revision:h.revision});
+     if(r.ledger.generation!==i.ledger.generation||r.head?.generation!==row.generation||!r.revision)return wait('STALE_LIST');
+     note=await codec.open('revision',row.locator,h.revision,r.revision);
+     if(!equal(summary(note),h.summary))return wait('REVISION_LINK');
+    }else note=prepareNote({...h.summary,body:'index-only'}).note;
+    records.push({note,revision:h.revision});
+   }
+   return buildNoteList({records,...args});
+  }),
+  targets:safe(async()=>{
+   const {heads}=await index();
+   const targets=heads.filter(x=>x.h.state.status==='TRASHED').map(({h})=>({id:h.id,expectedRevision:h.state.revision,expectedNoteRevision:h.revision})).sort((a,b)=>a.id.localeCompare(b.id));
+   return {...locked,status:'TRASH_TARGETS_READY',targets,count:targets.length};
+  }),
+  purge:safe(async({id,expectedRevision,expectedNoteRevision,at,confirmed} )=>{
+   const x=await current(id);
+   if(!x.n||x.h.revision!==expectedNoteRevision||confirmed!==true)return wait('STALE_NOTE');
+   const t=transitionTrash({state:x.h.state,action:'purge',expectedRevision,at,confirmed,syntheticOnly:true});
+   if(t.status!=='TRASH_TRANSITION_READY')return t;
+   const history=await storage.readHistory(x.loc);
+   if(history.ledger.generation!==x.r.ledger.generation||history.head?.generation!==x.r.head.generation||history.revisions.length!==x.h.historyCount||history.revisions.reduce((total,v)=>total+size(v),0)!==x.h.historyBytes)return wait('HISTORY_LINK');
+   for(let i=0;i<history.revisions.length;i++){
+    const row=history.revisions[i],n=await codec.open('revision',x.loc,row.revision,row),v=prepareNote(n);
+    if(row.revision!==i+1||v.status!=='NOTE_DRAFT_READY'||!equal(v.note,n)||n.id!==id||n.createdAt!==x.h.summary.createdAt||row.revision===x.h.revision&&!equal(summary(n),x.h.summary))return wait('HISTORY_LINK');
+   }
+   const fail=await commit(x,{...x.h,summary:null,state:t.state,historyCount:0,historyBytes:0},undefined,x.h.historyCount);
+   return fail??{...locked,status:'TRASH_PURGED',state:t.state};
+  }),
   detail:safe(async({id,revision,trash=false})=>{
    const x=await current(id);
    if(typeof trash!=='boolean'||!x.n||x.h.revision!==revision||x.h.state.status!==(trash?'TRASHED':'ACTIVE'))return wait('STALE_DETAIL');

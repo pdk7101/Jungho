@@ -99,3 +99,21 @@ test('controller session sync: create, edit, stale revision, trash and restore',
   assert.equal((await A.detail({id:note.id,revision:2})).lifecycleRevision,3);
  }finally{f.db.close()}
 });
+test('controller list, body search, targets, confirmed purge and tombstone',async()=>{
+ const f=await fixture();try{
+  const A=createCloudNoteController({storage:f.a,codec:f.c,syntheticOnly:true}),B=createCloudNoteController({storage:f.b,codec:f.c,syntheticOnly:true});
+  const note={id:'fixture-note',title:'fixture title',body:'unique search phrase',category:'memo',createdAt:'2027-01-01T00:00:00.000Z'};
+  assert.equal((await A.save({note,expectedRevision:0})).status,'LOCAL_NOTE_SAVED');
+  assert.equal((await B.list({})).items[0].title,note.title);
+  assert.equal((await B.list({query:'search phrase'})).total,1);
+  assert.equal((await A.list({query:'unmatched'})).total,0);
+  assert.equal((await A.change({id:note.id,action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2027-01-01T00:01:00.000Z'})).status,'TRASH_TRANSITION_READY');
+  assert.equal((await B.list({})).total,0);
+  assert.equal((await B.list({trash:true})).total,1);
+  const target=(await B.targets()).targets[0];
+  assert.equal((await B.purge({...target,at:'2027-01-01T00:02:00.000Z',confirmed:false})).status,'WAIT');
+  assert.equal((await B.purge({...target,at:'2027-01-01T00:02:00.000Z',confirmed:true})).status,'TRASH_PURGED');
+  assert.equal((await A.list({trash:true})).total,0);
+  assert.equal((await A.save({note,expectedRevision:0})).status,'WAIT');
+ }finally{f.db.close()}
+});

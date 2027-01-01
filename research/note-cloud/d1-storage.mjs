@@ -44,6 +44,12 @@ export function createD1NoteStorage(db,{owner,syntheticOnly=false}={}){
    const ledger=decode(r[0].results[0]);if(!ledger)throw Error('OWNER_MISSING');
    return {ledger,heads:r[1].results.map(decode)};
   },
+  async readHistory(locator){
+   if(!validLoc(locator))throw Error('READ_INPUT');
+   const r=await batch([ownerQuery(),q('SELECT generation,iv,tag,data FROM ieum_note_sync_head WHERE owner=? AND locator=?',owner,locator),q('SELECT revision,iv,tag,data FROM ieum_note_sync_revision WHERE owner=? AND locator=? ORDER BY revision LIMIT 1001',owner,locator)]);
+   const ledger=decode(r[0].results[0]);if(!ledger)throw Error('OWNER_MISSING');
+   return {ledger,head:decode(r[1].results[0]),revisions:r[2].results.map(decode)};
+  },
   async commit({expectedGeneration,ledger,locator,expectedHeadGeneration,head,appendRevision,purgeCount}={}){
    if(!integer(expectedGeneration)||!integer(expectedGeneration+1)||!validLoc(locator)||!integer(expectedHeadGeneration)||!integer(expectedHeadGeneration+1)||appendRevision&&purgeCount!==undefined||!appendRevision&&expectedHeadGeneration===0||purgeCount!==undefined&&!integer(purgeCount,1)||purgeCount>1000)throw Error('WRITE_INPUT');
    const next=sealed(ledger),h=sealed(head,4096),s=[
