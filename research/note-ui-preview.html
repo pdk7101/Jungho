@@ -21,9 +21,37 @@ const hints=['투자 목표와 지킬 원칙은?','산업 전망과 종목의 �
 function updateHint(){const i=categories.indexOf($('draftCategory').value);$('draftHint').textContent=hints[i]??'';const visible=[1,2,5,7].includes(i);$('instrumentField').hidden=!visible;$('draftInstrument').required=[1,2].includes(i);if(!visible)$('draftInstrument').value=''}
 $('draftCategory').addEventListener('change',updateHint);updateHint();
 let nextId=4,editing=null,trashMode=false;
-const localMode=new URLSearchParams(location.search).get('storage')==='local';
+const privateMode=new URLSearchParams(location.search).get('storage')==='encrypted';
+const localMode=privateMode||new URLSearchParams(location.search).get('storage')==='local';
 let localSend=null,page=1;
-if(localMode){
+if(privateMode){
+ document.querySelector('header p').textContent='암호화 투자 일지 시험 · 모의 기록 전용 · 이 기기만 저장';
+ document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 실제 기록 입력 금지 · 기기 간 동기화 없음';
+ const {openEncryptedJournal}=await import('./note-private-local/vault.mjs');
+ let vault=null;
+ localSend=async request=>vault?await vault.send(request):{status:'WAIT',reason:'LOCKED'};
+ const panel=document.createElement('section');
+ panel.innerHTML='<h2>암호화 저장소</h2><form id="vaultForm"><label for="vaultPassword">비밀번호 (12자 이상)</label><input id="vaultPassword" type="password" minlength="12" maxlength="256" required autocomplete="off"><button type="submit">잠금 해제</button> <button type="button" id="vaultCreate">새 저장소</button></form><p id="vaultStatus" role="status">잠금 상태</p>';
+ document.querySelector('header').after(panel);
+ const areas=[document.querySelector('.filters'),document.querySelector('.layout')];
+ areas.forEach(e=>e.hidden=true);
+ // Explicit display override: grid rules otherwise override the hidden attribute.
+ const style=document.createElement('style');style.textContent='[hidden]{display:none!important}';document.head.append(style);
+ let busy=false;
+ async function unlock(create){
+ if(busy||vault)return;
+ if(create&&!confirm('빈 시험 저장소를 새로 만들까요?'))return;
+ const input=$('vaultPassword'),password=input.value;input.value='';
+ busy=true;
+ try{vault=await openEncryptedJournal({password,create,confirmEmpty:create,syntheticOnly:true});$('vaultStatus').textContent='잠금 해제 완료';$('vaultForm').hidden=true;areas.forEach(e=>e.hidden=false);render()}
+ catch{$('vaultStatus').textContent='저장소를 열 수 없습니다. 비밀번호 또는 기존 저장소를 확인하세요.'}
+ finally{busy=false}
+ }
+ $('vaultForm').addEventListener('submit',e=>{e.preventDefault();unlock(false)});
+ $('vaultCreate').addEventListener('click',()=>unlock(true));
+ const lock=document.createElement('button');lock.textContent='잠금';lock.type='button';panel.append(lock);
+ lock.addEventListener('click',()=>{vault?.lock();vault=null;location.reload()});
+}else if(localMode){
  document.querySelector('header p').textContent='V17 투자일지 미리보기 · 모의 기록 전용 · 이 브라우저에 저장 · 기기 간 동기화 없음';
  document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 테스트 기록만 입력하세요. 브라우저 데이터 삭제 시 기록이 사라질 수 있습니다.';
  document.querySelector('header').insertAdjacentHTML('beforeend','<p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
