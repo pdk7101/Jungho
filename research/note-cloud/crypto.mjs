@@ -3,12 +3,18 @@
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const e=v=>encoder.encode(v);
 const valid=(v)=>Number.isSafeInteger(v)&&v>=0;
-export async function createNoteCrypto(owner,key){
+export async function createNoteCrypto(owner,key){return createCodec(owner,key,false)}
+// Provision only seals the generation-zero owner ledger; no locator key is needed.
+export async function createNoteProvisionCrypto(owner,key){
+ const codec=await createCodec(owner,key,true);
+ return Object.freeze({sealOwner(value){return codec.seal('owner','',0,value)}});
+}
+async function createCodec(owner,key,provisionOnly){
  if(typeof owner!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(owner)||!(key instanceof Uint8Array)||key.length!==32)throw Error('CRYPTO_CONFIGURATION');
  const base=await crypto.subtle.importKey('raw',key,'HKDF',false,['deriveKey']);
  const derive=(label,algorithm,usages)=>crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:e(owner),info:e('IEUM_NOTE_INC_V1:'+label)},base,algorithm,false,usages);
  const enc=await derive('encryption',{name:'AES-GCM',length:256},['encrypt','decrypt']);
- const index=await derive('locator',{name:'HMAC',hash:'SHA-256',length:256},['sign']);
+ const index=provisionOnly?null:await derive('locator',{name:'HMAC',hash:'SHA-256',length:256},['sign']);
  const aad=(kind,loc,gen)=>{
   if(!['owner','head','revision'].includes(kind)||!valid(gen)||(kind==='owner'?loc!=='':typeof loc!=='string'||!/^[a-f0-9]{64}$/.test(loc)))throw Error('AAD');
   return e(JSON.stringify(['IEUM_NOTE_INC_V1',kind,owner,loc,gen]));
