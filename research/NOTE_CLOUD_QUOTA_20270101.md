@@ -55,3 +55,6 @@ Reuse NOTE_CPU_ACTION_DESIGN_20270101.md recovery f57c673 and 7646157: optimized
 
 ## Synthetic settlement hold recovery
 Recovery 4d7c4656056a0c8fcfea3d1fb780d61bef22da4d; CI 53155037369, 53155037344, 53155037330 successful. Existing reservation module adds atomic settlement record and retains max(reserved, observed) per dimension; duplicate settlement rolls back, missing reservation and invalid synthetic evidence rejected. Local SQLite only; no actual provider settlement, quota release, migration or authorization. Settlement overhead must be included in future measured cost. Next reconciliation must prove provider inclusion and preserve replay protection; no automatic reset or release on stale evidence. Production locked, PDF deferred.
+
+## Synthetic observation floor recovery
+Recovery 68283e740b04eba7c88f3bdecffaec2a61d49d9c; CI 53155323616, 53155323742, 53155323643 successful. Atomic scope watermark rejects older snapshots across reservation instances. No release performed. Equal timestamp does not establish identical snapshot content; provider inclusion, snapshot identity, period and settlement overhead must be resolved before release. Synthetic evidence only, no actual provider authentication or migration. Production locked, PDF deferred.
