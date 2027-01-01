@@ -72,3 +72,16 @@ test('settlement retains budget, accounts for overruns and rejects replay',async
  assert.equal((await f.store.reserve({...f.request,id:'b'})).status,'WAIT');
  }finally{f.db.close()}
 });
+
+test('observation watermark blocks older snapshots across reservation instances',async()=>{
+ const f=fixture();try{
+ const e={observedAt:now+1,now:now+2,syntheticEvidence:true};
+ assert.equal((await f.store.recordObservationFloor({...e,syntheticEvidence:false})).status,'WAIT');
+ assert.equal((await f.store.recordObservationFloor(e)).status,'LOCAL_OBSERVATION_FLOOR_RECORDED');
+ assert.equal((await f.other.recordObservationFloor({...e,observedAt:now})).status,'WAIT');
+ assert.equal((await f.other.reserve({...f.request,now:now+2})).status,'WAIT');
+ assert.equal((await f.other.reserve({...f.request,now:now+2,quota:{...f.request.quota,observedAt:now+1}})).status,'LOCAL_JOURNAL_QUOTA_RESERVED');
+ assert.equal(f.db.prepare('SELECT count(*) n FROM ieum_note_quota_reservations').get().n,1);
+ assert.equal(f.db.prepare('SELECT observed_at FROM ieum_note_quota_watermark').get().observed_at,now+1);
+ }finally{f.db.close()}
+});
