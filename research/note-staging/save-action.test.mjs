@@ -65,7 +65,10 @@ test('shared staging binding preserves original list owner and rejects mixed bin
  const before=snapshot();const env={IEUM_STAGE_DB:db,IEUM_STAGE_SHARED_FIXTURE_ENABLED:'true',IEUM_STAGE_KEY:key,IEUM_STAGE_TOKEN:token,IEUM_STAGE_ENABLED:'false'};
  const req=action=>new Request('https://stage.invalid/ieum-note-stage/'+action,{method:'POST',headers});
  const p={...env,IEUM_STAGE_PROVISION_ENABLED:'true'};assert.equal((await provisionWorker.fetch(req('provision'),{...p,IEUM_STAGE_WRITE_DB:db})).status,503);assert.equal((await provisionWorker.fetch(req('provision'),p)).status,200);
- for(const sample of ['1','2','3'])assert.equal((await worker.fetch(req('save'),{...env,IEUM_STAGE_SAVE_ENABLED:'true',IEUM_STAGE_SAVE_SAMPLE:sample})).status,200);
+ const first={...env,IEUM_STAGE_SAVE_ENABLED:'true',IEUM_STAGE_SAVE_SAMPLE:'1'};
+ const parallel=await Promise.all([worker.fetch(req('save'),first),worker.fetch(req('save'),first),listWorker.fetch(req('list'),{...env,IEUM_STAGE_LIST_ENABLED:'true'})]);
+ assert.deepEqual(parallel.slice(0,2).map(r=>r.status).sort(),[200,503]);assert.equal(parallel[2].status,200);assert.equal(snapshot(),before);
+ for(const sample of ['2','3'])assert.equal((await worker.fetch(req('save'),{...env,IEUM_STAGE_SAVE_ENABLED:'true',IEUM_STAGE_SAVE_SAMPLE:sample})).status,200);
  assert.equal(snapshot(),before);assert.equal((await listWorker.fetch(req('list'),{...env,IEUM_STAGE_LIST_ENABLED:'true'})).status,200);
  assert.equal(sql.prepare('SELECT count(*) AS n FROM ieum_note_sync_revision WHERE owner=?').get('ieum-stage-write-fixture').n,3);
  }finally{sql.close()}
