@@ -20,3 +20,19 @@ test('lifecycle changes never authorize deletion or resurrection',()=>{
  assert.deepEqual(lifecycle({local,remote,base,syntheticOnly:true}),{decision,researchOnly:true,writeAuthorized:false});
  }
 });
+
+import {planJournalDelta} from './note-sync-plan.mjs';
+test('delta plan selects only changed active copies and never writes',()=>{
+ const c=(id,body='base',revision=1)=>({revision,note:{id,category:'memo',title:'Synthetic',body,createdAt:'2027-01-01T00:00:00.000Z'},lifecycle:{id,revision,status:'ACTIVE',changedAt:'2027-01-01T00:00:00.000Z',deletedAt:null}});
+ const entries=Array.from({length:100},(_,i)=>{const id='n'+i,b=c(id);return {id,base:b,local:i<2?c(id,'local',2):b,remote:i===2?c(id,'remote',2):b}});
+ const p=planJournalDelta({entries,syntheticOnly:true});
+ assert.equal(p.status,'DELTA_PLAN_READY');assert.deepEqual(p.upload,['n0','n1']);assert.deepEqual(p.download,['n2']);assert.equal(p.unchanged,97);assert.equal(p.writeAuthorized,false);
+ const e=entries[0];const conflict={...e,remote:c(e.id,'other',2)};
+ assert.equal(planJournalDelta({entries:[conflict],syntheticOnly:true}).review[0].reason,'REVIEW_CONFLICT');
+ assert.equal(planJournalDelta({entries:[e,e],syntheticOnly:true}).status,'WAIT');
+ assert.equal(planJournalDelta({entries:Array(1001).fill(e),syntheticOnly:true}).status,'WAIT');
+ assert.equal(planJournalDelta({entries}).status,'WAIT');
+ const trash={...e.local,lifecycle:{...e.local.lifecycle,status:'TRASHED',deletedAt:e.local.lifecycle.changedAt}};
+ const q=planJournalDelta({entries:[{...e,local:trash}],syntheticOnly:true});
+ assert.equal(q.upload.length,0);assert.equal(q.review.length,1);
+});
