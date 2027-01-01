@@ -39,3 +39,9 @@
 ## 실환경 1회 시험 장애 및 사전진단 보완
 - 복구 기준 7448d6b1fe8a7e3a621eb52b47760c4ea6a74302, CI 53132121759 성공. 사용자 Dashboard 시험 Worker와 D1 binding 구성 및 별도 Secrets 등록, 배포 화면 37bd1722. 실제 공개 GET WAIT 확인. 사용자가 1회 POST 실행 시 HTTP 503. 실제 시험 DB 읽기 결과 claimed=0, owners=0, heads=0, revisions=0. 저장 전 차단이며 정확 원인은 기존 응답만으로 확정 불가. 운영 자료 및 기존 키 무변경.
 - 시험 진입점 한정 수정: null 및 빈 POST stream 허용, 본문 유입 거부; 비활성 상태에서 인증된 preflight 요청으로 config/auth/body 확인 (D1 0회, 쓰기 없음), one-shot 실패 phase의 제한된 코드만 반환. 이전 claim/save/read/meter/storage 및 운영 코드 유지. 신규 bundle 통합 시험 1/1 성공 (disabled, empty body, 인증 실패, preflight 0 DB, 본문 거부, 동일 one-shot 규칙). 실제 장애 원인 확정 및 실제 저장·조회 성공 미완료. 사용자 시험 Worker에만 새 번들 적용 필요. 추가 비용 및 운영 배포 금지 유지.
+
+
+## 2027-01-01 KST 실제 격리 시험 관측 및 재잠금
+- 사용자 PowerShell 인증 POST preflight 성공: STAGING_PREFLIGHT_READY, enabled=false, providerCalls=0, researchOnly=true, executionAuthorized=false. Dashboard HTTP 401의 정확한 원인은 미확정.
+- 사용자 1회 합성 fixture 시험 응답 STAGING_FIXTURE_OBSERVED / D1_METADATA_OBSERVED: batches=8, statements=17, rowsRead=9, rowsWritten=12, maxObservedDatabaseBytes=49152, pending=0, retried=false, additionalProviderCalls=0. verified=false, executionAuthorized=false, storageAuthorized=false 유지. 전체 DB 크기이며 일지 단건 크기 아님. 실제 사용자 화면 증거 기반, 독립 API 재검증 아님.
+- 사용자 Dashboard 설정 화면에서 IEUM_STAGE_ENABLED=false 복원 확인. 실제 재잠금 HTTP 검증은 미실행. 시험 재실행/marker 초기화 금지. 운영 배포 및 실제 데이터 변경 없음. 소스 복구 기준 8b771d332cb0a98b69bcd7937e8f67826d9d0465 (CI 53135334231). CPU/청구 및 실제 기기간 사용자 UI 검증 미완료. PDF 보류 유지.
