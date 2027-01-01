@@ -41,8 +41,13 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
   timer=win.setInterval(check,1000);
   return true;
  };
+ async function provisionOnce(){
+  if(!production||state!=='initial'||!start())return wait();
+  state='provisioning';
+  try{return await send({action:'provision',args:{confirmed:true}})}finally{lock()}
+ }
  async function send(request){
-  if(!check()||!['checking','open'].includes(state)||active||state==='checking'&&request?.action!=='list')return wait();
+  if(!check()||!['checking','open','provisioning'].includes(state)||active||state==='checking'&&request?.action!=='list')return wait();
   const controller=new AbortController();active=controller;
   const timeout=win.setTimeout(()=>controller.abort(),10000);
   try{
@@ -63,6 +68,6 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
   }catch{lock();return wait()}
   finally{win.clearTimeout(timeout);if(active===controller)active=null}
  }
- return Object.freeze({start,send,lock,isOpen:()=>check()&&state==='open'});
+ return Object.freeze({start,send,lock,...(production?{provisionOnce}:{}),isOpen:()=>check()&&state==='open'});
 }
 
