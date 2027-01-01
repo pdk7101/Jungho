@@ -6,9 +6,10 @@ import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const root=new URL('../',import.meta.url);
-const files=new Set(['research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
+const files=new Set(['research/note-local-backup-crypto.mjs','research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
 const fixture=String.raw`
 import {openEncryptedJournal} from '/research/note-private-local/vault.mjs';
+import {decryptLocalSnapshot} from '/research/note-local-backup-crypto.mjs';
 const check=(b,label)=>{if(!b)throw Error(label)};
 const bad=async(f,label)=>{let rejected=false;try{await f()}catch{rejected=true}check(rejected,label)};
 const password='test-only-passphrase-2027',args={password,syntheticOnly:true};
@@ -36,7 +37,12 @@ async function inspect(){
   const edits=await Promise.all([a,b].map(v=>send(v,'save',{note:{...fixture,body:'EDITED PRIVATE BODY'},expectedRevision:1,expectedLifecycleRevision:1})));
   check(edits.filter(x=>x.status==='LOCAL_NOTE_SAVED').length===1,'concurrent-stale');
   const rows=await inspect();check(rows[0][0].generation===2&&rows[1].length===1&&rows[2].length===2,'incremental');
-  a.lock();b.lock();check((await send(a,'list',{})).status==='WAIT','locked');
+  const backup=await a.backup({password});
+  check(backup.status==='LOCAL_ENCRYPTED_READY','backup');
+  const decoded=await decryptLocalSnapshot({envelope:backup.envelope,password,syntheticOnly:true});
+  check(decoded.status==='LOCAL_DECRYPTED_READY'&&decoded.payload.format==='IEUM_ENCRYPTED_VAULT_ROWS_V1'&&decoded.payload.ledger.generation===2&&decoded.payload.revisions.length===2,'backup-content');
+  check(!JSON.stringify(backup).includes(fixture.body),'backup-private');
+  a.lock();check((await a.backup({password})).status==='WAIT','backup-locked');b.lock();check((await send(a,'list',{})).status==='WAIT','locked');
  }else{
   const before=await inspect();
   await bad(()=>openEncryptedJournal({...args,password:'wrong-fixture-password'}),'wrong-password');
