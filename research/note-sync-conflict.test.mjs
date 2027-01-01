@@ -52,3 +52,21 @@ test('save requests use destination revisions, not source revisions',()=>{
  assert.equal(planJournalSaveRequests({entries:[{id:'fixture',local,remote:c('other',4,1),base}],syntheticOnly:true}).requests.length,0);
  assert.equal(planJournalSaveRequests({entries:[]}).status,'WAIT');
 });
+
+test('new records are review candidates only, never automatic resurrection',()=>{
+ const at='2027-01-01T00:00:00.000Z',id='new-note';
+ const fresh={revision:1,note:{id,category:'memo',title:'Synthetic',body:'new',createdAt:at},lifecycle:{id,revision:1,status:'ACTIVE',changedAt:at,deletedAt:null}};
+ for(const [local,remote] of [[fresh,null],[null,fresh]]){
+ const entries=[{id,local,remote,base:null}];
+ const p=planJournalDelta({entries,syntheticOnly:true});
+ assert.equal(p.review[0].reason,'REVIEW_NEW_RECORD');
+ assert.equal(p.upload.length+p.download.length,0);
+ assert.equal(planJournalSaveRequests({entries,syntheticOnly:true}).requests.length,0);
+ }
+ for(const local of [{...fresh,revision:2},{...fresh,lifecycle:{...fresh.lifecycle,status:'TRASHED',deletedAt:at}},{...fresh,lifecycle:{...fresh.lifecycle,status:'PURGED'}},{...fresh,lifecycle:{...fresh.lifecycle,revision:3}}]){
+ const p=planJournalDelta({entries:[{id,local,remote:null,base:null}],syntheticOnly:true});
+ assert.equal(p.review[0].reason,'REVIEW_MISSING_COPY');assert.equal(p.upload.length,0);
+ }
+ const p=planJournalDelta({entries:[{id,local:fresh,remote:null,base:fresh}],syntheticOnly:true});
+ assert.notEqual(p.review[0].reason,'REVIEW_NEW_RECORD');assert.equal(p.upload.length,0);
+});
