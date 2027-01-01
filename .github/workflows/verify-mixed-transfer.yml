@@ -1,0 +1,16 @@
+name: Mixed portfolio integration
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-*-portfolio-period.mjs','research/backtest-mixed-*.mjs','research/backtest-opportunity-evidence.mjs','scripts/verify-mixed-transfer.mjs','.github/workflows/verify-mixed-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-mixed-transfer.mjs
