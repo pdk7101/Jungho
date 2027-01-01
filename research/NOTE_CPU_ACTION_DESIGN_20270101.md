@@ -51,3 +51,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 공유 DB 로컬 동시 요청 검증 완료
 - 복구 74387238126d5295276c5c0be455f35fb986b325, CI 53144450461 success, 연계 53144450451/53144450472/53144450460 success. Promise.all 동일 ID 저장 2건 중 1건 성공/1건 거부, 독립 owner 조회 성공, 기존 암호화 행 동일, 최종 3 revision. SQLite 동기 transaction adapter 기반이며 실제 D1 분산 동시성 증명 아님. 기존 DB 추가 생성 없는 로컬 구조 검증 종료. 표본별 설정 변경 최소화 및 실제 bundle/provider 측정 미완료.
+
+## 요청별 표본 선택 검증 완료
+- 구현 a160a7d, 복구 efa49cd20c57b661944788c0e729b8ae4fe316c5. CI 53144671314 success, 연계 53144671285/53144671295/53144671348 success. X-IEUM-Stage-Sample 1~3, 기존 환경 설정 호환, 충돌/인증 실패/범위 외/중복 차단, 동일 환경에서 2/3 표본 저장 확인. 표본 간 환경 변경 2→0 설계상 개선. 실제 배포 및 CPU 측정 없음. 통합 패키지 신규 entrypoint 필요.
