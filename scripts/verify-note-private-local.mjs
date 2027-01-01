@@ -43,6 +43,27 @@ async function inspect(){
  frame.style.width='1100px';
  await wait(()=>frame.contentWindow.innerWidth===1100,'ui-desktop-width');
  check(frame.contentDocument.documentElement.scrollWidth<=1102,'ui-desktop-overflow');
+ const w=frame.contentWindow;
+ let blob,download;
+ const originalURL=w.URL.createObjectURL,originalClick=w.HTMLAnchorElement.prototype.click;
+ w.URL.createObjectURL=b=>{blob=b;return originalURL.call(w.URL,b)};
+ w.HTMLAnchorElement.prototype.click=function(){download=this.download};
+ $('backupPassword').value=password;$('downloadVault').click();
+ await wait(()=>download==='IEUM-NOTE-encrypted-backup.json','ui-backup-download');
+ const envelope=JSON.parse(await blob.text());
+ const decoded=await decryptLocalSnapshot({envelope,password,syntheticOnly:true});
+ check(decoded.status==='LOCAL_DECRYPTED_READY'&&decoded.payload.revisions.length===1,'ui-backup-content');
+ check($('backupPassword').value==='','ui-backup-password-cleared');
+ w.URL.createObjectURL=originalURL;w.HTMLAnchorElement.prototype.click=originalClick;
+ const lock=[...frame.contentDocument.querySelectorAll('button')].find(b=>b.textContent==='잠금');
+ lock.click();await wait(()=>$('vaultPassword')&&frame.contentDocument.querySelector('.layout').hidden,'ui-relock');
+ const w2=frame.contentWindow;w2.confirm=()=>true;
+ $('vaultPassword').value=password;$('backupPassword').value=password;
+ const transfer=new w2.DataTransfer();transfer.items.add(new w2.File([JSON.stringify(envelope)],'backup.json',{type:'application/json'}));$('restoreFile').files=transfer.files;
+ $('restoreVault').click();
+ await wait(()=>$('vaultStatus').textContent.startsWith('복원 실패'),'ui-restore-no-overwrite');
+ $('vaultPassword').value=password;$('vaultForm').requestSubmit();
+ await wait(()=>$('list').textContent.includes('UI synthetic'),'ui-original-retained');
  }else if(phase==='write'){
   await bad(()=>openEncryptedJournal(args),'unlock-must-not-create');
   await bad(()=>openEncryptedJournal({...args,create:true}),'explicit-create');
