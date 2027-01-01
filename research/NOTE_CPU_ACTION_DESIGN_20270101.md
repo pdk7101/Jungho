@@ -21,3 +21,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 독립 목록 조회 경로 안전성
 - 구현 317ae8b, 테스트 6a89996, 복구 기준 1ce82b33f283fddeef698b3458d1aa7fc759e19c. CI 53141869352 completed/success, 자동 Analytics 53141869267 success. 비정상 요청 차단 및 D1 호출 0회 검증. 정상 조회 성공, 실제 D1 무쓰기 및 provider CPU 실측은 미검증. 기존 fixture 및 marker 보존, 배포 잠금 유지.
+
+## 독립 목록 정상 조회 통합 검증 완료
+- 088ee45 SQLite 합성 암호화 fixture 통합 테스트, CI 53142125030 실패: SQLite ArrayBuffer bind 불가. 테스트 어댑터만 Uint8Array 변환 수정 9d9632dca41a1c16773b13dc3c71c889383f4b31. CI 53142210928 success, 자동 연계 53142210872/53142210965/53142210985 모두 success. 정상 조회 및 SELECT-only/rowsWritten=0 로컬 검증 완료. 복구 기준 9d9632d. 실제 Cloudflare D1 무쓰기/CPU 및 배포 미검증. 기존 fixture/marker/운영본 보존.
