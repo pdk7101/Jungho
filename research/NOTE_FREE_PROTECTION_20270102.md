@@ -26,3 +26,6 @@
 
 ## 실제 계정 조회 성공 — 사용자 제공 화면 근거
 2027-01-01T17:16:00.519Z (KST 2027-01-02 02:16:00), 격리 Worker 임시 코드 버전 364a7958 (실행 변수 추가 후 실제 요청 버전 ID 미확인). USAGE_ESTIMATE_OBSERVED, workerRequests=3514, rowsRead=37336, rowsWritten=141, storageBytes=319488, databaseCount=4, estimate=true, executionAuthorized=false, storageAuthorized=false. 사용자 화면에서 IEUM_STAGE_USAGE_ENABLED=false 및 기존 실행 잠금 확인. 비밀값 미노출. 실제 API 응답 형태 및 토큰 권한 성공 확인; 독립 API 재조회 금지. CPU 실측 미확인. 운영 연계 미완료. 기존 복구 버전 446a7ebe 복원 대기. 화면 전사 근거이며 독립 로그 조회 아님.
+
+## 격리 복구 완료
+사용자 제공 배포 화면에서 446a7ebe 활성 복구 확인. 임시 코드 364a7958, 실행 허용 버전 ca07966f, 잠금 변경 버전 1d96b238 보존. 실제 요청의 정확한 버전 및 CPU는 관찰 로그 확인 대기. 추가 조회 금지. 운영본 변경 없음.
