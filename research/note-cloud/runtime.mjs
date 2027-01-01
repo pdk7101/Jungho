@@ -1,6 +1,6 @@
 // IEUM INVEST — 박정호 / AI assistance 이음.
 // Synthetic trusted-server factory; no production provisioning, secret mutation or HTTP initialization.
-import {createNoteCrypto} from './crypto.mjs';
+import {createNoteCrypto,createNoteProvisionCrypto} from './crypto.mjs';
 import {createD1NoteStorage} from './d1-storage.mjs';
 import {createCloudNoteController} from './controller.mjs';
 import {createCloudOwnerBoundary} from './owner-boundary.mjs';
@@ -23,8 +23,11 @@ async function assemble(env,flags){
 // Separate offline provisioning path. Ordinary requests never call this function.
 export async function provisionSyntheticCloudVault({env,syntheticOnly=false,sandboxAuthorized=false,confirmEmpty=false}={}){
  if(confirmEmpty!==true)throw Error('PROVISION_CONFIRMATION');
- const {storage,codec}=await assemble(env,{syntheticOnly,sandboxAuthorized});
- await storage.provision(await codec.seal('owner','',0,{heads:0,revisions:0,bytes:0}));
+ const {owner,raw,db}=configuration(env,{syntheticOnly,sandboxAuthorized});
+ try{
+  const codec=await createNoteProvisionCrypto(owner,raw),storage=createD1NoteStorage(db,{owner,syntheticOnly:true});
+  await storage.provision(await codec.sealOwner({heads:0,revisions:0,bytes:0}));
+ }finally{raw.fill(0)}
 }
 export async function openSyntheticCloudRuntime({env,portfolioWorker,syntheticOnly=false,sandboxAuthorized=false}={}){
  const {storage,codec}=await assemble(env,{syntheticOnly,sandboxAuthorized});
