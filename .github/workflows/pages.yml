@@ -67,6 +67,7 @@ jobs:
           cp ieum-invest-logo.svg ieum-invest-icon-192.png ieum-invest-icon-512.png site/
           mkdir -p site/research
           cp research/collection-alerts.mjs research/dashboard-alert-view.mjs research/dashboard-collection-bridge.mjs site/research/
+          bash scripts/package-night-research.sh site
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
