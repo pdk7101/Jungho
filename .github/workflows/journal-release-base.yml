@@ -1,0 +1,20 @@
+name: Resolve journal release base
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - scripts/resolve-pages-release-base.sh
+      - .github/workflows/journal-release-base.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve latest successful production artifact without deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/resolve-pages-release-base.sh
