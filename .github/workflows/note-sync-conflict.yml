@@ -7,6 +7,8 @@ on:
       - 'research/note-sync-plan.mjs'
       - 'research/note-sync-save-plan.mjs'
       - 'research/note-sync-base.mjs'
+      - 'research/note-sync-base-crypto.mjs'
+      - 'research/note-cloud/crypto.mjs'
       - 'research/invest-note.mjs'
       - '.github/workflows/note-sync-conflict.yml'
 permissions:
