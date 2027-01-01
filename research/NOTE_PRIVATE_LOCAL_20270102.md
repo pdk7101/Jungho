@@ -7,3 +7,6 @@
 
 ## Browser recovery checkpoint
 Recovery 334d0cb9bbec8b1f05a29b287a1044b08acc1f51; browser CI 53157313747 and analytics CI 53157313608 successful. Preserve this baseline. Existing note-local-backup-crypto.mjs is reusable for authenticated backup envelopes; encrypted vault export/restore adapter remains unimplemented. Restore must validate all ledger/head/revision links before atomic insertion into an empty vault, never overwrite existing records. Production locked.
+
+## Encrypted export recovery
+Recovery d63e6d4f8bab79f5cf6cb5525ec756a0a5e5da11; browser CI 53157641729 successful. Existing backup codec wraps an atomic encrypted row snapshot; export remains synthetic and requires unlocked session. Restore requires original vault password as well as backup password if different. No restore or download UI yet. Preserve existing data and reject overwrite. Analytics CI was still running at observation. Production locked.
