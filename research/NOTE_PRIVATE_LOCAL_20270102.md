@@ -40,3 +40,6 @@ Recovery 5698235cd05a4ff136c917c3bf1b7525d35c4aef. CI 53161096596, staging packa
 
 ## New-record review recovery
 Planner ab2f55a, tests and recovery 1a21c2dcb19745c74a130a4056d980023f33a807. CI 53161304197, analytics 53161304200 and historical 53161304181 passed. First-revision active candidates require review; missing/deleted copies cannot generate automatic save requests. No proof of actual newness, no creation authorization, no transport. Durable common base and explicit creation policy remain open.
+
+## Common base candidate recovery
+Module ab246ac, tests 76dc775, recovery 902ba628cc38dc0f7d7abe6a321093383b544c7e. CI 53161608075 and analytics 53161608209 passed. Matching synthetic active detail readbacks yield a candidate with independent note/lifecycle revisions. No durable storage, authenticated readback provenance, transport or write authorization. Candidate contains note plaintext in memory only; encrypted persistence and planner adaptation remain open.
