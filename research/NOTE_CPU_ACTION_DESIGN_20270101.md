@@ -33,3 +33,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## CPU 표본 정책 구현 및 검증 완료
 - d9ad1fb 정책 구현, 4b111247004ecd90a1df14870508890cd5e1ba40 테스트/복구 기준. CI 53142773220 success, 연계 53142773280/53142773241 success. 초기화 1회, 저장/조회 각 3회 최소 표본, 10ms 초과 차단 및 권한 비활성 검증. 9→7은 요구 표본 수 감소이며 실제 CPU 절감 아님. 초기화 단발 관측은 반복 안정성 보장 아님. 실제 provider 측정/배포 미완료.
+
+## 통합 action router 안전성 완료
+- 구현 84d7d13, 시험 b9e0c39, 복구 기준 ba442d54c7ef5af00758003ba433d76f016548a6. CI 53143387219 success, Analytics 53143387183 success. 기존 once 차단, 동시 활성화 차단, production alias 차단, preflight 성공 및 DB 호출 0 검증. 정상 save/list는 기존 독립 검증 재사용; router 경유 정상 저장/조회 및 provision route, bundle, 실제 provider CPU는 미검증. 배포 없음.
