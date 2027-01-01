@@ -11,6 +11,13 @@ export default {async fetch(req,env){
   if(req.method!=='POST'||url.search||env.IEUM_STAGE_ENABLED!=='false'||env.DB||env.IEUM_NOTE_DB||env.PORTFOLIO_SYNC_TOKEN)return wait();
   if(url.pathname==='/ieum-note-stage/preflight')return legacy.fetch(req,env);
   const active=['IEUM_STAGE_LIST_ENABLED','IEUM_STAGE_SAVE_ENABLED','IEUM_STAGE_PROVISION_ENABLED'].filter(k=>env[k]==='true');
+  if(env.IEUM_STAGE_ACTIONS_ENABLED==='true'){
+   if(active.length!==0||env.IEUM_STAGE_SHARED_FIXTURE_ENABLED!=='true'||env.IEUM_STAGE_WRITE_DB||env.IEUM_STAGE_SAVE_SAMPLE!==undefined)return wait();
+   const routes={'/ieum-note-stage/provision':[provision,'IEUM_STAGE_PROVISION_ENABLED'],'/ieum-note-stage/save':[save,'IEUM_STAGE_SAVE_ENABLED'],'/ieum-note-stage/list':[list,'IEUM_STAGE_LIST_ENABLED']};
+   const route=Object.hasOwn(routes,url.pathname)?routes[url.pathname]:null;
+   if(!route)return wait();
+   return route[0].fetch(req,{...env,[route[1]]:'true'});
+  }
   if(active.length!==1)return wait();
   if(url.pathname==='/ieum-note-stage/provision'&&active[0]==='IEUM_STAGE_PROVISION_ENABLED')return provision.fetch(req,env);
   if(url.pathname==='/ieum-note-stage/list'&&env.IEUM_STAGE_SAVE_ENABLED!=='true')return list.fetch(req,env);
