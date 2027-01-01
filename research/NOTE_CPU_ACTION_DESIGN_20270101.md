@@ -1,0 +1,13 @@
+# IEUM INVEST — 작업별 CPU 측정 설계
+박정호 / AI 보조 이음. 2027-01-01 KST.
+기준 60ec1ae0cdc58f9471544d0083d6721a0fb0aba7. 기존 성공 one-shot 재실행 및 marker 초기화 금지.
+
+## 실제 소스 분석
+research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함수이며 일반 open은 원장 복호화 및 검증을 수행한다. 통합 시험은 claim, provision, open, save, 독립 open, list, meter를 포함한다. 30ms는 이 전체 요청의 CPU이며 각 단계 비용은 미확정. wallTime 1076ms를 CPU로 사용하지 않는다.
+
+## 신규 측정 계약 (설계, 미구현)
+- 기존 fixture 보존. 별도 승인 전 실제 요청/새 리소스/기존 marker 변경 없음.
+- 초기화와 일반 save/list를 분리하여 각 요청의 provider cpuTimeMs, outcome, HTTP status, script version, action, D1 meta를 대응시킨다. 사전진단 및 기존 로그는 참고용이며 일반 action 비용으로 전용하지 않는다.
+- 일반 action은 실제 요청 경계에서 인증, open, action, 응답 비용 모두 포함. 인증/원장 검증/암호화/격리 생략 금지. 측정값 누락은 WAIT. 클라이언트 wall time 또는 performance.now를 provider CPU로 대체 금지.
+- 기존 확인 Free 10ms 기준을 보수적 승인 경계로 사용. 단일 성공 또는 평균만으로 상한을 보장하지 않는다. 초과/미확인 action은 운영 활성화 금지. 청구 및 계정 잔여량 별도 확인.
+- 독립 모듈 우선, 기존 crypto/storage/controller/meter 재사용. 운영 main/실데이터/키/시세 API/PDF 무변경. 실제 검증 전 추가 비용 발생 가능 작업 금지.
