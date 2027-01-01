@@ -25,6 +25,7 @@ const privateMode=new URLSearchParams(location.search).get('storage')==='encrypt
 const localMode=privateMode||new URLSearchParams(location.search).get('storage')==='local';
 let localSend=null,page=1;
 if(privateMode){
+ document.querySelector('header').insertAdjacentHTML('beforeend','<p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
  document.querySelector('header p').textContent='암호화 투자 일지 시험 · 모의 기록 전용 · 이 기기만 저장';
  document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 실제 기록 입력 금지 · 기기 간 동기화 없음';
  const {openEncryptedJournal,restoreEncryptedJournal}=await import('./note-private-local/vault.mjs');
