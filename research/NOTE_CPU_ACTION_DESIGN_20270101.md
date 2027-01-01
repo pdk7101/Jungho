@@ -57,3 +57,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 통합 측정 패키지 생성 검증
 - 생성기 9986f5c, 복구 41f42317f463803af326cb34792216d245b4ee24. CI 53144851043 success, 연계 53144850961 success. 기존 bundle check, 신규 --actions 생성 및 재현성 check, bundle import/once 503/executionAuthorized false, artifact upload 1일 보관 성공. 정상 action route 통합 및 동일 scriptVersion 측정 설정 미완료. 실제 배포 없음.
+
+## 동일 환경 통합 실행 검증 완료
+- router 1b69918, 복구 5ab28e257d0dca7f1fbef02d971f0975a48d3026. CI 53145031120 success, 연계 53145031088/53145031095/53145031101 success. 동일 env에서 provision 1/save 3/list 3 성공, 중복 저장 및 혼용 설정 거부, 기존 owner snapshot 동일. SQLite source router 검증이며 생성 bundle은 기본 잠금 검증만 완료. 실제 provider CPU, D1 identity, 배포 승인 미완료. 통합 모드의 실제 시험은 별도 승인 전 금지.
