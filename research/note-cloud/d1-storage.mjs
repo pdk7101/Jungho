@@ -39,6 +39,11 @@ export function createD1NoteStorage(db,{owner,syntheticOnly=false}={}){
    if(!ledger)throw Error('OWNER_MISSING');
    return {ledger,head:decode(r[1]?.results[0]),revision:decode(r[2]?.results[0])};
   },
+  async readHeads(){
+   const r=await batch([ownerQuery(),q('SELECT locator,generation,iv,tag,data FROM ieum_note_sync_head WHERE owner=? LIMIT 1001',owner)]);
+   const ledger=decode(r[0].results[0]);if(!ledger)throw Error('OWNER_MISSING');
+   return {ledger,heads:r[1].results.map(decode)};
+  },
   async commit({expectedGeneration,ledger,locator,expectedHeadGeneration,head,appendRevision,purgeCount}={}){
    if(!integer(expectedGeneration)||!integer(expectedGeneration+1)||!validLoc(locator)||!integer(expectedHeadGeneration)||!integer(expectedHeadGeneration+1)||appendRevision&&purgeCount!==undefined||!appendRevision&&expectedHeadGeneration===0||purgeCount!==undefined&&!integer(purgeCount,1)||purgeCount>1000)throw Error('WRITE_INPUT');
    const next=sealed(ledger),h=sealed(head,4096),s=[

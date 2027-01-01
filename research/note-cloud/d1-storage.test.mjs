@@ -81,3 +81,21 @@ test('purge is atomic, requires expected count and preserves encrypted head',asy
   assert.deepEqual(await f.c.open('head',f.loc,2,r.head),{state:'PURGED'});
  }finally{f.db.close()}
 });
+
+import {createCloudNoteController} from './controller.mjs';
+test('controller session sync: create, edit, stale revision, trash and restore',async()=>{
+ const f=await fixture();try{
+  const A=createCloudNoteController({storage:f.a,codec:f.c,syntheticOnly:true}),B=createCloudNoteController({storage:f.b,codec:f.c,syntheticOnly:true});
+  const note={id:'fixture-note',title:'fixture title',body:'first note',category:'memo',createdAt:'2027-01-01T00:00:00.000Z'};
+  assert.equal((await A.save({note,expectedRevision:0})).status,'LOCAL_NOTE_SAVED');
+  assert.equal((await B.detail({id:note.id,revision:1})).note.body,'first note');
+  assert.equal((await B.save({note:{...note,body:'edited on second session'},expectedRevision:1,expectedLifecycleRevision:1})).status,'LOCAL_NOTE_SAVED');
+  assert.equal((await A.save({note,expectedRevision:1,expectedLifecycleRevision:1})).status,'WAIT');
+  assert.equal((await A.detail({id:note.id,revision:2})).note.body,'edited on second session');
+  assert.equal((await A.change({id:note.id,action:'trash',expectedRevision:1,expectedNoteRevision:2,at:'2027-01-01T00:01:00.000Z'})).status,'TRASH_TRANSITION_READY');
+  assert.equal((await B.detail({id:note.id,revision:2})).status,'WAIT');
+  assert.equal((await B.detail({id:note.id,revision:2,trash:true})).lifecycleRevision,2);
+  assert.equal((await B.change({id:note.id,action:'restore',expectedRevision:2,expectedNoteRevision:2,at:'2027-01-01T00:02:00.000Z'})).status,'TRASH_TRANSITION_READY');
+  assert.equal((await A.detail({id:note.id,revision:2})).lifecycleRevision,3);
+ }finally{f.db.close()}
+});

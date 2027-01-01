@@ -9,3 +9,9 @@
 - 공식 D1 문서: https://developers.cloudflare.com/d1/sql-api/sql-statements/ (batch transaction), https://developers.cloudflare.com/d1/platform/pricing/ (free/paid distinct). 실제 계정 플랜과 잔여 한도 확인 전 live 호출 및 배포 금지. guard 행 삽입/삭제에 따른 추가 쓰기 비용 또한 실측 필요.
 - 미완료: 전체 증분 vault 컨트롤러와 D1 인터페이스 연결(목록/search/detail/save/휴지통/복구, 다건 purge), 인증·UI 전송 연결, quota/reservation, 실제 D1 격리 검증, 실기기 acceptance, 독립 key provisioning/recovery. 현재 모듈은 저수준 신뢰된 서버 저장 경계로 직접 사용자 동작을 허용하지 않음.
 - 기존 운영 main, Worker, 실제 자료, 인증키, 예약, PDF 무변경. 시세 API 및 실제 D1 호출 없음. 무료 표준 GitHub 공개 저장소 CI만 신규 범위에서 실행.
+
+## 후속 실제 개발 — 저장·상세·휴지통 연결
+- 첫 어댑터 커밋 9ffa6b85842b15b2633faea4b6b009299dffedd9, 신규 CI 53124359387 성공, 기존 자동 실행 53124359286 / 53124359414 성공.
+- 기존 prepareNote와 transitionTrash를 재사용하여 D1 저장·상세·수정·휴지통·복원 컨트롤러 연결. 별도 암호화 알고리즘 개발 없음. 요청 경계 및 실제 인증/UI 연결은 여전히 미완료.
+- 새로운 독립 세션 테스트 1/1 로컬 성공: A 작성 → B 조회·수정 → A 오래된 수정 차단 → A 휴지통 → B 복원 → A 재조회. 기존 암호화·D1 저장 테스트와 별개인 통합 테스트. 실제 PC/스마트폰이나 실제 D1 테스트 아님.
+- readHeads는 신규 ID 생성 시 누락 head 수 검증 용도로만 사용. 검색·목록 페이지·purge/empty 및 접근 경계는 별도 연계 필요. 권한·무료 한도 및 키 복구 확인 전 운영 반영 금지. 기존 운영본 유지.
