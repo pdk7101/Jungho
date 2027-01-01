@@ -230,3 +230,27 @@ test('delta request integrates with encrypted controller and rejects replay',asy
  assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM ieum_note_sync_revision').all()).includes('synthetic changed'),false);
  }finally{f.db.close()}
 });
+
+import {planConfirmedNewJournal} from '../note-sync-new-plan.mjs';
+import {prepareNote as prepareSyncNote} from '../invest-note.mjs';
+test('confirmed new request integrates with encrypted storage without duplicate or purged resurrection',async()=>{
+ const f=await fixture();try{
+ const A=createCloudNoteController({storage:f.a,codec:f.c,syntheticOnly:true}),B=createCloudNoteController({storage:f.b,codec:f.c,syntheticOnly:true});
+ const note=prepareSyncNote({id:'new-sync-fixture',title:'fixture',body:'synthetic new private body',category:'memo',createdAt:'2027-01-01T00:00:00.000Z'}).note;
+ const fresh={note,revision:1,lifecycle:{id:note.id,revision:1,status:'ACTIVE',changedAt:note.createdAt,deletedAt:null}};
+ const p=planConfirmedNewJournal({entry:{id:note.id,local:fresh,remote:null,base:null},confirmation:{confirmed:true,id:note.id,direction:'upload',sourceRevision:1,note},syntheticOnly:true});
+ assert.equal(p.status,'NEW_SAVE_PLAN_READY');assert.equal(p.writeAuthorized,false);
+ const args=p.request.args;
+ assert.equal((await A.save(args)).status,'LOCAL_NOTE_SAVED');
+ assert.equal((await B.detail({id:note.id,revision:1})).note.body,note.body);
+ assert.equal((await B.save(args)).status,'WAIT');
+ assert.equal((await f.a.read()).ledger.generation,1);
+ assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM ieum_note_sync_revision').all()).includes(note.body),false);
+ assert.equal((await A.change({id:note.id,action:'trash',expectedRevision:1,expectedNoteRevision:1,at:'2027-01-01T00:01:00.000Z'})).status,'TRASH_TRANSITION_READY');
+ assert.equal((await B.save(args)).status,'WAIT');
+ const target=(await B.targets()).targets[0];
+ assert.equal((await B.purge({...target,at:'2027-01-01T00:02:00.000Z',confirmed:true})).status,'TRASH_PURGED');
+ assert.equal((await A.save(args)).status,'WAIT');
+ assert.equal((await f.a.read()).ledger.generation,3);
+ }finally{f.db.close()}
+});
