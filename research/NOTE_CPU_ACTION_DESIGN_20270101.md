@@ -27,3 +27,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 독립 저장 로컬 검증 완료
 - 구현 704cdf3, 시험 b40daf0, 복구 기준 c425e8a1a96186d4ff31e1e1697d1c22777b8599. CI 53142422347 success, Analytics 53142421705 success. 별도 합성 SQLite vault 저장, 잠금, 기존 조회 DB alias 차단, 재요청 시 revision 1 유지, rowsWritten>0 검증. 실제 D1 신규 생성/배포/CPU 측정 없음. 별도 DB 바인딩은 후보 설계이며 실제 자원 생성 승인 아님. 기존 marker 및 운영본 보존.
+
+## 실측 실행 전 자원 및 표본 정책 보류
+기존 assessor는 provision/save/list 각각 동일 scriptVersion 3개 이상을 요구한다. 현재 provision은 일회성이고 save는 동일 ID expectedRevision=0이므로 재실행은 정상 표본이 아니다. 기존 fixture/marker 재설정 또는 새 D1 반복 생성으로 표본을 채우지 않는다. 먼저 기존 격리 DB의 별도 합성 owner 활용 가능성과 독립 route bundle을 검토한다. 초기화는 별도 단발 관측으로 표시하고 일상 작업 표본과 혼합하지 않는 정책 변경이 필요하다. 현재 30ms 통합 관측은 개별 작업 증거로 재사용 금지. 실제 실행/배포 승인 없음.
