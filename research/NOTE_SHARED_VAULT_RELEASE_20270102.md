@@ -14,3 +14,6 @@ No deployment, live API calls, paid resources, or additional replication modules
 
 ## Existing transport coverage inspection
 Inspected scripts/verify-note-cloud-browser.mjs on current branch. It already exercises UI save through injected loopback relay and actual owner boundary, independent Chrome profiles and server processes sharing SQLite-emulated D1, read-only recovery, wrong-key lock and zero live fetch. Reuse this contract; do not create duplicate tests. This is source inspection, not a new CI execution or proof of live Cloudflare transport. Remaining release gates are current recovery evidence, quota admission and authorized production integration.
+
+## Historical browser CI evidence
+Source history identifies ed4a61cabaadfba50b41d1151f3168160bb8e098 for the browser harness. Run 53125573826 succeeded; browser job 164510338416 step Verify independent offline browser profiles succeeded, storage job 164510338699 succeeded. Historical transfer 53125573834 and analytics 53125573810 succeeded. Historical evidence reused without rerun; not a current-head or live provider acceptance test. Quota and production route gates remain open.
