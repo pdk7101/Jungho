@@ -10,6 +10,8 @@ export default {async fetch(req,env){
   const url=new URL(req.url);
   if(req.method!=='POST'||url.pathname!=='/ieum-note-stage/provision'||url.search||env.IEUM_STAGE_PROVISION_ENABLED!=='true'||env.IEUM_STAGE_ENABLED!=='false'||env.DB||env.IEUM_NOTE_DB||env.PORTFOLIO_SYNC_TOKEN)return reply(503,{status:'WAIT'});
   const shared=env.IEUM_STAGE_SHARED_FIXTURE_ENABLED==='true';
+  const optimized=env.IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED==='true';
+  if(optimized&&(!shared||env.IEUM_STAGE_ACTIONS_ENABLED!=='false'||env.IEUM_STAGE_LIST_ENABLED==='true'||env.IEUM_STAGE_SAVE_ENABLED==='true'))return reply(503,{status:'WAIT'});
   if(shared&&env.IEUM_STAGE_WRITE_DB)return reply(503,{status:'WAIT'});
   const db=shared?env.IEUM_STAGE_DB:env.IEUM_STAGE_WRITE_DB,key=env.IEUM_STAGE_KEY,token=env.IEUM_STAGE_TOKEN,authorization=req.headers.get('Authorization');
   if(!db||!env.IEUM_STAGE_DB||(!shared&&db===env.IEUM_STAGE_DB)||typeof key!=='string'||typeof token!=='string'||!(/^[a-f0-9]{64}$/).test(key)||!(/^[a-f0-9]{64}$/).test(token)||key===token||!authorization||req.body!==null)return reply(503,{status:'WAIT'});
@@ -17,7 +19,7 @@ export default {async fetch(req,env){
   if(auth.status!==200)return reply(401,{status:'WAIT'});
   const cap=await auth.json();
   if(cap?.schema!=='v17-owner-write-capability'||cap.enabled!==false)return reply(503,{status:'WAIT'});
-  const trusted={IEUM_NOTE_DB:db,IEUM_NOTE_VAULT_OWNER:'ieum-stage-write-fixture',IEUM_NOTE_VAULT_KEY_HEX:key,PORTFOLIO_SYNC_TOKEN:token,IEUM_NOTE_OWNER_RESEARCH_ENABLED:'true',IEUM_NOTE_CLOUD_RESEARCH_ENABLED:'true'};
+  const trusted={IEUM_NOTE_DB:db,IEUM_NOTE_VAULT_OWNER:optimized?'ieum-stage-provision-opt-v1':'ieum-stage-write-fixture',IEUM_NOTE_VAULT_KEY_HEX:key,PORTFOLIO_SYNC_TOKEN:token,IEUM_NOTE_OWNER_RESEARCH_ENABLED:'true',IEUM_NOTE_CLOUD_RESEARCH_ENABLED:'true'};
   const meter=createIsolatedD1Meter(db,{syntheticOnly:true,sandboxAuthorized:true});
   await provisionSyntheticCloudVault({env:{...trusted,IEUM_NOTE_DB:meter.binding},syntheticOnly:true,sandboxAuthorized:true,confirmEmpty:true});
   const metrics=meter.snapshot();
