@@ -1,0 +1,19 @@
+name: Note stage list action
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/note-staging/list-action*.mjs'
+      - '.github/workflows/note-stage-list-action.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test research/note-staging/list-action.test.mjs
