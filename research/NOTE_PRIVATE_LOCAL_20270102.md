@@ -43,3 +43,6 @@ Planner ab2f55a, tests and recovery 1a21c2dcb19745c74a130a4056d980023f33a807. CI
 
 ## Common base candidate recovery
 Module ab246ac, tests 76dc775, recovery 902ba628cc38dc0f7d7abe6a321093383b544c7e. CI 53161608075 and analytics 53161608209 passed. Matching synthetic active detail readbacks yield a candidate with independent note/lifecycle revisions. No durable storage, authenticated readback provenance, transport or write authorization. Candidate contains note plaintext in memory only; encrypted persistence and planner adaptation remain open.
+
+## Common base encryption recovery
+Module 0275afd, tests 7c03bf6, recovery 83790aa737dc7a652d11e19b4e3cbae4ca334245. CI 53161832236 and analytics 53161832218 passed. Existing AES-GCM codec reused with isolated scope, locator and generation binding; wrong key/scope/id/generation and tampered ciphertext rejected. Synthetic envelope only; no durable persistence, trusted generation watermark or rollback prevention. No production authorization.
