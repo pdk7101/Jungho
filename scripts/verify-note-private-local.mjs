@@ -64,6 +64,19 @@ async function inspect(){
  await wait(()=>$('vaultStatus').textContent.startsWith('복원 실패'),'ui-restore-no-overwrite');
  $('vaultPassword').value=password;$('vaultForm').requestSubmit();
  await wait(()=>$('list').textContent.includes('UI synthetic'),'ui-original-retained');
+ const restoredFrame=document.createElement('iframe');restoredFrame.style.width='390px';restoredFrame.style.height='844px';document.body.append(restoredFrame);
+ restoredFrame.src='/research/note-ui-preview.html?storage=encrypted&restoreFixture=1';
+ const R=id=>restoredFrame.contentDocument.getElementById(id);
+ await wait(()=>R('vaultPassword'),'ui-empty-restore-ready');
+ const rw=restoredFrame.contentWindow;rw.confirm=()=>true;
+ R('vaultPassword').value=password;R('backupPassword').value=password;
+ const dt=new rw.DataTransfer();dt.items.add(new rw.File([JSON.stringify(envelope)],'backup.json',{type:'application/json'}));R('restoreFile').files=dt.files;
+ R('restoreVault').click();
+ await wait(()=>R('vaultStatus').textContent.startsWith('복원 완료'),'ui-empty-restore-success');
+ R('vaultPassword').value=password;R('vaultForm').requestSubmit();
+ await wait(()=>R('list').textContent.includes('UI synthetic'),'ui-restored-list');
+ R('list').querySelector('button').click();
+ await wait(()=>R('body').textContent==='UI encrypted content','ui-restored-detail');
  }else if(phase==='write'){
   await bad(()=>openEncryptedJournal(args),'unlock-must-not-create');
   await bad(()=>openEncryptedJournal({...args,create:true}),'explicit-create');
@@ -123,7 +136,11 @@ const server=createServer(async(req,res)=>{
  if(url.pathname==='/fixture.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'}).end(fixture);return}
  if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; style-src 'unsafe-inline'; base-uri 'none'"}).end('<script type="module" src="/fixture.mjs"></script>');return}
  const name=url.pathname.slice(1);if(!files.has(name)){res.writeHead(404).end();return}
- res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript'}).end(await readFile(new URL(name,root)));
+ let content=await readFile(new URL(name,root));
+ if(name==='research/note-ui-preview.html'&&url.searchParams.get('restoreFixture')==='1'){
+ content=content.toString().replace('<script type="module">','<script>const originalOpen=indexedDB.open.bind(indexedDB);indexedDB.open=(name,version)=>originalOpen(name+"-ui-restore",version);</script><script type="module">');
+ }
+ res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript'}).end(content);
  }catch{res.writeHead(500).end()}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
