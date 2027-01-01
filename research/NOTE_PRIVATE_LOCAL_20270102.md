@@ -49,3 +49,6 @@ Module 0275afd, tests 7c03bf6, recovery 83790aa737dc7a652d11e19b4e3cbae4ca334245
 
 ## Common base browser persistence recovery
 Store 02dfc6a, browser tests d2de79d, recovery c4f52a32febeb39c816f0d13beaf275048ba007c. CI 53162178580 and analytics 53162178475 passed. Synthetic IndexedDB concurrent compare-and-save, stale rejection, generation increment and browser process restart verified. No full database rollback protection, trusted external generation, production key integration or actual device transport. Do not claim production readiness.
+
+## Explicit new record request recovery
+Planner 4764854, tests 144d315, recovery 6799ae7c410dd00bc21bb619f7ee255477877afd. CI 53162469614 and analytics 53162469561 passed. Explicit matching confirmation yields synthetic create-only request expectedRevision 0. No actual destination write, trusted confirmation UI or transport authorization. Destination controller integration remains pending.
