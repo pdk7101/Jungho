@@ -36,3 +36,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 통합 action router 안전성 완료
 - 구현 84d7d13, 시험 b9e0c39, 복구 기준 ba442d54c7ef5af00758003ba433d76f016548a6. CI 53143387219 success, Analytics 53143387183 success. 기존 once 차단, 동시 활성화 차단, production alias 차단, preflight 성공 및 DB 호출 0 검증. 정상 save/list는 기존 독립 검증 재사용; router 경유 정상 저장/조회 및 provision route, bundle, 실제 provider CPU는 미검증. 배포 없음.
+
+## 초기화 및 통합 모드 검증
+- 초기화 구현 955dcab, 복구 b701313, CI 53143595246 success. 통합 연결 7dd5492, 복구 1832e24fd7c9fb40cd067d3f85f4d818917168fe, CI 53143790235 success. 인증 실패 및 상호 배타 모드 검증 완료. 정상 provider 실행 및 통합 정상 저장/조회 미검증. 저장 표본 3회와 고정 ID 1회 제한 충돌, 별도 DB 요구 해결 전 배포 금지. 기존 staging package CI 53143790226 확인 시 진행 중.
