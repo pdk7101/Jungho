@@ -1,0 +1,16 @@
+name: Historical period integration
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['research/backtest-kr-evidence-period.mjs','research/backtest-us-evidence-period.mjs','scripts/verify-history-period-transfer.mjs','.github/workflows/verify-history-period-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-history-period-transfer.mjs
