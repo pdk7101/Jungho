@@ -50,3 +50,6 @@ Generator ead15f8, generated owner page 6f616cc6bf7beb8ecdf997c8ee65cb89fbc5e11c
 
 ## Initialization diagnostic recovery checkpoint
 Generator fix 8991598b281cc9039158131db7917a4852603da9 and focused test 9eb848fc937b2c8c581002858c92bded4079af02. CI 53189014098 and analytics 53189014122 succeeded. Generated page equality, runtime fixture, allowlisted error reporting and one-shot replay denial verified. Previous CI 53188873788 failed on generated page equality; corrected without changing live Worker. User screenshots show last active version e61d5d41 with provisioning disabled; prior owner count zero and ambiguous initialization response do not establish successful provisioning. Do not retry until diagnostic release and active configuration are confirmed. No live deployment or storage mutation in this checkpoint.
+
+## Static initialization diagnostics release
+Production commit 1a414dcee76f861a8503191fe810df010cb790c0; rollback 16ad8946bcc9f97fac3ebba52d0f399da8af26ec. Pages CI 53189319019 and analytics CI 53189319155 completed successfully. Static overlay replaces only owner HTML and browser session, preserves production UI imports and all other deployed assets. No live provisioning attempted; owner existence and device acceptance remain pending. Provisioning stays disabled until controlled diagnostic attempt.
