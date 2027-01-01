@@ -39,10 +39,13 @@ const harness=String.raw`<!doctype html><html lang="ko"><meta charset="utf-8"><t
  };
  const assertNote=async width=>{
   await page('/research/note-ui-preview.html','draftTitle');
-  await wait(()=>$('status').textContent.endsWith('개 노트'),'local list ready');
-  check(win().location.search==='?storage=local','local storage mode');
+  await wait(()=>$('vaultPassword'),'encrypted vault ready');
+  win().confirm=()=>true;$('vaultPassword').value='synthetic-navigation-password';
+  if(width===390)$('vaultCreate').click();else $('vaultForm').requestSubmit();
+  await wait(()=>$('status').textContent.endsWith('개 노트'),'encrypted list ready');
+  check(win().location.search==='?storage=encrypted','local storage mode');
   check(win().innerWidth===width,'note viewport');
-  check(doc().querySelector('header p').textContent.includes('모의 기록 전용')&&doc().querySelector('header p').textContent.includes('기기 간 동기화 없음'),'local-only disclaimer');
+  check(doc().querySelector('header p').textContent.includes('모의 기록 전용')&&doc().querySelector('header p').textContent.includes('이 기기만 저장'),'local-only disclaimer');
   check(doc().documentElement.scrollWidth<=win().innerWidth+2,'note horizontal overflow');
   check(! $('save').disabled,'local note storage available');
  };
