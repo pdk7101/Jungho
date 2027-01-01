@@ -12,6 +12,7 @@ const wait=reason=>({...locked,status:'WAIT',reason});
 const idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
 export const quotaSchema=[
  'CREATE TABLE ieum_note_quota_reservations (id TEXT PRIMARY KEY,scope TEXT NOT NULL,window TEXT NOT NULL,rows_read INTEGER NOT NULL CHECK(rows_read>=0),rows_written INTEGER NOT NULL CHECK(rows_written>=0),worker_requests INTEGER NOT NULL CHECK(worker_requests>=0),storage_bytes INTEGER NOT NULL CHECK(storage_bytes>=0)) STRICT',
+ 'CREATE TABLE ieum_note_quota_settlements (id TEXT PRIMARY KEY,scope TEXT NOT NULL,rows_read INTEGER NOT NULL CHECK(rows_read>=0),rows_written INTEGER NOT NULL CHECK(rows_written>=0),worker_requests INTEGER NOT NULL CHECK(worker_requests>=0),storage_bytes INTEGER NOT NULL CHECK(storage_bytes>=0)) STRICT',
  'CREATE TABLE ieum_note_quota_guard (ok INTEGER NOT NULL CHECK(ok=1)) STRICT'
 ];
 export function createSyntheticJournalQuotaReservation(db,{syntheticOnly=false,sandboxAuthorized=false,scope}={}){
@@ -36,5 +37,17 @@ export function createSyntheticJournalQuotaReservation(db,{syntheticOnly=false,s
    if(!Array.isArray(r)||r.length!==3||r.some(x=>x?.success!==true))return wait('RESERVATION_UNCONFIRMED');
    return {...locked,status:'LOCAL_JOURNAL_QUOTA_RESERVED',warning:review.warning,reservationId:id};
   }catch{return wait('RESERVATION_BLOCKED')}
+ },async settle({id,actual}={}){
+  try{
+   if(!idOk(id)||actual?.syntheticEvidence!==true||dims.some(k=>!validCap(actual[k],freeCaps[k])))return wait('SETTLEMENT_EVIDENCE');
+   const values=dims.map(k=>actual[k]);
+   // Retain the larger of reserved and observed usage until explicit provider reconciliation.
+   const guard=q('INSERT INTO ieum_note_quota_guard(ok) SELECT CASE WHEN count(*)=1 THEN 1 ELSE 0 END FROM ieum_note_quota_reservations WHERE id=? AND scope=?',id,scope);
+   const insert=q('INSERT INTO ieum_note_quota_settlements VALUES(?,?,?,?,?,?)',id,scope,...values);
+   const update=q('UPDATE ieum_note_quota_reservations SET rows_read=max(rows_read,?),rows_written=max(rows_written,?),worker_requests=max(worker_requests,?),storage_bytes=max(storage_bytes,?) WHERE id=? AND scope=?',...values,id,scope);
+   const r=await db.batch([guard,q('DELETE FROM ieum_note_quota_guard'),insert,update]);
+   if(!Array.isArray(r)||r.length!==4||r.some(x=>x?.success!==true))return wait('SETTLEMENT_UNCONFIRMED');
+   return {...locked,status:'LOCAL_JOURNAL_QUOTA_SETTLED_HELD',reservationId:id};
+  }catch{return wait('SETTLEMENT_BLOCKED')}
  }});
 }
