@@ -22,3 +22,12 @@ jobs:
       - run: node scripts/prepare-note-staging.mjs > /tmp/ieum-stage-manifest.json
       - run: node scripts/build-note-staging-dashboard.mjs --check
       - run: IEUM_STAGE_DASHBOARD_BUNDLE=1 node --test research/note-staging/worker.test.mjs
+      - run: node scripts/build-note-staging-dashboard.mjs --actions
+      - run: node scripts/build-note-staging-dashboard.mjs --actions --check
+      - run: node --input-type=module -e "import worker from './research/note-staging-actions-dashboard.mjs'; const res=await worker.fetch(new Request('https://stage.invalid/ieum-note-stage/once',{method:'POST'}),{IEUM_STAGE_ENABLED:'false'}); if(res.status!==503)throw Error('LEGACY_LOCK'); const body=await res.json(); if(body.executionAuthorized!==false)throw Error('AUTHORIZATION');"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ieum-note-actions-dashboard
+          path: research/note-staging-actions-dashboard.mjs
+          retention-days: 1
+          if-no-files-found: error
