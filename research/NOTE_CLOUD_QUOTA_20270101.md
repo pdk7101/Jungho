@@ -25,3 +25,8 @@
 - 복구 기준 445f09f678cac8beb3cc1915135cbbee641882c7, CI 53129248541 성공. 신규 독립 metered runtime factory는 기존 storage/controller/owner auth/runtime 및 D1 meter를 변경 없이 조립. raw DB alias 및 교체 차단, 신뢰된 환경의 키/플래그 변경은 기존 런타임 검사를 통과해야 함. 측정값은 HTTP 응답에 노출하지 않음.
 - 신규 통합 모의 시험 1/1 로컬 성공: 초기 개방 읽기 집계, 잘못된 인증은 추가 DB 호출 없이 거부, 목록 및 저장 반환 유지, 실제 호출 수와 집계 일치, DB alias 전환은 추가 호출 없이 차단. SQLite 및 합성 D1 meta fixture이며 실제 provider 비용 또는 기기 검증이 아님. 기존 테스트는 별도 재실행하지 않음.
 - 실제 D1 binding/Workers 권한 확인 및 시험 리소스 생성, 계정 잔여량·CPU·요청별 비용 실측, 운영 배포 미완료. 기존 DB/인증키/실제 데이터/main/시세 API/PDF 무변경. 기존 권한 장애 미해결; 신규 무료 계정 확인 반복 없음.
+
+## 독립 Cloudflare 실제 시험 배포 준비 패키지
+- 복구 기준 dfc36011e585aade5930b16773946e24e3c0daa5, CI 53130198062 성공. 기존 Worker/런타임/미터/schema 재사용. 별도 후보 ieum-note-stage-20270101: 13개 모듈 경로, 기존 schema + 시험 marker, API multipart metadata, nodejs_compat, D1 database_id 자리표시자, 기본 비활성화. 공식 API schema로 deprecated id 대신 database_id 확인. 문서 https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/ .
+- 별도 시험 키 및 인증만 허용, 운영 binding/PORTFOLIO_SYNC_TOKEN 있으면 차단. 기존 owner auth 재사용, DB 호출 전 인증, 시험 marker 원자적 1회 claim, 고정 합성 일지 저장/별도 런타임 목록 확인 및 누적 D1 meta. 임의 본문/실데이터 없음. 결과 불완전/부분 수행 시 자동 재실행 없음. 실제 DB id와 별도 키/토큰은 제공되지 않았으며 배포 자동화 없음. 신규 로컬 모의 통합 1/1 성공, 패키지 생성 및 문법 확인. 실제 Cloudflare CPU 10ms 및 D1 메타·런타임 동작은 미검증.
+- 작업 브라우저 로그인 오류 지속, 기존 Cloudflare 권한 제한 유지. 새 시험 DB/Worker 생성, 비밀값 설정, 활성화/1회 실측은 권한 및 비용 안전조건 확인 필요. 기존 운영 main/실자료/인증키/시장 API/PDF 무변경.

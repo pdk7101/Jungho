@@ -1,0 +1,21 @@
+name: Research journal isolated staging package
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/note-staging/**'
+      - 'scripts/prepare-note-staging.mjs'
+      - '.github/workflows/research-note-staging-package.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/prepare-note-staging.mjs > /tmp/ieum-stage-manifest.json
+      - run: node --test research/note-staging/worker.test.mjs
