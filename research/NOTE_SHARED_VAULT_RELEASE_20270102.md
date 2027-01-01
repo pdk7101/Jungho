@@ -23,3 +23,6 @@ Inspected note-owner-vault-budget.mjs and note-cloud-quota-reservation.mjs. Both
 
 ## Production configuration observation — 2027-01-02 KST
 User screenshots show portfolio Worker DB binding to jungho-portfolio-sync, KRX_SERVICE and US_SERVICE existing, analytics secret present and diagnostic disabled. Read-only sqlite_master console result lists nine tables: _cf_KV, kr_daily_history_v17, kr_dynamic_close_v17, kr_history_attempt_v17, kr_history_backfill_v17, kr_history_supplement_v17, kr_supplement_reservation_v17, market_valuation, portfolio_sync. None matches the four existing research note schema names. This is table-name evidence only, not migration approval or operational authentication. Preserve all existing tables and bindings; no production DDL until release gates and explicit approval.
+
+## Installation candidate verified
+SQL e31f471, focused test 49fd934, recovery 2f93cb69513f64c8edc6fabda075e4e258fcb1ad. CI 53165687080 and analytics 53165686983 succeeded. SQLite fixture confirms schema equality, nine synthetic existing tables and rows preserved, four new tables and duplicate installation rejection. No live D1 DDL, no production authorization. Installation preparation closed; do not repeat. Actual authentication, quota enforcement and device acceptance remain release gates.
