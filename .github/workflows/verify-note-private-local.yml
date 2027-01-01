@@ -1,0 +1,24 @@
+name: Verify encrypted local journal candidate
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - 'research/note-private-local/**'
+      - 'scripts/verify-note-private-local.mjs'
+      - 'research/invest-note-view.mjs'
+      - '.github/workflows/verify-note-private-local.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_BIN"
+          node scripts/verify-note-private-local.mjs

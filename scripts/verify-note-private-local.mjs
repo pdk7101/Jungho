@@ -1,0 +1,80 @@
+// IEUM INVEST — 박정호 / AI 보조 이음. New local encrypted browser storage contract only.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+const root=new URL('../',import.meta.url);
+const files=new Set(['research/note-private-local/vault.mjs','research/note-cloud/crypto.mjs','research/note-cloud/controller.mjs','research/note-cloud/d1-storage.mjs','research/invest-note.mjs','research/invest-note-view.mjs','research/note-trash.mjs']);
+const fixture=String.raw`
+import {openEncryptedJournal} from '/research/note-private-local/vault.mjs';
+const check=(b,label)=>{if(!b)throw Error(label)};
+const bad=async(f,label)=>{let rejected=false;try{await f()}catch{rejected=true}check(rejected,label)};
+const password='test-only-passphrase-2027',args={password,syntheticOnly:true};
+const fixture={id:'synthetic_id',category:'memo',title:'SYNTHETIC PRIVATE TITLE',body:'SYNTHETIC PRIVATE BODY',createdAt:'2027-01-01T00:00:00.000Z'};
+const send=(v,action,args)=>v.send({action,args});
+const phase=new URLSearchParams(location.search).get('phase');
+async function inspect(){
+ const request=indexedDB.open('ieum-note-encrypted-research-v1',1);
+ const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=reject});
+ const tx=db.transaction(['ledger','heads','revisions'],'readonly');
+ const rows=await Promise.all(['ledger','heads','revisions'].map(n=>new Promise((resolve,reject)=>{const q=tx.objectStore(n).getAll();q.onsuccess=()=>resolve(q.result);q.onerror=reject})));
+ db.close();
+ const s=JSON.stringify(rows);
+ for(const word of [fixture.id,fixture.title,fixture.body,password,'EDITED PRIVATE BODY'])check(!s.includes(word),'plaintext');
+ check(rows.flat().every(r=>r.data instanceof Uint8Array&&r.iv.length===12&&r.tag.length===16),'ciphertext');
+ return rows;
+}
+(async()=>{
+ if(phase==='write'){
+  await bad(()=>openEncryptedJournal(args),'unlock-must-not-create');
+  await bad(()=>openEncryptedJournal({...args,create:true}),'explicit-create');
+  const a=await openEncryptedJournal({...args,create:true,confirmEmpty:true});
+  check((await send(a,'save',{note:fixture,expectedRevision:0})).status==='LOCAL_NOTE_SAVED','create');
+  const b=await openEncryptedJournal(args);
+  const edits=await Promise.all([a,b].map(v=>send(v,'save',{note:{...fixture,body:'EDITED PRIVATE BODY'},expectedRevision:1,expectedLifecycleRevision:1})));
+  check(edits.filter(x=>x.status==='LOCAL_NOTE_SAVED').length===1,'concurrent-stale');
+  const rows=await inspect();check(rows[0][0].generation===2&&rows[1].length===1&&rows[2].length===2,'incremental');
+  a.lock();b.lock();check((await send(a,'list',{})).status==='WAIT','locked');
+ }else{
+  const before=await inspect();
+  await bad(()=>openEncryptedJournal({...args,password:'wrong-fixture-password'}),'wrong-password');
+  await bad(()=>openEncryptedJournal({...args,create:true,confirmEmpty:true}),'no-reset');
+  const a=await openEncryptedJournal(args);
+  check((await send(a,'list',{query:'EDITED PRIVATE'})).total===1,'reopen-search');
+  check((await send(a,'detail',{id:fixture.id,revision:2})).note.body==='EDITED PRIVATE BODY','reopen-detail');
+  check(JSON.stringify(before)===JSON.stringify(await inspect()),'no-unlock-rewrite');
+  const at='2027-01-01T00:01:00.000Z';
+  check((await send(a,'change',{id:fixture.id,action:'trash',expectedRevision:1,expectedNoteRevision:2,at})).status==='TRASH_TRANSITION_READY','trash');
+  const targets=(await send(a,'targets',{})).targets;
+  check((await send(a,'empty',{targets,confirmed:false,at:'2027-01-01T00:02:00.000Z'})).status==='WAIT','confirmation');
+  check((await send(a,'empty',{targets,confirmed:true,at:'2027-01-01T00:02:00.000Z'})).status==='TRASH_EMPTIED','empty');
+  const rows=await inspect();check(rows[1].length===1&&rows[2].length===0,'purge-tombstone');
+  check((await send(a,'save',{note:fixture,expectedRevision:0})).status==='WAIT','no-resurrect');a.lock();
+ }
+ check(localStorage.length===0&&sessionStorage.length===0,'no-key-storage');
+ await fetch('/report',{method:'POST',body:'PASS'});
+})().catch(e=>fetch('/report',{method:'POST',body:'FAIL:'+e.message}));
+`;
+const dir=await mkdtemp(path.join(tmpdir(),'ieum-note-private-'));
+let report;
+const server=createServer(async(req,res)=>{
+ try {
+ const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/report'&&req.method==='POST'){let s='';for await(const c of req)s+=c;res.end('ok');report?.(s);return}
+ if(url.pathname==='/fixture.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'}).end(fixture);return}
+ if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'"}).end('<script type="module" src="/fixture.mjs"></script>');return}
+ const name=url.pathname.slice(1);if(!files.has(name)){res.writeHead(404).end();return}
+ res.writeHead(200,{'Content-Type':'text/javascript'}).end(await readFile(new URL(name,root)));
+ }catch{res.writeHead(500).end()}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+try{
+ for(const phase of ['write','reopen']){
+ const child=spawn(process.env.CHROME_BIN||'chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+path.join(dir,'profile'),'http://127.0.0.1:'+server.address().port+'/?phase='+phase],{stdio:'ignore'});
+ const closed=new Promise(r=>child.once('close',r));let timer;
+ try{const result=await new Promise((resolve,reject)=>{report=resolve;timer=setTimeout(()=>reject(Error('timeout:'+phase)),30000);child.once('error',reject);child.once('close',()=>reject(Error('browser-closed')))});assert.equal(result,'PASS');console.log('PASS: '+phase)}
+ finally{clearTimeout(timer);report=null;child.kill('SIGTERM');await closed}
+ }
+}finally{server.close();await rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:150})}
