@@ -83,3 +83,24 @@ test('common base requires matching active readbacks with independent revisions'
  for(const bad of [null,{...remote,status:'WAIT'},{...remote,deletedAt:note.createdAt},{...remote,revision:0},{...remote,lifecycleRevision:0},{...remote,note:{...note,body:'different'}},{...remote,note:{...note,id:'other'}}])assert.equal(check(local,bad).status,'WAIT');
  assert.equal(confirmJournalCommonBase({local,remote}).status,'WAIT');
 });
+
+import {createCommonBaseCodec} from './note-sync-base-crypto.mjs';
+test('common base encryption isolates scope, identity and generation',async()=>{
+ const key=crypto.getRandomValues(new Uint8Array(32));
+ const note={id:'base-fixture',category:'memo',title:'Synthetic',body:'private-fixture-body',createdAt:'2027-01-01T00:00:00.000Z'};
+ const detail={status:'NOTE_DETAIL_READY',note,revision:2,lifecycleRevision:1,deletedAt:null};
+ const candidate=confirmJournalCommonBase({local:detail,remote:detail,syntheticOnly:true});
+ const codec=await createCommonBaseCodec({key,scope:'fixture',syntheticOnly:true});
+ const row=await codec.seal({candidate,generation:1});
+ assert.equal(JSON.stringify(row).includes(note.body),false);
+ assert.deepEqual(await codec.open({id:note.id,generation:1,row}),candidate.base);
+ await assert.rejects(codec.open({id:'other',generation:1,row}));
+ await assert.rejects(codec.open({id:note.id,generation:2,row:{...row,generation:2}}));
+ const altered={...row,data:row.data.slice()};altered.data[0]^=1;
+ await assert.rejects(codec.open({id:note.id,generation:1,row:altered}));
+ const other=await createCommonBaseCodec({key,scope:'other',syntheticOnly:true});
+ await assert.rejects(other.open({id:note.id,generation:1,row}));
+ const wrong=await createCommonBaseCodec({key:crypto.getRandomValues(new Uint8Array(32)),scope:'fixture',syntheticOnly:true});
+ await assert.rejects(wrong.open({id:note.id,generation:1,row}));
+ await assert.rejects(createCommonBaseCodec({key,scope:'fixture'}));
+});
