@@ -34,3 +34,6 @@ Synthetic classifier ff5b2c5, tests df73395, CI recovery 4ed91c4bfb3b16ffc445667
 
 ## Save request planning recovery
 Independent note/lifecycle revision correction 5bfb298, test ba852ab, CI 53160738285 passed. Save planner 549eda3, tests 9477fed, recovery 003814c619e83424d29e8b0749168a926e15588d; CI 53160925703 and analytics 53160925700 passed. Destination revisions used for optimistic save requests. Synthetic planning only, no transport or write authority. Actual controller integration, new-record policy, durable common base and quota reconciliation remain open.
+
+## Encrypted controller delta integration
+Recovery 5698235cd05a4ff136c917c3bf1b7525d35c4aef. CI 53161096596, staging package 53161096601, analytics 53161096718 and historical 53161096573 passed. Synthetic SQLite controller saved selected change, read revision 2, rejected replay and retained ciphertext. Test-only direct invocation, not network transport or authorized production writes. Durable common base, new records, quota inclusion and actual devices remain unresolved.
