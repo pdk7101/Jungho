@@ -11,3 +11,6 @@ Use one authoritative encrypted cloud vault for online PC and smartphone session
 3. Explicit production authorization, separate vault key, migration/backup policy, production route and origin review.
 4. Real PC and smartphone acceptance, including lock and reconnect. No actual user data until authorized.
 No deployment, live API calls, paid resources, or additional replication modules authorized by this document.
+
+## Existing transport coverage inspection
+Inspected scripts/verify-note-cloud-browser.mjs on current branch. It already exercises UI save through injected loopback relay and actual owner boundary, independent Chrome profiles and server processes sharing SQLite-emulated D1, read-only recovery, wrong-key lock and zero live fetch. Reuse this contract; do not create duplicate tests. This is source inspection, not a new CI execution or proof of live Cloudflare transport. Remaining release gates are current recovery evidence, quota admission and authorized production integration.
