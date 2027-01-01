@@ -71,3 +71,14 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## Corrected provider trial, 2027-01-01 KST
 - User dashboard corrected deployment a3458f07; PowerShell ALL 7 REQUESTS COMPLETED (1 provision, 3 save, 3 list). Last list D1 metadata: batches 2, statements 3, rowsRead 4, rowsWritten 0, database bytes 49152, pending 0, retried false, additionalProviderCalls 0. Both enable flags restored false, shared fixture true; Free plan displayed. Seven info POST events at 23:09:35.247 through 23:09:38.114 KST. Last list provider sample: HTTP 200, outcome ok, CPU 3ms, scriptVersion 5f0c8cda-163d-4441-903c-a606cdb7a844, requestId e7ad68245cfae636393841c3dbf7e09e. Remaining six detailed CPU samples pending; no final free-operation authorization, no repeat requests, no production deployment. Corrected trial succeeded but exact original rejection mechanism not independently isolated.
+
+## Final provider CPU evidence (2027-01-01 KST)
+User dashboard table confirms same scriptVersion 5f0c8cda-163d-4441-903c-a606cdb7a844, all HTTP 200 and outcome ok. Chronological samples (action, CPU ms, wall ms, requestId):
+- provision,14,226,82aa2f9f405dd886648a1df59a944b78
+- save,10,452,fad60655823ac8c17cad50e5c93959c1
+- save,6,436,adc9ea0b0f8bb9b9af4e199eec090486
+- save,7,443,a523cee7227dce6cac91af4ba6f7ff29
+- list,7,225,4c5455a9ec88d71962501155622c8849
+- list,4,191,c7a2b612daeb3776f8dfc59c7c0aab97
+- list,3,202,e7ad68245cfae636393841c3dbf7e09e
+Conservative 10ms gate: CPU_LIMIT_EXCEEDED (provision 14ms); save mean 7.67ms, list mean 4.67ms, overall mean 7.29ms; six of seven within limit. Successful provider responses do not establish billing or future capacity. Preserve existing save/list implementation; investigate provision only, no repeat trial or fixture reset, both flags false, production locked, PDF deferred. Evidence transcribed from user dashboard, not independent API export.
