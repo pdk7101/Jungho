@@ -1,0 +1,111 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IEUM INVEST NOTE 연구 미리보기</title><style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#172433;background:#f5f7fa}main{max-width:1050px;margin:auto;padding:20px}header{border-bottom:2px solid #28704d;margin-bottom:16px}h1{font-size:24px}small{color:#526070}label{display:block;font-size:14px;margin-bottom:5px}input,select,button{font:inherit;padding:10px;border:1px solid #aab5c1;border-radius:6px;background:white;color:inherit;max-width:100%}.filters{display:grid;grid-template-columns:2fr 1fr;gap:12px}.layout{display:grid;grid-template-columns:1fr 1.3fr;gap:16px;margin-top:16px}section{background:white;border:1px solid #dce2e8;border-radius:8px;padding:16px;min-width:0}button.note{display:block;width:100%;text-align:left;margin:8px 0;overflow-wrap:anywhere}button[aria-pressed=true]{border:2px solid #28704d}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2474bc;outline-offset:2px}#body{white-space:pre-wrap;overflow-wrap:anywhere}#status{min-height:1.5em}footer{margin-top:20px;color:#526070;font-size:13px}@media(max-width:650px){main{padding:12px}.layout,.filters{grid-template-columns:1fr}}
+</style><main><header><h1>IEUM INVEST NOTE</h1><p>연구 미리보기 · 모의 데이터 전용 · 새로고침 시 초기화 · 운영 연결 없음</p></header><div class="filters"><div><label for="query">노트 검색</label><input id="query" maxlength="120" placeholder="제목, 내용, 종목 검색" style="width:100%"></div><div><label for="category">분류</label><select id="category" style="width:100%"><option value="">전체</option></select></div></div><div class="layout"><section><h2>노트 목록</h2><button id="trashToggle" type="button" aria-pressed="false">휴지통</button><button id="emptyTrash" type="button" hidden>휴지통 비우기</button><p id="status" role="status"></p><div id="list"></div><div id="pages" hidden><button id="prevPage" type="button">이전</button> <span id="pageLabel"></span> <button id="nextPage" type="button">다음</button></div><div id="backupPanel" hidden></div></section><section aria-labelledby="detail"><h2 id="detail">노트 상세</h2><h3 id="title">노트를 선택하세요</h3><small id="meta"></small><p id="body"></p><div id="actions" hidden><button id="edit" type="button">수정</button> <button id="remove" type="button">삭제</button> <button id="restore" type="button" hidden>복원</button> <button id="purge" type="button" hidden>영구 삭제</button></div><hr><div id="editor"><h3>모의 노트 작성</h3><form id="draft"><label for="draftTitle">제목</label><input id="draftTitle" required maxlength="120" style="width:100%"><label for="draftCategory">분류</label><select id="draftCategory" required></select><div id="instrumentField" hidden><label for="draftInstrument">관련 종목 (모의)</label><select id="draftInstrument"><option value="">선택 안 함</option><option value="KR:KOSPI:000001">국내 모의 종목</option><option value="US:US:DEMO">미국 모의 ETF</option></select></div><details open><summary>작성 도움말</summary><p id="draftHint"></p></details><label for="draftBody">내용</label><textarea id="draftBody" required maxlength="20000" rows="5" style="width:100%;font:inherit"></textarea><button id="save" type="submit">저장</button> <button id="cancel" type="button">취소</button><p id="draftStatus" role="status"></p></form></div></section></div><footer>박정호 · AI 보조 이음 | 실제 투자 기록 아님</footer></main><script type="module">
+import {prepareNote} from "./invest-note.mjs";
+import {createTrashUIClient} from "./note-trash-ui-client.mjs";
+import {createNoteUIAdapter} from "./note-trash-ui-adapter.mjs";
+import {mountBackupPanel} from "./note-trash-backup-panel.mjs";
+import {createBackupUIClient} from "./note-trash-backup-ui-client.mjs";
+if(document.documentElement.dataset.syntheticBackup==='enabled'){
+ const root=document.getElementById('backupPanel');root.hidden=false;
+ mountBackupPanel(root,createBackupUIClient({syntheticOnly:true,send:async request=>{const response=await fetch('/synthetic-backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});return response.json()}}),{syntheticOnly:true});
+}
+const codes=["principles","instrument","trade","market","study","review","memo","dividend","psychology"];
+const categories=['투자 원칙','산업·종목 분석','매매 일지','시장 분석','투자 공부','투자 복기','자유 메모','배당·현금흐름','투자 심리'];
+let notes=[{id:'demo1',title:'장기투자 원칙',category:categories[0],body:'모의 기록: 정기 적립과 기회 매수를 구분한다.',instrument:'',revision:1},{id:'demo2',title:'ETF 분석 예시',category:categories[1],body:'모의 기록: 종가와 투자 판단의 근거를 기록한다.',instrument:'US:US:DEMO',revision:2},{id:'demo3',title:'배당 공부',category:categories[4],body:'모의 기록: 배당과 분배금의 차이를 공부한다.',instrument:'',revision:1}];
+notes=notes.map(n=>({...n,createdAt:'2026-12-30T00:00:00.000Z'}));
+const $=id=>document.getElementById(id);let selected=null,selectedRecord=null;
+for(const c of categories){const o=document.createElement('option');o.value=c;o.textContent=c;$('category').append(o)}
+for(const c of categories){const o=document.createElement('option');o.value=c;o.textContent=c;$('draftCategory').append(o)}
+const hints=['투자 목표와 지킬 원칙은?','산업 전망과 종목의 경쟁력·위험은?','매수·매도·보류의 근거는?','시장 변화와 내 투자에 미치는 영향은?','새로 배운 내용과 활용 방법은?','과거 판단에서 개선할 점은?','자유롭게 기록하세요.','배당·분배금과 재투자 계획은?','감정이 판단에 영향을 주었는가?'];
+function updateHint(){const i=categories.indexOf($('draftCategory').value);$('draftHint').textContent=hints[i]??'';const visible=[1,2,5,7].includes(i);$('instrumentField').hidden=!visible;$('draftInstrument').required=[1,2].includes(i);if(!visible)$('draftInstrument').value=''}
+$('draftCategory').addEventListener('change',updateHint);updateHint();
+let nextId=4,editing=null,trashMode=false;
+const localMode=new URLSearchParams(location.search).get('storage')==='local';
+let localSend=null,page=1;
+if(localMode){
+ document.querySelector('header p').textContent='V17 투자일지 미리보기 · 모의 기록 전용 · 이 브라우저에 저장 · 기기 간 동기화 없음';
+ document.querySelector('footer').textContent='박정호 · AI 보조 이음 | 테스트 기록만 입력하세요. 브라우저 데이터 삭제 시 기록이 사라질 수 있습니다.';
+ document.querySelector('header').insertAdjacentHTML('beforeend','<p><a href="../index.html">IEUM INVEST 돌아가기</a></p>');
+ try{
+ const {openLocalNoteDB}=await import('./note-local-db.mjs');
+ const {createLocalNoteTransport}=await import('./note-local-ui-transport.mjs');
+ const db=await openLocalNoteDB({indexedDB,syntheticOnly:true,name:'ieum-note-research-v17-preview'});
+ localSend=createLocalNoteTransport(db,{syntheticOnly:true});
+ const {createLocalBackupClient}=await import('./note-local-backup-client.mjs');
+ const root=$('backupPanel');root.hidden=false;mountBackupPanel(root,createLocalBackupClient(db,{syntheticOnly:true}),{syntheticOnly:true});
+ new MutationObserver(()=>{if(root.querySelector('[data-status]')?.textContent==='복원 완료'){page=1;detail(null);render()}}).observe(root,{childList:true,subtree:true,characterData:true});
+ }catch{localSend=async()=>({status:'WAIT',reason:'LOCAL_STORAGE_UNAVAILABLE'});$('save').disabled=true; $('draftStatus').textContent='브라우저 저장소를 열 수 없습니다. 기록을 저장하지 않았습니다.';}
+}
+const mockTransport=createTrashUIClient({syntheticOnly:true,send:({action,args})=>{
+ if(action==='save'){
+ const v=prepareNote(args.note),old=notes.find(n=>n.id===args.note?.id);
+ if(v.status!=='NOTE_DRAFT_READY'||(old?.revision??0)!==args.expectedRevision||old?.deletedAt||(old&&args.expectedLifecycleRevision!==(old.lifecycleRevision??1))||(!old&&notes.length>=100)|| (old&&old.createdAt!==v.note.createdAt))return {status:'WAIT'};
+ const n={...v.note,category:categories[codes.indexOf(v.note.category)],instrument:v.note.instrumentId??'',revision:args.expectedRevision+1,lifecycleRevision:old?.lifecycleRevision??1};
+ notes=old?notes.map(x=>x.id===old.id?n:x):[n,...notes];
+ return {status:'LOCAL_NOTE_SAVED',revision:n.revision};
+ }
+ if(action==='list'){
+ const q=(args.query??'').trim().toLowerCase(),c=args.category;
+ const rows=notes.filter(n=>!!n.deletedAt===!!args.trash&&(!c||codes[categories.indexOf(n.category)]===c)&&[n.title,n.body,n.instrument].some(v=>v.toLowerCase().includes(q)));
+ return {status:'NOTE_LIST_READY',items:rows.map(n=>({id:n.id,title:n.title,category:codes[categories.indexOf(n.category)],categoryLabel:n.category,instrumentId:n.instrument||null,revision:n.revision})),total:rows.length};
+ }
+ if(action==='detail'){
+ const n=notes.find(x=>x.id===args.id&&x.revision===args.revision&&!!x.deletedAt===!!args.trash);
+ return n?{status:'NOTE_DETAIL_READY',revision:n.revision,lifecycleRevision:n.lifecycleRevision??1,deletedAt:n.deletedAt??null,note:{...n,category:codes[categories.indexOf(n.category)],instrumentId:n.instrument||null}}:{status:'WAIT'};
+ }
+ if(action==='change'||action==='purge'){
+ const n=notes.find(x=>x.id===args.id);
+ if(!n||n.revision!==args.expectedNoteRevision||(n.lifecycleRevision??1)!==args.expectedRevision)return {status:'WAIT'};
+ if(action==='purge'){if(!n.deletedAt||args.confirmed!==true)return {status:'WAIT'};notes=notes.filter(x=>x.id!==n.id);return {status:'TRASH_PURGED'}}
+ if(!['trash','restore'].includes(args.action)||!!n.deletedAt!==(args.action==='restore'))return {status:'WAIT'};
+ notes=notes.map(x=>x.id===n.id?{...x,deletedAt:args.action==='trash'?args.at:null,lifecycleRevision:(x.lifecycleRevision??1)+1}:x);
+ return {status:'TRASH_TRANSITION_READY'};
+ }
+ if(action==='targets')return {status:'TRASH_TARGETS_READY',targets:notes.filter(n=>n.deletedAt).map(n=>({id:n.id,expectedRevision:n.lifecycleRevision,expectedNoteRevision:n.revision}))};
+ if(action==='empty'){
+ const current=notes.filter(n=>n.deletedAt);
+ if(args.confirmed!==true||current.length!==args.targets.length||current.some(n=>!args.targets.some(t=>t.id===n.id&&t.expectedRevision===n.lifecycleRevision&&t.expectedNoteRevision===n.revision)))return {status:'WAIT'};
+ const ids=new Set(current.map(n=>n.id));notes=notes.filter(n=>!ids.has(n.id));return {status:'TRASH_EMPTIED'};
+ }
+ return {status:'WAIT'};
+}});
+const transport=localMode?createTrashUIClient({syntheticOnly:true,send:localSend}):mockTransport;
+const client=createNoteUIAdapter(transport,{syntheticOnly:true});
+$('trashToggle').addEventListener('click',()=>{trashMode=!trashMode;page=1;$('trashToggle').textContent=trashMode?'정상 목록':'휴지통';$('trashToggle').setAttribute('aria-pressed',String(trashMode));resetDraft();detail(null);render()});
+async function retryBusy(request){let r=await request();for(let i=0;r.reason==='BUSY'&&i<5;i++){await new Promise(resolve=>setTimeout(resolve,100));r=await request()}return r}
+async function changeSelected(action){
+ const n=selectedRecord;
+ if(!n||!!n.deletedAt!==(action==='restore')||trashMode!==(action==='restore'))return;
+ if(action==='trash'&&!confirm('이 모의 노트를 휴지통으로 이동할까요?'))return;
+ const r=await retryBusy(()=>client.change({id:n.id,action,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,at:new Date().toISOString()}));
+ if(r.status==='TRASH_TRANSITION_READY'){if(editing?.id===n.id)resetDraft();detail(null);render()}else $('status').textContent='처리 실패 또는 기록 변경 ('+(r.reason??r.status)+')';
+}
+$('restore').addEventListener('click',()=>changeSelected('restore'));
+$('purge').addEventListener('click',async()=>{const n=selectedRecord;if(!trashMode||!n||!n.deletedAt||!confirm('모의 기록을 영구 삭제할까요? 복원할 수 없습니다.'))return;const r=await retryBusy(()=>client.purge({id:n.id,expectedRevision:n.lifecycleRevision??1,expectedNoteRevision:n.revision,confirmed:true,at:new Date().toISOString()}));if(r.status==='TRASH_PURGED'){detail(null);render()}else $('status').textContent='삭제 실패 또는 기록 변경 ('+(r.reason??r.status)+')'});
+$('emptyTrash').addEventListener('click',async()=>{if(!trashMode)return;const result=await retryBusy(()=>client.targets());if(result.status!=='TRASH_TARGETS_READY'||!result.targets.length||!trashMode)return;if(!confirm('휴지통의 모의 기록 '+result.targets.length+'개를 모두 영구 삭제할까요? 현재 검색 조건과 관계없이 전체 삭제됩니다.'))return;const done=await retryBusy(()=>client.empty({targets:result.targets,confirmed:true,at:new Date().toISOString()}));if(done.status==='TRASH_EMPTIED'){detail(null);render()}else $('status').textContent='삭제 대상이 변경되었거나 처리에 실패했습니다.'});
+function resetDraft(){editing=null;$('draft').reset();updateHint();$('draftStatus').textContent=''}
+$('cancel').addEventListener('click',resetDraft);
+$('edit').addEventListener('click',()=>{const n=selectedRecord;if(!n||n.deletedAt||trashMode)return;editing={id:n.id,revision:n.revision,lifecycleRevision:n.lifecycleRevision,createdAt:n.createdAt};$('draftTitle').value=n.title;$('draftCategory').value=n.category;updateHint();$('draftInstrument').value=n.instrument;$('draftBody').value=n.body;$('draftTitle').focus()});
+$('remove').addEventListener('click',()=>changeSelected('trash'));
+$('draft').addEventListener('submit',async e=>{e.preventDefault();if(trashMode){$('draftStatus').textContent='정상 목록에서 작성하세요.';return}const title=$('draftTitle').value.trim(),body=$('draftBody').value,category=$('draftCategory').value;if(!title||!body.trim()||!categories.includes(category)){$('draftStatus').textContent='입력 또는 모의 노트 한도를 확인하세요.';return}const instrument=$('draftInstrument').value;if([categories[1],categories[2]].includes(category)&&!instrument){$('draftStatus').textContent='관련 모의 종목을 선택하세요.';return}const old=editing;const v=prepareNote({id:old?.id??(localMode?crypto.randomUUID():'demo'+nextId),category:codes[categories.indexOf(category)],title,body,createdAt:old?.createdAt??new Date().toISOString(),instrumentId:instrument||null});if(v.status!=='NOTE_DRAFT_READY'){$('draftStatus').textContent='입력 검증 실패: '+v.reason;return}let saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});for(let retry=0;saved.reason==='BUSY'&&retry<5;retry++){await new Promise(resolve=>setTimeout(resolve,100));saved=await client.save({note:v.note,expectedRevision:old?.revision??0,...(old?{expectedLifecycleRevision:old.lifecycleRevision}:{})});}if(saved.status!=='LOCAL_NOTE_SAVED'){$('draftStatus').textContent='수정 버전이 변경되었거나 저장에 실패했습니다. ('+(saved.reason??saved.status)+')';return}if(!old)nextId++;page=1;const result=await client.detail({id:v.note.id,revision:saved.revision});const n=result.status==='NOTE_DETAIL_READY'?result.note:null;$('query').value='';$('category').value='';detail(n);render();resetDraft();$('draftStatus').textContent=localMode?'모의 노트 저장 완료. 이 브라우저에 저장되었습니다.':'모의 노트 저장 완료. 새로고침하면 사라집니다.'});
+function detail(n){selectedRecord=n?{...n}:null;selected=n?.id??null;$('actions').hidden=!n;$('edit').hidden=!!n?.deletedAt;$('remove').hidden=!!n?.deletedAt;$('restore').hidden=!n?.deletedAt;$('purge').hidden=!n?.deletedAt;$('title').textContent=n?.title??'노트를 선택하세요';$('meta').textContent=n?[n.category,n.instrument,'수정 '+n.revision].filter(Boolean).join(' · '):'';$('body').textContent=n?.body??''}
+let renderVersion=0;
+async function render(retries=0){
+ const version=++renderVersion,mode=trashMode;
+ $('list').replaceChildren();
+ $('editor').hidden=mode;$('emptyTrash').hidden=!mode;$('emptyTrash').disabled=true;
+ if(mode){const targets=await client.targets();if(version!==renderVersion)return;if(targets.reason==='BUSY'&&retries<5){setTimeout(()=>{if(version===renderVersion)render(retries+1)},100);return}if(targets.status==='TRASH_TARGETS_READY')$('emptyTrash').disabled=targets.targets.length===0;}
+ const result=await client.list({trash:mode,query:$('query').value,category:$('category').value,...(localMode?{page}:{})});
+ if(version!==renderVersion)return;
+ if(result.reason==='BUSY'&&Number.isInteger(retries)&&retries<5){setTimeout(()=>{if(version===renderVersion)render(retries+1)},100);return}
+ if(result.status!=='NOTE_LIST_READY'){detail(null);$('list').replaceChildren();$('status').textContent='조회 실패';return }
+ const rows=result.items;
+ if(localMode){const totalPages=Math.max(1,Math.ceil(result.total/20));if(page>totalPages){page=totalPages;render();return}$('pages').hidden=totalPages<=1;$('pageLabel').textContent=page+' / '+totalPages;$('prevPage').disabled=page<=1;$('nextPage').disabled=page>=totalPages;}
+ if(!rows.some(n=>n.id===selected))detail(null);
+ $('status').textContent=result.total+'개 노트';$('list').replaceChildren();
+ for(const n of rows){const b=document.createElement('button');b.className='note';b.type='button';b.textContent=n.title+' · '+n.category;b.setAttribute('aria-pressed',String(n.id===selected));
+ b.addEventListener('click',async()=>{const r=await client.detail({id:n.id,revision:n.revision,trash:mode});if(version!==renderVersion||mode!==trashMode)return;if(r.status!=='NOTE_DETAIL_READY'){$('status').textContent='상세 조회 실패';return}detail(r.note);for(const el of $('list').children)el.setAttribute('aria-pressed',String(el===b))});$('list').append(b)}
+}
+$('query').addEventListener('input',()=>{page=1;render()});$('category').addEventListener('change',()=>{page=1;render()});$('prevPage').addEventListener('click',()=>{if(page>1){page--;detail(null);render()}});$('nextPage').addEventListener('click',()=>{if(!$('nextPage').disabled){page++;detail(null);render()}});render();
+</script></html>

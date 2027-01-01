@@ -29,7 +29,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      NIGHT_STATIC_ONLY: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: 20270101 night research static-only') }}"
+      NIGHT_STATIC_ONLY: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: 20270101 journal preview static-only') }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,6 +78,7 @@ jobs:
           mkdir -p site/research
           cp research/collection-alerts.mjs research/dashboard-alert-view.mjs research/dashboard-collection-bridge.mjs site/research/
           bash scripts/package-night-research.sh site
+          bash scripts/package-journal-preview.sh site
           mkdir -p site/scripts
           cp scripts/us-close-calendar.mjs site/scripts/
           cp data/metric-history.json site/metric-history.json
@@ -106,11 +107,11 @@ jobs:
           set -euo pipefail
           # The verified production artifact must still be the latest successful Pages run.
           latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-          test "$latest" = "53107199822"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18388427371" --jq 'select(.expired == false and .workflow_run.id == 53107199822 and .digest == "sha256:9fc9682dd7675a2bc4191aaef6b295015c28a54571a77bc1aba2e4e187772736") | .id' | grep -Fx 18388427371
+          test "$latest" = "53114572875"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18390234687" --jq 'select(.expired == false and .workflow_run.id == 53114572875 and .digest == "sha256:6659bec0845fed01ba62c2ad937f83452dff6ee561f1371ca95ede62923da922") | .id' | grep -Fx 18390234687
           mkdir -p "$RUNNER_TEMP/night-pages-base"
-          gh run download 53107199822 --name github-pages-53107199822-1 --dir "$RUNNER_TEMP/night-pages-base"
-          python3 scripts/overlay-night-release.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
+          gh run download 53114572875 --name github-pages-53114572875-1 --dir "$RUNNER_TEMP/night-pages-base"
+          python3 scripts/overlay-journal-preview.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
