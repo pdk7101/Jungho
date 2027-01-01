@@ -39,3 +39,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 
 ## 초기화 및 통합 모드 검증
 - 초기화 구현 955dcab, 복구 b701313, CI 53143595246 success. 통합 연결 7dd5492, 복구 1832e24fd7c9fb40cd067d3f85f4d818917168fe, CI 53143790235 success. 인증 실패 및 상호 배타 모드 검증 완료. 정상 provider 실행 및 통합 정상 저장/조회 미검증. 저장 표본 3회와 고정 ID 1회 제한 충돌, 별도 DB 요구 해결 전 배포 금지. 기존 staging package CI 53143790226 확인 시 진행 중.
+
+## 저장 표본 3개 확보 검증 완료
+- 구현 d9e51ee, 복구 c3bcf1589b90fa3ff92ccc08687cc818ecbe16a4. CI 53144007985 success, 연계 53144008004/53144007990/53144008007 success. 고정 합성 ID 3개, 각 expectedRevision 0, 중복/범위 외 표본 거부 및 최종 revision 3개 로컬 검증. 실제 CPU 미측정. 별도 DB 요구 및 표본별 환경 설정 변경 부담 해결 전 배포 금지.
