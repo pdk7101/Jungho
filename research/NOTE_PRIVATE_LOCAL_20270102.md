@@ -19,3 +19,6 @@ Recovery dbef45938e4b3b04f8892bfc18e496c022f72ef1; browser CI 53158501914 and an
 
 ## V17 integration recovery
 Empty-vault UI restoration CI 53158710449 passed at 51a592a. V17 encrypted entry and return navigation integrated in isolated candidate; recovery 919e7201f58b52b1303846cd400ce051c8d6290d, navigation CI 53159057747 and analytics CI 53159057827 passed. Synthetic browser acceptance only. Production main and deployment remain locked. Actual device download, real-data authorization, legacy record migration policy and automatic cross-device synchronization remain open. Local-only candidate must not be represented as completed cloud sync. No repeated acceptance absent relevant changes.
+
+## Cross-device integration boundary
+Reuse existing note-owner-browser-session.mjs and cloud controller; current browser session is explicitly loopback-only with injected fetch and fixed research endpoint. Do not point it at production or silently upload local encrypted rows. Local password vault and server owner vault have different keys and revision domains. Keep local candidate independent; cloud mode requires authorized owner session, provider quota inclusion contract (see NOTE_CLOUD_QUOTA_20270101.md), and explicit import/conflict policy before real records. No automatic fallback from cloud to local writes. Existing successful UI recovery remains unchanged.
