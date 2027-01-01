@@ -22,6 +22,7 @@ try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port;
  assert.equal((await fetch(url+'/quotes.json')).status,404);
+ for(const path of ['/screen.mjs','/report.mjs'])assert.equal((await fetch(url+path)).status,200,'missing module '+path);
  const profile=await mkdtemp(join(tmpdir(),'ieum-inventory-browser-'));
  try{
  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+profile,'--window-size=1100,844','--virtual-time-budget=5000','--dump-dom',url+'/'],{stdio:['ignore','pipe','pipe']});

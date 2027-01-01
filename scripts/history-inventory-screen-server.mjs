@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const routes=new Map([
  ['/', ['research/history-inventory-screen/index.html','text/html; charset=utf-8']],
- ...['research/history-inventory-screen/screen.mjs','research/history-inventory-screen/report.mjs'].map(path=>['/'+path,[path,'text/javascript; charset=utf-8']])
+ ...['research/history-inventory-screen/screen.mjs','research/history-inventory-screen/report.mjs'].map(path=>['/'+path.split('/').at(-1),[path,'text/javascript; charset=utf-8']])
 ]);
 export function createInventoryScreenServer({testScript}={}){
  return createServer(async(req,res)=>{
