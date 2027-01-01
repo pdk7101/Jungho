@@ -1,0 +1,20 @@
+name: Verify production journal storage configuration
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths:
+      - research/note-cloud/production-storage-config.mjs
+      - scripts/verify-note-production-storage-config.mjs
+      - .github/workflows/verify-note-production-storage-config.yml
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verify-note-production-storage-config.mjs
