@@ -49,3 +49,6 @@
 ## 실제 Worker CPU 관측 (2027-01-01 KST)
 - 사용자 Observability 상세 화면 21:42:08.296: POST /ieum-note-stage/once, HTTP 200, outcome ok, cpuTimeMs=30, wallTimeMs=1076. 기존 확인 Free CPU 기준 10ms 대비 3배. 통합 초기 provision/open/save/independent open/list/meter 시험이며 일반 일지 단건 비용으로 환산 금지. HTTP 성공은 청구 없음 또는 무료 운영 적합성의 증거 아님.
 - CPU 관측 단계 종료. 무료 운영 승인 보류. 기존 성공 시험 재실행 금지, marker 초기화 금지, disabled 유지. 초기화와 일반 action별 CPU 비용 분리 및 무료 경계 검토 필요. 실제 청구 미확인. 운영 main/실데이터/키/시세 API/PDF 무변경.
+
+## Parent quota integration checkpoint
+Reuse NOTE_CPU_ACTION_DESIGN_20270101.md recovery f57c673 and 7646157: optimized provision 5ms (old 14ms), prior save 6–10ms/list 3–7ms, all staging gates false. Cross-version history is not same-version approval. No further CPU optimization or repeat trial without new defect/approval. Parent blockers remain: current account usage evidence freshness, action cost reservation/settlement integration (including reservation overhead), same-version evidence, actual device acceptance, production approval. Prior account snapshots are not current quota. Prior D1/Workers connector permission failures remain; do not repeat. Prioritize offline reservation settlement contract inspection before any live trial; no new DB, no market API, no production changes, PDF deferred.
