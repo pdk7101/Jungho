@@ -15,3 +15,6 @@ research/note-staging-dashboard.mjs 모듈 9/10/11/12: provision은 별도 함�
 ## 신규 판정 모듈 구현 및 CI 완료
 - note-cpu-action-evidence.mjs b481eae, 전용 테스트 9158391, CI 구성 및 복구 기준 5185724de9aa09c6eadb3d81e3ee151d5d6803e1. CI 53141408995 completed/success 확인. 기존 자동 Analytics CI 53141408866 success, 별도 재실행 없음.
 - 작업별 최소 3개 표본은 잠정 연구 기준. provider 출처 표시는 입력 계약이며 실제 출처 인증이 아님. 10ms 초과/불완전 자료 차단, 통과도 운영 승인 아님. 실제 action별 요청 측정 및 CPU 절감 미검증. 기존 시험 재실행, marker 초기화, 운영 배포 금지 유지. PDF 보류.
+
+## 오프라인 로그 변환 연계 검증
+- 신규 adapter 07b78e8, 테스트 9667edb, 복구 기준 0a1ee2077b4f9dd13286185453dfd79a6478381c. CI 53141626430 completed/success, 자동 Analytics 53141626334 success. 합성 로그 검증이며 실제 Cloudflare schema/export 및 출처 인증 미확인. 기존 once 통합 관측을 개별 action으로 전용하지 않음. 실제 action route 미배포, CPU 절감 미검증. 기존 fixture 재실행 및 운영 변경 금지.
