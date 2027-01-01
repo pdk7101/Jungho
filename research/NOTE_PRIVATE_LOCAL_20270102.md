@@ -37,3 +37,6 @@ Independent note/lifecycle revision correction 5bfb298, test ba852ab, CI 5316073
 
 ## Encrypted controller delta integration
 Recovery 5698235cd05a4ff136c917c3bf1b7525d35c4aef. CI 53161096596, staging package 53161096601, analytics 53161096718 and historical 53161096573 passed. Synthetic SQLite controller saved selected change, read revision 2, rejected replay and retained ciphertext. Test-only direct invocation, not network transport or authorized production writes. Durable common base, new records, quota inclusion and actual devices remain unresolved.
+
+## New-record review recovery
+Planner ab2f55a, tests and recovery 1a21c2dcb19745c74a130a4056d980023f33a807. CI 53161304197, analytics 53161304200 and historical 53161304181 passed. First-revision active candidates require review; missing/deleted copies cannot generate automatic save requests. No proof of actual newness, no creation authorization, no transport. Durable common base and explicit creation policy remain open.
