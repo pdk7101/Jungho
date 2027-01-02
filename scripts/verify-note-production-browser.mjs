@@ -48,5 +48,37 @@ for(const [reason,expected] of [['AUTH','AUTH'],['BLOCKED','BLOCKED'],['secret-u
  assert.equal((await s.provisionOnce()).reason,'OWNER_SESSION_LOCKED');
  assert.equal(attempts,1);
 }
+// New regression: background/foreground uses one fresh navigation only after
+// the same stored connection is confirmed, never replaying a pending write.
+const setVisibility=state=>{win.document.visibilityState=state;win.document.dispatchEvent(new Event('visibilitychange'))};
+let resumes=0,events=[],transportCalls=0,finish,pendingSignal;
+const ready=()=>Response.json({status:'NOTE_LIST_READY',researchOnly:false,items:[]});
+const fresh=()=>createProductionOwnerBrowserSession({win,onLock:reason=>events.push(reason??'permanent'),onResume:()=>resumes++});
+win.fetch=async(_target,opts)=>{transportCalls++;if(JSON.parse(opts.body).action==='save'){pendingSignal=opts.signal;return new Promise(resolve=>{finish=resolve})}return ready()};
+s=fresh();assert(s.start());assert.equal((await s.send({action:'list'})).status,'NOTE_LIST_READY');
+const pending=s.send({action:'save'});assert(pendingSignal);
+setVisibility('hidden');assert(pendingSignal.aborted);assert(!s.isOpen());assert.equal(events.at(-1),'background');
+assert.equal((await s.send({action:'list'})).reason,'OWNER_SESSION_LOCKED');assert.equal(transportCalls,2);
+finish(ready());assert.equal((await pending).reason,'OWNER_SESSION_LOCKED');
+setVisibility('visible');assert.equal(resumes,1);assert(!s.isOpen());
+setVisibility('hidden');setVisibility('visible');assert.equal(resumes,1);assert.equal(transportCalls,2);
+s=fresh();assert(s.start());assert.equal((await s.send({action:'list'})).status,'NOTE_LIST_READY');assert(s.isOpen());s.lock();
+// Credential mutation, disconnect, navigation and explicit lock remain terminal.
+for(const end of [
+ ()=>{storage.set('isa-portfolio-sync-config-v1',JSON.stringify({url,token:token+'changed'}));win.dispatchEvent(new Event('storage'))},
+ ()=>{storage.set('isa-portfolio-sync-disconnected-v1','1');win.dispatchEvent(new Event('storage'))},
+ ()=>win.dispatchEvent(new Event('pagehide')),
+ ()=>s.lock()
+]){
+ s=fresh();assert(s.start());await s.send({action:'list'});setVisibility('hidden');end();
+ storage.set('isa-portfolio-sync-config-v1',JSON.stringify({url,token}));storage.delete('isa-portfolio-sync-disconnected-v1');
+ setVisibility('visible');assert.equal(resumes,1);assert(!s.isOpen());assert.equal(events.at(-1),'permanent');
+}
+// Setup/default callers remain permanently locked on backgrounding.
+s=createProductionOwnerBrowserSession({win});assert(s.start());await s.send({action:'list'});setVisibility('hidden');setVisibility('visible');assert(!s.isOpen());assert.equal(resumes,1);
+// Starting while already hidden must not make a request.
+setVisibility('hidden');s=fresh();const prior=transportCalls;assert(!s.start());assert.equal((await s.send({action:'list'})).reason,'OWNER_SESSION_LOCKED');assert.equal(transportCalls,prior);setVisibility('visible');assert.equal(resumes,2);
+assert(page.includes("onResume:new URLSearchParams(location.search).get('setup')==='1'?undefined:()=>location.reload()"));
+console.log('Foreground return regression PASS: hidden transport denied, pending response discarded, one fresh navigation, credential/disconnect/pagehide/manual lock preserved, setup unchanged');
 win.location.pathname='/another/page';assert.throws(()=>createProductionOwnerBrowserSession({win}),/PRODUCTION_ORIGIN_REQUIRED/);
 console.log('Production browser wiring: fixed HTTPS endpoint, reused connection, quota hold, credential lock, production response boundary, generated page PASS (mock fetch)');

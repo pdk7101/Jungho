@@ -54,12 +54,14 @@ export function buildProductionNotePage(source){
  if(begin<0)throw Error('Production session anchor');
  const end=source.indexOf('onUsage:level=>',begin);
  if(end<0)throw Error('Production usage anchor');
- source=source.slice(0,begin)+'const ownerSession=createProductionOwnerBrowserSession({win:window,'+source.slice(end);
+ source=source.slice(0,begin)+'const ownerSession=createProductionOwnerBrowserSession({win:window,onResume:new URLSearchParams(location.search).get(\'setup\')===\'1\'?undefined:()=>location.reload(),'+source.slice(end);
  replace('import {createTrashUIClient}', 'import {createProductionNoteUIClient}');
  replace('createTrashUIClient({syntheticOnly:true,send:ownerSession.send})','createProductionNoteUIClient({send:ownerSession.send})');
  replace('import {createNoteUIAdapter}', 'import {createProductionNoteUIAdapter}');
  replace('createNoteUIAdapter(transport,{syntheticOnly:true})','createProductionNoteUIAdapter(transport)');
  replace('소유자 인증 확인 · 연구용 기록','소유자 인증 확인 · 클라우드 기록');
+ replace('},onLock:()=>{','},onLock:reason=>{');
+ replace("$('owner-lock').textContent='개인 일지 잠금 · 기존 연결 확인 후 다시 접속하세요.';","$('owner-lock').textContent=reason==='background'?'개인 일지 보호 중 · 화면 복귀 시 자동 인증합니다.':'개인 일지 잠금 · 기존 연결 확인 후 다시 접속하세요.';");
  replace('모의 소유자 일지 저장 완료','투자 일지 저장 완료');
  replace('<p id="owner-lock" role="status">개인 일지 인증 확인 중</p>','<p id="owner-lock" role="status">개인 일지 인증 확인 중</p><p><a href="./note-owner.html">새로고침하여 동기화</a></p>');
  replace("['save','remove','restore','purge','query']","['save','remove','restore','purge','query','emptyTrash']");
