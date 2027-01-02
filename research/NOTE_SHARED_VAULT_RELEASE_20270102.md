@@ -94,3 +94,6 @@ Owner screenshots confirm cf704db2 promoted, one approved initialization returne
 
 ## Production PC normal-page access accepted
 Owner screenshot after relock shows authenticated cloud journal, zero notes, search/category/trash controls and compose form. Normal owner access and empty list acceptance closed. Save and cross-device read remain pending; no repeat initialization or authentication tests. UI controls visible, not independently exercised in this acceptance.
+
+## Production PC first note acceptance
+Owner screenshot confirms one actual note in list, category and revision 1, matching detail content and visible edit/delete controls. PC save and detail display accepted; no repeat save. Physical smartphone read remains pending. Production UI still displays research backup/restore and mock-note compose labels; formal release UI cleanup remains pending. No private note content copied to repository.
