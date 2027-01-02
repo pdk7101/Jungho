@@ -23,9 +23,12 @@ relative = "research/note-owner.html"
 p = dest / relative
 old = p.read_bytes()
 new = pathlib.Path(relative).read_bytes()
-assert git_blob(old) == "e62b897eb5f62fc63da46507cc6ae4eaa4c9f8af", "Unexpected deployed journal base"
-assert git_blob(new) == "a0ebd8224d4738d17ffaa37468cbafd486da6f93", "Unverified responsive journal"
-assert new.split(b"</style>", 1)[1] == old.split(b"</style>", 1)[1], "Non-style content changed"
+assert git_blob(old) == "a0ebd8224d4738d17ffaa37468cbafd486da6f93", "Unexpected deployed journal base"
+import re
+expected = old.decode("utf-8").replace('<details open><summary>작성 도움말</summary><p id="draftHint"></p></details>', '').replace("$('draftHint').textContent=hints[i]??'';", '').replace("#body,#draftHint,#draftStatus", "#body,#draftStatus")
+expected = re.sub(r"^const hints=.*;\n", "", expected, flags=re.M)
+assert new == expected.encode("utf-8"), "Unexpected changes beyond writing help"
+assert b"draftHint" not in new
 assert old != new
 p.write_bytes(new)
 after = hashes()
