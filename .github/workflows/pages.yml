@@ -100,7 +100,7 @@ jobs:
           cp "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/readonly-preview-v17.html" site/v17-test/index.html
           cp -r "$RUNNER_TEMP/v17-preview/v17-validation-bundle/preview/scripts" site/v17-test/
           cp site/us-quotes.json site/v17-test/us-quotes.json
-      - name: Preserve last deployed site and overlay only nightly research
+      - name: Preserve last deployed site and overlay only responsive journal
         if: env.NIGHT_STATIC_ONLY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,11 +108,11 @@ jobs:
           set -euo pipefail
           # The verified production artifact must still be the latest successful Pages run.
           latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-          test "$latest" = "53256514683"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18448607183" --jq 'select(.expired == false and .workflow_run.id == 53256514683 and .digest == "sha256:9b8a52037e1ce86fc0a5847fe6d32a1c4918a4ed7966b1d96365abd094b00e07") | .id' | grep -Fx 18448607183
+          test "$latest" = "53257294144"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18448488190" --jq 'select(.expired == false and .workflow_run.id == 53257294144 and .digest == "sha256:e9dae2162438296dae1fc01a98f2cff1b2de1aec9fa7211074a0915c902ef99e") | .id' | grep -Fx 18448488190
           mkdir -p "$RUNNER_TEMP/night-pages-base"
-          gh run download 53256514683 --name github-pages-53256514683-1 --dir "$RUNNER_TEMP/night-pages-base"
-          python3 scripts/overlay-journal-menu-cache.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
+          gh run download 53257294144 --name github-pages-53257294144-1 --dir "$RUNNER_TEMP/night-pages-base"
+          python3 scripts/overlay-journal-responsive.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
