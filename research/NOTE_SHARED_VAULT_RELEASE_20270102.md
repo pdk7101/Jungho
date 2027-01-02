@@ -59,3 +59,6 @@ Live Worker 2b58ca11 reported ANALYTICS_REQUEST_FAILED; token read permissions a
 
 ## Network compatibility checkpoint
 Owner screenshots show active Worker 62fd4936 and two ANALYTICS_NETWORK_ERROR warnings at 12:07:49 and 12:08:00 KST. Compared with previously successful isolated usage diagnostic, removed only fetch cache option in 9f66f4464a2e1507ac8c204826e1c95d30755e62. Updated test expectation in 9f823859494914c6e3ce49a4c3a714dfa0880492; CI 53240523693 and 53240523670 successful, superseding source-only failure 53240516147. Package run 53240516181 artifact 18442148077 verified available. Root cause remains hypothesis until live read-only acceptance. Rollback 62fd4936; no production deployment, provisioning, market calls or quota bypass in this step.
+
+## Independent runtime reproduction
+Commit 2570b9967749e39926b437456f993afa0f6b484d; CI 53241100064 job 164876335581 passed. Miniflare 3.20250718.3 / workerd 1.20250718.0: 2024-11-10 old cache-rejected, fixed accepted; 2024-11-11 both accepted. Request construction only, no external API calls. Confirms compatibility mechanism, not production configuration or live root cause. Production package held pending actual configuration and isolated acceptance. No production change or provisioning.
