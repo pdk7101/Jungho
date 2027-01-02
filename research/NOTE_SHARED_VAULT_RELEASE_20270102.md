@@ -109,3 +109,6 @@ Owner approved release. Main 14b67184594278f31aecf09568f41e86989e0b3b failed Pag
 
 ## Physical acceptance — 2027-01-02 KST
 Owner confirmed foreground return works. Screenshots show original local research note preserved, then one note saved in production PC journal and matching title/category/body/revision 1 displayed on physical smartphone. PC-to-mobile shared cloud read accepted. Do not repeat initialization, save or read acceptance. Dashboard menu routing remains pending. No private note text recorded here. Unsaved draft preservation not implemented.
+
+## Formal dashboard menu deployment
+Main d2c713874601ebe2bbf881ae9fe4751f1e297dc3 changes only deployed research/v17-note-entry.mjs to the production owner URL and Korean formal label; static overlay preserves other deployed assets. Pages run 53256514683 and analytics 53256514696 succeeded. Recovery main 04ec70101fe3534064e2c15355436acf05ec2dac. Existing local research route retained. Physical dashboard navigation acceptance pending; prior PC/mobile cloud storage acceptance remains closed. No Worker or vault changes.
