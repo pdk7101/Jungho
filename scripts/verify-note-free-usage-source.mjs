@@ -8,7 +8,7 @@ globalThis.fetch=()=>{throw Error('NETWORK_FORBIDDEN')};
 let now=Date.UTC(2027,0,2,12),calls=0,mode='ok';
 const accountId='a'.repeat(32),analyticsToken='synthetic-analytics-token-123456',metadataToken='synthetic-metadata-token-123456';
 const fetchImpl=async(url,options)=>{
- calls++;assert.equal(options.redirect,'error');assert.equal(Object.hasOwn(options,'cache'),false);assert.ok(options.signal instanceof AbortSignal);
+ calls++;assert.equal(options.redirect,'manual');assert.equal(Object.hasOwn(options,'cache'),false);assert.ok(options.signal instanceof AbortSignal);
  if(url.endsWith('/graphql')){
   assert.equal(options.headers.Authorization,'Bearer '+analyticsToken);assert.equal(options.method,'POST');
   const q=JSON.parse(options.body);assert.equal(q.variables.account,accountId);assert.match(q.query,/workersInvocationsAdaptive/);assert.match(q.query,/d1AnalyticsAdaptiveGroups/);
@@ -33,7 +33,7 @@ now+=60000;mode='ok';assert.ok(await source.readSnapshot());assert.equal(calls,6
 now=Date.UTC(2027,0,3,0,0,1);assert.ok(await source.readSnapshot());assert.equal(calls,8);
 for(const [invalid,code] of [['size','INCOMPLETE_STORAGE_INVENTORY'],['missing','METRIC'],['auth','ANALYTICS_AUTH_FAILED'],['metadataAuth','D1_METADATA_AUTH_FAILED']]){mode=invalid;const s=createSyntheticFreeUsageSource(options);assert.equal(await s.readSnapshot(),null);assert.equal(s.getFailureCode(),code);assert.equal(await s.readSnapshot(),null);assert.equal(s.getFailureCode(),code)}
 assert.equal(source.getFailureCode(),null);
-for(const [status,code] of [[400,'BAD_REQUEST'],[429,'RATE_LIMITED'],[503,'SERVER_ERROR']]){
+for(const [status,code] of [[301,'REDIRECT'],[302,'REDIRECT'],[303,'REDIRECT'],[307,'REDIRECT'],[308,'REDIRECT'],[400,'BAD_REQUEST'],[429,'RATE_LIMITED'],[503,'SERVER_ERROR']]){
  const s=createSyntheticFreeUsageSource({...options,fetchImpl:(url,o)=>url.endsWith('/graphql')?Promise.resolve(new Response('{}',{status})):fetchImpl(url,o)});
  mode='ok';assert.equal(await s.readSnapshot(),null);assert.equal(s.getFailureCode(),'ANALYTICS_'+code);
 }
