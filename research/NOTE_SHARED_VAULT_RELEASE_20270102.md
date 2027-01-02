@@ -106,3 +106,6 @@ Owner reported normal cloud journal opening, then permanent lock after switching
 
 ## Foreground return production static deployment
 Owner approved release. Main 14b67184594278f31aecf09568f41e86989e0b3b failed Pages run 53252600206 at latest successful artifact guard. Scheduled successful deployment 53242223328 artifact 18443390468 superseded old baseline. Main 04ec70101fe3534064e2c15355436acf05ec2dac corrected pinned baseline; Pages run 53252764703 build overlay and publish both succeeded; analytics 53252764725 succeeded. Preserve previous main 1a414dce and scheduled artifact as recovery evidence. Worker dddefc5e and vault unchanged. Physical foreground return and shared cloud note acceptance pending; dashboard menu still not changed by this overlay. Unsaved drafts still cleared. Do not repeat implementation or CI without new defect.
+
+## Physical acceptance — 2027-01-02 KST
+Owner confirmed foreground return works. Screenshots show original local research note preserved, then one note saved in production PC journal and matching title/category/body/revision 1 displayed on physical smartphone. PC-to-mobile shared cloud read accepted. Do not repeat initialization, save or read acceptance. Dashboard menu routing remains pending. No private note text recorded here. Unsaved draft preservation not implemented.
