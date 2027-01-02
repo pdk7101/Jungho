@@ -8,7 +8,7 @@ globalThis.fetch=()=>{throw Error('NETWORK_FORBIDDEN')};
 let now=Date.UTC(2027,0,2,12),calls=0,mode='ok';
 const accountId='a'.repeat(32),analyticsToken='synthetic-analytics-token-123456',metadataToken='synthetic-metadata-token-123456';
 const fetchImpl=async(url,options)=>{
- calls++;assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');
+ calls++;assert.equal(options.redirect,'error');assert.equal(Object.hasOwn(options,'cache'),false);assert.ok(options.signal instanceof AbortSignal);
  if(url.endsWith('/graphql')){
   assert.equal(options.headers.Authorization,'Bearer '+analyticsToken);assert.equal(options.method,'POST');
   const q=JSON.parse(options.body);assert.equal(q.variables.account,accountId);assert.match(q.query,/workersInvocationsAdaptive/);assert.match(q.query,/d1AnalyticsAdaptiveGroups/);
