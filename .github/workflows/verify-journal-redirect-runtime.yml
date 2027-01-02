@@ -14,11 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify production-date runtime without external requests
+      - name: Verify supported pre-redirect runtime without external requests
         run: |
           mkdir -p "$RUNNER_TEMP/ieum-redirect"
           cd "$RUNNER_TEMP/ieum-redirect"
-          npm install --no-audit --no-fund --ignore-scripts miniflare@4
+          npm install --no-audit --no-fund --ignore-scripts miniflare@4.20260730.0
           npm ls miniflare workerd
           cat > verify.mjs <<'EOF'
           import {Miniflare} from 'miniflare';
@@ -46,11 +46,12 @@ jobs:
             return Response.json({modes,results});
           }};
           `;
-          const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-11-25'});
+          const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-08-06'});
           try{
             const r=await (await mf.dispatchFetch('http://localhost/')).json();
             console.log(JSON.stringify(r));
             assert.equal(r.modes.manual,'accepted');
+            assert.equal(r.modes.error,'rejected');
             for(const x of r.results){assert.equal(x.snapshot,null);assert.match(x.code,/^(ANALYTICS|D1_METADATA)_REDIRECT$/);assert.equal(x.calls,2)}
           }finally{await mf.dispose()}
           EOF
