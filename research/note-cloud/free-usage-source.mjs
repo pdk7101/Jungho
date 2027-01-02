@@ -22,9 +22,9 @@ function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfi
  let cached=null,pending=null,failedUntil=0,failedDay=-1,lastFailure=null;
  async function json(url,token,options,kind){
   let r,signal;
-  try{signal=AbortSignal.timeout(5000);r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',signal})}
+  try{signal=AbortSignal.timeout(5000);r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'manual',signal})}
   catch(e){throw Error(kind+(signal?.aborted||e?.name==='TimeoutError'?'_TIMEOUT':'_NETWORK_ERROR'))}
-  if(r.redirected)throw Error(kind+'_REDIRECT');
+  if(r.redirected||[301,302,303,307,308].includes(r.status))throw Error(kind+'_REDIRECT');
   if(!r.ok){const n=r.status;throw Error(kind+(n===401||n===403?'_AUTH_FAILED':n===429?'_RATE_LIMITED':n===400?'_BAD_REQUEST':n>=500&&n<=599?'_SERVER_ERROR':'_HTTP_ERROR'))}
   try{return await r.json()}catch{throw Error(kind+(signal?.aborted?'_TIMEOUT':'_INVALID_JSON'))}
  }
