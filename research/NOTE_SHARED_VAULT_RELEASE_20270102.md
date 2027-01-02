@@ -97,3 +97,6 @@ Owner screenshot after relock shows authenticated cloud journal, zero notes, sea
 
 ## Production PC first note acceptance
 Owner screenshot confirms one actual note in list, category and revision 1, matching detail content and visible edit/delete controls. PC save and detail display accepted; no repeat save. Physical smartphone read remains pending. Production UI still displays research backup/restore and mock-note compose labels; formal release UI cleanup remains pending. No private note content copied to repository.
+
+## Physical mobile acceptance discrepancy
+Mobile screenshot shows authenticated cloud journal with zero notes and production compose label. Earlier PC saved-note screenshot contains mock compose and research backup controls, suggesting local preview rather than cloud save. Correct prior PC save acceptance: local/UI save observed, cloud persistence unproven. Preserve existing note; verify PC exact owner URL and cloud list before any new save. Do not repeat initialization, deployment or provider tests.
