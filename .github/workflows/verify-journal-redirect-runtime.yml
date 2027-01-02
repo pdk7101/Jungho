@@ -1,0 +1,57 @@
+name: Verify journal redirect runtime compatibility
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['.github/workflows/verify-journal-redirect-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  redirect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production-date runtime without external requests
+        run: |
+          mkdir -p "$RUNNER_TEMP/ieum-redirect"
+          cd "$RUNNER_TEMP/ieum-redirect"
+          npm install --no-audit --no-fund --ignore-scripts miniflare@4
+          npm ls miniflare workerd
+          cat > verify.mjs <<'EOF'
+          import {Miniflare} from 'miniflare';
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const source=readFileSync(process.env.GITHUB_WORKSPACE+'/research/note-cloud/free-usage-source.mjs','utf8');
+          const script=source+`
+          export default {async fetch(){
+            const modes={};
+            for(const mode of ['error','manual']){
+              try{new Request('https://api.cloudflare.com/client/v4/graphql',{redirect:mode});modes[mode]='accepted'}
+              catch{modes[mode]='rejected'}
+            }
+            const results=[];
+            for(const status of [301,302,303,307,308]){
+              let calls=0;
+              const s=createProductionFreeUsageSource({IEUM_NOTE_PRODUCTION_ENABLED:'true',IEUM_NOTE_FREE_PLAN_CONFIRMED:'true',CF_ANALYTICS_ACCOUNT_ID:'a'.repeat(32),CF_ANALYTICS_TOKEN:'synthetic-token-1234567890'},{clock:()=>Date.UTC(2027,0,2,12),fetchImpl:async(url,init)=>{
+                calls++;
+                new Request(url,init);
+                if(init.redirect!=='manual')throw Error('unsafe');
+                return new Response(null,{status,headers:{Location:'https://blocked.invalid/'}});
+              }});
+              results.push({status,snapshot:await s.readSnapshot(),code:s.getFailureCode(),calls});
+            }
+            return Response.json({modes,results});
+          }};
+          `;
+          const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-11-25'});
+          try{
+            const r=await (await mf.dispatchFetch('http://localhost/')).json();
+            console.log(JSON.stringify(r));
+            assert.equal(r.modes.manual,'accepted');
+            for(const x of r.results){assert.equal(x.snapshot,null);assert.match(x.code,/^(ANALYTICS|D1_METADATA)_REDIRECT$/);assert.equal(x.calls,2)}
+          }finally{await mf.dispose()}
+          EOF
+          node verify.mjs
