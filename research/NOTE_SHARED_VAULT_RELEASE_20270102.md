@@ -74,3 +74,5 @@ Adapter bf9fd16; package 63b18ae, CI 53242964206. User deployed isolated version
 
 ## Separate acceptance gate failure from production network failure
 User screenshot confirms isolated diagnostic version b8a79078 and subsequent POST GATE_CLOSED, storageAuthorized=false, executionAuthorized=false. Screenshot after test confirms IEUM_STAGE_USAGE_ENABLED=false; value at request time is not established. The isolated gate returns before auth and provider calls, so this is not evidence of provider or redirect failure. Production ANALYTICS_NETWORK_ERROR remains a separate unresolved issue. Stop repetitive packaging, deployments and CI; use existing deployed diagnostic and historical successful source as evidence. No source change, live request or production deployment in this step. Provision remains locked per prior evidence.
+
+Owner clarification: IEUM_STAGE_USAGE_ENABLED was set true before the last POST and restored false afterward. Do not attribute GATE_CLOSED to user omission. Other gate predicates or deployed environment propagation remain unresolved; no repeat toggle or request without new evidence.
