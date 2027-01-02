@@ -53,3 +53,6 @@ Generator fix 8991598b281cc9039158131db7917a4852603da9 and focused test 9eb848fc
 
 ## Static initialization diagnostics release
 Production commit 1a414dcee76f861a8503191fe810df010cb790c0; rollback 16ad8946bcc9f97fac3ebba52d0f399da8af26ec. Pages CI 53189319019 and analytics CI 53189319155 completed successfully. Static overlay replaces only owner HTML and browser session, preserves production UI imports and all other deployed assets. No live provisioning attempted; owner existence and device acceptance remain pending. Provisioning stays disabled until controlled diagnostic attempt.
+
+## Provider failure classification checkpoint
+Live Worker 2b58ca11 reported ANALYTICS_REQUEST_FAILED; token read permissions and account inclusion confirmed by owner screenshots. Provision remains locked. Source 6c15f6918cb755e21cc8d29f6521a3641b522729 adds bounded HTTP/transport/JSON/GraphQL categories; test-only follow-up 9770195c5ec6ec85c1518e5ebb745ba467eb8dcc passes CI 53239216050 and 53239216043, superseding failed source-only test run 53239199451. Bundle run 53239199437 succeeded at source commit 6c15f69, artifact 18441673191; no deployment. Existing active Worker 2b58ca11 is rollback point. Actual provider failure subtype still unknown. No live market calls, quota bypass or provisioning.
