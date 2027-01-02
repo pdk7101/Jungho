@@ -84,3 +84,5 @@ Owner screenshot confirms rollback to active b8a79078 after successful isolated 
 
 ## Production application authorization
 Owner explicitly approved production Worker application, preserving recovery and initialization lock. Reuse package 53242139685 artifact 18443041420 from source 1812c23539f8af4a4e204f779c2c68673c74535d; subsequent focused verification and isolated live acceptance recorded above. Before replacing code confirm actual active production version and preserve it as rollback; verify active deployment after change. Keep IEUM_NOTE_PROVISION_ENABLED=false. No production deployment performed by this record. Connector lacks deployment permission; owner-assisted deployment required.
+
+Owner screenshots confirm production prior active 62fd4936 (100% traffic), new active dddefc5e after approved package application, settings screen provision false, free plan/production/storage true. Preview origin rejection observed. Actual owner route/provider acceptance pending; editor shows 44 diagnostics, not runtime acceptance. Preserve rollback 62fd4936. No repeated isolated tests.
