@@ -21,11 +21,12 @@ function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfi
  if(freePlanConfirmed!==true||typeof fetchImpl!=='function'||typeof clock!=='function'||!(/^[a-f0-9]{32}$/i.test(accountId??''))||!secret(analyticsToken)||!secret(metadataToken))throw Error('FREE_USAGE_RESEARCH_CONFIGURATION');
  let cached=null,pending=null,failedUntil=0,failedDay=-1,lastFailure=null;
  async function json(url,token,options,kind){
-  try{
-  const r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});
-  if(!r.ok||r.redirected)throw Error('USAGE_HTTP');
-  return await r.json();
-  }catch{throw Error(kind+'_REQUEST_FAILED')}
+  let r,signal;
+  try{signal=AbortSignal.timeout(5000);r=await fetchImpl(url,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(options.headers??{})},redirect:'error',cache:'no-store',signal})}
+  catch(e){throw Error(kind+(signal?.aborted||e?.name==='TimeoutError'?'_TIMEOUT':'_NETWORK_ERROR'))}
+  if(r.redirected)throw Error(kind+'_REDIRECT');
+  if(!r.ok){const n=r.status;throw Error(kind+(n===401||n===403?'_AUTH_FAILED':n===429?'_RATE_LIMITED':n===400?'_BAD_REQUEST':n>=500&&n<=599?'_SERVER_ERROR':'_HTTP_ERROR'))}
+  try{return await r.json()}catch{throw Error(kind+(signal?.aborted?'_TIMEOUT':'_INVALID_JSON'))}
  }
  async function refresh(start){
   const day=utcDay(start);
@@ -36,7 +37,8 @@ function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfi
     json(API+'/accounts/'+accountId+'/d1/database?page=1&per_page=10&fields=uuid,file_size',metadataToken,{method:'GET'},'D1_METADATA')
    ]);
    const accounts=g?.data?.viewer?.accounts;
-   if(g?.errors?.length||!Array.isArray(accounts)||accounts.length!==1)throw Error('ACCOUNT');
+   if(g?.errors?.length)throw Error('ANALYTICS_GRAPHQL_ERROR');
+   if(!Array.isArray(accounts)||accounts.length!==1)throw Error('ACCOUNT');
    const a=accounts[0],one=(groups,key)=>Array.isArray(groups)&&groups.length===1?count(groups[0]?.sum?.[key]):null;
    const reads=one(a.d1AnalyticsAdaptiveGroups,'rowsRead'),writes=one(a.d1AnalyticsAdaptiveGroups,'rowsWritten'),requests=one(a.workersInvocationsAdaptive,'requests');
    if([reads,writes,requests].some(v=>v===null))throw Error('METRIC');
@@ -47,7 +49,7 @@ function createUsageSource({accountId,analyticsToken,metadataToken,freePlanConfi
    const daily=(used,limit)=>Object.freeze({used,limit,observedAt:start,windowStart:day,windowEnd:day+DAY});
    const snapshot=Object.freeze({scope:'account',freeOnly:true,observedAt:start,estimate:true,workerRequests:daily(requests,100000),rowsRead:daily(reads,5000000),rowsWritten:daily(writes,100000),storageBytes:Object.freeze({used:storage,limit:5000000000,observedAt:start})});
    cached=snapshot;failedUntil=0;lastFailure=null;return snapshot;
-  }catch(error){const allowed=['EMPTY_WINDOW','ANALYTICS_REQUEST_FAILED','D1_METADATA_REQUEST_FAILED','ACCOUNT','METRIC','INCOMPLETE_STORAGE_INVENTORY','STALE_COLLECTION'];lastFailure=allowed.includes(error?.message)?error.message:'UNKNOWN';cached=null;failedDay=day;failedUntil=start+FAIL_HOLD;return null}
+  }catch(error){const allowed=['EMPTY_WINDOW','ANALYTICS_GRAPHQL_ERROR',...['ANALYTICS','D1_METADATA'].flatMap(k=>['TIMEOUT','NETWORK_ERROR','REDIRECT','AUTH_FAILED','RATE_LIMITED','BAD_REQUEST','SERVER_ERROR','HTTP_ERROR','INVALID_JSON'].map(v=>k+'_'+v)),'ACCOUNT','METRIC','INCOMPLETE_STORAGE_INVENTORY','STALE_COLLECTION'];lastFailure=allowed.includes(error?.message)?error.message:'UNKNOWN';cached=null;failedDay=day;failedUntil=start+FAIL_HOLD;return null}
  }
  return Object.freeze({getFailureCode:()=>lastFailure,async readSnapshot(){
   const now=clock();if(!validTime(now))return null;
