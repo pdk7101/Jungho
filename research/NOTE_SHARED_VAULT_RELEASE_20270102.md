@@ -91,3 +91,6 @@ Production acceptance: active dddefc5e POST returned HTTP 200, outcome ok, wall 
 
 ## Production vault initialization accepted
 Owner screenshots confirm cf704db2 promoted, one approved initialization returned storage creation completed with disabled button, then immediate rollback to dddefc5e active at 100% traffic. Initialization closed; do not repeat. Actual D1 owner count not independently queried. Normal owner page access and PC/mobile shared note acceptance remain pending. Preserve dddefc5e and prior 62fd4936 recovery versions.
+
+## Production PC normal-page access accepted
+Owner screenshot after relock shows authenticated cloud journal, zero notes, search/category/trash controls and compose form. Normal owner access and empty list acceptance closed. Save and cross-device read remain pending; no repeat initialization or authentication tests. UI controls visible, not independently exercised in this acceptance.
