@@ -67,5 +67,8 @@ export function buildProductionNotePage(source){
  replace("['save','remove','restore','purge','query']","['save','remove','restore','purge','query','emptyTrash']");
  replace("for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited;","for(const id of ['save','remove','restore','purge','query','emptyTrash'])$(id).disabled=limited; if(limited)$('query').value='';");
  replace("if(ownerSession.start())render();","if(new URLSearchParams(location.search).get('setup')==='1'){\n const button=document.createElement('button');button.type='button';button.textContent='최초 암호화 저장소 생성';\n $('owner-lock').textContent='최초 설정 전용 · 기존 연결 인증 사용';\n $('owner-lock').after(button);\n button.addEventListener('click',async()=>{\n  if(!confirm('개인 투자 일지 저장소를 최초 한 번 생성할까요?'))return;\n  button.disabled=true;\n  const result=await ownerSession.provisionOnce();\n  const reasons={AUTH:'기존 연결 인증 거부',AUTH_CHANGED:'인증 설정 변경',DISABLED:'운영 권한 잠금',PROVISION_DISABLED:'최초 생성 권한 잠금',FREE_JOURNAL_HOLD:'무료 사용량 보호',BLOCKED:'서버 내부 처리 차단',ORIGIN:'접속 주소 거부',PATH:'요청 경로 오류',CONTENT_TYPE:'요청 형식 오류',BODY:'요청 내용 오류',LIMIT:'요청 크기 초과',OWNER_SESSION_LOCKED:'연결 또는 응답 확인 실패'};\n  $('owner-lock').textContent=result.status==='NOTE_VAULT_PROVISIONED'&&result.storageAuthorized===true?'저장소 생성 완료 · 초기화 권한을 잠근 후 일반 화면으로 접속하세요.':'초기화 미확인 · '+(Object.hasOwn(reasons,result.reason)?reasons[result.reason]:'응답 확인 실패')+' · 재실행하지 말고 서버 상태를 확인하세요.';\n });\n}else if(ownerSession.start())render();");
+ replace('<details open><summary>작성 도움말</summary><p id="draftHint"></p></details>','');
+ replace("$('draftHint').textContent=hints[i]??'';",'');
+ source=source.replace(/^const hints=.*;\n/m,'');
  return source.replaceAll('모의 ','').trimEnd()+'\n';
 }
