@@ -1,0 +1,50 @@
+name: Reproduce journal Worker cache compatibility
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['.github/workflows/verify-journal-worker-compatibility.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated runtime reproduction
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ieum-compat"
+          cd "$RUNNER_TEMP/ieum-compat"
+          npm install --no-audit --no-fund --ignore-scripts miniflare@3
+          npm ls miniflare workerd
+          cat > verify.mjs <<'EOF'
+          import {Miniflare} from 'miniflare';
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const source=readFileSync(process.env.GITHUB_WORKSPACE+'/research/note-cloud/free-usage-source.mjs','utf8');
+          assert.ok(!source.includes("cache:'no-store'"));
+          const script=`
+          export default {async fetch(){
+            const result={};
+            for(const [name,options] of [['old',{cache:'no-store'}],['fixed',{}]]){
+              try{new Request('https://api.cloudflare.com/client/v4/graphql',{method:'POST',...options});result[name]='accepted'}
+              catch(e){result[name]=String(e.message).includes('cache')?'cache-rejected':'other-error'}
+            }
+            return Response.json(result);
+          }};
+          `;
+          for(const [date,expected] of [['2024-11-10','cache-rejected'],['2024-11-11','accepted']]){
+            const mf=new Miniflare({modules:true,script,compatibilityDate:date});
+            try{
+              const result=await (await mf.dispatchFetch('http://localhost/')).json();
+              console.log(date,result);
+              assert.equal(result.old,expected);
+              assert.equal(result.fixed,'accepted');
+            }finally{await mf.dispose()}
+          }
+          EOF
+          node verify.mjs
