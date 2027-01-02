@@ -108,10 +108,10 @@ jobs:
           set -euo pipefail
           # The verified production artifact must still be the latest successful Pages run.
           latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-          test "$latest" = "53187196103"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18420616839" --jq 'select(.expired == false and .workflow_run.id == 53187196103 and .digest == "sha256:9cc9102405fb7a5c65baa28dba75f42594147ad13da28e31a7a6014613a201f5") | .id' | grep -Fx 18420616839
+          test "$latest" = "53189319019"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18421511327" --jq 'select(.expired == false and .workflow_run.id == 53189319019 and .digest == "sha256:047d766dd0d348ffb388ef63eb5ae1cae362e7e94adec82fd137c8ecfc597256") | .id' | grep -Fx 18421511327
           mkdir -p "$RUNNER_TEMP/night-pages-base"
-          gh run download 53187196103 --name github-pages-53187196103-1 --dir "$RUNNER_TEMP/night-pages-base"
+          gh run download 53189319019 --name github-pages-53189319019-1 --dir "$RUNNER_TEMP/night-pages-base"
           python3 scripts/overlay-journal-diagnostics.py "$RUNNER_TEMP/night-pages-base/artifact.tar" site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

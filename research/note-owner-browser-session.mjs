@@ -8,11 +8,11 @@ export function createResearchOwnerBrowserSession({win,syntheticOnly=false,fetch
  if(syntheticOnly!==true||!win||!/^http:\/\/127\.0\.0\.1:\d+$/.test(win.location.origin)||typeof fetchImpl!=='function')throw Error('LOOPBACK_RESEARCH_ONLY');
  return createSession({win,fetchImpl,onLock,onUsage,endpoint:ENDPOINT,production:false});
 }
-export function createProductionOwnerBrowserSession({win,onLock=()=>{},onUsage=()=>{}}={}){
+export function createProductionOwnerBrowserSession({win,onLock=()=>{},onUsage=()=>{},onResume}={}){
  if(win?.location?.origin!=='https://pdk7101.github.io'||win.location.pathname!=='/Jungho/research/note-owner.html'||typeof win.fetch!=='function')throw Error('PRODUCTION_ORIGIN_REQUIRED');
- return createSession({win,fetchImpl:win.fetch.bind(win),onLock,onUsage,endpoint:new URL('/owner/notes',SYNC).href,production:true});
+ return createSession({win,fetchImpl:win.fetch.bind(win),onLock,onUsage,endpoint:new URL('/owner/notes',SYNC).href,production:true,onResume});
 }
-function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
+function createSession({win,fetchImpl,onLock,onUsage,endpoint,production,onResume}){
  let state='initial',initial=null,active=null;
  const read=()=>{
   try{
@@ -32,13 +32,29 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
   onLock();
  };
  const check=()=>{if(state!=='initial'&&state!=='locked'&&read()!==initial)lock();return state!=='locked'};
- const visibility=()=>{if(win.document.visibilityState==='hidden')lock();else check()};
+ // Normal production pages opt in to a fresh session on foreground return.
+ // Background suspension blocks all transport and clears the UI immediately.
+ // The existing credential is retained only for an in-memory equality check;
+ // any invalid connection, explicit lock or navigation still locks permanently.
+ const resumable=production&&typeof onResume==='function';
+ const visibility=()=>{
+  if(!check())return;
+  if(win.document.visibilityState==='hidden'){
+   if(state==='suspended')return;
+   if(resumable&&['checking','open'].includes(state)){
+    state='suspended';const pending=active;active=null;pending?.abort();onLock('background');
+   }else lock();
+  }else if(state==='suspended'){
+   lock();onResume();
+  }
+ };
  const start=()=>{
   if(state!=='initial')return false;
   initial=read();if(!initial){lock();return false}
   state='checking';
   win.addEventListener('storage',check);win.addEventListener('focus',check);win.addEventListener('pagehide',lock);win.document.addEventListener('visibilitychange',visibility);
   timer=win.setInterval(check,1000);
+  if(resumable&&win.document.visibilityState==='hidden'){visibility();return false}
   return true;
  };
  async function provisionOnce(){
@@ -47,12 +63,13 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
   try{return await send({action:'provision',args:{confirmed:true}})}finally{lock()}
  }
  async function send(request){
+  if(resumable&&win.document.visibilityState==='hidden'){visibility();return wait()}
   if(!check()||!['checking','open','provisioning'].includes(state)||active||state==='checking'&&request?.action!=='list')return wait();
   const controller=new AbortController();active=controller;
   const timeout=win.setTimeout(()=>controller.abort(),10000);
   try{
    const r=await fetchImpl(endpoint,{method:'POST',headers:{Authorization:'Bearer '+initial,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(request),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
-   if(!check()||state==='locked')return wait();
+   if(active!==controller||!check()||state==='locked')return wait();
    if(r.redirected){lock();return wait()}
    if(r.status!==200){
     if(production&&state==='provisioning'){
@@ -63,7 +80,7 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
     lock();return wait();
    }
    const result=await r.json();
-   if(!check()||state==='locked')return wait();
+   if(active!==controller||!check()||state==='locked')return wait();
    if(!result||typeof result.status!=='string'||production&&result.researchOnly!==false){lock();return wait()}
    if(result.freeUsage&&['normal','warning','readOnly','stopped','unknown'].includes(result.freeUsage.level)){
     onUsage(result.freeUsage.level);
@@ -73,7 +90,7 @@ function createSession({win,fetchImpl,onLock,onUsage,endpoint,production}){
    if(state==='checking'&&result.status!=='NOTE_LIST_READY'){lock();return wait()}
    if(state==='checking')state='open';
    return result;
-  }catch{lock();return wait()}
+  }catch{if(active===controller)lock();return wait()}
   finally{win.clearTimeout(timeout);if(active===controller)active=null}
  }
  return Object.freeze({start,send,lock,...(production?{provisionOnce}:{}),isOpen:()=>check()&&state==='open'});
