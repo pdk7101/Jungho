@@ -1,0 +1,48 @@
+name: Verify mobile journal layout (isolated)
+on:
+  push:
+    branches: [ieum-mobile-note-ui-20270102]
+permissions:
+  contents: read
+jobs:
+  mobile-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser in temporary directory
+        run: |
+          mkdir -p /tmp/ieum-mobile-check
+          cd /tmp/ieum-mobile-check
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Compare synthetic fixtures without network requests
+        run: |
+          git show 42046fcbcae7f016cd5b34d31465549173349659:research/note-owner.html > /tmp/ieum-mobile-check/0.html
+          cp research/note-owner.html /tmp/ieum-mobile-check/1.html
+          cat > /tmp/ieum-mobile-check/test.cjs <<'IEUM_TEST'
+          const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert'),crypto=require('crypto');
+          const sources=[0,1].map(i=>fs.readFileSync('/tmp/ieum-mobile-check/'+i+'.html','utf8'));
+          assert.equal(sources[1].replace(/\n\/\* Mobile compact presentation only;[^\n]*\*\/\n@media[^\n]*\n@media[^\n]*\n/,'').trim(),sources[0].trim());
+          (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
+          for(const width of [280,320,360,390,412,600,650,651,844,1280]){
+           const out=[];
+           for(const source of sources){
+           const page=await browser.newPage({viewport:{width,height:800},deviceScaleFactor:1});await page.route('**/*',r=>r.abort());
+           await page.setContent(source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,''));
+           await page.evaluate(()=>{const $=id=>document.getElementById(id);$('owner-private').hidden=false;$('owner-private').inert=false;$('owner-lock').textContent='소유자 인증 확인 · 클라우드 기록';$('status').textContent='1개 노트';const b=document.createElement('button');b.className='note';b.textContent='장기 투자 원칙 · 투자 원칙';$('list').append(b);$('title').textContent='장기 투자 원칙';$('meta').textContent='투자 원칙 · 수정 1';$('body').textContent='장기 보유를 위한 투자 원칙을 기록합니다.';$('actions').hidden=false;$('draftHint').textContent='산업 전망과 종목의 경쟁력·위험은?';$('instrumentField').hidden=false;for(const id of ['category','draftCategory']){for(const c of ['투자 원칙','산업·종목 분석','배당·현금흐름'])$(id).add(new Option(c,c));$(id).value='산업·종목 분석';}});
+           const m=await page.evaluate(()=>({height:document.documentElement.scrollHeight,overflow:document.documentElement.scrollWidth-innerWidth,detail:Math.round(document.querySelector('.layout section:nth-child(2)').getBoundingClientRect().top),font:getComputedStyle(document.body).fontSize,line:getComputedStyle(document.body).lineHeight,button:document.getElementById('save').getBoundingClientRect().height,columns:getComputedStyle(document.querySelector('.filters')).gridTemplateColumns}));
+           if(width>650)m.hash=crypto.createHash('sha256').update(await page.screenshot({fullPage:true})).digest('hex');
+           out.push(m);await page.close();}
+           assert.equal(out[1].overflow,0);if(width<=650){assert(out[1].height<out[0].height);assert(out[1].button>=44);}else assert.deepEqual(out[0],out[1]);
+           console.log(JSON.stringify({width,before:out[0],after:out[1],reduction:Math.round((1-out[1].height/out[0].height)*100)}));
+          }
+          }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          IEUM_TEST
+          node /tmp/ieum-mobile-check/test.cjs
