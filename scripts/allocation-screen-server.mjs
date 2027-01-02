@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const routes=new Map([
  ['/', ['research/allocation-screen/index.html','text/html; charset=utf-8']],
- ...['research/allocation-screen/screen.mjs','research/allocation-integrated.mjs','research/allocation.mjs','research/opportunity.mjs'].map(path=>['/'+path,[path,'text/javascript; charset=utf-8']])
+ ...['research/allocation-screen/screen.mjs','research/allocation-screen/inventory.mjs','research/history-inventory-screen/report.mjs','research/allocation-integrated.mjs','research/allocation.mjs','research/opportunity.mjs'].map(path=>['/'+path,[path,'text/javascript; charset=utf-8']])
 ]);
 export function createAllocationScreenServer({testScript}={}){
  return createServer(async(req,res)=>{
