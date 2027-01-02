@@ -62,3 +62,6 @@ Owner screenshots show active Worker 62fd4936 and two ANALYTICS_NETWORK_ERROR wa
 
 ## Independent runtime reproduction
 Commit 2570b9967749e39926b437456f993afa0f6b484d; CI 53241100064 job 164876335581 passed. Miniflare 3.20250718.3 / workerd 1.20250718.0: 2024-11-10 old cache-rejected, fixed accepted; 2024-11-11 both accepted. Request construction only, no external API calls. Confirms compatibility mechanism, not production configuration or live root cause. Production package held pending actual configuration and isolated acceptance. No production change or provisioning.
+
+## Production compatibility settings observed
+Owner screenshot: production jungho-portfolio-sync compatibility date 2026-11-25, no explicit flags displayed, entrypoint cache disabled. Cache option is supported by default at this date; earlier cache hypothesis is not supported by observed settings. Cloudflare fetch docs state redirect:error defaults enabled 2026-12-22, earlier dates require fetch_redirect_error. Both staging and production code use redirect:error; staging settings not yet established. Prioritize redirect compatibility; preserve credential redirect protection, no production date change or deployment pending verification.
