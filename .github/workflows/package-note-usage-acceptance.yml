@@ -1,0 +1,48 @@
+name: Package isolated usage acceptance
+on:
+  push:
+    branches: [ieum-dev-from-production-20270101]
+    paths: ['.github/workflows/package-note-usage-acceptance.yml','research/note-staging/usage-production-adapter.mjs']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          mkdir -p out
+          cat research/note-cloud/free-usage-source.mjs > out/ieum-usage-acceptance.mjs
+          sed '/^import {createProductionFreeUsageSource}/d' research/note-staging/usage-production-adapter.mjs >> out/ieum-usage-acceptance.mjs
+          node --check out/ieum-usage-acceptance.mjs
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          let calls=0;
+          globalThis.fetch=async(url,init)=>{
+            calls++;
+            assert.equal(init.redirect,'manual');
+            return Response.json(url.endsWith('/graphql')?{data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:2,rowsWritten:3}}],workersInvocationsAdaptive:[{sum:{requests:4}}]}]}}}:{success:true,result:[{uuid:'synthetic',file_size:5}],result_info:{page:1,count:1,total_count:1}});
+          };
+          const {default:w}=await import('./out/ieum-usage-acceptance.mjs');
+          const env={IEUM_STAGE_USAGE_ENABLED:'true',IEUM_STAGE_ENABLED:'false',IEUM_STAGE_ACTIONS_ENABLED:'false',IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED:'false',IEUM_STAGE_TOKEN:'a'.repeat(64),CF_ANALYTICS_TOKEN:'synthetic-token-1234567890',CF_ANALYTICS_ACCOUNT_ID:'b'.repeat(32)};
+          const req=(auth)=>new Request('https://isolated.invalid/ieum-note-stage/usage',{method:'POST',headers:{Authorization:auth}});
+          assert.equal((await w.fetch(req('wrong'),env)).status,401);
+          assert.equal((await w.fetch(req('Bearer '+env.IEUM_STAGE_TOKEN),{...env,DB:{}})).status,503);
+          assert.equal(calls,0);
+          const r=await w.fetch(req('Bearer '+env.IEUM_STAGE_TOKEN),env);
+          assert.equal(r.status,200);
+          const b=await r.json();
+          assert.deepEqual([b.workerRequests,b.rowsRead,b.rowsWritten,b.storageBytes,b.storageAuthorized,b.executionAuthorized],[4,2,3,5,false,false]);
+          assert.equal(calls,2);
+          EOF
+          git rev-parse HEAD > out/source-commit.txt
+          (cd out && sha256sum ieum-usage-acceptance.mjs > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ieum-usage-acceptance
+          path: out/
+          retention-days: 3
