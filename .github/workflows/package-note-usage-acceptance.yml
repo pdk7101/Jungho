@@ -30,10 +30,15 @@ jobs:
           const {default:w}=await import('./out/ieum-usage-acceptance.mjs');
           const env={IEUM_STAGE_USAGE_ENABLED:'true',IEUM_STAGE_ENABLED:'false',IEUM_STAGE_ACTIONS_ENABLED:'false',IEUM_STAGE_OPTIMIZED_PROVISION_ENABLED:'false',IEUM_STAGE_TOKEN:'a'.repeat(64),CF_ANALYTICS_TOKEN:'synthetic-token-1234567890',CF_ANALYTICS_ACCOUNT_ID:'b'.repeat(32)};
           const req=(auth)=>new Request('https://isolated.invalid/ieum-note-stage/usage',{method:'POST',headers:{Authorization:auth}});
-          assert.equal((await w.fetch(req('wrong'),env)).status,401);
-          assert.equal((await w.fetch(req('Bearer '+env.IEUM_STAGE_TOKEN),{...env,DB:{}})).status,503);
+          const auth='Bearer '+env.IEUM_STAGE_TOKEN;
+          const check=async(request,settings,status,code)=>{const r=await w.fetch(request,settings);assert.equal(r.status,status);assert.equal((await r.json()).status,code)};
+          await check(req('wrong'),env,401,'AUTH_REQUIRED');
+          await check(req(auth),{...env,DB:{}},503,'GATE_CLOSED');
+          await check(req(auth),{...env,CF_ANALYTICS_TOKEN:'short'},503,'CONFIG');
+          await check(new Request('https://isolated.invalid/ieum-note-stage/usage',{method:'POST',headers:{Authorization:auth},body:'x'}),env,400,'BODY_NOT_EMPTY');
+          const empty=new Request('https://isolated.invalid/ieum-note-stage/usage',{method:'POST',headers:{Authorization:auth},body:''});
           assert.equal(calls,0);
-          const r=await w.fetch(req('Bearer '+env.IEUM_STAGE_TOKEN),env);
+          const r=await w.fetch(empty,env);
           assert.equal(r.status,200);
           const b=await r.json();
           assert.deepEqual([b.workerRequests,b.rowsRead,b.rowsWritten,b.storageBytes,b.storageAuthorized,b.executionAuthorized],[4,2,3,5,false,false]);
